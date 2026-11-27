@@ -13,6 +13,7 @@ import type {
   QueueEntry,
   RepeatMode,
   ShufflePreference,
+  VideoHandover,
 } from "./types";
 
 import { createTransport } from "./transport";
@@ -53,6 +54,7 @@ export const createPlayerState = () => {
   const restoredFor = ref<string | null>(null);
   const orderRevision = ref(0);
   const videoSurfaces = ref(0);
+  const videoHandover = ref<VideoHandover | null>(null);
   let noticeSequence = 0;
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -132,6 +134,7 @@ export const createPlayerState = () => {
     restoredFor,
     orderRevision,
     videoSurfaces,
+    videoHandover,
     mediaKind,
     markHeard,
     isHeard,

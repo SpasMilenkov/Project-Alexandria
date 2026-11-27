@@ -2,7 +2,7 @@
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
-import type { MediaKind, Order, UpNextItem } from "@/stores/player/types";
+import type { MediaKind, Order, UpNextItem, VideoHandover } from "@/stores/player/types";
 
 import { createAutoplayCountdown } from "@/stores/player/autoplay-countdown";
 import { createCommit } from "@/stores/player/commit";
@@ -246,6 +246,15 @@ export const usePlayerStore = defineStore(
         state.videoSurfaces.value = Math.max(0, state.videoSurfaces.value - 1);
       };
     };
+    const leaveVideo = (handover: VideoHandover) => {
+      state.videoHandover.value = handover;
+    };
+    const takeVideoHandover = (instanceId: number): VideoHandover | null => {
+      const handover = state.videoHandover.value;
+      if (handover?.instanceId !== instanceId) return null;
+      state.videoHandover.value = null;
+      return handover;
+    };
     // Now-playing and queue entries are persisted snapshots that query invalidation never
     // reaches, so a cover change has to be written into them for the player to show it.
     const setFileCover = (fileId: string, coverUpdatedAt: string | null) => {
@@ -338,6 +347,9 @@ export const usePlayerStore = defineStore(
       registerHistoryFlush: engine.registerHistoryFlush,
       registerVideoSurface,
       videoSurfaces: state.videoSurfaces,
+      videoHandover: state.videoHandover,
+      leaveVideo,
+      takeVideoHandover,
       lastContextFile: state.lastContextFile,
       flushHistory: () => engine.flushHistory(),
       play,

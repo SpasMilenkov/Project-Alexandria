@@ -19,6 +19,14 @@ export interface NowPlaying {
   startSeconds?: number | null;
 }
 
+// Where a video engine left the current video as it unmounted, so the next one continues
+// from the same spot in the same play state instead of starting over.
+export interface VideoHandover {
+  instanceId: number;
+  positionSeconds: number;
+  playing: boolean;
+}
+
 export interface RangeResult {
   offset: number;
   scannedCount: number;

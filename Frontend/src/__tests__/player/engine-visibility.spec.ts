@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
   mediaKind: "audio" as "audio" | "video",
   onBuffering: null as ((event: { buffering: boolean }) => void) | null,
+  leaveVideo: vi.fn(),
+  handover: null as { instanceId: number; positionSeconds: number; playing: boolean } | null,
+  load: vi.fn(),
 }));
 
 vi.mock("@/api/client", () => ({ attemptRefresh: vi.fn() }));
@@ -52,6 +55,13 @@ vi.mock("@/stores/stream-player", () => ({
       setIsPlaying: vi.fn(),
       handleTrackEnded: vi.fn(),
       setVolume: vi.fn(),
+      leaveVideo: mocks.leaveVideo,
+      takeVideoHandover: (instanceId: number) => {
+        const handover = mocks.handover;
+        if (handover?.instanceId !== instanceId) return null;
+        mocks.handover = null;
+        return handover;
+      },
     };
   },
 }));
@@ -62,7 +72,7 @@ vi.mock("shaka-player/dist/shaka-player.ui.js", () => ({
     static isBrowserSupported = () => true;
 
     attach = vi.fn().mockResolvedValue(undefined);
-    load = vi.fn().mockResolvedValue(undefined);
+    load = mocks.load;
     destroy = vi.fn().mockResolvedValue(undefined);
     configure = vi.fn();
     addEventListener = vi.fn((name: string, listener: (event: { buffering: boolean }) => void) => {
@@ -78,6 +88,8 @@ const createEngine = (mediaKind: "audio" | "video") => {
   mocks.start.mockReset().mockResolvedValue({ id: "session-a" });
   mocks.close.mockReset().mockResolvedValue({});
   mocks.onBuffering = null;
+  mocks.leaveVideo.mockReset();
+  mocks.load.mockReset().mockResolvedValue(undefined);
 
   const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
   const media = document.createElement("video");
@@ -276,6 +288,54 @@ it.each(["audio", "video"] as const)(
         sessionId: "session-a",
         req: { endPositionSeconds: 600, listenedSeconds: 10, playbackFinished: true },
       });
+    } finally {
+      await cleanupEngine(wrapper);
+    }
+  },
+);
+
+it("hands a playing video over at its position and closes its session on unmount", async () => {
+  const { wrapper, media } = createEngine("video");
+  let unmounted = false;
+
+  try {
+    await vi.advanceTimersByTimeAsync(100);
+    media.dispatchEvent(new Event("playing"));
+    await vi.advanceTimersByTimeAsync(10_000);
+    media.currentTime = 95;
+
+    await cleanupEngine(wrapper);
+    unmounted = true;
+
+    expect(mocks.leaveVideo).toHaveBeenCalledExactlyOnceWith({
+      instanceId: 1,
+      positionSeconds: 95,
+      playing: true,
+    });
+    expect(mocks.close).toHaveBeenCalledExactlyOnceWith({
+      sessionId: "session-a",
+      req: { endPositionSeconds: 95, listenedSeconds: 10, playbackFinished: false },
+    });
+  } finally {
+    if (!unmounted) await cleanupEngine(wrapper);
+  }
+});
+
+it.each([
+  { playing: true, plays: 1 },
+  { playing: false, plays: 0 },
+])(
+  "continues a handed-over video from its position (playing: $playing)",
+  async ({ playing, plays }) => {
+    mocks.handover = { instanceId: 1, positionSeconds: 120, playing };
+    const { wrapper, media } = createEngine("video");
+
+    try {
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(mocks.load).toHaveBeenCalledExactlyOnceWith("/test.mpd", 120);
+      expect(media.play).toHaveBeenCalledTimes(plays);
+      expect(mocks.handover).toBeNull();
     } finally {
       await cleanupEngine(wrapper);
     }
