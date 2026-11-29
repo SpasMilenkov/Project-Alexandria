@@ -16,6 +16,7 @@ public class FileService(
     IDirectoryService dirService,
     IOutbox outbox,
     IAuditWriter auditWriter,
+    IPolicyBackfillQueue backfillQueue,
     ILogger<FileService> logger) : IFileService
 {
     public async Task FolderWithOwnershipExistsAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default)
@@ -34,12 +35,21 @@ public class FileService(
 
         try
         {
+            // Read before the move: whether a file needs a sweep depends on the folder it leaves
+            IReadOnlyList<File> moving = [];
+            if (destinationId is not null)
+                moving = (await unitOfWork.Files.FindAsync(f => fileIds.Contains(f.Id) && f.OwnerId == userId, ct))
+                    .ToList();
+
             await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
 
             // Each file already gets a FileMoved row from the trigger; the summary lets the
             // history collapse the whole move into one line.
             if (fileIds.Length > 1)
                 await RecordBulkAsync(AuditEventCode.FilesMovedBulk, fileIds, destinationId, userId, ct);
+
+            if (destinationId is { } destination)
+                await EnqueueMovedInBackfillAsync(moving, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
         }
@@ -48,6 +58,41 @@ public class FileService(
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Moved files keep their ids, so whatever was already done for them stays and the sweep only
+    /// adds what the destination's rules are missing. A file that was already under the same
+    /// policy has nothing new to get, and the sweep covers the moved files alone, so other files
+    /// in the destination are never touched by a move.
+    /// </summary>
+    private async Task EnqueueMovedInBackfillAsync(IReadOnlyList<File> moved, Guid destinationId,
+        CancellationToken ct)
+    {
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(destinationId, ct);
+        if (policy is null) return;
+
+        var changedPolicy = new List<Guid>();
+
+        foreach (var fromFolder in moved.GroupBy(f => f.DirectoryId))
+        {
+            if (await EffectivePolicyIdAsync(fromFolder.Key, ct) == policy.Id) continue;
+
+            changedPolicy.AddRange(fromFolder.Select(f => f.Id));
+        }
+
+        if (changedPolicy.Count == 0) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToFileIds: changedPolicy, ct: ct);
+    }
+
+    private async Task<Guid?> EffectivePolicyIdAsync(Guid? directoryId, CancellationToken ct)
+    {
+        if (directoryId is null) return null;
+
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(directoryId.Value, ct);
+
+        return policy?.Id;
     }
 
     public async Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)

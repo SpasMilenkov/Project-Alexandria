@@ -52,10 +52,11 @@ public sealed partial class TranscodeBackfillService(
         }
 
         var parameters = (TranscodeParameters)PolicyRuleParametersResolver.Resolve(rule);
-        var directoryIds = await PolicyScope.ResolveGovernedDirectoryIdsAsync(unitOfWork, policy, ct);
+        var directoryIds = await PolicyScope.ResolveSweptDirectoryIdsAsync(
+            unitOfWork, policy, request.LimitToSubtreesOf, request.LimitToFileIds, ct);
 
-        var candidates = await unitOfWork.TranspilationJobs
-            .GetTranscodeBackfillCandidatesAsync(directoryIds, request.Cutoff.UtcDateTime, ct);
+        var candidates = await unitOfWork.TranspilationJobs.GetTranscodeBackfillCandidatesAsync(
+            directoryIds, request.Cutoff.UtcDateTime, request.LimitToFileIds, ct);
 
         var created = 0;
         var requeued = 0;

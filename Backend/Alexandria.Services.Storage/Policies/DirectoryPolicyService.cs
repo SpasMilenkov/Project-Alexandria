@@ -1,15 +1,9 @@
-using System.Text.Json;
 using Alexandria.Common;
-using Alexandria.Common.Config;
 using Alexandria.Common.Exceptions.Policies;
-using Alexandria.Common.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
-using Alexandria.Dto.Enrichment;
-using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Policies;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Services.Storage.Policies;
@@ -17,16 +11,10 @@ namespace Alexandria.Services.Storage.Policies;
 public sealed partial class DirectoryPolicyService(
     IUnitOfWork unitOfWork,
     IDirectoryService directoryService,
-    IOutbox outbox,
-    ILogger<DirectoryPolicyService> logger,
-    IOptions<ProcessingCapabilities> capabilities)
+    IPolicyBackfillQueue backfillQueue,
+    ILogger<DirectoryPolicyService> logger)
     : IDirectoryPolicyService
 {
-    private static readonly JsonSerializerOptions BackfillJsonOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly bool _autoTaggingEnabled = capabilities.Value.AutoTaggingActive;
-    private readonly bool _streamingEnabled = capabilities.Value.AdaptiveStreaming;
-
     public async Task<DirectoryPolicyDto?> GetPolicyAsync(Guid directoryId, Guid ownerId,
         CancellationToken ct = default)
     {
@@ -206,72 +194,32 @@ public sealed partial class DirectoryPolicyService(
     /// <summary>
     /// A folder whose policy is deleted or loses its last rule falls back to the nearest inherited
     /// policy above it, and so do its subfolders when its policy stops being inherited. Those files
-    /// predate that policy's rules, so each of them sweeps again; the sweeps skip files that are
-    /// already handled, so the rest of that policy's scope is unchanged.
+    /// predate that policy's rules, so each of them sweeps again, limited to this folder's tree:
+    /// nothing changed for the rest of that policy's scope.
     /// </summary>
     private async Task EnqueueFallbackBackfillAsync(Guid directoryId, CancellationToken ct)
     {
         var fallback = await unitOfWork.DirectoryPolicies.ResolveInheritedPolicyAboveAsync(directoryId, ct);
         if (fallback is null) return;
 
-        var cutoff = DateTimeOffset.UtcNow;
+        var queued = await backfillQueue.EnqueuePolicyAsync(fallback, DateTimeOffset.UtcNow,
+            limitToSubtreesOf: [directoryId], ct: ct);
 
-        foreach (var rule in fallback.Rules)
-            await EnqueueBackfillAsync(rule.ActionType, fallback.Id, rule.Id, cutoff, ct);
-
-        LogFallbackBackfillQueued(logger, fallback.Id, directoryId);
+        if (queued > 0) LogFallbackBackfillQueued(logger, fallback.Id, directoryId);
     }
 
     /// <summary>
     /// Every rule change sweeps the files that predate it, so a rule covers what is already in its
     /// folders and not only later uploads. Enqueued in the same transaction as the edit, so a saved
-    /// edit always gets its backfill and a broker outage only delays it. Backup has no job to run.
+    /// edit always gets its backfill and a broker outage only delays it.
     /// </summary>
-    private async Task EnqueueBackfillAsync(PolicyActionType actionType, Guid policyId, Guid ruleId,
+    private Task EnqueueBackfillAsync(PolicyActionType actionType, Guid policyId, Guid ruleId,
         DateTimeOffset cutoff, CancellationToken ct)
-    {
-        if (actionType == PolicyActionType.AutoTag)
+        => backfillQueue.EnqueueRuleAsync(new PolicyRuleBackfill
         {
-            await EnqueueEnrichmentBackfillAsync(new EnrichmentBackfillRequest(policyId, ruleId, cutoff), ct);
-            return;
-        }
-
-        if (actionType == PolicyActionType.Transcode)
-        {
-            await EnqueueTranscodeBackfillAsync(new TranscodeBackfillRequest
-            {
-                PolicyId = policyId,
-                RuleId = ruleId,
-                Cutoff = cutoff,
-            }, ct);
-        }
-    }
-
-    private async Task EnqueueEnrichmentBackfillAsync(EnrichmentBackfillRequest request, CancellationToken ct)
-    {
-        if (!_autoTaggingEnabled)
-        {
-            LogBackfillSkippedDisabled(logger, request.PolicyId);
-            return;
-        }
-
-        await outbox.EnqueueAsync(
-            EnrichmentBackfill.BackfillRoutingKey,
-            JsonSerializer.SerializeToUtf8Bytes(request, BackfillJsonOptions),
-            ct);
-    }
-
-    private async Task EnqueueTranscodeBackfillAsync(TranscodeBackfillRequest request, CancellationToken ct)
-    {
-        if (!_streamingEnabled)
-        {
-            LogTranscodeBackfillSkippedDisabled(logger, request.PolicyId);
-            return;
-        }
-
-        await outbox.EnqueueAsync(
-            TranscodeBackfill.BackfillRoutingKey,
-            JsonSerializer.SerializeToUtf8Bytes(request, BackfillJsonOptions),
-            ct);
-    }
+            PolicyId = policyId,
+            RuleId = ruleId,
+            ActionType = actionType,
+            Cutoff = cutoff,
+        }, ct);
 }

@@ -43,10 +43,11 @@ public sealed partial class EnrichmentBackfillService(
             return new EnrichmentBackfillResult(0, 0, 0);
         }
 
-        var directoryIds = await PolicyScope.ResolveGovernedDirectoryIdsAsync(unitOfWork, policy, ct);
+        var directoryIds = await PolicyScope.ResolveSweptDirectoryIdsAsync(
+            unitOfWork, policy, request.LimitToSubtreesOf, request.LimitToFileIds, ct);
 
-        var candidates = await unitOfWork.EssentiaBatchFiles
-            .GetEnrichmentBackfillCandidatesAsync(directoryIds, request.Cutoff.UtcDateTime, ct);
+        var candidates = await unitOfWork.EssentiaBatchFiles.GetEnrichmentBackfillCandidatesAsync(
+            directoryIds, request.Cutoff.UtcDateTime, request.LimitToFileIds, ct);
 
         // Per-file triggers reuse the shared guard: unsupported MIME types, files that gained a
         // successful enrichment since candidate selection and files still being analysed are

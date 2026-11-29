@@ -191,6 +191,34 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         return allDirectories;
     }
 
+    public async Task<IReadOnlyList<DirectoryTreeNode>> GetSubtreeAsync(IReadOnlyCollection<Guid> rootIds,
+        CancellationToken ct = default)
+    {
+        if (rootIds.Count == 0) return [];
+
+        var roots = rootIds.ToArray();
+
+        // UNION rather than UNION ALL drops repeated rows, so a broken parent cycle ends the walk
+        return await context.Database.SqlQuery<DirectoryTreeNode>($"""
+            WITH RECURSIVE subtree AS (
+                SELECT "Id", "ParentId"
+                FROM "Directories"
+                WHERE "Id" = ANY({roots})
+                  AND "DeletedAt" IS NULL
+
+                UNION
+
+                SELECT d."Id", d."ParentId"
+                FROM "Directories" d
+                JOIN subtree s ON d."ParentId" = s."Id"
+                WHERE d."DeletedAt" IS NULL
+            )
+            SELECT "Id", "ParentId"
+            FROM subtree
+            """)
+            .ToListAsync(ct);
+    }
+
     public async Task<PaginatedResult<DirectorySummaryDto>> GetSubdirectoriesAsync(Guid parentDirectoryId,
         Guid userId,
         int currentPage = 1,

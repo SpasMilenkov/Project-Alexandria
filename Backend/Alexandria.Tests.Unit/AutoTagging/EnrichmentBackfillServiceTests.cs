@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text;
 using Alexandria.Common;
 using Alexandria.Common.Config;
@@ -7,6 +8,7 @@ using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Enrichment;
+using Alexandria.Dto.Policies;
 using Alexandria.Services.Storage.Policies;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
@@ -31,6 +33,7 @@ public class EnrichmentBackfillServiceTests
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
     private readonly IDirectoryPolicyRepository _policies = Substitute.For<IDirectoryPolicyRepository>();
     private readonly IDirectoryRepository _directories = Substitute.For<IDirectoryRepository>();
+    private readonly IFileRepository _files = Substitute.For<IFileRepository>();
     private readonly IEssentiaBatchFileRepository _batchFiles = Substitute.For<IEssentiaBatchFileRepository>();
     private readonly IFileEnrichmentRepository _enrichments = Substitute.For<IFileEnrichmentRepository>();
 
@@ -38,6 +41,7 @@ public class EnrichmentBackfillServiceTests
     {
         _unitOfWork.DirectoryPolicies.Returns(_policies);
         _unitOfWork.Directories.Returns(_directories);
+        _unitOfWork.Files.Returns(_files);
         _unitOfWork.EssentiaBatchFiles.Returns(_batchFiles);
         _unitOfWork.FileEnrichments.Returns(_enrichments);
     }
@@ -76,8 +80,12 @@ public class EnrichmentBackfillServiceTests
         return policy;
     }
 
-    private static EnrichmentBackfillRequest Request(DateTime cutoff) =>
-        new(PolicyId, RuleId, new DateTimeOffset(cutoff));
+    private static EnrichmentBackfillRequest Request(DateTime cutoff) => new()
+    {
+        PolicyId = PolicyId,
+        RuleId = RuleId,
+        Cutoff = new DateTimeOffset(cutoff),
+    };
 
     [Fact]
     public async Task BackfillRuleAsync_missing_policy_returns_empty()
@@ -110,7 +118,8 @@ public class EnrichmentBackfillServiceTests
 
         result.Should().Be(new EnrichmentBackfillResult(0, 0, 0));
         await _batchFiles.DidNotReceive().GetEnrichmentBackfillCandidatesAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>());
         await _outbox.DidNotReceiveWithAnyArgs().EnqueueAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
@@ -135,7 +144,7 @@ public class EnrichmentBackfillServiceTests
             TestContext.Current.CancellationToken);
 
         result.Should().Be(new EnrichmentBackfillResult(0, 0, 0));
-        await _batchFiles.DidNotReceiveWithAnyArgs().GetEnrichmentBackfillCandidatesAsync(default!, default, default);
+        await _batchFiles.DidNotReceiveWithAnyArgs().GetEnrichmentBackfillCandidatesAsync(default!, default, default, default);
         await _outbox.DidNotReceiveWithAnyArgs().EnqueueAsync(default!, default!, TestContext.Current.CancellationToken);
     }
 
@@ -179,9 +188,10 @@ public class EnrichmentBackfillServiceTests
         var files = new[] { gapFile, laterFile, enriched, pdf };
 
         _batchFiles.GetEnrichmentBackfillCandidatesAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>())
             .Returns(call => files.Where(EnrichmentBackfill.BuildScopeFilter(
-                    call.Arg<IReadOnlyCollection<Guid>>(), call.Arg<DateTime>()).Compile())
+                    call.ArgAt<IReadOnlyCollection<Guid>>(0), call.Arg<DateTime>()).Compile())
                 .Select(f => new EnrichmentBackfillCandidate(f.Id, f.MimeType)).ToList());
         _enrichments.HasSuccessfulAutoTagEnrichmentAsync(enriched.Id, Arg.Any<CancellationToken>())
             .Returns(true);
@@ -190,7 +200,8 @@ public class EnrichmentBackfillServiceTests
 
         result.Published.Should().Be(expectedPublished);
         await _batchFiles.Received(1).GetEnrichmentBackfillCandidatesAsync(
-            Arg.Any<IReadOnlyCollection<Guid>>(), cutoff, Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyCollection<Guid>>(), cutoff, Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null),
+            Arg.Any<CancellationToken>());
         var publishedIds = _outbox.ReceivedCalls()
             .Select(call => Guid.Parse(Encoding.UTF8.GetString((byte[])call.GetArguments()[1]!))).ToList();
 
@@ -221,7 +232,8 @@ public class EnrichmentBackfillServiceTests
 
         await _batchFiles.Received(1).GetEnrichmentBackfillCandidatesAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == expectedDirectories.Count
-                && expectedDirectories.All(ids.Contains)), RuleCreatedAt, Arg.Any<CancellationToken>());
+                && expectedDirectories.All(ids.Contains)), RuleCreatedAt,
+            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null), Arg.Any<CancellationToken>());
         await _directories.Received(inherited ? 1 : 0)
             .GetAllSubDirectoriesAsync(RootDir, Arg.Any<CancellationToken>());
     }
@@ -250,6 +262,28 @@ public class EnrichmentBackfillServiceTests
 
         await _batchFiles.Received(1).GetEnrichmentBackfillCandidatesAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(RootDir) && ids.Contains(ChildDir)),
-            RuleCreatedAt, Arg.Any<CancellationToken>());
+            RuleCreatedAt, Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task BackfillRuleAsync_fileLimit_sweepsOnlyTheFoldersThoseFilesAreIn()
+    {
+        GivenPolicy(inherited: true);
+        Guid[] moved = [Guid.NewGuid()];
+
+        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns([new File { Id = moved[0], Name = "track.mp3", MimeType = "audio/mpeg", DirectoryId = ChildDir }]);
+        _policies.ResolveEffectivePolicyAsync(ChildDir, Arg.Any<CancellationToken>())
+            .Returns(new DirectoryPolicyDto { Id = PolicyId });
+
+        var request = Request(RuleCreatedAt) with { LimitToFileIds = moved };
+
+        await CreateSut().BackfillRuleAsync(request, TestContext.Current.CancellationToken);
+
+        await _batchFiles.Received(1).GetEnrichmentBackfillCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { ChildDir })), RuleCreatedAt,
+            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids != null && ids.SequenceEqual(moved)),
+            Arg.Any<CancellationToken>());
+        await _directories.DidNotReceiveWithAnyArgs().GetAllSubDirectoriesAsync(default, default);
     }
 }

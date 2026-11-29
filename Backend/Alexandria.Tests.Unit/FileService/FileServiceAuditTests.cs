@@ -29,6 +29,7 @@ public class FileServiceAuditTests
         Substitute.For<IDirectoryService>(),
         Substitute.For<IOutbox>(),
         _auditWriter,
+        Substitute.For<IPolicyBackfillQueue>(),
         Substitute.For<ILogger<Services.Storage.FileService>>());
 
     [Fact]

@@ -288,14 +288,17 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
     }
 
     public async Task<IReadOnlyList<TranscodeBackfillCandidate>> GetTranscodeBackfillCandidatesAsync(
-        IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, CancellationToken ct = default)
+        IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, IReadOnlyCollection<Guid>? fileIds,
+        CancellationToken ct = default)
     {
         if (directoryIds.Count == 0) return [];
 
+        var files = context.Files.AsNoTracking();
+        if (fileIds is not null) files = files.Where(f => fileIds.Contains(f.Id));
+
         // Every video and audio alias starts with one of these prefixes, so this coarse cut only
         // keeps documents and images out of the sweep; the exact group match stays in the service.
-        return await context.Files
-            .AsNoTracking()
+        return await files
             .Where(f => f.DeletedAt == null
                         && f.CreatedAt < predatingCutoff
                         && f.CurrentVersionId != null

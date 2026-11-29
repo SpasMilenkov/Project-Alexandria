@@ -58,21 +58,29 @@ public class DirectoryPolicyBackfillTriggerTests
 
     private DirectoryPolicyService CreateSut(bool enabled = true, bool audioAnalysis = true, bool streaming = true)
     {
-        return new DirectoryPolicyService(_unitOfWork, Substitute.For<IDirectoryService>(),
-            _outbox, Substitute.For<ILogger<DirectoryPolicyService>>(),
+        // The real queue, so these tests keep checking the messages that reach the outbox
+        var backfillQueue = new PolicyBackfillQueue(_outbox, Substitute.For<ILogger<PolicyBackfillQueue>>(),
             Options.Create(new ProcessingCapabilities
             {
                 Autotagging = enabled,
                 AudioAnalysis = audioAnalysis,
                 AdaptiveStreaming = streaming,
             }));
+
+        return new DirectoryPolicyService(_unitOfWork, Substitute.For<IDirectoryService>(),
+            backfillQueue, Substitute.For<ILogger<DirectoryPolicyService>>());
     }
 
     private static bool MatchesRequest(byte[] body, DateTime cutoff)
     {
         var request = JsonSerializer.Deserialize<EnrichmentBackfillRequest>(body, JsonOptions);
 
-        return request == new EnrichmentBackfillRequest(PolicyId, RuleId, new DateTimeOffset(cutoff));
+        return request == new EnrichmentBackfillRequest
+        {
+            PolicyId = PolicyId,
+            RuleId = RuleId,
+            Cutoff = new DateTimeOffset(cutoff),
+        };
     }
 
     private static bool MatchesTranscodeRequest(byte[] body, DateTime cutoff)
@@ -282,7 +290,9 @@ public class DirectoryPolicyBackfillTriggerTests
     {
         var request = JsonSerializer.Deserialize<TranscodeBackfillRequest>(body, JsonOptions);
 
-        return request is not null && request.PolicyId == ParentPolicyId && request.RuleId == ParentRuleId;
+        // Only the folder that fell back sweeps, not the rest of the parent policy's scope
+        return request is not null && request.PolicyId == ParentPolicyId && request.RuleId == ParentRuleId
+               && request.LimitToSubtreesOf is { Count: 1 } && request.LimitToSubtreesOf[0] == DirectoryId;
     }
 
     private Task ParentBackfillEnqueued()

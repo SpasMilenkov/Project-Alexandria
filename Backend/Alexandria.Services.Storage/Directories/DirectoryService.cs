@@ -13,7 +13,7 @@ namespace Alexandria.Services.Storage.Directories;
 using Directory = Data.Models.Directory;
 using DirectoryNotFoundException = Common.Exceptions.Directories.DirectoryNotFoundException;
 
-public class DirectoryService(IUnitOfWork unitOfWork) : IDirectoryService
+public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backfillQueue) : IDirectoryService
 {
     public Task<bool> SetDirectoryFavoriteAsync(Guid directoryId, Guid userId, bool isStarred,
         CancellationToken ct = default)
@@ -230,8 +230,17 @@ public class DirectoryService(IUnitOfWork unitOfWork) : IDirectoryService
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
+            // Read before the move: a folder only needs a sweep when the policy it inherits changes
+            IReadOnlyDictionary<Guid, Guid?> inheritedBefore = new Dictionary<Guid, Guid?>();
+            if (newParentId is not null)
+                inheritedBefore = await GetInheritedPolicyIdsAsync(ids, userId, ct);
+
             await unitOfWork.Directories.MoveDirectoriesAsync(ids, newParentId, userId, ct);
             await unitOfWork.SaveChangesAsync(ct);
+
+            if (newParentId is not null)
+                await EnqueueMovedInBackfillAsync(inheritedBefore, ct);
+
             await unitOfWork.CommitAsync(ct);
         }
         catch
@@ -239,6 +248,62 @@ public class DirectoryService(IUnitOfWork unitOfWork) : IDirectoryService
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
+
+    /// <summary>
+    /// The nearest inherited policy above each folder the user may move. The move skips ids it
+    /// may not touch instead of failing, so the others never enter the sweep.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<Guid, Guid?>> GetInheritedPolicyIdsAsync(Guid[] requestedIds,
+        Guid userId, CancellationToken ct)
+    {
+        var movable = await unitOfWork.Directories.FindAsync(d => requestedIds.Contains(d.Id)
+            && d.OwnerId == userId && d.DeletedAt == null, ct);
+
+        var inherited = new Dictionary<Guid, Guid?>();
+
+        // Folders that share a parent inherit the same policy, so each parent is looked up once
+        foreach (var siblings in movable.GroupBy(d => d.ParentId))
+        {
+            var policy = await unitOfWork.DirectoryPolicies.ResolveInheritedPolicyAboveAsync(siblings.First().Id, ct);
+
+            foreach (var directory in siblings)
+                inherited[directory.Id] = policy?.Id;
+        }
+
+        return inherited;
+    }
+
+    /// <summary>
+    /// A moved folder brings its own policy along, so only the parts of its tree that inherit
+    /// from above can follow a different policy: the nearest inherited one at the destination.
+    /// Folders that inherited that same policy before, or whose own inherited policy governs their
+    /// whole tree, have nothing new to get. The rest are sent as roots; the sweep expands their
+    /// trees and leaves out every folder another policy governs. All moved folders share one
+    /// parent, so one lookup finds that policy for all of them.
+    /// </summary>
+    private async Task EnqueueMovedInBackfillAsync(IReadOnlyDictionary<Guid, Guid?> inheritedBefore,
+        CancellationToken ct)
+    {
+        if (inheritedBefore.Count == 0) return;
+
+        var policy = await unitOfWork.DirectoryPolicies
+            .ResolveInheritedPolicyAboveAsync(inheritedBefore.Keys.First(), ct);
+        if (policy is null) return;
+
+        var changed = inheritedBefore.Where(p => p.Value != policy.Id).Select(p => p.Key).ToList();
+        if (changed.Count == 0) return;
+
+        var ownPolicies = await unitOfWork.DirectoryPolicies.GetWithRulesByDirectoryIdsAsync(changed, ct);
+        var selfGoverned = ownPolicies
+            .Where(p => p.InheritedByChildren && p.Rules.Any(r => r.DeletedAt == null))
+            .Select(p => p.DirectoryId)
+            .ToHashSet();
+
+        var roots = changed.Where(id => !selfGoverned.Contains(id)).ToList();
+        if (roots.Count == 0) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToSubtreesOf: roots, ct: ct);
     }
 
     /// <inheritdoc/>

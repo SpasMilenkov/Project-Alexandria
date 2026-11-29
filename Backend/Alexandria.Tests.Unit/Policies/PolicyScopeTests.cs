@@ -97,4 +97,26 @@ public class PolicyScopeTests
 
         governed.Should().BeEquivalentTo([Root, Child, Grandchild, Sibling]);
     }
+
+    [Fact]
+    public void LimitTo_noLimit_keepsEveryGovernedFolder()
+    {
+        PolicyScope.LimitTo([Root, Child, Sibling], null).Should().Equal(Root, Child, Sibling);
+    }
+
+    [Fact]
+    public void LimitTo_limit_keepsOnlyGovernedFoldersThatWereAskedFor()
+    {
+        var notGoverned = Guid.NewGuid();
+
+        var swept = PolicyScope.LimitTo([Root, Child, Sibling], [Child, notGoverned]);
+
+        swept.Should().Equal(Child);
+    }
+
+    [Fact]
+    public void LimitTo_emptyLimit_sweepsNothing()
+    {
+        PolicyScope.LimitTo([Root, Child], []).Should().BeEmpty();
+    }
 }

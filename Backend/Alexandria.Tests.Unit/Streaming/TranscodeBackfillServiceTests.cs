@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
@@ -7,7 +8,9 @@ using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Policies;
 using Alexandria.Services.Streaming.Backfill;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
@@ -15,6 +18,7 @@ using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using Directory = Alexandria.Data.Models.Directory;
+using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Tests.Unit.Streaming;
 
@@ -33,6 +37,7 @@ public class TranscodeBackfillServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IDirectoryPolicyRepository _policies = Substitute.For<IDirectoryPolicyRepository>();
     private readonly IDirectoryRepository _directories = Substitute.For<IDirectoryRepository>();
+    private readonly IFileRepository _files = Substitute.For<IFileRepository>();
     private readonly ITranspilationJobRepository _transcodes = Substitute.For<ITranspilationJobRepository>();
     private readonly ITranspilationJobService _jobService = Substitute.For<ITranspilationJobService>();
 
@@ -47,6 +52,7 @@ public class TranscodeBackfillServiceTests
     {
         _unitOfWork.DirectoryPolicies.Returns(_policies);
         _unitOfWork.Directories.Returns(_directories);
+        _unitOfWork.Files.Returns(_files);
         _unitOfWork.TranspilationJobs.Returns(_transcodes);
     }
 
@@ -92,7 +98,8 @@ public class TranscodeBackfillServiceTests
     private void GivenCandidates(params TranscodeBackfillCandidate[] candidates)
     {
         _transcodes.GetTranscodeBackfillCandidatesAsync(
-                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<DateTime>(), Arg.Any<IReadOnlyCollection<Guid>?>(),
+                Arg.Any<CancellationToken>())
             .Returns(candidates);
     }
 
@@ -134,7 +141,7 @@ public class TranscodeBackfillServiceTests
 
         result.Candidates.Should().Be(0);
         await _transcodes.DidNotReceiveWithAnyArgs()
-            .GetTranscodeBackfillCandidatesAsync(default!, default, default);
+            .GetTranscodeBackfillCandidatesAsync(default!, default, default, default);
     }
 
     [Fact]
@@ -246,6 +253,121 @@ public class TranscodeBackfillServiceTests
     }
 
     [Fact]
+    public async Task BackfillRuleAsync_subtreeLimit_sweepsOnlyGovernedFoldersInsideThoseTrees()
+    {
+        GivenPolicy(inherited: true);
+        GivenCandidates();
+
+        // The worker expands the roots it was sent; a subfolder with its own inherited rules stays out
+        var parent = Guid.NewGuid();
+        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = parent };
+        var movedChild = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id };
+        var overridden = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id };
+        _directories.GetSubtreeAsync(
+                Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })),
+                Arg.Any<CancellationToken>())
+            .Returns([moved, movedChild, overridden]);
+
+        _policies.GetWithRulesByDirectoryIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new DirectoryPolicy
+            {
+                DirectoryId = overridden.Id,
+                InheritedByChildren = true,
+                Rules = [new PolicyRule { Id = Guid.NewGuid() }],
+            }]);
+        GivenInheritedAbove(moved.Id, PolicyId);
+
+        var limited = _request with { LimitToSubtreesOf = [moved.Id] };
+
+        await CreateSut().BackfillRuleAsync(limited, TestContext.Current.CancellationToken);
+
+        await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(moved.Id)
+                && ids.Contains(movedChild.Id)),
+            Cutoff.UtcDateTime,
+            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null),
+            Arg.Any<CancellationToken>());
+
+        // A limited sweep never walks the policy's whole tree
+        await _directories.DidNotReceiveWithAnyArgs().GetAllSubDirectoriesAsync(default, default);
+    }
+
+    [Fact]
+    public async Task BackfillRuleAsync_subtreeUnderACloserPolicy_sweepsNothing()
+    {
+        GivenPolicy(inherited: true);
+        GivenCandidates();
+
+        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = Guid.NewGuid() };
+        _directories.GetSubtreeAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([moved]);
+        GivenInheritedAbove(moved.Id, Guid.NewGuid());
+
+        await CreateSut().BackfillRuleAsync(_request with { LimitToSubtreesOf = [moved.Id] },
+            TestContext.Current.CancellationToken);
+
+        await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 0),
+            Cutoff.UtcDateTime,
+            Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    private void GivenInheritedAbove(Guid directoryId, Guid policyId)
+    {
+        _policies.ResolveInheritedPolicyAboveAsync(directoryId, Arg.Any<CancellationToken>())
+            .Returns(new DirectoryPolicyDto { Id = policyId });
+    }
+
+    [Fact]
+    public async Task BackfillRuleAsync_fileLimit_sweepsOnlyTheFoldersThoseFilesAreIn()
+    {
+        GivenPolicy(inherited: true);
+        GivenCandidates();
+        Guid[] moved = [Guid.NewGuid(), Guid.NewGuid()];
+
+        var destination = Guid.NewGuid();
+        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(moved.Select(id => new File { Id = id, Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }));
+        _policies.ResolveEffectivePolicyAsync(destination, Arg.Any<CancellationToken>())
+            .Returns(new DirectoryPolicyDto { Id = PolicyId });
+
+        await CreateSut().BackfillRuleAsync(_request with { LimitToFileIds = moved },
+            TestContext.Current.CancellationToken);
+
+        await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { destination })),
+            Cutoff.UtcDateTime,
+            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids != null && ids.SequenceEqual(moved)),
+            Arg.Any<CancellationToken>());
+
+        await _directories.DidNotReceiveWithAnyArgs().GetAllSubDirectoriesAsync(default, default);
+    }
+
+    [Fact]
+    public async Task BackfillRuleAsync_fileLimit_leavesOutAFolderAnotherPolicyGoverns()
+    {
+        GivenPolicy(inherited: true);
+        GivenCandidates();
+        Guid[] moved = [Guid.NewGuid()];
+
+        var destination = Guid.NewGuid();
+        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns([new File { Id = moved[0], Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }]);
+        _policies.ResolveEffectivePolicyAsync(destination, Arg.Any<CancellationToken>())
+            .Returns(new DirectoryPolicyDto { Id = Guid.NewGuid() });
+
+        await CreateSut().BackfillRuleAsync(_request with { LimitToFileIds = moved },
+            TestContext.Current.CancellationToken);
+
+        await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
+            Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 0),
+            Cutoff.UtcDateTime,
+            Arg.Any<IReadOnlyCollection<Guid>?>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task BackfillRuleAsync_inheritedPolicy_leavesSubfoldersWithTheirOwnRulesOut()
     {
         GivenPolicy(inherited: true);
@@ -276,6 +398,7 @@ public class TranscodeBackfillServiceTests
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 3 && ids.Contains(DirectoryId)
                 && ids.Contains(plain.Id) && ids.Contains(emptied.Id)),
             Cutoff.UtcDateTime,
+            Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null),
             Arg.Any<CancellationToken>());
     }
 }

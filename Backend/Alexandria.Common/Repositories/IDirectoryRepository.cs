@@ -40,6 +40,13 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task<IEnumerable<Directory>> GetAllSubDirectoriesAsync(Guid directoryId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// The live <paramref name="rootIds"/> and every live folder below them, each with its parent,
+    /// in one recursive query. Unbounded.
+    /// </summary>
+    Task<IReadOnlyList<DirectoryTreeNode>> GetSubtreeAsync(IReadOnlyCollection<Guid> rootIds,
+        CancellationToken ct = default);
+
     Task<PaginatedResult<DirectorySummaryDto>> GetRootDirectoriesAsync(
         Guid ownerId,
         int page = 1,

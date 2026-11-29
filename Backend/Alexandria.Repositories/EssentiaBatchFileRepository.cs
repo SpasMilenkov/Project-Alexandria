@@ -167,15 +167,18 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
     public async Task<IReadOnlyList<EnrichmentBackfillCandidate>> GetEnrichmentBackfillCandidatesAsync(
         IReadOnlyCollection<Guid> directoryIds,
         DateTime predatingCutoff,
+        IReadOnlyCollection<Guid>? fileIds,
         CancellationToken ct = default)
     {
         if (directoryIds.Count == 0) return [];
 
+        var files = context.Files.AsNoTracking();
+        if (fileIds is not null) files = files.Where(f => fileIds.Contains(f.Id));
+
         // Same two-query + in-memory diff shape as the backstop: scoped predating
         // files first, then drop the ones with a successful enrichment job. The scope
         // predicate is single-sourced from the shared backfill helper.
-        var scoped = await context.Files
-            .AsNoTracking()
+        var scoped = await files
             .Where(EnrichmentBackfill.BuildScopeFilter(directoryIds, predatingCutoff))
             .Select(f => new { f.Id, f.MimeType })
             .ToListAsync(ct);

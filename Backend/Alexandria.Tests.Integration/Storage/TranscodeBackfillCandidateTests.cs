@@ -132,12 +132,28 @@ public class TranscodeBackfillCandidateTests(DatabaseFixture fixture) : IAsyncLi
         candidates.Select(c => c.FileId).Should().BeEquivalentTo(new[] { audio.Id, video.Id });
     }
 
-    private async Task<IReadOnlyList<TranscodeBackfillCandidate>> GetCandidatesAsync(Guid[] directoryIds)
+    [Fact]
+    public async Task Candidates_fileLimit_returnsOnlyThoseFilesInTheGivenFolders()
+    {
+        var music = await SeedDirectoryAsync("Music");
+        var other = await SeedDirectoryAsync("Other");
+
+        var (moved, _) = await SeedFileAsync(music.Id);
+        await SeedFileAsync(music.Id);
+        var (movedElsewhere, _) = await SeedFileAsync(other.Id);
+
+        var candidates = await GetCandidatesAsync([music.Id], fileIds: [moved.Id, movedElsewhere.Id]);
+
+        candidates.Select(c => c.FileId).Should().Equal(moved.Id);
+    }
+
+    private async Task<IReadOnlyList<TranscodeBackfillCandidate>> GetCandidatesAsync(Guid[] directoryIds,
+        Guid[]? fileIds = null)
     {
         await using var db = fixture.CreateDbContext();
 
         return await new TranspilationJobRepository(db)
-            .GetTranscodeBackfillCandidatesAsync(directoryIds, _cutoff, Ct);
+            .GetTranscodeBackfillCandidatesAsync(directoryIds, _cutoff, fileIds, Ct);
     }
 
     private async Task<Directory> SeedDirectoryAsync(string name)
