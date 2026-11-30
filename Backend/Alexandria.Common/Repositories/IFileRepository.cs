@@ -74,6 +74,9 @@ public interface IFileRepository : IRepository<File>
     Task<int> MarkAsDeletedAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
     Task<bool> IsPromotedAsync(Guid fileId, CancellationToken ct = default);
 
+    /// <summary>True when the file's current version is encrypted; false for a missing file.</summary>
+    Task<bool> IsCurrentVersionEncryptedAsync(Guid fileId, CancellationToken ct = default);
+
     Task<PaginatedResult<FileResult>>
         FindFilesAsync(FileSearchQuery query, Guid userId, CancellationToken ct = default);
 

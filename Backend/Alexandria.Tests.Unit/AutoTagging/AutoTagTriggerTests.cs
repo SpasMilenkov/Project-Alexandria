@@ -2,15 +2,15 @@ using System.Text;
 using Alexandria.Common;
 using Alexandria.Common.Config;
 using Alexandria.Common.Exceptions.Policies;
+using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
-using Alexandria.Common.Policies;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Storage.Policies;
 using AwesomeAssertions;
-using NSubstitute;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace Alexandria.Tests.Unit.AutoTagging;
 
@@ -138,6 +138,23 @@ public class AutoTagTriggerTests
     }
 
     [Fact]
+    public async Task QueueIfNeededAsync_skips_an_encrypted_file_without_publish()
+    {
+        var (outbox, unitOfWork) = Create();
+        unitOfWork.Files.IsCurrentVersionEncryptedAsync(FileId, Arg.Any<CancellationToken>())
+            .Returns(true);
+
+        var queued = await AutoTagTrigger.QueueIfNeededAsync(outbox, unitOfWork, true, FileId, AudioMime,
+            ct: TestContext.Current.CancellationToken);
+
+        queued.Should().BeFalse();
+        await NothingEnqueued(outbox);
+        await unitOfWork.FileEnrichments
+            .DidNotReceive()
+            .HasSuccessfulAutoTagEnrichmentAsync(FileId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task QueueIfNeededAsync_supports_application_ogg()
     {
         var (outbox, unitOfWork) = Create();
@@ -165,6 +182,7 @@ public class AutoTagTriggerTests
     {
         var outbox = Substitute.For<IOutbox>();
         var unitOfWork = Substitute.For<IUnitOfWork>();
+        unitOfWork.Files.Returns(Substitute.For<IFileRepository>());
         unitOfWork.FileEnrichments.Returns(Substitute.For<IFileEnrichmentRepository>());
         unitOfWork.EssentiaBatchFiles.Returns(Substitute.For<IEssentiaBatchFileRepository>());
         return (outbox, unitOfWork);

@@ -169,6 +169,15 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> IsCurrentVersionEncryptedAsync(Guid fileId, CancellationToken ct = default)
+    {
+        // An unfinished upload has no current version yet, and the nullable cast keeps that row
+        // from failing to materialise
+        return await _files.Where(f => f.Id == fileId)
+            .Select(f => (bool?)f.CurrentVersion.IsEncrypted == true)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<PaginatedResult<FileResult>> FindFilesAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default)
     {
@@ -266,22 +275,22 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     private async Task<Guid[]> SubtreeDirectoryIdsAsync(Guid rootId, Guid userId, CancellationToken ct)
     {
         return await context.Database.SqlQuery<Guid>($"""
-                                                     WITH RECURSIVE subtree AS (
-                                                         SELECT "Id"
-                                                         FROM "Directories"
-                                                         WHERE "Id" = {rootId}
-                                                           AND "OwnerId" = {userId}
+                                                      WITH RECURSIVE subtree AS (
+                                                          SELECT "Id"
+                                                          FROM "Directories"
+                                                          WHERE "Id" = {rootId}
+                                                            AND "OwnerId" = {userId}
 
-                                                         UNION
+                                                          UNION
 
-                                                         SELECT d."Id"
-                                                         FROM "Directories" d
-                                                         JOIN subtree s ON d."ParentId" = s."Id"
-                                                         WHERE d."OwnerId" = {userId}
-                                                     )
-                                                     SELECT "Id" AS "Value"
-                                                     FROM subtree
-                                                     """)
+                                                          SELECT d."Id"
+                                                          FROM "Directories" d
+                                                          JOIN subtree s ON d."ParentId" = s."Id"
+                                                          WHERE d."OwnerId" = {userId}
+                                                      )
+                                                      SELECT "Id" AS "Value"
+                                                      FROM subtree
+                                                      """)
             .ToArrayAsync(ct);
     }
 

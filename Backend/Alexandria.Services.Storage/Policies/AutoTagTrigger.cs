@@ -11,7 +11,8 @@ namespace Alexandria.Services.Storage.Policies;
 /// Shared auto-tag trigger path used by both policy dispatch (<see cref="JobQueue"/>) and the
 /// dedicated <c>/files/{fileId}/auto-tag</c> endpoint: refuses with
 /// <see cref="AutoTaggingDisabledException"/> when the feature flag is off, silently skips
-/// files whose MIME type is not routable to the audio pipeline, skips files that already have
+/// files whose MIME type is not routable to the audio pipeline or whose current version is
+/// encrypted (analysis would only see ciphertext), skips files that already have
 /// a successful enrichment (idempotent, since failure rows share the analyzer keys of later
 /// retries) or one still running, and otherwise enqueues a <c>media-metadata.enrich</c> trigger.
 /// </summary>
@@ -21,7 +22,7 @@ public static partial class AutoTagTrigger
 
     /// <summary>
     /// Returns true when an enrich trigger was enqueued, false when the file was skipped
-    /// (unsupported MIME type, already successfully enriched, or an attempt still running).
+    /// (unsupported MIME type, encrypted, already successfully enriched, or an attempt still running).
     /// Throws <see cref="AutoTaggingDisabledException"/> when the feature flag is off. Joins the
     /// caller's transaction when one is open.
     /// </summary>
@@ -42,6 +43,14 @@ public static partial class AutoTagTrigger
         {
             if (logger is not null)
                 LogAutoTagSkippedUnsupportedType(logger, fileId, mimeType);
+            return false;
+        }
+
+        // Checked here rather than trusted to callers, so every path that queues a file is covered
+        if (await unitOfWork.Files.IsCurrentVersionEncryptedAsync(fileId, ct))
+        {
+            if (logger is not null)
+                LogAutoTagSkippedEncrypted(logger, fileId);
             return false;
         }
 
@@ -70,4 +79,8 @@ public static partial class AutoTagTrigger
     [LoggerMessage(3002, LogLevel.Debug,
         "Auto-tag skipped for file {FileId}: an enrichment attempt is already queued or running")]
     private static partial void LogAutoTagSkippedInFlight(ILogger logger, Guid fileId);
+
+    [LoggerMessage(3003, LogLevel.Information,
+        "Auto-tag skipped for file {FileId}: its current version is encrypted")]
+    private static partial void LogAutoTagSkippedEncrypted(ILogger logger, Guid fileId);
 }
