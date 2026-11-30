@@ -29,6 +29,7 @@ internal static class FileCloner
             .Select(f => new
             {
                 f.Id,
+                CurrentVersionId = f.CurrentVersionId!.Value,
                 f.MimeType,
                 // Auto tags come back through the destination's backfill, and a tombstone only
                 // means something on the file whose tag was removed
@@ -57,11 +58,15 @@ internal static class FileCloner
         var files = new List<File>(sources.Count);
         var versions = new List<FileVersion>(sources.Count);
         var tags = new List<FileTag>();
+        var clones = new List<ClonedFile>(sources.Count);
 
         foreach (var source in sources)
         {
             var original = originals[source.FileId];
             var fileId = Guid.NewGuid();
+            var versionId = Guid.NewGuid();
+
+            clones.Add(new ClonedFile(source.FileId, original.CurrentVersionId, fileId, versionId));
 
             files.Add(new File
             {
@@ -76,7 +81,7 @@ internal static class FileCloner
 
             versions.Add(new FileVersion
             {
-                Id = Guid.NewGuid(),
+                Id = versionId,
                 FileId = fileId,
                 ContentObjectId = original.Version.ContentObjectId,
                 ContentHash = original.Version.ContentHash,
@@ -112,6 +117,7 @@ internal static class FileCloner
         context.Files.AddRange(files);
         context.FileVersions.AddRange(versions);
         context.FileTags.AddRange(tags);
+        await DerivedDataCloner.AddClonesAsync(context, clones, userId, ct);
         await context.SaveChangesAsync(ct);
 
         for (var i = 0; i < files.Count; i++)
