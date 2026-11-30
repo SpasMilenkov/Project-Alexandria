@@ -119,4 +119,20 @@ public partial class PreviewArtifactService
 
         unitOfWork.Previews.Remove(preview);
     }
+
+    /// <summary>
+    /// Removes an object only when no live preview row points at it. Used where the caller's own
+    /// row was never committed or has already moved to another key, so a row still on the key
+    /// belongs to someone else: another version with the same bytes, or a copy of this file.
+    /// </summary>
+    private async Task DeleteUnreferencedObjectAsync(string bucket, string key, CancellationToken ct)
+    {
+        if (await unitOfWork.Previews.ExistsAsync(p => p.DeletedAt == null && p.ObjectKey == key, ct))
+        {
+            LogPreviewObjectStillReferenced(logger, key);
+            return;
+        }
+
+        await s3.DeleteObjectAsync(bucket, key, ct);
+    }
 }

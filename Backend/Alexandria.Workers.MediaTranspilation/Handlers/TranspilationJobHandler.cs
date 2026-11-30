@@ -1,6 +1,5 @@
 using System.Data;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
@@ -59,8 +58,7 @@ public partial class TranspilationJobHandler(
 
             if (!string.IsNullOrEmpty(transpilation.SegmentPrefix))
             {
-                LogCleaningUpOldSegments(logger, jobId, transpilation.SegmentPrefix);
-                await storage.DeleteStreamingOutputByPrefixAsync(transpilation.SegmentPrefix, ct);
+                await DeleteOldSegmentsUnlessSharedAsync(jobId, transpilation.Id, transpilation.SegmentPrefix, ct);
                 await representationService.DeleteByTranspilationIdAsync(transpilation.Id, ct);
             }
 
@@ -68,7 +66,8 @@ public partial class TranspilationJobHandler(
                 ? await videoTranspilation.TranspileAsync(jobId, inputPath, repDir, transpilation.VideoRungs, ct)
                 : await audioTranspilation.TranspileAsync(jobId, inputPath, repDir, transpilation.AudioRungs, ct);
 
-            var segmentPrefix = $"{transpilation.VersionId}/{mediaDir}/{codecStr}";
+            var segmentPrefix = await ChooseSegmentPrefixAsync(
+                transpilation.Id, $"{transpilation.VersionId}/{mediaDir}/{codecStr}", ct);
 
             LogUploadingOutput(logger, jobId, segmentPrefix);
             await storage.UploadStreamingOutputAsync(output.RootDirectory, segmentPrefix, ct);
@@ -150,6 +149,31 @@ public partial class TranspilationJobHandler(
                     LogLocalOutputCleanupFailed(logger, cleanupEx, jobId, jobDir);
                 }
         }
+    }
+
+    private async Task DeleteOldSegmentsUnlessSharedAsync(Guid jobId, Guid transpilationId, string segmentPrefix,
+        CancellationToken ct)
+    {
+        if (await unitOfWork.TranspilationJobs.IsSegmentPrefixUsedByOthersAsync(segmentPrefix, transpilationId, ct))
+        {
+            LogOldSegmentsShared(logger, jobId, segmentPrefix);
+            return;
+        }
+
+        LogCleaningUpOldSegments(logger, jobId, segmentPrefix);
+        await storage.DeleteStreamingOutputByPrefixAsync(segmentPrefix, ct);
+    }
+
+    // Uploading over a prefix another transcode plays from would swap its segments mid-playback
+    // and leave its representations describing output it no longer has. The fresh prefix keeps
+    // the version id first, because stream-check authorizes the version named in the path.
+    private async Task<string> ChooseSegmentPrefixAsync(Guid transpilationId, string defaultPrefix,
+        CancellationToken ct)
+    {
+        if (!await unitOfWork.TranspilationJobs.IsSegmentPrefixUsedByOthersAsync(defaultPrefix, transpilationId, ct))
+            return defaultPrefix;
+
+        return $"{defaultPrefix}-{Guid.NewGuid():N}";
     }
 
     private static Dictionary<int, long> MeasureLaneSizes(string rootDirectory)

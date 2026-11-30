@@ -184,6 +184,58 @@ public class CustomCoverTests
     }
 
     [Fact]
+    public async Task SetCustomCoverAsync_previousCoverStillUsedByACopy_keepsItsObject()
+    {
+        GivenThumbnail(isManual: true, "track-covers/old");
+        _rows.Add(new Preview
+        {
+            Id = Guid.NewGuid(),
+            MimeType = "image/jpeg",
+            Kind = PreviewKind.Thumbnail,
+            VersionId = Guid.NewGuid(),
+            ObjectKey = "track-covers/old",
+            IsManual = true,
+        });
+        GivenExistsReadsRows();
+
+        await SetCoverAsync();
+
+        await _s3.DidNotReceive().DeleteObjectAsync(
+            Arg.Any<string>(), "track-covers/old", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task UploadMediaData_failsWhileAnotherVersionSharesTheKeys_keepsTheObjects()
+    {
+        _rows.Add(new Preview
+        {
+            Id = Guid.NewGuid(),
+            MimeType = "image/jpeg",
+            Kind = PreviewKind.Thumbnail,
+            VersionId = Guid.NewGuid(),
+            ObjectKey = "thumbnails/hash",
+        });
+        GivenExistsReadsRows();
+        _unitOfWork.CommitAsync(Arg.Any<CancellationToken>()).ThrowsAsync(new TimeoutException());
+
+        var act = () => UploadGeneratedAsync();
+
+        await act.Should().ThrowAsync<TimeoutException>();
+        await _s3.DidNotReceive().DeleteObjectAsync(
+            Arg.Any<string>(), "thumbnails/hash", Arg.Any<CancellationToken>());
+        await _s3.Received(1).DeleteObjectAsync(_config.PreviewBucket, "previews/hash", Arg.Any<CancellationToken>());
+    }
+
+    private void GivenExistsReadsRows() =>
+        _previews
+            .ExistsAsync(Arg.Any<Expression<Func<Preview, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var predicate = call.Arg<Expression<Func<Preview, bool>>>().Compile();
+                return Task.FromResult(_rows.Any(predicate));
+            });
+
+    [Fact]
     public async Task SetCustomCoverAsync_previousObjectDeleteFails_stillSucceeds()
     {
         GivenThumbnail(isManual: true, "track-covers/old");

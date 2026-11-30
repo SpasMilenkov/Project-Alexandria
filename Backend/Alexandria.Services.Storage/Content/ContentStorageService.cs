@@ -1081,10 +1081,12 @@ public partial class ContentStorageService(
 
     public async Task DeleteStreamingOutputByPrefixAsync(string prefix, CancellationToken ct = default)
     {
+        // Matched as a whole folder: a bare string prefix would also take a sibling such as
+        // "{prefix}-{suffix}", which a re-encode uses when another transcode shares the original
         var paginator = s3.Paginators.ListObjectsV2(new ListObjectsV2Request
         {
             BucketName = config.Value.StreamingBucket,
-            Prefix = prefix
+            Prefix = prefix.TrimEnd('/') + "/"
         });
 
         var batch = new List<KeyVersion>();

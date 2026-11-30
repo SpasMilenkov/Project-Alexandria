@@ -76,4 +76,12 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     Task<IReadOnlyList<TranscodeBackfillCandidate>> GetTranscodeBackfillCandidatesAsync(
         IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, IReadOnlyCollection<Guid>? fileIds,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether a transcode other than <paramref name="transpilationJobId"/> plays from
+    /// <paramref name="segmentPrefix"/>. Copies share the source's segments, so these have to stay
+    /// in place while any such transcode exists. No tracking.
+    /// </summary>
+    Task<bool> IsSegmentPrefixUsedByOthersAsync(string segmentPrefix, Guid transpilationJobId,
+        CancellationToken ct = default);
 }
