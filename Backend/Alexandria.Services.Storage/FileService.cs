@@ -89,6 +89,23 @@ public class FileService(
         await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToFileIds: changedPolicy, ct: ct);
     }
 
+    /// <summary>
+    /// Copies are new files, so unlike a move there's no "same policy" shortcut: each one gets the
+    /// destination's sweep. They arrive with their source's tags, enrichment and finished
+    /// transcode, so the sweep only adds what the rules ask for beyond that, such as a missing
+    /// rung, and other files in the destination are never touched.
+    /// </summary>
+    private async Task EnqueueCopiedInBackfillAsync(IReadOnlyList<Guid> copies, Guid destinationId,
+        CancellationToken ct)
+    {
+        if (copies.Count == 0) return;
+
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(destinationId, ct);
+        if (policy is null) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToFileIds: copies, ct: ct);
+    }
+
     private async Task<Guid?> EffectivePolicyIdAsync(Guid? directoryId, CancellationToken ct)
     {
         if (directoryId is null) return null;
@@ -106,10 +123,13 @@ public class FileService(
 
         try
         {
-            await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
+            var copies = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
 
             // The copies only show up as FileCreated rows, which do not say where they came from.
             await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
+
+            if (destinationId is { } destination)
+                await EnqueueCopiedInBackfillAsync(copies, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
         }

@@ -6,10 +6,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Alexandria.Repositories.Copying;
 
 /// <summary>
-/// Gives each copy the rows the workers already produced for its source: previews, metadata,
-/// enrichments and a finished transcode. They point at the same stored objects, so a copy plays
-/// and previews at once instead of queueing the same work again. Rows are only added; the
-/// caller's save writes them with the copies.
+/// Gives each copy the rows the workers already produced for its source: tags, previews,
+/// metadata, enrichments and a finished transcode. They point at the same stored objects, so a
+/// copy plays and previews at once instead of queueing the same work again. Rows are only
+/// added; the caller's save writes them with the copies.
 /// </summary>
 internal static class DerivedDataCloner
 {
@@ -29,12 +29,37 @@ internal static class DerivedDataCloner
         var fileIds = byFile.Select(g => g.Key).ToList();
         var versionIds = byVersion.Select(g => g.Key).ToList();
 
+        await AddTagsAsync(context, byFile, fileIds, ct);
         await AddPreviewsAsync(context, byVersion, versionIds, ct);
         await AddCaptureMetadataAsync(context, byVersion, versionIds, ct);
         await AddDocumentMetadataAsync(context, byVersion, versionIds, ct);
         await AddMediaMetadataAsync(context, byFile, fileIds, ct);
         await AddEnrichmentsAsync(context, byFile, fileIds, ct);
         await AddTranscodesAsync(context, byVersion, versionIds, userId, ct);
+    }
+
+    // Every source comes along, tombstones included. Auto tags rest on the enrichment cloned
+    // below, which the auto-tag sweep treats as done, and file-name and metadata tags have no
+    // sweep at all, so a dropped tag would never come back. A tombstone keeps a tag the user
+    // removed from the source off the copy too.
+    private static async Task AddTagsAsync(AlexandriaDbContext context, ILookup<Guid, ClonedFile> byFile,
+        List<Guid> fileIds, CancellationToken ct)
+    {
+        var rows = await context.FileTags
+            .AsNoTracking()
+            .Where(t => fileIds.Contains(t.FileId))
+            .ToListAsync(ct);
+
+        foreach (var row in rows)
+        {
+            foreach (var clone in byFile[row.FileId])
+            {
+                var copy = Duplicate(context, row);
+                copy.Id = Guid.NewGuid();
+                copy.FileId = clone.FileId;
+                context.FileTags.Add(copy);
+            }
+        }
     }
 
     private static async Task AddPreviewsAsync(AlexandriaDbContext context, ILookup<Guid, ClonedFile> byVersion,

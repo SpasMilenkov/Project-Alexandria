@@ -370,7 +370,11 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
 
         try
         {
-            await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
+            var copied = await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
+
+            if (destinationId is { } target)
+                await EnqueueCopiedInBackfillAsync(target, copied.DirectoryId, ct);
+
             await unitOfWork.CommitAsync(ct);
         }
         catch
@@ -378,6 +382,22 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
+
+    /// <summary>
+    /// Brings the copied tree up to the destination's rules. Copied folders carry no policies, so
+    /// the whole tree follows the destination's, and it holds only copies, so a sweep of that
+    /// tree reaches exactly them without listing every file in the message. The copies arrive
+    /// with their source's tags, enrichment and finished transcode, so the sweep only adds what
+    /// the rules ask for beyond that, such as a missing rung.
+    /// </summary>
+    private async Task EnqueueCopiedInBackfillAsync(Guid destinationId, Guid copiedDirectoryId, CancellationToken ct)
+    {
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(destinationId, ct);
+        if (policy is null) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow,
+            limitToSubtreesOf: [copiedDirectoryId], ct: ct);
     }
 
     /// <inheritdoc/>

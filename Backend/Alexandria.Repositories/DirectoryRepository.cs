@@ -543,7 +543,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         return affected == 1;
     }
 
-    public async Task<IReadOnlyList<Guid>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+    public async Task<CopiedDirectory> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default)
     {
         var dir = await context.Directories
@@ -620,7 +620,9 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         context.Directories.AddRange(newDirectories);
         await context.SaveChangesAsync(ct);
 
-        return await FileCloner.CloneAsync(context, sources, userId, ct);
+        var fileIds = await FileCloner.CloneAsync(context, sources, userId, ct);
+
+        return new CopiedDirectory(dirMap[directoryId], fileIds);
     }
 
     public async Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default)

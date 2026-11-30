@@ -1,5 +1,6 @@
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.TranspilationStats;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -129,6 +130,43 @@ public class CopyDerivedDataTests(DatabaseFixture fixture) : IAsyncLifetime
         capture.CapturedAt.Should().Be(capturedAt);
         capture.CameraModel.Should().Be("X100V");
         copy.GalleryDate.Should().Be(capturedAt);
+    }
+
+    [Fact]
+    public async Task CopyFiles_clonedTranscodeAndLyrics_stayOutOfTheMonitoringNumbers()
+    {
+        var destination = await SeedDirectoryAsync("Destination");
+        StreamableFileSeed seed;
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            seed = await StreamingSeedHelper.SeedStreamableFileAsync(
+                db, _userId, "song.mp3", DateTime.UtcNow, durationSeconds: 180, ct: Ct);
+            await StreamingSeedHelper.SeedLyricsAsync(db, _userId, seed.JobId, "la la la", ct: Ct);
+
+            // The seed skips the claim, which is what stamps a real run's start time
+            var job = await db.TranspilationJobs.Where(t => t.Id == seed.JobId).Select(t => t.Job).SingleAsync(Ct);
+            job.StartedAt = DateTime.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await CopyAsync(seed.FileId, destination.Id);
+
+        var from = DateTime.UtcNow.AddDays(-1);
+        var to = DateTime.UtcNow.AddDays(1);
+        await using var read = fixture.CreateDbContext();
+
+        (await read.TranspilationJobs.CountAsync(Ct)).Should().Be(2);
+
+        var statusCounts = await new JobRepository(read).GetStatusCountsAsync(JobType.Transpilation, Ct);
+        statusCounts.Should().ContainSingle().Which.Should().Be(new JobStatusCount(JobStatus.Ready, 1));
+
+        (await new TranspilationJobRepository(read).GetJobsTouchingWindowAsync(from, to, Ct))
+            .Should().ContainSingle().Which.Id.Should().Be(seed.JobId);
+
+        var lyrics = new TrackLyricsRepository(read);
+        (await lyrics.GetStatusCountsAsync(Ct)).Sum(c => c.Count).Should().Be(1);
+        (await lyrics.GetCreatedBetweenAsync(from, to, Ct)).Should().ContainSingle();
     }
 
     private async Task<Guid> CopyAsync(Guid fileId, Guid destinationId)

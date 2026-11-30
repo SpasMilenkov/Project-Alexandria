@@ -83,8 +83,8 @@ public interface IDirectoryRepository : IRepository<Directory>
     /// <paramref name="destinationId"/>, numbering its name when the destination already uses it
     /// (trash included). Runs inside the caller's transaction.
     /// </summary>
-    /// <returns>The ids of the copied files.</returns>
-    Task<IReadOnlyList<Guid>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+    /// <returns>The new folder at the destination and the ids of the copied files.</returns>
+    Task<CopiedDirectory> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default);
 
     Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);

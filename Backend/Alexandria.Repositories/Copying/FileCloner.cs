@@ -1,6 +1,5 @@
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
-using Alexandria.Data.Models.Enumerators;
 using Microsoft.EntityFrameworkCore;
 using File = Alexandria.Data.Models.File;
 
@@ -31,9 +30,6 @@ internal static class FileCloner
                 f.Id,
                 CurrentVersionId = f.CurrentVersionId!.Value,
                 f.MimeType,
-                // Auto tags come back through the destination's backfill, and a tombstone only
-                // means something on the file whose tag was removed
-                UserTagIds = f.FileTags.Where(ft => ft.Source == TagSource.User).Select(ft => ft.TagId).ToList(),
                 Version = new
                 {
                     f.CurrentVersion.ContentObjectId,
@@ -57,7 +53,6 @@ internal static class FileCloner
         var now = DateTime.UtcNow;
         var files = new List<File>(sources.Count);
         var versions = new List<FileVersion>(sources.Count);
-        var tags = new List<FileTag>();
         var clones = new List<ClonedFile>(sources.Count);
 
         foreach (var source in sources)
@@ -100,15 +95,6 @@ internal static class FileCloner
                 KdfVersion = original.Version.KdfVersion,
                 IterationCount = original.Version.IterationCount,
             });
-
-            tags.AddRange(original.UserTagIds.Select(tagId => new FileTag
-            {
-                Id = Guid.NewGuid(),
-                FileId = fileId,
-                TagId = tagId,
-                Source = TagSource.User,
-                CreatedAt = now,
-            }));
         }
 
         // Files and their versions point at each other, so a file goes in without its current
@@ -116,7 +102,6 @@ internal static class FileCloner
         // file when that link is set, which is what makes the copy show up in the totals.
         context.Files.AddRange(files);
         context.FileVersions.AddRange(versions);
-        context.FileTags.AddRange(tags);
         await DerivedDataCloner.AddClonesAsync(context, clones, userId, ct);
         await context.SaveChangesAsync(ct);
 
