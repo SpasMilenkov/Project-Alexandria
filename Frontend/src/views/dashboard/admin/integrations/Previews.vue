@@ -40,7 +40,7 @@ import {
   previewsOverview,
   previewsVolume,
 } from "@/queries/previewsStats";
-import { formatBucketLabel } from "@/utils/date-formatters";
+import { formatBucketLabel, formatDuration } from "@/utils/date-formatters";
 import { formatBytes } from "@/utils/size";
 
 ChartJS.register(
@@ -363,7 +363,9 @@ const incidentScopes = computed<IncidentScope[]>(() => {
             </StatTile>
             <StatTile label="Avg duration (30d)" :loading="jobOverviewLoading">
               {{
-                jobOverview?.duration ? `${Math.round(jobOverview.duration.avgMinutes)} min` : "—"
+                jobOverview?.duration
+                  ? formatDuration(jobOverview.duration.avgMinutes * 60, { style: "short" })
+                  : "—"
               }}
             </StatTile>
           </div>
