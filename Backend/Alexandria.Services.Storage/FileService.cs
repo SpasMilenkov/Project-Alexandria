@@ -98,15 +98,24 @@ public class FileService(
 
     public async Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.BeginTransactionAsync(ct);
         await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
 
-        await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
+        await unitOfWork.BeginTransactionAsync(ct);
 
-        // The copies only show up as FileCreated rows, which do not say where they came from.
-        await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
+        try
+        {
+            await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
 
-        await unitOfWork.CommitAsync(ct);
+            // The copies only show up as FileCreated rows, which do not say where they came from.
+            await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
+
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<File?> GetFileMetadataAsync(Guid fileId, CancellationToken ct = default) =>
