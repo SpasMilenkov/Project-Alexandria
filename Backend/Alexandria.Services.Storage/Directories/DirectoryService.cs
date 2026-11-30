@@ -258,7 +258,7 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         Guid userId, CancellationToken ct)
     {
         var movable = await unitOfWork.Directories.FindAsync(d => requestedIds.Contains(d.Id)
-            && d.OwnerId == userId && d.DeletedAt == null, ct);
+                                                                  && d.OwnerId == userId && d.DeletedAt == null, ct);
 
         var inherited = new Dictionary<Guid, Guid?>();
 
@@ -361,8 +361,13 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
 
     /// <inheritdoc/>
     public async Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
-        CancellationToken ct = default) =>
+        CancellationToken ct = default)
+    {
+        if (destinationId is { } destination && !await DirectoryExistsWithOwnershipAsync(destination, userId, ct))
+            throw new DirectoryNotFoundException(destination);
+
         await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
+    }
 
     /// <inheritdoc/>
     public async Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default)

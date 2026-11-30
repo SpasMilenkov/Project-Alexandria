@@ -200,22 +200,22 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
 
         // UNION rather than UNION ALL drops repeated rows, so a broken parent cycle ends the walk
         return await context.Database.SqlQuery<DirectoryTreeNode>($"""
-            WITH RECURSIVE subtree AS (
-                SELECT "Id", "ParentId"
-                FROM "Directories"
-                WHERE "Id" = ANY({roots})
-                  AND "DeletedAt" IS NULL
+                                                                   WITH RECURSIVE subtree AS (
+                                                                       SELECT "Id", "ParentId"
+                                                                       FROM "Directories"
+                                                                       WHERE "Id" = ANY({roots})
+                                                                         AND "DeletedAt" IS NULL
 
-                UNION
+                                                                       UNION
 
-                SELECT d."Id", d."ParentId"
-                FROM "Directories" d
-                JOIN subtree s ON d."ParentId" = s."Id"
-                WHERE d."DeletedAt" IS NULL
-            )
-            SELECT "Id", "ParentId"
-            FROM subtree
-            """)
+                                                                       SELECT d."Id", d."ParentId"
+                                                                       FROM "Directories" d
+                                                                       JOIN subtree s ON d."ParentId" = s."Id"
+                                                                       WHERE d."DeletedAt" IS NULL
+                                                                   )
+                                                                   SELECT "Id", "ParentId"
+                                                                   FROM subtree
+                                                                   """)
             .ToListAsync(ct);
     }
 
@@ -563,7 +563,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         CancellationToken ct = default)
     {
         var dir = await context.Directories
-            .Where(d => d.Id == directoryId && d.OwnerId == userId)
+            .Where(d => d.Id == directoryId && d.OwnerId == userId && d.DeletedAt == null)
             .FirstOrDefaultAsync(ct);
 
         if (dir is null) throw new DirectoryNotFoundException(directoryId);
@@ -573,6 +573,8 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             .Select(d => d.Name)
             .ToHashSetAsync(ct);
 
+        // Stopping at a trashed folder leaves out everything under it too, so its files are never
+        // copied back out of the trash as live ones
         var directories = await context.Directories.FromSqlInterpolated(
                 $"""
                  WITH RECURSIVE RecursiveDirs AS (
@@ -580,6 +582,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                      FROM "Directories" d
                      WHERE d."Id" = {directoryId}
                        AND d."OwnerId" = {userId}
+                       AND d."DeletedAt" IS NULL
 
                      UNION ALL
 
@@ -587,6 +590,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                      FROM "Directories" d
                      JOIN RecursiveDirs rd ON d."ParentId" = rd."Id"
                      WHERE NOT d."Id" = ANY(rd.path)
+                       AND d."DeletedAt" IS NULL
                  )
                  SELECT
                      "Id", "Name", "NormalizedName", "SearchVector",
@@ -600,7 +604,9 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         var dirIds = directories.Select(d => d.Id).ToList();
 
         var files = await context.Files
-            .Where(f => f.DirectoryId != null && dirIds.Contains(f.DirectoryId ?? Guid.Empty) && f.OwnerId == userId)
+            // A file without a current version is an upload that never finished, so there's nothing to copy
+            .Where(f => f.DirectoryId != null && dirIds.Contains(f.DirectoryId ?? Guid.Empty) && f.OwnerId == userId
+                        && f.DeletedAt == null && f.CurrentVersionId != null)
             .Select(f => new
             {
                 f.Id,
