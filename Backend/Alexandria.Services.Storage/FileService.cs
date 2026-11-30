@@ -40,7 +40,8 @@ public class FileService(
             IReadOnlyList<File> moving = [];
             if (destinationId is not null)
                 moving = (await unitOfWork.Files.FindAsync(
-                        f => fileIds.Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null, ct))
+                        f => ((IEnumerable<Guid>)fileIds).Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null,
+                        ct))
                     .ToList();
 
             await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
