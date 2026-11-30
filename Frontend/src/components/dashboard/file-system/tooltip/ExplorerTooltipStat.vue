@@ -1,11 +1,11 @@
 <template>
-  <div
-    class="flex min-w-0 flex-col gap-0.5 rounded-lg px-2.5 py-2"
-    :class="{ 'bg-white shadow-sm dark:bg-neutral-800': emphasis }"
-  >
+  <div class="flex min-w-0 flex-col">
     <dt class="text-xs text-gray-600 dark:text-gray-400">{{ label }}</dt>
 
-    <dd class="truncate text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100">
+    <dd
+      class="truncate text-sm tabular-nums text-gray-900 dark:text-gray-100"
+      :class="{ 'font-semibold': emphasis, 'font-medium': !emphasis }"
+    >
       <slot />
     </dd>
 
@@ -14,8 +14,8 @@
 </template>
 
 <script setup lang="ts">
-// The emphasized tile is lifted out of the panel, the way the vitals hints mark the
-// current level, so the one number a reader came for stands out.
+// Emphasis is carried by weight alone, so the one number a reader came for stands
+// out without a boxed tile adding padding to the card.
 const {
   label,
   hint = undefined,

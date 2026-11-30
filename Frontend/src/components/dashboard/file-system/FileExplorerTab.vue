@@ -668,6 +668,7 @@
         <div
           v-if="tooltipTarget"
           :id="EXPLORER_TOOLTIP_ID"
+          class="w-full min-w-0"
           @mouseenter="explorerTooltip.contentEnter()"
           @mouseleave="explorerTooltip.contentLeave()"
         >
@@ -1945,7 +1946,7 @@ const tooltipContent = computed(() => {
 // Controlled opens always report `instant-open` (Reka only marks `delayed-open`
 // on its internal trigger path), so both states carry the enter animation.
 const TOOLTIP_CONTENT_CLASS =
-  "bg-default w-[min(20rem,calc(100vw-2rem))] h-auto p-0 rounded-2xl border border-gray-200/70 shadow-2xl ring-0 select-none dark:border-gray-700/70 data-[state=delayed-open]:animate-[scale-in_100ms_ease-out] data-[state=instant-open]:animate-[scale-in_100ms_ease-out] data-[state=closed]:animate-[scale-out_100ms_ease-in] origin-(--reka-tooltip-content-transform-origin) pointer-events-auto";
+  "bg-default w-[min(20rem,calc(100vw-2rem))] h-auto p-0 rounded-xl border border-gray-200/70 shadow-2xl ring-0 select-none dark:border-gray-700/70 data-[state=delayed-open]:animate-[scale-in_100ms_ease-out] data-[state=instant-open]:animate-[scale-in_100ms_ease-out] data-[state=closed]:animate-[scale-out_100ms_ease-in] origin-(--reka-tooltip-content-transform-origin) pointer-events-auto";
 
 const tooltipUi = computed(() => {
   if (viewMode.value === "grid") return { content: TOOLTIP_CONTENT_CLASS };
