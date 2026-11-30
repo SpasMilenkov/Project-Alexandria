@@ -5,6 +5,7 @@ using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Services.Storage.Content;
 
@@ -128,10 +129,8 @@ public sealed partial class UploadBatchService(
             MaxDegreeOfParallelism = CommitParallelism
         };
 
-        await Parallel.ForEachAsync(independent, options, async (i, token) =>
-        {
-            results[i] = await CommitAsync(items[i], verified[i]!, token);
-        });
+        await Parallel.ForEachAsync(independent, options,
+            async (i, token) => { results[i] = await CommitAsync(items[i], verified[i]!, token); });
 
         foreach (var i in conflicting)
         {
@@ -179,7 +178,7 @@ public sealed partial class UploadBatchService(
         VerifiedUpload upload,
         CancellationToken ct)
     {
-        for (var attempt = 1; ; attempt++)
+        for (var attempt = 1;; attempt++)
         {
             // A fresh scope per attempt: rolling back doesn't clear the change tracker, so a
             // shared one would save a failed item's entities during the next item's commit.

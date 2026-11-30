@@ -15,6 +15,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Tests.Unit.ContentStorage;
 
@@ -120,7 +121,7 @@ public class InitiateFileUploadsTests
         var good = Guid.NewGuid();
 
         _fileService.FolderWithOwnershipExistsAsync(bad, _userId, ct)
-            .ThrowsAsync(new DirectoryNotFoundException());
+            .ThrowsAsync(new DirectoryNotFoundException(bad));
 
         var results = await sut.InitiateFileUploads(
             [Item(directoryId: good), Item(directoryId: bad), Item(), Item(directoryId: bad)],
@@ -146,7 +147,7 @@ public class InitiateFileUploadsTests
         var bad = Guid.NewGuid();
 
         _fileService.FolderWithOwnershipExistsAsync(bad, _userId, ct)
-            .ThrowsAsync(new DirectoryNotFoundException());
+            .ThrowsAsync(new DirectoryNotFoundException(bad));
 
         var results = await sut.InitiateFileUploads([Item(directoryId: bad)], _userId, ct);
 

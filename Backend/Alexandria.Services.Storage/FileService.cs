@@ -7,6 +7,7 @@ using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Microsoft.Extensions.Logging;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Services.Storage;
@@ -24,7 +25,7 @@ public class FileService(
         if (directoryId is null) return;
 
         var exists = await dirService.DirectoryExistsWithOwnershipAsync((Guid)directoryId, ownerId, ct);
-        if (!exists) throw new DirectoryNotFoundException();
+        if (!exists) throw new DirectoryNotFoundException((Guid)directoryId);
     }
 
     public async Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
@@ -416,7 +417,7 @@ public class FileService(
         var directoryExists =
             await unitOfWork.Directories.ExistsAsync(d => d.Id == directoryId && d.OwnerId == ownerId, ct);
 
-        if (!directoryExists) throw new Common.Exceptions.Directories.DirectoryNotFoundException(directoryId);
+        if (!directoryExists) throw new DirectoryNotFoundException(directoryId);
 
         return await unitOfWork.Files.GetFilesByDirectoryIdAsync(directoryId,
             ownerId,

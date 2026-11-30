@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Tests.Unit.ContentStorage;
 
@@ -163,7 +164,7 @@ public class UploadBatchServiceTests
         var item = Item();
 
         _storage.VerifyUploadAsync(item.UploadId, _userId, null, Arg.Any<CancellationToken>())
-            .ThrowsAsync(new DirectoryNotFoundException());
+            .ThrowsAsync(new DirectoryNotFoundException(Guid.NewGuid()));
 
         var results = await sut.FinalizeAsync([item], _userId, ct);
 

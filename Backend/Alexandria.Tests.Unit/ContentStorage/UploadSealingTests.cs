@@ -19,6 +19,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using NSubstitute.ExceptionExtensions;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Tests.Unit.ContentStorage;
 
@@ -151,7 +152,7 @@ public class UploadSealingTests
         var directoryId = Guid.NewGuid();
 
         _fileService.FolderWithOwnershipExistsAsync(directoryId, _userId, ct)
-            .ThrowsAsync(new DirectoryNotFoundException());
+            .ThrowsAsync(new DirectoryNotFoundException(directoryId));
 
         var act = () => _sut.VerifyUploadAsync(_upload.Id, _userId, directoryId, ct);
 
