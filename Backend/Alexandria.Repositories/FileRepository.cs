@@ -310,25 +310,17 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         Guid userId,
         CancellationToken ct = default)
     {
-        try
-        {
-            var affected = await _files
-                .Where(f =>
-                    fileIds.AsEnumerable().Contains(f.Id) &&
-                    f.OwnerId == userId)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(f => f.DirectoryId, destinationId),
-                    ct);
+        var affected = await _files
+            .Where(f =>
+                fileIds.AsEnumerable().Contains(f.Id) &&
+                f.OwnerId == userId &&
+                f.DeletedAt == null)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(f => f.DirectoryId, destinationId),
+                ct);
 
-            if (affected != fileIds.Length)
-                throw new InvalidOperationException("Some files were not found or not owned by user");
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException(
-                "Files with the same names already exist in destination",
-                ex);
-        }
+        if (affected != fileIds.Length)
+            throw new InvalidOperationException("Some files were not found or not owned by user");
     }
 
     public async Task CopyFilesAsync(
@@ -346,7 +338,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         {
             // 1. Load only what we need
             var sourceFiles = await _files
-                .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId)
+                .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null)
                 .Select(f => new
                 {
                     f.Name,
@@ -432,14 +424,6 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             // Only commit if WE opened the transaction
             if (transaction is not null)
                 await transaction.CommitAsync(ct);
-        }
-        catch (DbUpdateException ex)
-        {
-            if (transaction is not null)
-                await transaction.RollbackAsync(ct);
-            throw new InvalidOperationException(
-                "Files with the same names already exist in destination",
-                ex);
         }
         catch
         {

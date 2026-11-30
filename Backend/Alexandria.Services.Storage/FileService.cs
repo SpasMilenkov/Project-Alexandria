@@ -39,7 +39,8 @@ public class FileService(
             // Read before the move: whether a file needs a sweep depends on the folder it leaves
             IReadOnlyList<File> moving = [];
             if (destinationId is not null)
-                moving = (await unitOfWork.Files.FindAsync(f => fileIds.Contains(f.Id) && f.OwnerId == userId, ct))
+                moving = (await unitOfWork.Files.FindAsync(
+                        f => fileIds.Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null, ct))
                     .ToList();
 
             await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
