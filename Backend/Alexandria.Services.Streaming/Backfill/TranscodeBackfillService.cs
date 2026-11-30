@@ -7,6 +7,7 @@ using Alexandria.Common.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Policies;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -43,7 +44,8 @@ public sealed partial class TranscodeBackfillService(
         }
 
         var rule = policy.Rules.FirstOrDefault(r => r.Id == request.RuleId
-            && r.DeletedAt == null && r.ActionType == PolicyActionType.Transcode);
+                                                    && r.DeletedAt == null &&
+                                                    r.ActionType == PolicyActionType.Transcode);
 
         if (rule is null)
         {

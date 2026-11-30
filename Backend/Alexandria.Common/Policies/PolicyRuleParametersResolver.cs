@@ -6,27 +6,6 @@ using Alexandria.Dto.Policies;
 
 namespace Alexandria.Common.Policies;
 
-public interface IPolicyRuleParameters
-{
-}
-
-public sealed record TranscodeParameters(
-    AudioRung[] AudioRungs,
-    VideoRung[] VideoRungs,
-    bool GenerateThumbnail
-) : IPolicyRuleParameters;
-
-public sealed record BackupParameters(
-    string DestinationPath,
-    BackupFrequency Frequency
-) : IPolicyRuleParameters;
-
-// Source is reserved for a future "apply already-computed enrichments" policy mode and is
-// currently ignored by the trigger (a policy dispatch always publishes a fresh enrichment).
-public sealed record AutoTagParameters(
-    TagSource Source
-) : IPolicyRuleParameters;
-
 public static class PolicyRuleParametersResolver
 {
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web);

@@ -1,7 +1,7 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Policies;
 using Alexandria.Common.Services;
+using Alexandria.Dto.Policies;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
