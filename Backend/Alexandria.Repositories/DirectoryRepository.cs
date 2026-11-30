@@ -662,6 +662,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                 DirectoryId = dirMap[f.DirectoryId!.Value],
                 OwnerId = userId,
                 CreatedAt = now,
+                UpdatedBy = userId,
                 CurrentVersionId = null // ← set after versions are inserted
             });
 
