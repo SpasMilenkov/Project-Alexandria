@@ -102,6 +102,19 @@ describe("player chrome", () => {
     expect(store.playerDismissed).toBe(false);
   });
 
+  it("hands a video over once, and only to the same instance", () => {
+    const store = usePlayerStore();
+    store.leaveVideo({ instanceId: 4, positionSeconds: 95, playing: true });
+
+    expect(store.takeVideoHandover(5)).toBeNull();
+    expect(store.takeVideoHandover(4)).toEqual({
+      instanceId: 4,
+      positionSeconds: 95,
+      playing: true,
+    });
+    expect(store.takeVideoHandover(4)).toBeNull();
+  });
+
   it("toggles the shared lyrics panel", () => {
     const store = usePlayerStore();
     expect(store.lyricsOpen).toBe(false);

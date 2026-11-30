@@ -1,5 +1,5 @@
 // oxlint-disable max-statements max-lines-per-function
-import { type Ref, computed, onUnmounted, ref, watch } from "vue";
+import { type Ref, computed, onBeforeUnmount, onUnmounted, ref, watch } from "vue";
 
 import { attemptRefresh } from "@/api/client";
 import { type MediaFileDto, streamingApi } from "@/api/streaming";
@@ -525,6 +525,11 @@ export const usePlayerEngine = (
       if (!shakaPlayer) return;
       if (loadSequence !== loadSequenceCounter) return;
 
+      // Read after the first await: a surface mounts before the engine it replaces unmounts,
+      // and that engine records the handover as it goes.
+      const handover =
+        options.mediaKind === "video" && !restored ? store.takeVideoHandover(instanceId) : null;
+
       const [manifestUrl, history] = await Promise.all([
         streamingApi.getManifest(file.playbackVersionId ?? file.currentVersionId),
         streamingApi.getHistoryByFile(file.fileId).catch(() => null),
@@ -546,6 +551,11 @@ export const usePlayerEngine = (
 
       if (restored) {
         await shakaPlayer.load(manifestUrl, savedPosition > 0 ? savedPosition : null);
+      } else if (handover) {
+        pendingRestored = !handover.playing;
+        await shakaPlayer.load(manifestUrl, handover.positionSeconds);
+        if (loadSequence !== loadSequenceCounter) return;
+        if (handover.playing) delayedPlay(videoRef.value, loadSequence);
       } else if (fileIsAudio) {
         await shakaPlayer.load(manifestUrl, linkedStart);
         if (loadSequence !== loadSequenceCounter) return;
@@ -596,9 +606,29 @@ export const usePlayerEngine = (
     },
   );
 
+  // Vue clears the template ref before onUnmounted runs, so anything that reads the element
+  // has to happen here.
+  onBeforeUnmount(() => {
+    const element = videoRef.value;
+    const current = store.nowPlaying?.instanceId ?? null;
+    if (
+      options.mediaKind === "video" &&
+      element &&
+      current !== null &&
+      loadedInstanceId === current
+    ) {
+      store.leaveVideo({
+        instanceId: current,
+        // An unanswered resume prompt still means the saved spot, not the start.
+        positionSeconds: resumePrompt.value?.positionSeconds ?? element.currentTime,
+        playing: !element.paused,
+      });
+    }
+    closeActiveSession();
+  });
+
   onUnmounted(async () => {
     clearMediaSession();
-    closeActiveSession();
     disposeHistoryFlush();
     disposeVideoSurface?.();
     disposeEngine?.();
