@@ -13,6 +13,7 @@ using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
 using Alexandria.Dto.Tags;
+using Alexandria.Repositories.Copying;
 using Alexandria.Repositories.Projections;
 using Alexandria.Repositories.Search;
 using Microsoft.EntityFrameworkCore;
@@ -323,114 +324,36 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             throw new InvalidOperationException("Some files were not found or not owned by user");
     }
 
-    public async Task CopyFilesAsync(
+    public async Task<IReadOnlyList<Guid>> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
         CancellationToken ct)
     {
-        var existingTransaction = context.Database.CurrentTransaction;
-        await using var transaction = existingTransaction is null
-            ? await context.Database.BeginTransactionAsync(ct)
-            : null;
+        var names = await _files
+            .AsNoTracking()
+            .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId)
+            .ToDictionaryAsync(f => f.Id, f => f.Name, ct);
 
-        try
+        // Trashed names count, so restoring a file never lands next to a copy with its name
+        var taken = await _files
+            .AsNoTracking()
+            .Where(f => f.DirectoryId == destinationId && f.OwnerId == userId)
+            .Select(f => f.Name)
+            .ToHashSetAsync(ct);
+
+        var sources = new List<FileCloneSource>(fileIds.Length);
+
+        foreach (var fileId in fileIds)
         {
-            // 1. Load only what we need
-            var sourceFiles = await _files
-                .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null)
-                .Select(f => new
-                {
-                    f.Name,
-                    f.MimeType,
-                    TagAssignments = f.FileTags.Select(ft => new { ft.TagId, ft.Source, ft.Confidence }).ToList(),
-                    Version = f.CurrentVersion
-                })
-                .ToListAsync(ct);
+            // A missing id is left to the cloner, which rejects the whole copy
+            var name = CopyNames.FirstFree(names.GetValueOrDefault(fileId, string.Empty), taken, keepExtension: true);
 
-            if (sourceFiles.Count != fileIds.Length)
-                throw new InvalidOperationException("Some files were not found or not owned by user");
-
-            var now = DateTime.UtcNow;
-            var newFiles = new List<File>(sourceFiles.Count);
-            var newVersions = new List<FileVersion>(sourceFiles.Count);
-            var newFileTags = new List<FileTag>();
-
-            foreach (var src in sourceFiles)
-            {
-                if (src.Version is null)
-                    throw new InvalidOperationException("Source file has no current version");
-
-                var fileId = Guid.NewGuid();
-                var versionId = Guid.NewGuid();
-
-                newFiles.Add(new File
-                {
-                    Id = fileId,
-                    Name = src.Name,
-                    MimeType = src.MimeType,
-                    CreatedAt = now,
-                    OwnerId = userId,
-                    DirectoryId = destinationId,
-                    CurrentVersionId = null,
-                    UpdatedBy = userId
-                });
-
-                newVersions.Add(new FileVersion
-                {
-                    Id = versionId,
-                    FileId = fileId,
-                    ContentHash = src.Version.ContentHash,
-                    Size = src.Version.Size,
-                    VersionNumber = 1,
-                    MimeType = src.Version.MimeType,
-                    CreatedAt = now,
-                    CreatedBy = userId,
-                    ContentObjectId = src.Version.ContentObjectId,
-                    // The copy shares the source's stored bytes, so it needs the same key material
-                    // to decrypt them
-                    IsEncrypted = src.Version.IsEncrypted,
-                    EncryptionIv = src.Version.EncryptionIv,
-                    EncryptionSalt = src.Version.EncryptionSalt,
-                    IntegrityTag = src.Version.IntegrityTag,
-                    EncryptionHint = src.Version.EncryptionHint,
-                    KdfVersion = src.Version.KdfVersion,
-                    IterationCount = src.Version.IterationCount,
-                });
-
-                newFileTags.AddRange(src.TagAssignments.Select(ta => new FileTag
-                {
-                    Id = Guid.NewGuid(),
-                    FileId = fileId,
-                    TagId = ta.TagId,
-                    Source = ta.Source,
-                    Confidence = ta.Confidence,
-                    CreatedAt = now
-                }));
-            }
-
-            _files.AddRange(newFiles);
-            _fileVersions.AddRange(newVersions);
-            context.FileTags.AddRange(newFileTags);
-            await context.SaveChangesAsync(ct);
-
-            // 4. Wire up CurrentVersionId and update
-            var versionLookup = newVersions.ToDictionary(v => v.FileId, v => v.Id);
-            foreach (var file in newFiles)
-                file.CurrentVersionId = versionLookup[file.Id];
-
-            await context.SaveChangesAsync(ct);
-
-            // Only commit if WE opened the transaction
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
+            taken.Add(name);
+            sources.Add(new FileCloneSource(fileId, destinationId, name));
         }
-        catch
-        {
-            if (transaction is not null)
-                await transaction.RollbackAsync(ct);
-            throw;
-        }
+
+        return await FileCloner.CloneAsync(context, sources, userId, ct);
     }
 
 

@@ -3,11 +3,11 @@ using Alexandria.Common.Exceptions.Directories;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Context.Functions;
-using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Links;
+using Alexandria.Repositories.Copying;
 using Alexandria.Repositories.Projections;
 using Alexandria.Repositories.Search;
 using Microsoft.EntityFrameworkCore;
@@ -533,22 +533,6 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             .ToListAsync(ct);
     }
 
-    private static string ResolveNameDuplicate(HashSet<string> names, string directoryName)
-    {
-        var newName = directoryName + "Copy";
-
-        if (!names.Contains(newName)) return newName;
-        var counter = 2;
-
-        while (names.Contains(newName))
-        {
-            newName = directoryName + $"({counter})";
-            counter++;
-        }
-
-        return newName;
-    }
-
     public async Task<bool> SetDirectoryFavoriteAsync(Guid directoryId, Guid userId, bool isStarred,
         CancellationToken ct = default)
     {
@@ -559,7 +543,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         return affected == 1;
     }
 
-    public async Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+    public async Task<IReadOnlyList<Guid>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default)
     {
         var dir = await context.Directories
@@ -568,8 +552,9 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
 
         if (dir is null) throw new DirectoryNotFoundException(directoryId);
 
+        // Trashed names count: the unique index on parent and name covers trashed folders too
         var existingDirNames = await context.Directories
-            .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
+            .Where(d => d.ParentId == destinationId && d.OwnerId == userId)
             .Select(d => d.Name)
             .ToHashSetAsync(ct);
 
@@ -604,30 +589,11 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         var dirIds = directories.Select(d => d.Id).ToList();
 
         var files = await context.Files
+            .AsNoTracking()
             // A file without a current version is an upload that never finished, so there's nothing to copy
             .Where(f => f.DirectoryId != null && dirIds.Contains(f.DirectoryId ?? Guid.Empty) && f.OwnerId == userId
                         && f.DeletedAt == null && f.CurrentVersionId != null)
-            .Select(f => new
-            {
-                f.Id,
-                f.Name,
-                f.MimeType,
-                f.DirectoryId,
-                Version = new
-                {
-                    f.CurrentVersion.ContentObjectId,
-                    f.CurrentVersion.Size,
-                    f.CurrentVersion.MimeType,
-                    f.CurrentVersion.ContentHash,
-                    f.CurrentVersion.IsEncrypted,
-                    f.CurrentVersion.EncryptionIv,
-                    f.CurrentVersion.EncryptionSalt,
-                    f.CurrentVersion.IntegrityTag,
-                    f.CurrentVersion.EncryptionHint,
-                    f.CurrentVersion.KdfVersion,
-                    f.CurrentVersion.IterationCount
-                }
-            })
+            .Select(f => new { f.Id, f.Name, DirectoryId = f.DirectoryId!.Value })
             .ToListAsync(ct);
 
         var dirMap = directories.ToDictionary(d => d.Id, _ => Guid.NewGuid());
@@ -637,7 +603,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         {
             Id = dirMap[d.Id],
             Name = d.Id == directoryId
-                ? ResolveNameDuplicate(existingDirNames, d.Name)
+                ? CopyNames.FirstFree(d.Name, existingDirNames, keepExtension: false)
                 : d.Name,
             ParentId = d.Id == directoryId
                 ? destinationId
@@ -646,81 +612,15 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             OwnerId = userId
         }).ToList();
 
-        var newFiles = new List<File>();
-        var newVersions = new List<FileVersion>();
+        // Every file lands in a folder created just now, so only the copied folder's own name can clash
+        var sources = files
+            .Select(f => new FileCloneSource(f.Id, dirMap[f.DirectoryId], f.Name))
+            .ToList();
 
-        foreach (var f in files)
-        {
-            var fileId = Guid.NewGuid();
-            var versionId = Guid.NewGuid();
+        context.Directories.AddRange(newDirectories);
+        await context.SaveChangesAsync(ct);
 
-            newFiles.Add(new File
-            {
-                Id = fileId,
-                Name = f.Name,
-                MimeType = f.MimeType,
-                DirectoryId = dirMap[f.DirectoryId!.Value],
-                OwnerId = userId,
-                CreatedAt = now,
-                UpdatedBy = userId,
-                CurrentVersionId = null // ← set after versions are inserted
-            });
-
-            newVersions.Add(new FileVersion
-            {
-                Id = versionId,
-                FileId = fileId,
-                ContentObjectId = f.Version.ContentObjectId,
-                ContentHash = f.Version.ContentHash,
-                Size = f.Version.Size,
-                MimeType = f.Version.MimeType,
-                VersionNumber = 1,
-                CreatedAt = now,
-                CreatedBy = userId,
-                // The copy shares the source's stored bytes, so it needs the same key material
-                // to decrypt them
-                IsEncrypted = f.Version.IsEncrypted,
-                EncryptionIv = f.Version.EncryptionIv,
-                EncryptionSalt = f.Version.EncryptionSalt,
-                IntegrityTag = f.Version.IntegrityTag,
-                EncryptionHint = f.Version.EncryptionHint,
-                KdfVersion = f.Version.KdfVersion,
-                IterationCount = f.Version.IterationCount
-            });
-        }
-
-        var existingTransaction = context.Database.CurrentTransaction;
-        await using var tx = existingTransaction is null
-            ? await context.Database.BeginTransactionAsync(ct)
-            : null;
-
-        try
-        {
-            // 1. Insert directories
-            context.Directories.AddRange(newDirectories);
-            await context.SaveChangesAsync(ct);
-
-            // 2. Insert files (CurrentVersionId = null) + versions — no circular dependency
-            context.Files.AddRange(newFiles);
-            context.FileVersions.AddRange(newVersions);
-            await context.SaveChangesAsync(ct);
-
-            // 3. Wire up CurrentVersionId and update
-            var versionLookup = newVersions.ToDictionary(v => v.FileId, v => v.Id);
-            foreach (var file in newFiles)
-                file.CurrentVersionId = versionLookup[file.Id];
-
-            await context.SaveChangesAsync(ct);
-
-            if (tx is not null)
-                await tx.CommitAsync(ct);
-        }
-        catch
-        {
-            if (tx is not null)
-                await tx.RollbackAsync(ct);
-            throw;
-        }
+        return await FileCloner.CloneAsync(context, sources, userId, ct);
     }
 
     public async Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default)

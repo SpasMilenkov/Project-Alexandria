@@ -366,7 +366,18 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         if (destinationId is { } destination && !await DirectoryExistsWithOwnershipAsync(destination, userId, ct))
             throw new DirectoryNotFoundException(destination);
 
-        await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
+        await unitOfWork.BeginTransactionAsync(ct);
+
+        try
+        {
+            await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
     }
 
     /// <inheritdoc/>

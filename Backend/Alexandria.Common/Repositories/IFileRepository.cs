@@ -80,7 +80,14 @@ public interface IFileRepository : IRepository<File>
     Task<PaginatedResult<FileResult>>
         FindFilesAsync(FileSearchQuery query, Guid userId, CancellationToken ct = default);
 
-    Task CopyFilesAsync(
+    /// <summary>
+    /// Copies live files into <paramref name="destinationId"/>, numbering a name the folder
+    /// already uses (trash included). Runs inside the caller's transaction.
+    /// </summary>
+    /// <returns>The new file ids.</returns>
+    /// <exception cref="InvalidOperationException">A file is missing, trashed, not the user's,
+    /// or never finished uploading.</exception>
+    Task<IReadOnlyList<Guid>> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,

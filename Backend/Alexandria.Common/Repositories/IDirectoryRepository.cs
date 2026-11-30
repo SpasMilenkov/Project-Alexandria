@@ -78,7 +78,15 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task<bool> SetDirectoryFavoriteAsync(Guid directoryId, Guid userId, bool isStarred,
         CancellationToken ct = default);
 
-    Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId, CancellationToken ct = default);
+    /// <summary>
+    /// Copies a live folder with its live subfolders and files into
+    /// <paramref name="destinationId"/>, numbering its name when the destination already uses it
+    /// (trash included). Runs inside the caller's transaction.
+    /// </summary>
+    /// <returns>The ids of the copied files.</returns>
+    Task<IReadOnlyList<Guid>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+        CancellationToken ct = default);
+
     Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);
     Task<int> RestoreDirectoriesAsync(Guid[] ids, Guid userId, CancellationToken ct = default);
     Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
