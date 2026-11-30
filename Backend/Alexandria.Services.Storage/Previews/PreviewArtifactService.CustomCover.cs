@@ -3,7 +3,6 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Storage.Static;
 using Amazon.S3.Model;
-using Microsoft.Extensions.Logging;
 
 namespace Alexandria.Services.Storage.Previews;
 
@@ -27,7 +26,7 @@ public partial class PreviewArtifactService
             content, StaticAssetService.MaxImageBytes, "Cover image", ct);
 
         var contentType = StaticAssetService.DetectImageContentType(bytes)
-            ?? throw new InvalidOperationException("Upload content is not a supported image format.");
+                          ?? throw new InvalidOperationException("Upload content is not a supported image format.");
 
         // thumbnails/{hash} is shared by every version with the same content, so a cover
         // scoped to one version needs its own object. The key rotates per upload because
@@ -175,12 +174,13 @@ public partial class PreviewArtifactService
     }
 
     // An orphaned object only wastes a little space, so a failure here must not fail a cover
-    // change that has already been committed or is already being reported as failed.
+    // change that has already been committed or is already being reported as failed. A copy of
+    // the file keeps pointing at the replaced cover, so that one has to stay.
     private async Task TryDeleteCoverObjectAsync(string key, CancellationToken ct)
     {
         try
         {
-            await s3.DeleteObjectAsync(config.Value.PreviewBucket, key, ct);
+            await DeleteUnreferencedObjectAsync(config.Value.PreviewBucket, key, ct);
         }
         catch (Exception ex)
         {

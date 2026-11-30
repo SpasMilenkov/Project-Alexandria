@@ -7,6 +7,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alexandria.Repositories;
@@ -31,6 +32,14 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
 
     public async Task<TranspilationJob?> GetByJobIdAsync(Guid jobId, CancellationToken ct = default)
         => await _jobs.FirstOrDefaultAsync(j => j.JobId == jobId, ct);
+
+    // Deleted rows count too: losing segments a restored row expects is worse than keeping
+    // a few that nothing plays any more
+    public async Task<bool> IsSegmentPrefixUsedByOthersAsync(string segmentPrefix, Guid transpilationJobId,
+        CancellationToken ct = default)
+        => await _jobs
+            .AsNoTracking()
+            .AnyAsync(j => j.SegmentPrefix == segmentPrefix && j.Id != transpilationJobId, ct);
 
     public async Task<TranspilationJob?> FirstOrDefaultAsync(
         Expression<Func<TranspilationJob, bool>> predicate,
@@ -257,6 +266,7 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
         return await _jobs
             .AsNoTracking()
             .Include(j => j.Job)
+            .WithoutCopies()
             .Where(j => (j.CreatedAt >= from && j.CreatedAt < to)
                         || (j.Job.CompletedAt != null
                             && j.Job.CompletedAt >= from && j.Job.CompletedAt < to))
@@ -284,6 +294,55 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
                 j.VersionId,
                 j.Job.CompletedAt,
                 j.FileVersion.File.CurrentVersionId))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<TranscodeBackfillCandidate>> GetTranscodeBackfillCandidatesAsync(
+        IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, IReadOnlyCollection<Guid>? fileIds,
+        CancellationToken ct = default)
+    {
+        if (directoryIds.Count == 0) return [];
+
+        var files = context.Files.AsNoTracking();
+        if (fileIds is not null) files = files.Where(f => fileIds.Contains(f.Id));
+
+        // Every video and audio alias starts with one of these prefixes, so this coarse cut only
+        // keeps documents and images out of the sweep; the exact group match stays in the service.
+        return await files
+            .Where(f => f.DeletedAt == null
+                        && f.CreatedAt < predatingCutoff
+                        && f.CurrentVersionId != null
+                        // Job creation refuses a version without live content, so it never enters the sweep
+                        && f.CurrentVersion.ContentObject.OrphanedAt == null
+                        && f.CurrentVersion.ContentObject.DeletedAt == null
+                        // Uploads leave client-encrypted files out of dispatch too: the encoder
+                        // would only see ciphertext
+                        && !f.CurrentVersion.IsEncrypted
+                        && f.DirectoryId.HasValue
+                        && directoryIds.Contains(f.DirectoryId.Value)
+                        && (EF.Functions.ILike(f.MimeType, "video/%") || EF.Functions.ILike(f.MimeType, "audio/%")))
+            .Select(f => new TranscodeBackfillCandidate
+            {
+                FileId = f.Id,
+                VersionId = f.CurrentVersionId!.Value,
+                OwnerId = f.OwnerId,
+                MimeType = f.MimeType,
+                Transcode = _jobs
+                    .Where(j => j.VersionId == f.CurrentVersionId
+                                && j.DeletedAt == null
+                                && j.Job.DeletedAt == null)
+                    .OrderByDescending(j => j.CreatedAt)
+                    .Select(j => new ExistingTranscode
+                    {
+                        TranspilationId = j.Id,
+                        UserId = j.UserId,
+                        IsVideo = j.IsVideo,
+                        Status = j.Job.Status,
+                        AudioRungs = j.AudioRungs,
+                        VideoRungs = j.VideoRungs,
+                    })
+                    .FirstOrDefault(),
+            })
             .ToListAsync(ct);
     }
 }

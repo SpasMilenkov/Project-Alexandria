@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Directories;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Notes;
 using Alexandria.Common.Notes;
@@ -64,8 +63,7 @@ internal sealed class CreateNoteEndpoint(INoteService noteService, IPolicyDispat
         {
             created = await noteService.CreateNoteAsync(userId, req.DirectoryId, req.Title, req.Content, ct);
         }
-        // The shared folder ownership check throws the System.IO type, the notes service its own.
-        catch (Exception ex) when (ex is DirectoryNotFoundException or System.IO.DirectoryNotFoundException)
+        catch (DirectoryNotFoundException)
         {
             await Send.NotFoundAsync(ct);
             return;

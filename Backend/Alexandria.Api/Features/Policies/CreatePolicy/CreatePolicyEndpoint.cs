@@ -4,6 +4,7 @@ using Alexandria.Common.Services;
 using Alexandria.Dto.Policies;
 using FastEndpoints;
 using FluentValidation;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Api.Features.Policies.CreatePolicy;
 
@@ -35,6 +36,10 @@ internal sealed class CreatePolicyEndpoint(IDirectoryPolicyService policyService
                 new { DirectoryId = result.DirectoryId },
                 result,
                 cancellation: ct);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            await Send.NotFoundAsync(ct);
         }
         catch (InvalidOperationException ex)
         {

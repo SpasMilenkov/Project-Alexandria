@@ -1,4 +1,4 @@
-using Alexandria.Common.Policies;
+using Alexandria.Dto.Policies;
 
 namespace Alexandria.Common.Services;
 

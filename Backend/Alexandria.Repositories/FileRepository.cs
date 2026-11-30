@@ -13,6 +13,7 @@ using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
 using Alexandria.Dto.Tags;
+using Alexandria.Repositories.Copying;
 using Alexandria.Repositories.Projections;
 using Alexandria.Repositories.Search;
 using Microsoft.EntityFrameworkCore;
@@ -169,6 +170,15 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             .FirstOrDefaultAsync(ct);
     }
 
+    public async Task<bool> IsCurrentVersionEncryptedAsync(Guid fileId, CancellationToken ct = default)
+    {
+        // An unfinished upload has no current version yet, and the nullable cast keeps that row
+        // from failing to materialise
+        return await _files.Where(f => f.Id == fileId)
+            .Select(f => (bool?)f.CurrentVersion.IsEncrypted == true)
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<PaginatedResult<FileResult>> FindFilesAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default)
     {
@@ -266,22 +276,22 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     private async Task<Guid[]> SubtreeDirectoryIdsAsync(Guid rootId, Guid userId, CancellationToken ct)
     {
         return await context.Database.SqlQuery<Guid>($"""
-                                                     WITH RECURSIVE subtree AS (
-                                                         SELECT "Id"
-                                                         FROM "Directories"
-                                                         WHERE "Id" = {rootId}
-                                                           AND "OwnerId" = {userId}
+                                                      WITH RECURSIVE subtree AS (
+                                                          SELECT "Id"
+                                                          FROM "Directories"
+                                                          WHERE "Id" = {rootId}
+                                                            AND "OwnerId" = {userId}
 
-                                                         UNION
+                                                          UNION
 
-                                                         SELECT d."Id"
-                                                         FROM "Directories" d
-                                                         JOIN subtree s ON d."ParentId" = s."Id"
-                                                         WHERE d."OwnerId" = {userId}
-                                                     )
-                                                     SELECT "Id" AS "Value"
-                                                     FROM subtree
-                                                     """)
+                                                          SELECT d."Id"
+                                                          FROM "Directories" d
+                                                          JOIN subtree s ON d."ParentId" = s."Id"
+                                                          WHERE d."OwnerId" = {userId}
+                                                      )
+                                                      SELECT "Id" AS "Value"
+                                                      FROM subtree
+                                                      """)
             .ToArrayAsync(ct);
     }
 
@@ -301,134 +311,49 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         Guid userId,
         CancellationToken ct = default)
     {
-        try
-        {
-            var affected = await _files
-                .Where(f =>
-                    fileIds.AsEnumerable().Contains(f.Id) &&
-                    f.OwnerId == userId)
-                .ExecuteUpdateAsync(
-                    s => s.SetProperty(f => f.DirectoryId, destinationId),
-                    ct);
+        var affected = await _files
+            .Where(f =>
+                fileIds.AsEnumerable().Contains(f.Id) &&
+                f.OwnerId == userId &&
+                f.DeletedAt == null)
+            .ExecuteUpdateAsync(
+                s => s.SetProperty(f => f.DirectoryId, destinationId),
+                ct);
 
-            if (affected != fileIds.Length)
-                throw new InvalidOperationException("Some files were not found or not owned by user");
-        }
-        catch (DbUpdateException ex)
-        {
-            throw new InvalidOperationException(
-                "Files with the same names already exist in destination",
-                ex);
-        }
+        if (affected != fileIds.Length)
+            throw new InvalidOperationException("Some files were not found or not owned by user");
     }
 
-    public async Task CopyFilesAsync(
+    public async Task<IReadOnlyList<Guid>> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
         CancellationToken ct)
     {
-        var existingTransaction = context.Database.CurrentTransaction;
-        await using var transaction = existingTransaction is null
-            ? await context.Database.BeginTransactionAsync(ct)
-            : null;
+        var names = await _files
+            .AsNoTracking()
+            .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId)
+            .ToDictionaryAsync(f => f.Id, f => f.Name, ct);
 
-        try
+        // Trashed names count, so restoring a file never lands next to a copy with its name
+        var taken = await _files
+            .AsNoTracking()
+            .Where(f => f.DirectoryId == destinationId && f.OwnerId == userId)
+            .Select(f => f.Name)
+            .ToHashSetAsync(ct);
+
+        var sources = new List<FileCloneSource>(fileIds.Length);
+
+        foreach (var fileId in fileIds)
         {
-            // 1. Load only what we need
-            var sourceFiles = await _files
-                .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId)
-                .Select(f => new
-                {
-                    f.Name,
-                    f.MimeType,
-                    TagAssignments = f.FileTags.Select(ft => new { ft.TagId, ft.Source, ft.Confidence }).ToList(),
-                    Version = f.CurrentVersion
-                })
-                .ToListAsync(ct);
+            // A missing id is left to the cloner, which rejects the whole copy
+            var name = CopyNames.FirstFree(names.GetValueOrDefault(fileId, string.Empty), taken, keepExtension: true);
 
-            if (sourceFiles.Count != fileIds.Length)
-                throw new InvalidOperationException("Some files were not found or not owned by user");
-
-            var now = DateTime.UtcNow;
-            var newFiles = new List<File>(sourceFiles.Count);
-            var newVersions = new List<FileVersion>(sourceFiles.Count);
-            var newFileTags = new List<FileTag>();
-
-            foreach (var src in sourceFiles)
-            {
-                if (src.Version is null)
-                    throw new InvalidOperationException("Source file has no current version");
-
-                var fileId = Guid.NewGuid();
-                var versionId = Guid.NewGuid();
-
-                newFiles.Add(new File
-                {
-                    Id = fileId,
-                    Name = src.Name,
-                    MimeType = src.MimeType,
-                    CreatedAt = now,
-                    OwnerId = userId,
-                    DirectoryId = destinationId,
-                    CurrentVersionId = null,
-                    UpdatedBy = userId
-                });
-
-                newVersions.Add(new FileVersion
-                {
-                    Id = versionId,
-                    FileId = fileId,
-                    ContentHash = src.Version.ContentHash,
-                    Size = src.Version.Size,
-                    VersionNumber = 1,
-                    MimeType = src.Version.MimeType,
-                    CreatedAt = now,
-                    CreatedBy = userId,
-                    ContentObjectId = src.Version.ContentObjectId
-                });
-
-                newFileTags.AddRange(src.TagAssignments.Select(ta => new FileTag
-                {
-                    Id = Guid.NewGuid(),
-                    FileId = fileId,
-                    TagId = ta.TagId,
-                    Source = ta.Source,
-                    Confidence = ta.Confidence,
-                    CreatedAt = now
-                }));
-            }
-
-            _files.AddRange(newFiles);
-            _fileVersions.AddRange(newVersions);
-            context.FileTags.AddRange(newFileTags);
-            await context.SaveChangesAsync(ct);
-
-            // 4. Wire up CurrentVersionId and update
-            var versionLookup = newVersions.ToDictionary(v => v.FileId, v => v.Id);
-            foreach (var file in newFiles)
-                file.CurrentVersionId = versionLookup[file.Id];
-
-            await context.SaveChangesAsync(ct);
-
-            // Only commit if WE opened the transaction
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
+            taken.Add(name);
+            sources.Add(new FileCloneSource(fileId, destinationId, name));
         }
-        catch (DbUpdateException ex)
-        {
-            if (transaction is not null)
-                await transaction.RollbackAsync(ct);
-            throw new InvalidOperationException(
-                "Files with the same names already exist in destination",
-                ex);
-        }
-        catch
-        {
-            if (transaction is not null)
-                await transaction.RollbackAsync(ct);
-            throw;
-        }
+
+        return await FileCloner.CloneAsync(context, sources, userId, ct);
     }
 
 

@@ -137,4 +137,8 @@ public partial class PreviewArtifactService
     [LoggerMessage(1059, LogLevel.Information,
         "Manual cover removed, thumbnail regenerates on next read: VersionId={VersionId}")]
     private static partial void LogManualCoverRemoved(ILogger logger, Guid versionId);
+
+    [LoggerMessage(1080, LogLevel.Debug,
+        "Preview object kept, another preview row still points at it: {Key}")]
+    private static partial void LogPreviewObjectStillReferenced(ILogger logger, string key);
 }

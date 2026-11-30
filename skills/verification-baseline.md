@@ -48,7 +48,7 @@ in place when you did not re-run that check.
     and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-11-26 (2974
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-11-29 (3059
   tests). Any failure is a regression.
 - Builder `Builder.Tests`: 1034 passed, 15 skipped as of 2026-11-26. The skips are expected.
 - `pnpm test:e2e` (Chromium), observed 2026-11-02 (not re-run since): 265 of 268 pass. The

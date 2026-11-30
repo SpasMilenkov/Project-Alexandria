@@ -25,6 +25,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Directory = System.IO.Directory;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 using FileEntity = Alexandria.Data.Models.File;
 
 namespace Alexandria.Services.Storage.Content;
@@ -517,7 +518,8 @@ public partial class ContentStorageService(
             await unitOfWork.CommitAsync(ct);
 
             return (upload.Id,
-                await GenerateUploadUrl($"{TempObjectKeys.Incoming}{tempObjectKey}", contentType, SingleUploadUrlLifetime));
+                await GenerateUploadUrl($"{TempObjectKeys.Incoming}{tempObjectKey}", contentType,
+                    SingleUploadUrlLifetime));
         }
         catch (Exception ex)
         {
@@ -1079,10 +1081,12 @@ public partial class ContentStorageService(
 
     public async Task DeleteStreamingOutputByPrefixAsync(string prefix, CancellationToken ct = default)
     {
+        // Matched as a whole folder: a bare string prefix would also take a sibling such as
+        // "{prefix}-{suffix}", which a re-encode uses when another transcode shares the original
         var paginator = s3.Paginators.ListObjectsV2(new ListObjectsV2Request
         {
             BucketName = config.Value.StreamingBucket,
-            Prefix = prefix
+            Prefix = prefix.TrimEnd('/') + "/"
         });
 
         var batch = new List<KeyVersion>();

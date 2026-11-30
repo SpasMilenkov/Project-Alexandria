@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Exceptions.Directories;
 using Alexandria.Common.Repositories;
+using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Storage.Directories;
 using AwesomeAssertions;
@@ -34,7 +35,7 @@ public class DirectoryServiceSystemFolderTests
         _directories.GetByIdAsync(_notes.Id, Arg.Any<CancellationToken>()).Returns(_notes);
     }
 
-    private DirectoryService CreateSut() => new(_unitOfWork);
+    private DirectoryService CreateSut() => new(_unitOfWork, Substitute.For<IPolicyBackfillQueue>());
 
     [Theory]
     [InlineData(false)]

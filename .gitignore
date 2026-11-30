@@ -26,3 +26,4 @@ garage.local.toml
 **/lib/**
 **/.venv/**
 **/__pycache__/**
+.pnpm-store/v11/

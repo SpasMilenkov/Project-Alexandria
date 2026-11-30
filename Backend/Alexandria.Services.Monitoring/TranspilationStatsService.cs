@@ -29,7 +29,7 @@ public class TranspilationStatsService(
         var from = to.AddDays(-durationWindowDays);
 
         var statusCounts = await jobRepository.GetStatusCountsAsync(JobType.Transpilation, ct);
-        var window = await jobRepository.GetJobsTouchingWindowAsync(from, to, ct);
+        var window = await jobRepository.GetJobsTouchingWindowAsync(from, to, ct, JobType.Transpilation);
 
         return new TranspilationOverviewResponse(statusCounts, DurationStats(window));
     }

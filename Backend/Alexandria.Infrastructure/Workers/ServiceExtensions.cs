@@ -8,6 +8,7 @@ using Alexandria.Services.Monitoring;
 using Alexandria.Services.Storage;
 using Alexandria.Services.Storage.Content;
 using Alexandria.Services.Storage.Directories;
+using Alexandria.Services.Storage.Policies;
 using Alexandria.Services.Storage.Previews;
 using Alexandria.Services.Storage.Promotions;
 using Alexandria.Services.Storage.Static;
@@ -37,6 +38,7 @@ public static class ServiceExtensions
         services.AddScoped<IDirectoryService, DirectoryService>();
         services.AddScoped<IUploadRepository, UploadRepository>();
         services.AddScoped<IFileService, FileService>();
+        services.AddScoped<IPolicyBackfillQueue, PolicyBackfillQueue>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();

@@ -26,7 +26,11 @@
             {{ windowSuccessRate === null ? "—" : `${windowSuccessRate}%` }}
           </StatTile>
           <StatTile label="Avg duration (30d)" :loading="overviewLoading">
-            {{ overview?.duration ? `${Math.round(overview.duration.avgMinutes)} min` : "—" }}
+            {{
+              overview?.duration
+                ? formatDuration(overview.duration.avgMinutes * 60, { style: "short" })
+                : "—"
+            }}
           </StatTile>
         </div>
 
@@ -101,7 +105,7 @@ import { useServiceDeepLink } from "@/composables/useServiceDeepLink";
 import { useTheme } from "@/composables/useTheme";
 import { JobType, ServiceType } from "@/enums";
 import { transpilationOverview, transpilationTrend } from "@/queries/transpilationStats";
-import { formatBucketLabel } from "@/utils/date-formatters";
+import { formatBucketLabel, formatDuration } from "@/utils/date-formatters";
 
 ChartJS.register(
   Title,

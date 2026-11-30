@@ -30,6 +30,9 @@ internal sealed class StreamCheckEndpoint(IFileService fileService) : EndpointWi
             return;
         }
 
+        // A copied file plays from the source version's segments, so the path names the source.
+        // That passes because copies stay with the same owner and versions are only soft-deleted;
+        // copying across owners or purging versions needs a check on the segment prefix instead.
         var userId = User.GetUserId();
         var hash = await fileService.VersionBelongsToUserAsync(versionId, userId, ct);
 

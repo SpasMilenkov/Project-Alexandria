@@ -7,6 +7,7 @@ using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Microsoft.Extensions.Logging;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Services.Storage;
@@ -16,6 +17,7 @@ public class FileService(
     IDirectoryService dirService,
     IOutbox outbox,
     IAuditWriter auditWriter,
+    IPolicyBackfillQueue backfillQueue,
     ILogger<FileService> logger) : IFileService
 {
     public async Task FolderWithOwnershipExistsAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default)
@@ -23,7 +25,7 @@ public class FileService(
         if (directoryId is null) return;
 
         var exists = await dirService.DirectoryExistsWithOwnershipAsync((Guid)directoryId, ownerId, ct);
-        if (!exists) throw new DirectoryNotFoundException();
+        if (!exists) throw new DirectoryNotFoundException((Guid)directoryId);
     }
 
     public async Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
@@ -34,12 +36,23 @@ public class FileService(
 
         try
         {
+            // Read before the move: whether a file needs a sweep depends on the folder it leaves
+            IReadOnlyList<File> moving = [];
+            if (destinationId is not null)
+                moving = (await unitOfWork.Files.FindAsync(
+                        f => ((IEnumerable<Guid>)fileIds).Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null,
+                        ct))
+                    .ToList();
+
             await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
 
             // Each file already gets a FileMoved row from the trigger; the summary lets the
             // history collapse the whole move into one line.
             if (fileIds.Length > 1)
                 await RecordBulkAsync(AuditEventCode.FilesMovedBulk, fileIds, destinationId, userId, ct);
+
+            if (destinationId is { } destination)
+                await EnqueueMovedInBackfillAsync(moving, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
         }
@@ -50,17 +63,81 @@ public class FileService(
         }
     }
 
+    /// <summary>
+    /// Moved files keep their ids, so whatever was already done for them stays and the sweep only
+    /// adds what the destination's rules are missing. A file that was already under the same
+    /// policy has nothing new to get, and the sweep covers the moved files alone, so other files
+    /// in the destination are never touched by a move.
+    /// </summary>
+    private async Task EnqueueMovedInBackfillAsync(IReadOnlyList<File> moved, Guid destinationId,
+        CancellationToken ct)
+    {
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(destinationId, ct);
+        if (policy is null) return;
+
+        var changedPolicy = new List<Guid>();
+
+        foreach (var fromFolder in moved.GroupBy(f => f.DirectoryId))
+        {
+            if (await EffectivePolicyIdAsync(fromFolder.Key, ct) == policy.Id) continue;
+
+            changedPolicy.AddRange(fromFolder.Select(f => f.Id));
+        }
+
+        if (changedPolicy.Count == 0) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToFileIds: changedPolicy, ct: ct);
+    }
+
+    /// <summary>
+    /// Copies are new files, so unlike a move there's no "same policy" shortcut: each one gets the
+    /// destination's sweep. They arrive with their source's tags, enrichment and finished
+    /// transcode, so the sweep only adds what the rules ask for beyond that, such as a missing
+    /// rung, and other files in the destination are never touched.
+    /// </summary>
+    private async Task EnqueueCopiedInBackfillAsync(IReadOnlyList<Guid> copies, Guid destinationId,
+        CancellationToken ct)
+    {
+        if (copies.Count == 0) return;
+
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(destinationId, ct);
+        if (policy is null) return;
+
+        await backfillQueue.EnqueuePolicyAsync(policy, DateTimeOffset.UtcNow, limitToFileIds: copies, ct: ct);
+    }
+
+    private async Task<Guid?> EffectivePolicyIdAsync(Guid? directoryId, CancellationToken ct)
+    {
+        if (directoryId is null) return null;
+
+        var policy = await unitOfWork.DirectoryPolicies.ResolveEffectivePolicyAsync(directoryId.Value, ct);
+
+        return policy?.Id;
+    }
+
     public async Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.BeginTransactionAsync(ct);
         await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
 
-        await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
+        await unitOfWork.BeginTransactionAsync(ct);
 
-        // The copies only show up as FileCreated rows, which do not say where they came from.
-        await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
+        try
+        {
+            var copies = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
 
-        await unitOfWork.CommitAsync(ct);
+            // The copies only show up as FileCreated rows, which do not say where they came from.
+            await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
+
+            if (destinationId is { } destination)
+                await EnqueueCopiedInBackfillAsync(copies, destination, ct);
+
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
     }
 
     public async Task<File?> GetFileMetadataAsync(Guid fileId, CancellationToken ct = default) =>
@@ -371,7 +448,7 @@ public class FileService(
         var directoryExists =
             await unitOfWork.Directories.ExistsAsync(d => d.Id == directoryId && d.OwnerId == ownerId, ct);
 
-        if (!directoryExists) throw new Common.Exceptions.Directories.DirectoryNotFoundException(directoryId);
+        if (!directoryExists) throw new DirectoryNotFoundException(directoryId);
 
         return await unitOfWork.Files.GetFilesByDirectoryIdAsync(directoryId,
             ownerId,

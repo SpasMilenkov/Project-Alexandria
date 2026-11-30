@@ -42,12 +42,14 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     /// <paramref name="directoryIds"/>, created strictly before
     /// <paramref name="predatingCutoff"/> (the rule or scope change timestamp), with no
     /// successful (<c>JobStatus.Ready</c>) enrichment job. Returns file id + MIME so
-    /// the caller can reuse the per-file enrich idempotency checks. Subtree expansion
-    /// is the caller's job (see the directory repository's subtree helper).
+    /// the caller can reuse the per-file enrich idempotency checks. Only
+    /// <paramref name="fileIds"/> when given. Subtree expansion is the caller's job (see the
+    /// directory repository's subtree helper).
     /// </summary>
     Task<IReadOnlyList<EnrichmentBackfillCandidate>> GetEnrichmentBackfillCandidatesAsync(
         IReadOnlyCollection<Guid> directoryIds,
         DateTime predatingCutoff,
+        IReadOnlyCollection<Guid>? fileIds,
         CancellationToken ct = default);
 
     /// <summary>

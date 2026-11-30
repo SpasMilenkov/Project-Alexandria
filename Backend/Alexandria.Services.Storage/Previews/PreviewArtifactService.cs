@@ -111,7 +111,7 @@ public partial class PreviewArtifactService(
             {
                 LogAttemptingPreviewCleanup(logger, bucketName, objectName);
 
-                await s3.DeleteObjectAsync(bucketName, objectName, ct);
+                await DeleteUnreferencedObjectAsync(bucketName, objectName, ct);
 
                 LogPreviewCleanupSuccessful(logger, bucketName, objectName);
             }
@@ -367,8 +367,8 @@ public partial class PreviewArtifactService(
             {
                 LogAttemptingMediaDataCleanup(logger, previewKey, thumbnailKey);
 
-                await s3.DeleteObjectAsync(bucketName, previewKey, ct);
-                await s3.DeleteObjectAsync(bucketName, thumbnailKey, ct);
+                await DeleteUnreferencedObjectAsync(bucketName, previewKey, ct);
+                await DeleteUnreferencedObjectAsync(bucketName, thumbnailKey, ct);
 
                 LogMediaDataCleanupSuccessful(logger, previewKey, thumbnailKey);
             }

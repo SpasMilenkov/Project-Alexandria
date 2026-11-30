@@ -54,4 +54,8 @@ public partial class TranspilationJobHandler
     [LoggerMessage(10010, LogLevel.Warning,
         "Job {JobId}: transpilation record is missing; failing the job without retries")]
     private static partial void LogTranspilationRowMissing(ILogger logger, Guid jobId);
+
+    [LoggerMessage(10011, LogLevel.Information,
+        "Job {JobId}: old segments at '{SegmentPrefix}' are kept, another transcode still plays from them")]
+    private static partial void LogOldSegmentsShared(ILogger logger, Guid jobId, string segmentPrefix);
 }

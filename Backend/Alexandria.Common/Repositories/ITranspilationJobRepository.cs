@@ -66,4 +66,22 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     /// </summary>
     Task<IReadOnlyList<ResolvableTranscodeRow>> GetResolvableJobsAsync(
         Guid ownerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Live files sitting directly in one of <paramref name="directoryIds"/>, created before
+    /// <paramref name="predatingCutoff"/> and with a current version, each paired with the
+    /// latest live transcode of that version. Only <paramref name="fileIds"/> when given. No
+    /// tracking, unbounded.
+    /// </summary>
+    Task<IReadOnlyList<TranscodeBackfillCandidate>> GetTranscodeBackfillCandidatesAsync(
+        IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, IReadOnlyCollection<Guid>? fileIds,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Whether a transcode other than <paramref name="transpilationJobId"/> plays from
+    /// <paramref name="segmentPrefix"/>. Copies share the source's segments, so these have to stay
+    /// in place while any such transcode exists. No tracking.
+    /// </summary>
+    Task<bool> IsSegmentPrefixUsedByOthersAsync(string segmentPrefix, Guid transpilationJobId,
+        CancellationToken ct = default);
 }
