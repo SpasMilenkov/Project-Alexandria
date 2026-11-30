@@ -32,11 +32,15 @@ public class DirectoryPolicyBackfillTriggerTests
     private readonly IDirectoryPolicyRepository _policies = Substitute.For<IDirectoryPolicyRepository>();
     private readonly IPolicyRuleRepository _rules = Substitute.For<IPolicyRuleRepository>();
     private readonly IOutbox _outbox = Substitute.For<IOutbox>();
+    private readonly IDirectoryService _directories = Substitute.For<IDirectoryService>();
 
     public DirectoryPolicyBackfillTriggerTests()
     {
         _unitOfWork.DirectoryPolicies.Returns(_policies);
         _unitOfWork.PolicyRules.Returns(_rules);
+
+        _directories.DirectoryExistsWithOwnershipAsync(DirectoryId, OwnerId, Arg.Any<CancellationToken>())
+            .Returns(true);
 
         _policies.ExistsAsync(Arg.Any<Expression<Func<DirectoryPolicy, bool>>>(),
             Arg.Any<CancellationToken>()).Returns(true);
@@ -67,7 +71,7 @@ public class DirectoryPolicyBackfillTriggerTests
                 AdaptiveStreaming = streaming,
             }));
 
-        return new DirectoryPolicyService(_unitOfWork, Substitute.For<IDirectoryService>(),
+        return new DirectoryPolicyService(_unitOfWork, _directories,
             backfillQueue, Substitute.For<ILogger<DirectoryPolicyService>>());
     }
 
@@ -262,12 +266,13 @@ public class DirectoryPolicyBackfillTriggerTests
 
     private void GivenParentFallback()
     {
-        _policies.ResolveInheritedPolicyAboveAsync(DirectoryId, Arg.Any<CancellationToken>()).Returns(new DirectoryPolicyDto
-        {
-            Id = ParentPolicyId,
-            DirectoryId = Guid.NewGuid(),
-            Rules = [new PolicyRuleDto { Id = ParentRuleId, ActionType = PolicyActionType.Transcode }],
-        });
+        _policies.ResolveInheritedPolicyAboveAsync(DirectoryId, Arg.Any<CancellationToken>()).Returns(
+            new DirectoryPolicyDto
+            {
+                Id = ParentPolicyId,
+                DirectoryId = Guid.NewGuid(),
+                Rules = [new PolicyRuleDto { Id = ParentRuleId, ActionType = PolicyActionType.Transcode }],
+            });
     }
 
     private void GivenRuleToDelete(bool othersRemain)

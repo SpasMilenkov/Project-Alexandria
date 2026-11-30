@@ -29,6 +29,9 @@ public sealed partial class DirectoryPolicyService(
         Guid ownerId,
         CancellationToken ct = default)
     {
+        if (!await directoryService.DirectoryExistsWithOwnershipAsync(request.DirectoryId, ownerId, ct))
+            throw new DirectoryNotFoundException(request.DirectoryId);
+
         var exists = await unitOfWork.DirectoryPolicies.ExistsForDirectoryAsync(request.DirectoryId, ct);
         if (exists)
             throw new InvalidOperationException($"A policy already exists for directory {request.DirectoryId}.");
@@ -63,6 +66,9 @@ public sealed partial class DirectoryPolicyService(
         Guid updatedBy,
         CancellationToken ct = default)
     {
+        if (!await OwnsPolicyAsync(policyId, updatedBy, ct))
+            throw new DirectoryPolicyNotFoundException(policyId);
+
         var policy = await unitOfWork.DirectoryPolicies.GetByIdAsync(policyId, ct)
                      ?? throw new DirectoryPolicyNotFoundException(policyId);
 
@@ -91,6 +97,9 @@ public sealed partial class DirectoryPolicyService(
 
     public async Task DeletePolicyAsync(Guid policyId, Guid requestedBy, CancellationToken ct = default)
     {
+        if (!await OwnsPolicyAsync(policyId, requestedBy, ct))
+            throw new DirectoryPolicyNotFoundException(policyId);
+
         var policy = await unitOfWork.DirectoryPolicies.GetByIdAsync(policyId, ct)
                      ?? throw new DirectoryPolicyNotFoundException(policyId);
 
@@ -122,8 +131,7 @@ public sealed partial class DirectoryPolicyService(
         Guid updatedBy,
         CancellationToken ct = default)
     {
-        var policyExists = await unitOfWork.DirectoryPolicies.ExistsAsync(p => p.Id == policyId, ct);
-        if (!policyExists)
+        if (!await OwnsPolicyAsync(policyId, updatedBy, ct))
             throw new DirectoryPolicyNotFoundException(policyId);
 
         var entity = request.ToEntity(policyId, updatedBy);
@@ -151,6 +159,9 @@ public sealed partial class DirectoryPolicyService(
         var rule = await unitOfWork.PolicyRules.GetByIdAsync(ruleId, ct)
                    ?? throw new PolicyRuleNotFoundException(ruleId);
 
+        if (!await OwnsPolicyAsync(rule.PolicyId, updatedBy, ct))
+            throw new PolicyRuleNotFoundException(ruleId);
+
         rule.TriggerType = request.TriggerType;
         rule.TriggerValue = request.TriggerValue;
         rule.Priority = request.Priority;
@@ -177,6 +188,9 @@ public sealed partial class DirectoryPolicyService(
         var rule = await unitOfWork.PolicyRules.GetByIdAsync(ruleId, ct)
                    ?? throw new PolicyRuleNotFoundException(ruleId);
 
+        if (!await OwnsPolicyAsync(rule.PolicyId, requestedBy, ct))
+            throw new PolicyRuleNotFoundException(ruleId);
+
         await unitOfWork.InTransactionAsync(async () =>
         {
             unitOfWork.PolicyRules.Remove(rule);
@@ -190,6 +204,15 @@ public sealed partial class DirectoryPolicyService(
 
         LogRuleDeleted(logger, ruleId);
     }
+
+    /// <summary>
+    /// Policies and rules are addressed by their own ids, so ownership comes from the folder the
+    /// policy governs. Someone else's policy, or one on a trashed folder, reads as missing, so a
+    /// guessed id tells the caller nothing.
+    /// </summary>
+    private Task<bool> OwnsPolicyAsync(Guid policyId, Guid userId, CancellationToken ct)
+        => unitOfWork.DirectoryPolicies.ExistsAsync(
+            p => p.Id == policyId && p.Directory.OwnerId == userId && p.Directory.DeletedAt == null, ct);
 
     /// <summary>
     /// A folder whose policy is deleted or loses its last rule falls back to the nearest inherited
