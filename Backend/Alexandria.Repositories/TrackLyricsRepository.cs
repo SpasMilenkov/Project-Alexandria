@@ -5,6 +5,7 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alexandria.Repositories;
@@ -84,6 +85,7 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
     {
         return await _lyrics
             .AsNoTracking()
+            .WithoutCopies()
             .GroupBy(l => l.Status)
             .Select(g => new LyricsStatusCount(g.Key, g.Count()))
             .ToListAsync(ct);
@@ -94,6 +96,7 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
     {
         return await _lyrics
             .AsNoTracking()
+            .WithoutCopies()
             .GroupBy(l => l.SourceProvider)
             .Select(g => new LyricsProviderBreakdownRow(
                 g.Key,
@@ -106,6 +109,7 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
     {
         return await _lyrics
             .AsNoTracking()
+            .WithoutCopies()
             .Where(l => l.Status == LyricsStatus.Fetched && l.ConfidenceScore != null)
             .Select(l => (double?)l.ConfidenceScore!.Value)
             .AverageAsync(ct);
@@ -116,6 +120,7 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
     {
         return await _lyrics
             .AsNoTracking()
+            .WithoutCopies()
             .Where(l => l.CreatedAt >= from && l.CreatedAt < to)
             .ToListAsync(ct);
     }

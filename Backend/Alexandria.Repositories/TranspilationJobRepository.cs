@@ -7,6 +7,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alexandria.Repositories;
@@ -265,6 +266,7 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
         return await _jobs
             .AsNoTracking()
             .Include(j => j.Job)
+            .WithoutCopies()
             .Where(j => (j.CreatedAt >= from && j.CreatedAt < to)
                         || (j.Job.CompletedAt != null
                             && j.Job.CompletedAt >= from && j.Job.CompletedAt < to))

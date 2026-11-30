@@ -7,6 +7,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Jobs;
 using Alexandria.Dto.TranspilationStats;
+using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alexandria.Repositories;
@@ -268,6 +269,7 @@ public class JobRepository(AlexandriaDbContext context) : IJobRepository
         => await _jobs
             .AsNoTracking()
             .Where(j => type == null || j.Type == type)
+            .WithoutCopiedTranscodes()
             .GroupBy(j => j.Status)
             .Select(g => new JobStatusCount(g.Key, g.Count()))
             .ToListAsync(ct);
