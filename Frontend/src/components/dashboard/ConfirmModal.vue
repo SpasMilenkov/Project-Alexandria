@@ -65,18 +65,22 @@ interface Props {
   alert?: AlertProps;
 }
 
-withDefaults(defineProps<Props>(), {
-  cancelLabel: "Cancel",
-  confirmColor: "primary",
-  confirmIcon: "i-lucide-check",
-  confirmLabel: "Confirm",
-  dangerMode: false,
-  loading: false,
-  open: false,
-  title: "Confirm",
-});
+const {
+  cancelLabel = "Cancel",
+  confirmColor = "primary",
+  confirmIcon = "i-lucide-check",
+  confirmLabel = "Confirm",
+  dangerMode = false,
+  loading = false,
+  open = false,
+  title = "Confirm",
+} = defineProps<Props>();
 
-useModalBackGuard(() => emit("close", false));
+// Pages keep this modal mounted while it is closed, so the guard follows `open`.
+useModalBackGuard(
+  () => emit("close", false),
+  () => open,
+);
 
 // 'confirm' = the action button was clicked (submit the inner form or proceed)
 // 'close'   = modal should close (cancel, backdrop, X button)

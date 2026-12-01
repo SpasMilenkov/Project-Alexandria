@@ -197,6 +197,21 @@ for (const destination of [undefined, "/media?source=onboarding#library"]) {
   });
 }
 
+test.describe("on a phone", () => {
+  // Modals add a history entry for the Back button only at this width, which once sent the
+  // profile step and the tour redirecting into each other.
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("onboarding finishes at Home", async ({ page }) => {
+    await prepareLanding(page, { onboardingStep: 0 });
+    await page.goto("/auth");
+    await signIn(page);
+    await finishOnboarding(page);
+
+    await expect.poll(() => new URL(page.url()).pathname).toBe("/home");
+  });
+});
+
 test("completed onboarding bookmarks honor cached completion and their return destination", async ({
   page,
 }) => {
