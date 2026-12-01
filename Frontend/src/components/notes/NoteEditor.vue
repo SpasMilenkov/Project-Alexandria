@@ -7,6 +7,7 @@ import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 
 
 import type { NoteEditorMode } from "@/features/notes/editor-modes";
 
+import NoteCaret from "@/components/notes/NoteCaret.vue";
 import NoteEmbed from "@/components/notes/NoteEmbed.vue";
 import NoteLinkChip from "@/components/notes/NoteLinkChip.vue";
 import NoteLinkPopover from "@/components/notes/NoteLinkPopover.vue";
@@ -26,6 +27,7 @@ import {
   type NoteInsertActions,
   noteInsertLinks,
 } from "@/features/notes/toolbar";
+import { NoteTypedText } from "@/features/notes/typed-text";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
@@ -55,6 +57,10 @@ const reducedMotion = usePreferredReducedMotion();
 // a file that falls back to source never flashes up as rich text first.
 const isChecked = ref(false);
 const wouldRewrite = ref(false);
+
+// The gliding caret is motion, so reduced motion keeps the browser's own.
+const glidesCaret = computed(() => reducedMotion.value !== "reduce");
+const isCaretDrawn = ref(false);
 
 const sheet = useTemplateRef<HTMLElement>("sheet");
 const editorComponent = useTemplateRef<{ editor?: Editor }>("editor");
@@ -92,6 +98,7 @@ const SYNC_MAX_WAIT_MS = 2000;
 const EXTENSIONS = [
   NoteLinkNode.extend({ addNodeView: () => VueNodeViewRenderer(NoteLinkChip) }),
   NoteEmbedNode.extend({ addNodeView: () => VueNodeViewRenderer(NoteEmbed) }),
+  NoteTypedText,
 ];
 
 const inCode = (instance: Editor) => instance.isActive("code") || instance.isActive("codeBlock");
@@ -367,8 +374,10 @@ defineExpose({ rewroteFormatting, scrollToHeading, syncDraft });
     ref="sheet"
     class="frosted-glass glass-surface-strong flex flex-col rounded-xl border border-gray-200/70 dark:border-gray-700/70"
   >
+    <!-- Solid, in the sheet's frost-off colours: a blurred bar pinned over scrolling text would
+         recompute its blur on every scrolled frame. -->
     <div
-      class="frosted-glass glass-surface-strong sticky top-0 z-10 flex min-h-10 items-center rounded-t-xl border-b border-gray-200/70 px-2 py-1 dark:border-gray-700/70"
+      class="sticky top-0 z-10 flex min-h-10 items-center rounded-t-xl border-b border-gray-200/70 bg-white px-2 py-1 dark:border-gray-700/70 dark:bg-neutral-900"
     >
       <UEditorToolbar
         v-if="mode === 'rich' && richEditor"
@@ -407,18 +416,30 @@ defineExpose({ rewroteFormatting, scrollToHeading, syncDraft });
     </div>
 
     <template v-if="mode === 'rich'">
-      <UEditor
-        ref="editor"
-        :model-value="richStart"
-        content-type="markdown"
-        :starter-kit="STARTER_KIT"
-        :mention="false"
-        :placeholder="PLACEHOLDER"
-        :extensions="EXTENSIONS"
-        :editor-props="EDITOR_PROPS"
-        :class="{ invisible: !isChecked }"
-        :ui="editorUi"
-      />
+      <!-- The browser's caret is hidden only while the gliding one is drawn in its place. -->
+      <div
+        class="relative"
+        :class="{ 'note-caret-host [&_.ProseMirror]:caret-transparent': isCaretDrawn }"
+      >
+        <UEditor
+          ref="editor"
+          :model-value="richStart"
+          content-type="markdown"
+          :starter-kit="STARTER_KIT"
+          :mention="false"
+          :placeholder="PLACEHOLDER"
+          :extensions="EXTENSIONS"
+          :editor-props="EDITOR_PROPS"
+          :class="{ invisible: !isChecked }"
+          :ui="editorUi"
+        />
+
+        <NoteCaret
+          v-if="richEditor && glidesCaret"
+          v-model:active="isCaretDrawn"
+          :editor="richEditor"
+        />
+      </div>
 
       <!-- Tiptap creates its editor on mount, so the menu waits for the instance. -->
       <NoteLinkMenu
