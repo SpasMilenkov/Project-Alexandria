@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Preview;
 using Alexandria.Common.Exceptions.Preview.Documents;
 using Alexandria.Common.Processes;

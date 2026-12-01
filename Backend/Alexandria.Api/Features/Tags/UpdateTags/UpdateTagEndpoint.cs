@@ -16,8 +16,8 @@ public class UpdateTagEndpoint(IFileTagService tagService) : Endpoint<UpdateTagR
             s.Description = "Updates an existing tag's name. User must own the tag.";
             s.Responses[200] = "Tag updated successfully";
             s.Responses[400] = "Bad request - invalid data";
-            s.Responses[401] = "Unauthorized - user doesn't own this tag";
-            s.Responses[404] = "Tag not found";
+            s.Responses[404] = "Tag not found or not the owner";
+            s.Responses[409] = "A tag with this name already exists";
         });
         Policies(Common.Auth.Policies.RequireUser);
     }
@@ -26,34 +26,19 @@ public class UpdateTagEndpoint(IFileTagService tagService) : Endpoint<UpdateTagR
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var tag = await tagService.UpdateTagAsync(req.TagId,
-                userId,
-                name: req.Name,
-                color: req.Color,
-                icon: req.Icon,
-                description: req.Description,
-                ct);
+        var tag = await tagService.UpdateTagAsync(req.TagId,
+            userId,
+            name: req.Name,
+            color: req.Color,
+            icon: req.Icon,
+            description: req.Description,
+            ct);
 
-            await Send.OkAsync(new UpdateTagResponse
-            {
-                Id = tag.Id,
-                Name = tag.Name,
-                UpdatedAt = tag.UpdatedAt ?? DateTime.UtcNow
-            }, ct);
-        }
-        catch (InvalidOperationException ex)
+        await Send.OkAsync(new UpdateTagResponse
         {
-            ThrowError(ex.Message, 404);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ThrowError(ex.Message, 401);
-        }
-        catch (ArgumentException ex)
-        {
-            ThrowError(ex.Message, 400);
-        }
+            Id = tag.Id,
+            Name = tag.Name,
+            UpdatedAt = tag.UpdatedAt ?? DateTime.UtcNow
+        }, ct);
     }
 }

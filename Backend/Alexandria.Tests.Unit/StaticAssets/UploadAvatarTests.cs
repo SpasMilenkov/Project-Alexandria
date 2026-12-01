@@ -1,5 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Services.Storage.Static;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -107,7 +108,7 @@ public class UploadAvatarTests
         var act = async () => await _sut.UploadAvatarAsync(
             new MemoryStream(GifBytes(width, height)), _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }
 
@@ -119,7 +120,7 @@ public class UploadAvatarTests
         var act = async () => await _sut.UploadAvatarAsync(
             new MemoryStream(bytes), _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }
 
@@ -131,7 +132,7 @@ public class UploadAvatarTests
         var act = async () => await _sut.UploadAvatarAsync(
             new MemoryStream(bytes), _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }
 

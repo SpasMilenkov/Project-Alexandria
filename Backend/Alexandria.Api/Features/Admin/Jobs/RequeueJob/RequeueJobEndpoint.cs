@@ -1,6 +1,5 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
@@ -30,18 +29,7 @@ sealed class RequeueJobEndpoint(
 
     public override async Task HandleAsync(RequeueJobRequest req, CancellationToken ct)
     {
-        JobRequeueOutcome outcome;
-
-        try
-        {
-            outcome = await requeueService.RequeueAsync(req.JobId, ct);
-        }
-        catch (MessageBrokerUnavailableException ex)
-        {
-            AddError(ex.Message);
-            await Send.ErrorsAsync(503, ct);
-            return;
-        }
+        var outcome = await requeueService.RequeueAsync(req.JobId, ct);
 
         if (outcome == JobRequeueOutcome.NotFound)
         {

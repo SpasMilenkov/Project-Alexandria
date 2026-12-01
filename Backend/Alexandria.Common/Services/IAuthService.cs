@@ -47,6 +47,10 @@ public interface IAuthService
      */
     Task RevokeAllUserTokensAsync(Guid userId, CancellationToken ct = default);
 
+    /// <exception cref="Alexandria.Common.Exceptions.Users.UserNotFoundException">No account has this id.</exception>
+    /// <exception cref="Alexandria.Common.Exceptions.Users.OnboardingStepMismatchException">The password was already set.</exception>
+    /// <exception cref="Alexandria.Common.Exceptions.Users.InitialPasswordIncorrectException">The temporary password is wrong.</exception>
+    /// <exception cref="Alexandria.Common.Exceptions.Users.PasswordRejectedException">The new password breaks a password rule.</exception>
     Task ChangeInitialPasswordAsync(Guid userId, string oldPassword, string newPassword,
         CancellationToken ct = default);
 }

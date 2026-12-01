@@ -1,4 +1,6 @@
 using System.Globalization;
+using Alexandria.Common.Exceptions.FileVersions;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Storage.Static;
@@ -14,19 +16,19 @@ public partial class PreviewArtifactService
         var version = await GetOwnedVersionAsync(fileId, versionId, userId, ct);
 
         if (!version.File.MimeType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Only audio files can have a custom cover.");
+            throw new UploadRejectedException("Only audio files can have a custom cover.");
 
         if (version.IsEncrypted)
-            throw new InvalidOperationException("Encrypted versions cannot have a custom cover.");
+            throw new UploadRejectedException("Encrypted versions cannot have a custom cover.");
 
         if (!version.ContentObject.IsPromoted)
-            throw new InvalidOperationException("This version is still being processed.");
+            throw new UploadRejectedException("This version is still being processed.");
 
         var bytes = await StaticAssetService.ReadCappedAsync(
             content, StaticAssetService.MaxImageBytes, "Cover image", ct);
 
         var contentType = StaticAssetService.DetectImageContentType(bytes)
-                          ?? throw new InvalidOperationException("Upload content is not a supported image format.");
+                          ?? throw new UploadRejectedException("Upload content is not a supported image format.");
 
         // thumbnails/{hash} is shared by every version with the same content, so a cover
         // scoped to one version needs its own object. The key rotates per upload because
@@ -167,7 +169,7 @@ public partial class PreviewArtifactService
             || version.File.OwnerId != userId
             || version.File.DeletedAt is not null)
         {
-            throw new KeyNotFoundException($"Version {versionId} of file {fileId} not found.");
+            throw new FileVersionNotFoundException(versionId);
         }
 
         return version;

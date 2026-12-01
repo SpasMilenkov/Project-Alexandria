@@ -28,18 +28,7 @@ public class DeleteFileEndpoint(IFileService fileService) : Endpoint<DeleteFileR
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await fileService.DeleteFilesAsync(req.Ids, userId, req.HardDelete, ct);
-            await Send.OkAsync(new { Message = "File soft deleted successfully" }, ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ThrowError(ex.Message, 404);
-        }
-        catch (Exception ex)
-        {
-            ThrowError($"Delete failed: {ex.Message}");
-        }
+        await fileService.DeleteFilesAsync(req.Ids, userId, req.HardDelete, ct);
+        await Send.OkAsync(new { Message = "File soft deleted successfully" }, ct);
     }
 }

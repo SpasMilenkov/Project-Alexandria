@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Processes;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
@@ -86,7 +86,8 @@ public class ExternalProcessTests
 
         await act.Should().ThrowAsync<OperationCanceledException>();
         (await SleepProbe.SleepStopsWithinAsync(duration, TimeSpan.FromSeconds(2))).Should().BeTrue();
-        logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Information && e.Message.Contains("Cancelled sh"));
+        logger.Entries.Should()
+            .ContainSingle(e => e.Level == LogLevel.Information && e.Message.Contains("Cancelled sh"));
     }
 
     [Fact]

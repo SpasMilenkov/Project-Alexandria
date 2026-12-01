@@ -29,24 +29,13 @@ public class AddTagsToFileEndpoint(IFileTagService tagService) : Endpoint<AddTag
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await tagService.AddTagsToFileAsync(req.FileId, req.TagIds, userId, ct);
+        await tagService.AddTagsToFileAsync(req.FileId, req.TagIds, userId, ct);
 
-            await Send.OkAsync(new AddTagsToFileResponse
-            {
-                FileId = req.FileId,
-                TagsAdded = req.TagIds.Count,
-                Message = $"Successfully added {req.TagIds.Count} tag(s) to file"
-            }, ct);
-        }
-        catch (InvalidOperationException ex)
+        await Send.OkAsync(new AddTagsToFileResponse
         {
-            ThrowError(ex.Message, 404);
-        }
-        catch (ArgumentException ex)
-        {
-            ThrowError(ex.Message, 400);
-        }
+            FileId = req.FileId,
+            TagsAdded = req.TagIds.Count,
+            Message = $"Successfully added {req.TagIds.Count} tag(s) to file"
+        }, ct);
     }
 }

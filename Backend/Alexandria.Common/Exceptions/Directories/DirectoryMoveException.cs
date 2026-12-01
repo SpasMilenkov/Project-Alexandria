@@ -1,6 +1,6 @@
 namespace Alexandria.Common.Exceptions.Directories;
 
-public class DirectoryMoveException : Exception
+public class DirectoryMoveException : ConflictException
 {
     public Guid[] DirectoryIds { get; }
     public Guid? DestinationId { get; }

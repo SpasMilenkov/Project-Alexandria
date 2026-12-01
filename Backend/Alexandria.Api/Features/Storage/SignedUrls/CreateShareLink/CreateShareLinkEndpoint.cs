@@ -1,6 +1,5 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Api.Features.Storage.SignedUrls.GetSharedFile;
-using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Services;
 using Alexandria.Dto.SignedUrls;
 using FastEndpoints;
@@ -64,24 +63,17 @@ internal sealed class CreateShareLinkEndpoint(ISignedUrlService signedUrlService
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var result = await signedUrlService.CreateShareLinkAsync(
-                req.FileId,
-                userId,
-                req.Expiry,
-                req.FileVersionId,
-                req.MaxAccessCount,
-                ct);
+        var result = await signedUrlService.CreateShareLinkAsync(
+            req.FileId,
+            userId,
+            req.Expiry,
+            req.FileVersionId,
+            req.MaxAccessCount,
+            ct);
 
-            await Send.CreatedAtAsync<GetSharedFileEndpoint>(
-                new { Token = result.Token },
-                result,
-                cancellation: ct);
-        }
-        catch (FileVersionNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await Send.CreatedAtAsync<GetSharedFileEndpoint>(
+            new { Token = result.Token },
+            result,
+            cancellation: ct);
     }
 }

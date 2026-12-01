@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Policies;
 using FastEndpoints;
@@ -34,14 +33,7 @@ internal sealed class UpdatePolicyEndpoint(IDirectoryPolicyService policyService
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var result = await policyService.UpdatePolicyAsync(req.PolicyId, req.InheritedByChildren, userId, ct);
-            await Send.OkAsync(result, ct);
-        }
-        catch (DirectoryPolicyNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        var result = await policyService.UpdatePolicyAsync(req.PolicyId, req.InheritedByChildren, userId, ct);
+        await Send.OkAsync(result, ct);
     }
 }

@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Playlist;
 using Alexandria.Common.Services;
 using FastEndpoints;
 using Microsoft.AspNetCore.WebUtilities;
@@ -94,33 +93,14 @@ internal sealed class UploadPlaylistCoverEndpoint(IStaticAssetService staticAsse
 
         using var coverStream = fileContent;
 
-        try
-        {
-            coverStream.Position = 0;
+        coverStream.Position = 0;
 
-            await staticAssetService.UploadPlaylistCoverAsync(
-                coverStream, (Guid)playlistId, userId, ct);
-        }
-        catch (PlaylistNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-            return;
-        }
-        catch (InvalidOperationException ex)
-        {
-            await FailAsync(ex.Message, ct);
-            return;
-        }
+        await staticAssetService.UploadPlaylistCoverAsync(
+            coverStream, (Guid)playlistId, userId, ct);
 
         await Send.OkAsync(new UploadPlaylistCoverResponse
         {
             CoverUrl = $"/covers/{playlistId}"
         }, ct);
-    }
-
-    private async Task FailAsync(string message, CancellationToken ct)
-    {
-        AddError(message);
-        await Send.ErrorsAsync(StatusCodes.Status400BadRequest, ct);
     }
 }

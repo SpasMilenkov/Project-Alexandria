@@ -1,6 +1,6 @@
 namespace Alexandria.Common.Exceptions.Directories;
 
-public class DirectoryAlreadyExistsException : Exception
+public class DirectoryAlreadyExistsException : ConflictException
 {
     public string DirectoryName { get; }
     public Guid? ParentId { get; }

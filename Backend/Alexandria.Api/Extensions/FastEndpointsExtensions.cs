@@ -1,3 +1,4 @@
+using Alexandria.Api.Middlewares;
 using Alexandria.Common.Auth;
 using Alexandria.Infrastructure.Converters;
 using FastEndpoints;
@@ -16,6 +17,7 @@ public static class FastEndpointsExtensions
             c.Endpoints.RoutePrefix = "api";
             c.Versioning.PrependToRoute = true;
             c.Serializer.Options.Converters.Add(new BigIntegerJsonConverter());
+            c.Errors.GeneralErrorsField = ApiExceptionHandler.GeneralErrorsField;
             c.Endpoints.Configurator = ep =>
             {
                 ep.AuthSchemes(JwtBearerDefaults.AuthenticationScheme);

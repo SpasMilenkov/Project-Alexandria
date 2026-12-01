@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions.Playlist;
+using Alexandria.Common.Exceptions.Playlists;
 using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files.Streaming;

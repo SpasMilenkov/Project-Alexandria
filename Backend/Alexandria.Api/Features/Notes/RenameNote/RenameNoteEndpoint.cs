@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Services;
 using Alexandria.Common.Validation;
 using Alexandria.Dto.Notes;
@@ -46,20 +45,8 @@ internal sealed class RenameNoteEndpoint(INoteService noteService)
 
     public override async Task HandleAsync(RenameNoteRequest req, CancellationToken ct)
     {
-        try
-        {
-            var renamed = await noteService.RenameAsync(req.FileId, req.Title, User.GetUserId(), ct);
+        var renamed = await noteService.RenameAsync(req.FileId, req.Title, User.GetUserId(), ct);
 
-            await Send.OkAsync(renamed, ct);
-        }
-        catch (FileRecordNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (FileNameTakenException ex)
-        {
-            AddError(r => r.Title, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status409Conflict, ct);
-        }
+        await Send.OkAsync(renamed, ct);
     }
 }

@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Helpers;
 using Alexandria.Common.Policies;
 using Alexandria.Common.Services;

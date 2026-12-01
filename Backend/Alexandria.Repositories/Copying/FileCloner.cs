@@ -1,3 +1,4 @@
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Microsoft.EntityFrameworkCore;
@@ -48,7 +49,7 @@ internal static class FileCloner
             .ToDictionaryAsync(f => f.Id, ct);
 
         if (originals.Count != sourceIds.Count)
-            throw new InvalidOperationException("Some files were not found or not owned by user");
+            throw new FilesNotFoundException(sourceIds);
 
         var now = DateTime.UtcNow;
         var files = new List<File>(sources.Count);

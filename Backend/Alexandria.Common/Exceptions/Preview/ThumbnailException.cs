@@ -1,5 +1,3 @@
-using Alexandria.Common.Exceptions.Preview.Media;
-
 namespace Alexandria.Common.Exceptions.Preview;
 
 /// <summary>

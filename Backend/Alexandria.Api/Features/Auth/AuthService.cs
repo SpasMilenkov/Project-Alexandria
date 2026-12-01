@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -417,18 +418,40 @@ public class AuthService(
         CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(userId.ToString()) ??
-                   throw new InvalidOperationException("User does not exist");
+                   throw new UserNotFoundException(userId);
 
         if (user.OnboardinStep != OnboardingStep.SetPassword)
-            throw new InvalidOperationException("Initial password already changed");
+            throw new OnboardingStepMismatchException(userId, OnboardingStep.SetPassword);
 
         var result = await signInManager.CheckPasswordSignInAsync(user, oldPassword, lockoutOnFailure: false);
 
-        if (!result.Succeeded) throw new InvalidOperationException("Initial password does not match");
+        if (!result.Succeeded) throw new InitialPasswordIncorrectException();
 
-        await userManager.ChangePasswordAsync(user, oldPassword, newPassword);
-
+        // ChangePasswordAsync saves the whole user, so the step moves in the same write as the new
+        // password: a refused password leaves both untouched, and a saved one can't strand the step.
         user.OnboardinStep = OnboardingStep.CompleteProfile;
-        await userManager.UpdateAsync(user);
+
+        var changeResult = await userManager.ChangePasswordAsync(user, oldPassword, newPassword);
+        ThrowIfPasswordChangeFailed(changeResult);
+    }
+
+    private static void ThrowIfPasswordChangeFailed(IdentityResult result)
+    {
+        if (result.Succeeded)
+            return;
+
+        if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+            throw new InitialPasswordIncorrectException();
+
+        var brokenRules = result.Errors
+            .Where(e => e.Code.StartsWith("Password", StringComparison.Ordinal))
+            .Select(e => e.Description)
+            .ToList();
+
+        if (brokenRules.Count > 0)
+            throw new PasswordRejectedException(brokenRules);
+
+        throw new InvalidOperationException(
+            $"Changing the initial password failed: {string.Join(", ", result.Errors.Select(e => e.Code))}");
     }
 }

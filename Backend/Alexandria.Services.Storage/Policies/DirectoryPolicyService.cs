@@ -34,7 +34,7 @@ public sealed partial class DirectoryPolicyService(
 
         var exists = await unitOfWork.DirectoryPolicies.ExistsForDirectoryAsync(request.DirectoryId, ct);
         if (exists)
-            throw new InvalidOperationException($"A policy already exists for directory {request.DirectoryId}.");
+            throw new DirectoryPolicyExistsException(request.DirectoryId);
 
         await unitOfWork.BeginTransactionAsync(ct);
 

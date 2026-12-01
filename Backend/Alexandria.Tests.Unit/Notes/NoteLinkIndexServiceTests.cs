@@ -1,6 +1,6 @@
 using System.Text;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;

@@ -1,6 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Library;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;

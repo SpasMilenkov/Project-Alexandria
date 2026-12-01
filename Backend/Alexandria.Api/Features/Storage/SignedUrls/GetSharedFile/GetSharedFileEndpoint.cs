@@ -1,4 +1,3 @@
-using Alexandria.Common.Exceptions.SignedUrls;
 using Alexandria.Common.Services;
 using Alexandria.Dto.SignedUrls;
 using FastEndpoints;
@@ -21,18 +20,7 @@ internal sealed class GetSharedFileEndpoint(ISignedUrlService signedUrlService)
 
     public override async Task HandleAsync(GetSharedFileRequest req, CancellationToken ct)
     {
-        try
-        {
-            var result = await signedUrlService.GetSharedFileMetadataAsync(req.Token, ct);
-            await Send.OkAsync(result, ct);
-        }
-        catch (SignedUrlNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (SignedUrlExpiredException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        var result = await signedUrlService.GetSharedFileMetadataAsync(req.Token, ct);
+        await Send.OkAsync(result, ct);
     }
 }

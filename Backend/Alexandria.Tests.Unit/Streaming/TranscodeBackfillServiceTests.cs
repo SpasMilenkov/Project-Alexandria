@@ -2,7 +2,8 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
+using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
@@ -103,7 +104,8 @@ public class TranscodeBackfillServiceTests
             .Returns(candidates);
     }
 
-    private static TranscodeBackfillCandidate Candidate(string mimeType = "video/mp4", ExistingTranscode? transcode = null)
+    private static TranscodeBackfillCandidate Candidate(string mimeType = "video/mp4",
+        ExistingTranscode? transcode = null)
         => new()
         {
             FileId = Guid.NewGuid(),
@@ -126,7 +128,8 @@ public class TranscodeBackfillServiceTests
     [Fact]
     public async Task BackfillRuleAsync_streamingDisabled_doesNothing()
     {
-        var result = await CreateSut(streaming: false).BackfillRuleAsync(_request, TestContext.Current.CancellationToken);
+        var result = await CreateSut(streaming: false)
+            .BackfillRuleAsync(_request, TestContext.Current.CancellationToken);
 
         result.Candidates.Should().Be(0);
         await _policies.DidNotReceiveWithAnyArgs().GetByIdAsync(default, default);
@@ -269,12 +272,14 @@ public class TranscodeBackfillServiceTests
             .Returns([moved, movedChild, overridden]);
 
         _policies.GetWithRulesByDirectoryIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([new DirectoryPolicy
-            {
-                DirectoryId = overridden.Id,
-                InheritedByChildren = true,
-                Rules = [new PolicyRule { Id = Guid.NewGuid() }],
-            }]);
+            .Returns([
+                new DirectoryPolicy
+                {
+                    DirectoryId = overridden.Id,
+                    InheritedByChildren = true,
+                    Rules = [new PolicyRule { Id = Guid.NewGuid() }],
+                }
+            ]);
         GivenInheritedAbove(moved.Id, PolicyId);
 
         var limited = _request with { LimitToSubtreesOf = [moved.Id] };
@@ -283,7 +288,7 @@ public class TranscodeBackfillServiceTests
 
         await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 2 && ids.Contains(moved.Id)
-                && ids.Contains(movedChild.Id)),
+                                                                    && ids.Contains(movedChild.Id)),
             Cutoff.UtcDateTime,
             Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null),
             Arg.Any<CancellationToken>());
@@ -328,7 +333,8 @@ public class TranscodeBackfillServiceTests
 
         var destination = Guid.NewGuid();
         _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(moved.Select(id => new File { Id = id, Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }));
+            .Returns(moved.Select(id => new File
+                { Id = id, Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }));
         _policies.ResolveEffectivePolicyAsync(destination, Arg.Any<CancellationToken>())
             .Returns(new DirectoryPolicyDto { Id = PolicyId });
 
@@ -353,7 +359,9 @@ public class TranscodeBackfillServiceTests
 
         var destination = Guid.NewGuid();
         _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns([new File { Id = moved[0], Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }]);
+            .Returns([
+                new File { Id = moved[0], Name = "clip.mp4", MimeType = "video/mp4", DirectoryId = destination }
+            ]);
         _policies.ResolveEffectivePolicyAsync(destination, Arg.Any<CancellationToken>())
             .Returns(new DirectoryPolicyDto { Id = Guid.NewGuid() });
 
@@ -396,7 +404,8 @@ public class TranscodeBackfillServiceTests
 
         await _transcodes.Received(1).GetTranscodeBackfillCandidatesAsync(
             Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Count == 3 && ids.Contains(DirectoryId)
-                && ids.Contains(plain.Id) && ids.Contains(emptied.Id)),
+                                                                    && ids.Contains(plain.Id) &&
+                                                                    ids.Contains(emptied.Id)),
             Cutoff.UtcDateTime,
             Arg.Is<IReadOnlyCollection<Guid>?>(ids => ids == null),
             Arg.Any<CancellationToken>());

@@ -1,5 +1,7 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
+using Alexandria.Common.Exceptions.Files;
+using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Playlists;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
@@ -159,7 +161,7 @@ public class FileService(
                 : await unitOfWork.FileVersions.SoftDeleteFileVersionsAsync(fileIds, userId, ct);
 
             if (filesDeleted == 0)
-                throw new InvalidOperationException("No files found exception");
+                throw new FilesNotFoundException(fileIds);
 
             if (fileIds.Length > 1)
             {
@@ -182,10 +184,10 @@ public class FileService(
 
             await unitOfWork.CommitAsync(ct);
         }
-        catch (Exception ex)
+        catch
         {
             await unitOfWork.RollbackAsync(ct);
-            throw new InvalidOperationException($"Delete failed: {ex.Message}", ex);
+            throw;
         }
     }
 
@@ -211,7 +213,7 @@ public class FileService(
             if (fileEntity == null)
             {
                 logger.LogWarning("File not found for metadata update: FileId={FileId}", fileId);
-                throw new InvalidOperationException($"File with ID {fileId} not found.");
+                throw new FileRecordNotFoundException(fileId);
             }
 
             if (!string.IsNullOrEmpty(newName))
@@ -304,7 +306,7 @@ public class FileService(
                 fileId);
 
             await unitOfWork.RollbackAsync(ct);
-            throw new InvalidOperationException($"Update failed: {ex.Message}", ex);
+            throw;
         }
     }
 
@@ -526,7 +528,7 @@ public class FileService(
             var version =
                 await unitOfWork.FileVersions.FirstOrDefaultAsync(
                     f => f.Id == fileVersionId && f.File.OwnerId == userId, ct) ??
-                throw new InvalidOperationException("File version not found");
+                throw new FileVersionNotFoundException(fileVersionId);
 
             var fileId = version.FileId;
             var currentVersionId = version.File.CurrentVersionId;
@@ -539,7 +541,7 @@ public class FileService(
             if (remainingCount == 0)
             {
                 var file = await unitOfWork.Files.GetByIdAsync(fileId, ct) ??
-                           throw new InvalidOperationException("File not found");
+                           throw new FileRecordNotFoundException(fileId);
 
                 unitOfWork.Files.Remove(file);
                 await unitOfWork.CommitAsync(ct);
@@ -567,7 +569,7 @@ public class FileService(
         CancellationToken ct = default)
     {
         return await unitOfWork.Files.GetFileWithOwnershipByIdAsync(fileId: fileId, userId: userId, ct) ??
-               throw new InvalidOperationException("File with ID not found");
+               throw new FileRecordNotFoundException(fileId);
     }
 
     public async Task RestoreFileVersionAsync(Guid fileVersionId, Guid userId, CancellationToken ct = default)

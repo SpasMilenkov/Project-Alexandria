@@ -1,4 +1,3 @@
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using FastEndpoints;
@@ -26,20 +25,9 @@ sealed class CreateUserEndpoint(IUserManagementService userManagementService) : 
 
     public override async Task HandleAsync(CreateUserRequest req, CancellationToken ct)
     {
-        try
-        {
-            await userManagementService.CreateUserAsync(
-                req.Username, req.Email, req.Password, req.Role, req.StorageQuotaBytes, ct);
+        await userManagementService.CreateUserAsync(
+            req.Username, req.Email, req.Password, req.Role, req.StorageQuotaBytes, ct);
 
-            await Send.OkAsync(cancellation: ct);
-        }
-        catch (UserCreationException ex)
-        {
-            foreach (var (field, messages) in ex.Errors)
-            foreach (var message in messages)
-                AddError(field, message);
-
-            await Send.ErrorsAsync(statusCode: 400, cancellation: ct);
-        }
+        await Send.OkAsync(cancellation: ct);
     }
 }

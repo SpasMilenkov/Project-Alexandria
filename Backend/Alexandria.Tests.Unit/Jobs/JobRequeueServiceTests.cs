@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using System.Text;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings;
@@ -46,8 +46,10 @@ public class JobRequeueServiceTests
 
     private async Task NothingEnqueued()
     {
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueAsync(default!, default!, TestContext.Current.CancellationToken);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueAsync(default!, default!, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]

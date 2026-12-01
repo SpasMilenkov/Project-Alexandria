@@ -15,8 +15,7 @@ public class RemoveTagFromFileEndpoint(IFileTagService tagService) : Endpoint<Re
             s.Summary = "Remove a tag from a file";
             s.Description = "Removes a tag association from a file. User must own the tag.";
             s.Responses[204] = "Tag removed successfully";
-            s.Responses[401] = "Unauthorized - user doesn't own this tag";
-            s.Responses[404] = "File not found";
+            s.Responses[404] = "File not found or not the owner";
         });
         Policies(Common.Auth.Policies.RequireUser);
     }
@@ -25,18 +24,7 @@ public class RemoveTagFromFileEndpoint(IFileTagService tagService) : Endpoint<Re
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await tagService.RemoveTagFromFileAsync(req.FileId, req.TagId, userId, ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ThrowError(ex.Message, 404);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ThrowError(ex.Message, 401);
-        }
+        await tagService.RemoveTagFromFileAsync(req.FileId, req.TagId, userId, ct);
+        await Send.NoContentAsync(ct);
     }
 }

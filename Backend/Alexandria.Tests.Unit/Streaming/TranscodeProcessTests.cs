@@ -1,7 +1,8 @@
 using System.Text.Json;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Transpilation;
+using Alexandria.Common.Processes;
 using Alexandria.Common.Settings;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Streaming;
@@ -89,7 +90,8 @@ public class TranscodeProcessTests
         var act = () => RunAsync(Request($"sleep {duration}"), TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<TranspilationCancelledException>();
-        _logger.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("will try again"));
+        _logger.Entries.Should()
+            .ContainSingle(e => e.Level == LogLevel.Warning && e.Message.Contains("will try again"));
         (await SleepProbe.SleepStopsWithinAsync(duration, GoneWithin)).Should().BeTrue();
     }
 
@@ -243,7 +245,8 @@ public class TranscodeProcessTests
         StatusIs(JobStatus.Processing);
         var budget = new TranscodeBudget(TimeSpan.FromSeconds(1));
         var request = new TranscodeRequest(
-            _jobId, "/nonexistent/source", "-v error -re -f lavfi -i nullsrc=d=30 -f null -", "test pass", "/nonexistent/output");
+            _jobId, "/nonexistent/source", "-v error -re -f lavfi -i nullsrc=d=30 -f null -", "test pass",
+            "/nonexistent/output");
 
         var act = () => TranscodeProcess.RunFfmpegAsync(request, budget, _unitOfWork, _logger,
             TestContext.Current.CancellationToken);
@@ -293,7 +296,8 @@ public class TranscodeProcessTests
     public void BrokerConsumerTimeout_staysAboveTheTranscodeCap()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "rabbitmq/definitions.template.json")))
+        while (directory is not null &&
+               !File.Exists(Path.Combine(directory.FullName, "rabbitmq/definitions.template.json")))
             directory = directory.Parent;
 
         Assert.SkipWhen(directory is null, "The repository's broker definitions are not reachable from here.");
@@ -324,7 +328,8 @@ public class TranscodeProcessTests
 
             var sut = new AudioTranspilationService(_unitOfWork, NullLogger<AudioTranspilationService>.Instance);
 
-            var output = await sut.TranspileAsync(_jobId, input, Path.Combine(directory, "out"), [AudioRung.Kbps96], ct);
+            var output =
+                await sut.TranspileAsync(_jobId, input, Path.Combine(directory, "out"), [AudioRung.Kbps96], ct);
 
             File.Exists(Path.Combine(output.DashDirectory, "manifest.mpd")).Should().BeTrue();
             output.Lanes.Should().ContainSingle();
@@ -431,9 +436,11 @@ public class TranscodeProcessTests
 
             var manifestPath = Path.Combine(output.DashDirectory, "manifest.mpd");
             var manifest = await File.ReadAllTextAsync(manifestPath, ct);
-            manifest.Should().Contain("width=\"640\"").And.Contain("width=\"1280\"").And.Contain("bandwidth=\"2500000\"");
+            manifest.Should().Contain("width=\"640\"").And.Contain("width=\"1280\"").And
+                .Contain("bandwidth=\"2500000\"");
             manifest.Should().Contain("<S t=\"0\" d=\"92160\" />", "the forced keyframe cuts the first segment at 6 s");
-            LaneBitrateCheck.FindProblem(manifestPath, [new(640, 360, 800, 28), new(1280, 720, 2500, 23)]).Should().BeNull();
+            LaneBitrateCheck.FindProblem(manifestPath, [new(640, 360, 800, 28), new(1280, 720, 2500, 23)]).Should()
+                .BeNull();
             logger.Entries.Should().Contain(entry => entry.Message.Contains("with GpuDecodeAndEncode"));
             logger.Entries.Should().NotContain(entry => entry.Level == LogLevel.Warning);
         }
@@ -455,7 +462,8 @@ public class TranscodeProcessTests
         {
             var input = Path.Combine(directory, "source.mp4");
             await GenerateAsync(
-                $"-f lavfi -i testsrc2=size=160x90:rate=10:duration=2 -c:v libx264 -preset ultrafast -threads 1 \"{input}\"", ct);
+                $"-f lavfi -i testsrc2=size=160x90:rate=10:duration=2 -c:v libx264 -preset ultrafast -threads 1 \"{input}\"",
+                ct);
 
             var sut = VideoService(VideoEncoderSelection.Cpu);
 
@@ -486,7 +494,8 @@ public class TranscodeProcessTests
             var stored = Path.Combine(directory, "stored.mp4");
             var input = Path.Combine(directory, "source.mp4");
             await GenerateAsync(
-                $"-f lavfi -i testsrc2=size=1280x720:rate=10:duration=2 -c:v libx264 -preset ultrafast -threads 1 \"{stored}\"", ct);
+                $"-f lavfi -i testsrc2=size=1280x720:rate=10:duration=2 -c:v libx264 -preset ultrafast -threads 1 \"{stored}\"",
+                ct);
             await GenerateAsync($"-display_rotation:v:0 90 -i \"{stored}\" -c copy \"{input}\"", ct);
 
             var sut = VideoService(VideoEncoderSelection.Cpu);
@@ -516,7 +525,7 @@ public class TranscodeProcessTests
 
     private static async Task GenerateAsync(string arguments, CancellationToken ct)
     {
-        var result = await Alexandria.Common.Processes.ExternalProcess.RunAsync(
+        var result = await ExternalProcess.RunAsync(
             "ffmpeg", $"-v error {arguments}", NoLimit, NullLogger.Instance, ct);
 
         result.ExitCode.Should().Be(0, result.StdErrTail);

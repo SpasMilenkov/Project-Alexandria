@@ -1,8 +1,7 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
-using Alexandria.Common.Exceptions.Policies;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Helpers;
 using Alexandria.Common.Services;
 using Alexandria.Services.Storage.Policies;
@@ -19,8 +18,8 @@ public class AutoTagFileResponse
 }
 
 /// <summary>
-/// Manual trigger for a single file's auto-tag run. Refuses with a 400 when the feature flag
-/// is off, the file is not audio or it is encrypted, skips files that were already enriched successfully or are
+/// Manual trigger for a single file's auto-tag run. Refuses with a 400 when the file is not audio
+/// or it is encrypted and with a 409 when the feature flag is off, skips files that were already enriched successfully or are
 /// being analysed, and otherwise enqueues a <c>media-metadata.enrich</c> trigger (same path as
 /// the AutoTag policy rule). The file id comes from the route, so no request body is expected
 /// (bodyless POST, like <c>/auth/logout</c>).
@@ -40,8 +39,10 @@ public class AutoTagFileEndpoint(
             s.Description =
                 "Queues an enrichment run for the file so its auto-tags are (re)derived. Idempotent when the file already has a successful enrichment.";
             s.Responses[200] = "Enrichment trigger published or skipped as already enriched";
-            s.Responses[400] = "Auto-tagging is disabled, the file's MIME type is not audio, or the file is encrypted";
+            s.Responses[400] = "The file's MIME type is not audio, or the file is encrypted";
             s.Responses[404] = "File not found";
+            s.Responses[409] = "Auto-tagging is disabled";
+            s.Responses[503] = "No message broker is configured";
         });
         Policies(Common.Auth.Policies.RequireUser);
     }
@@ -53,14 +54,14 @@ public class AutoTagFileEndpoint(
         var routeFileId = (string?)HttpContext.Request.RouteValues["FileId"];
         if (!Guid.TryParse(routeFileId, out var fileId))
         {
-            ThrowError("File was not found.", 404);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
         var file = await unitOfWork.Files.GetFileWithOwnershipByIdAsync(fileId, userId, ct);
         if (file is null)
         {
-            ThrowError($"File {fileId} was not found.", 404);
+            await Send.NotFoundAsync(ct);
             return;
         }
 
@@ -79,30 +80,19 @@ public class AutoTagFileEndpoint(
 
         var autoTaggingEnabled = capabilities.Value.AutoTaggingActive;
 
-        try
-        {
-            // Without a broker the trigger would be dropped, so refuse instead of reporting it queued.
-            MessageBrokerUnavailableException.ThrowIfDisabled(brokerStatus);
+        // Without a broker the trigger would be dropped, so refuse instead of reporting it queued.
+        MessageBrokerUnavailableException.ThrowIfDisabled(brokerStatus);
 
-            var queued = await AutoTagTrigger.QueueIfNeededAsync(
-                outbox, unitOfWork, autoTaggingEnabled, fileId, file.MimeType, ct: ct);
+        var queued = await AutoTagTrigger.QueueIfNeededAsync(
+            outbox, unitOfWork, autoTaggingEnabled, fileId, file.MimeType, ct: ct);
 
-            await Send.OkAsync(new AutoTagFileResponse
-            {
-                FileId = fileId,
-                Queued = queued,
-                Message = queued
-                    ? "Auto-tag enrichment queued."
-                    : "File already has a successful enrichment or one in progress; skipped."
-            }, ct);
-        }
-        catch (AutoTaggingDisabledException ex)
+        await Send.OkAsync(new AutoTagFileResponse
         {
-            ThrowError(ex.Message, 400);
-        }
-        catch (MessageBrokerUnavailableException ex)
-        {
-            ThrowError(ex.Message, 503);
-        }
+            FileId = fileId,
+            Queued = queued,
+            Message = queued
+                ? "Auto-tag enrichment queued."
+                : "File already has a successful enrichment or one in progress; skipped."
+        }, ct);
     }
 }

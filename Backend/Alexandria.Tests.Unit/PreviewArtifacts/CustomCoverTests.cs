@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.FileVersions;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -267,13 +269,13 @@ public class CustomCoverTests
     {
         GivenVersion(ownerId: Guid.NewGuid());
 
-        await ExpectRejectedWithoutStoreAsync<KeyNotFoundException>(() => SetCoverAsync());
+        await ExpectRejectedWithoutStoreAsync<FileVersionNotFoundException>(() => SetCoverAsync());
     }
 
     [Fact]
     public async Task SetCustomCoverAsync_versionOfAnotherFile_notFoundWithoutStore()
     {
-        await ExpectRejectedWithoutStoreAsync<KeyNotFoundException>(() =>
+        await ExpectRejectedWithoutStoreAsync<FileVersionNotFoundException>(() =>
             _sut.SetCustomCoverAsync(Guid.NewGuid(), _versionId, _userId, new MemoryStream(Jpeg), Ct));
     }
 
@@ -282,7 +284,7 @@ public class CustomCoverTests
     {
         GivenVersion().DeletedAt = DateTime.UtcNow;
 
-        await ExpectRejectedWithoutStoreAsync<KeyNotFoundException>(() => SetCoverAsync());
+        await ExpectRejectedWithoutStoreAsync<FileVersionNotFoundException>(() => SetCoverAsync());
     }
 
     [Fact]
@@ -290,7 +292,7 @@ public class CustomCoverTests
     {
         GivenVersion(mimeType: "video/mp4");
 
-        await ExpectRejectedWithoutStoreAsync<InvalidOperationException>(() => SetCoverAsync());
+        await ExpectRejectedWithoutStoreAsync<UploadRejectedException>(() => SetCoverAsync());
     }
 
     [Fact]
@@ -298,7 +300,7 @@ public class CustomCoverTests
     {
         GivenVersion(isEncrypted: true);
 
-        await ExpectRejectedWithoutStoreAsync<InvalidOperationException>(() => SetCoverAsync());
+        await ExpectRejectedWithoutStoreAsync<UploadRejectedException>(() => SetCoverAsync());
     }
 
     [Fact]
@@ -306,7 +308,7 @@ public class CustomCoverTests
     {
         GivenVersion(isPromoted: false);
 
-        await ExpectRejectedWithoutStoreAsync<InvalidOperationException>(() => SetCoverAsync());
+        await ExpectRejectedWithoutStoreAsync<UploadRejectedException>(() => SetCoverAsync());
     }
 
     [Fact]
@@ -315,7 +317,7 @@ public class CustomCoverTests
         var oversize = new byte[4 * 1024 * 1024 + 1];
         Jpeg.CopyTo(oversize, 0);
 
-        await ExpectRejectedWithoutStoreAsync<InvalidOperationException>(() => SetCoverAsync(oversize));
+        await ExpectRejectedWithoutStoreAsync<UploadRejectedException>(() => SetCoverAsync(oversize));
     }
 
     [Fact]
@@ -323,7 +325,7 @@ public class CustomCoverTests
     {
         var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"u8.ToArray();
 
-        await ExpectRejectedWithoutStoreAsync<InvalidOperationException>(() => SetCoverAsync(svg));
+        await ExpectRejectedWithoutStoreAsync<UploadRejectedException>(() => SetCoverAsync(svg));
     }
 
     [Fact]
@@ -408,7 +410,7 @@ public class CustomCoverTests
 
         var act = () => _sut.RemoveCustomCoverAsync(_fileId, _versionId, _userId, Ct);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<FileVersionNotFoundException>();
         _previews.DidNotReceive().Remove(row);
     }
 

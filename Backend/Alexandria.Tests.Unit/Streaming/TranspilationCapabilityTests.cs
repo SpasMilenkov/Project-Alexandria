@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
@@ -47,7 +47,8 @@ public class TranspilationCapabilityTests
 
         await _jobs.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
         await _transpilations.DidNotReceiveWithAnyArgs().AddAsync(default!, default);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -96,7 +97,8 @@ public class TranspilationCapabilityTests
         job.Job.Status.Should().Be(JobStatus.Failed);
         await _jobs.DidNotReceiveWithAnyArgs().UpdateStatusAsync(default, default, default, default, default);
         await _jobs.DidNotReceiveWithAnyArgs().TryRequeueFinishedAsync(default, TestContext.Current.CancellationToken);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -131,7 +133,8 @@ public class TranspilationCapabilityTests
 
         await act.Should().ThrowAsync<InvalidTranspilationTransitionException>();
         await _unitOfWork.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     private TranspilationJob FailedTranspilation()
@@ -156,6 +159,7 @@ public class TranspilationCapabilityTests
         var result = await CreateSut(false).GetByIdAsync(job.Id, TestContext.Current.CancellationToken);
 
         result.Status.Should().Be(JobStatus.Ready);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 }

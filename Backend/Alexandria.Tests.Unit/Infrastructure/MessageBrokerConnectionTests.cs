@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Infrastructure.HealthChecks;
 using Alexandria.Infrastructure.Messaging;
 using AwesomeAssertions;

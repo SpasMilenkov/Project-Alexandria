@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Linq.Expressions;
-using Alexandria.Common.Exceptions.Playlist;
+using Alexandria.Common.Exceptions.Files;
+using Alexandria.Common.Exceptions.FileVersions;
+using Alexandria.Common.Exceptions.Playlists;
 using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
@@ -321,7 +323,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 ct);
 
         if (affected != fileIds.Length)
-            throw new InvalidOperationException("Some files were not found or not owned by user");
+            throw new FilesNotFoundException(fileIds);
     }
 
     public async Task<IReadOnlyList<Guid>> CopyFilesAsync(
@@ -543,8 +545,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     public async Task<File> UpdateAsync(File file, CancellationToken ct = default)
     {
         var existingFile = await GetByIdAsync(file.Id, ct) ??
-                           throw new InvalidOperationException(
-                               $"File with ID {file.Id} not found or has been deleted.");
+                           throw new FileRecordNotFoundException(file.Id);
 
         // Update mutable properties
         existingFile.Name = file.Name;
@@ -700,7 +701,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     {
         _ = await _files.FirstOrDefaultAsync(
                 f => f.Id == fileId && f.OwnerId == userId && f.Versions.Any(v => v.Id == versionId), ct) ??
-            throw new InvalidOperationException("File with version not found");
+            throw new FileVersionNotFoundException(versionId);
         await _files.Where(f => f.Id == fileId)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(f => f.CurrentVersionId, versionId), ct);

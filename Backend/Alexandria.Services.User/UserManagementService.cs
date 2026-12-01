@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Seeding;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -30,7 +30,7 @@ public class UserManagementService(
     public async Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
-                   ?? throw new KeyNotFoundException($"User {userId} not found.");
+                   ?? throw new UserNotFoundException(userId);
 
         user.LockoutStartedAt = DateTime.UtcNow;
         user.UpdatedAt = DateTime.UtcNow;
@@ -48,7 +48,7 @@ public class UserManagementService(
     public async Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
-                   ?? throw new KeyNotFoundException($"User {userId} not found.");
+                   ?? throw new UserNotFoundException(userId);
 
         if (!string.IsNullOrWhiteSpace(dto.UserName))
             user.UserName = dto.UserName;
@@ -62,7 +62,7 @@ public class UserManagementService(
         if (dto.StorageQuotaBytes.HasValue)
         {
             if (dto.StorageQuotaBytes.Value < 0)
-                throw new InvalidOperationException("Storage quota cannot be negative.");
+                throw new StorageQuotaNegativeException();
 
             if (dto.StorageQuotaBytes.Value > 0)
             {
@@ -77,6 +77,9 @@ public class UserManagementService(
         user.UpdatedAt = DateTime.UtcNow;
 
         var updateResult = await userManager.UpdateAsync(user);
+        if (updateResult.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName)))
+            throw new UserNameTakenException(user.UserName!);
+
         ThrowIfFailed(updateResult);
 
         // Role swap — remove all current, assign new

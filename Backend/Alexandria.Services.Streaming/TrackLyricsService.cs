@@ -1,7 +1,7 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Streaming.Lyrics;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -66,7 +66,7 @@ public class TrackLyricsService(
         if (existing is not null)
         {
             if (existing.SourceProvider == LyricsProvider.Manual)
-                throw new InvalidOperationException(
+                throw new LyricsRequestRejectedException(
                     "Cannot queue a refetch for user-submitted lyrics. Remove them first.");
 
             await unitOfWork.InTransactionAsync(async () =>
@@ -155,7 +155,7 @@ public class TrackLyricsService(
         CancellationToken ct = default)
     {
         if (plainLyrics is null && syncedLyrics is null)
-            throw new ArgumentException("At least one of plain or synced lyrics must be provided.");
+            throw new LyricsRequestRejectedException("At least one of plain or synced lyrics must be provided.");
 
         var existing = await unitOfWork.Lyrics.FirstOrDefaultAsync(
             l => l.TranspilationJobId == jobId && l.TranspilationJob!.UserId == userId, ct);
@@ -231,7 +231,7 @@ public class TrackLyricsService(
         CancellationToken ct = default)
     {
         if (provider == LyricsProvider.Manual)
-            throw new ArgumentException("Use UploadLyricsAsync to submit user lyrics.");
+            throw new LyricsRequestRejectedException("Use UploadLyricsAsync to submit user lyrics.");
 
         EnsureLyricsAvailable();
         MessageBrokerUnavailableException.ThrowIfDisabled(brokerStatus);

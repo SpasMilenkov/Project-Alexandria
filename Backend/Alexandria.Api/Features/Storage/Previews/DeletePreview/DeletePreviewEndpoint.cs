@@ -21,8 +21,7 @@ public class DeletePreviewEndpoint(IPreviewArtifactService previewArtifacts)
             s.Summary = "Delete a preview artifact (regenerable from the file)";
             s.Description = "Removes the preview S3 object and its record. Job history is untouched.";
             s.Responses[200] = "Preview deleted";
-            s.Responses[403] = "Not the owner";
-            s.Responses[404] = "Preview not found";
+            s.Responses[404] = "Preview not found or not the owner";
         });
         Policies(Common.Auth.Policies.RequireUser);
     }
@@ -32,18 +31,7 @@ public class DeletePreviewEndpoint(IPreviewArtifactService previewArtifacts)
         var userId = User.GetUserId();
         var isAdmin = User.IsInRole(Common.Seeding.Roles.Admin);
 
-        try
-        {
-            var freedBytes = await previewArtifacts.DeletePreviewAsync(req.PreviewId, userId, isAdmin, ct);
-            await Send.OkAsync(new DeletePreviewResponse { FreedBytes = freedBytes }, ct);
-        }
-        catch (KeyNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            await Send.ForbiddenAsync(ct);
-        }
+        var freedBytes = await previewArtifacts.DeletePreviewAsync(req.PreviewId, userId, isAdmin, ct);
+        await Send.OkAsync(new DeletePreviewResponse { FreedBytes = freedBytes }, ct);
     }
 }

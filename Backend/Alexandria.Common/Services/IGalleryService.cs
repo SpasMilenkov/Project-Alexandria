@@ -10,7 +10,7 @@ public interface IGalleryService
     /// One page of the user's photos, newest first, continuing from an opaque cursor or starting
     /// at a date.
     /// </summary>
-    /// <exception cref="Exceptions.InvalidGalleryCursorException">The cursor cannot be decoded for the sort.</exception>
+    /// <exception cref="Exceptions.Gallery.InvalidGalleryCursorException">The cursor cannot be decoded for the sort.</exception>
     Task<GalleryPageResponse> GetPageAsync(Guid userId, GalleryPageFilter filter, CancellationToken ct = default);
 
     /// <summary>

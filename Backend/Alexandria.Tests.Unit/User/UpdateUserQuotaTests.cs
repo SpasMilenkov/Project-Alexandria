@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -107,7 +107,7 @@ public class UpdateUserQuotaTests
             "user", "user@example.com", "Password1!", UserRole.User, -1L, ct);
 
         var exception = await act.Should().ThrowAsync<UserCreationException>();
-        exception.Which.Errors.Should().ContainKey("StorageQuotaBytes");
+        exception.Which.FieldErrors.Should().ContainKey("StorageQuotaBytes");
         await _userManager.DidNotReceive()
             .CreateAsync(Arg.Any<ApplicationUser>(), Arg.Any<string>());
     }
@@ -183,6 +183,24 @@ public class UpdateUserQuotaTests
         var act = () => _sut.UpdateUserAsync(
             _userId, new UpdateUserDto { StorageQuotaBytes = -5L }, ct);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<StorageQuotaNegativeException>();
+    }
+
+    [Fact]
+    public async Task update_to_taken_username_throws_name_taken()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = StoredUser();
+        StoredUserFound(user);
+        _userManager.UpdateAsync(user).Returns(IdentityResult.Failed(new IdentityError
+        {
+            Code = nameof(IdentityErrorDescriber.DuplicateUserName),
+            Description = "Username 'taken' is already taken."
+        }));
+
+        var act = () => _sut.UpdateUserAsync(_userId, new UpdateUserDto { UserName = "taken" }, ct);
+
+        var exception = await act.Should().ThrowAsync<UserNameTakenException>();
+        exception.Which.UserName.Should().Be("taken");
     }
 }

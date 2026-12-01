@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Settings.Keys;
 using Alexandria.Common.Widgets;
 using Alexandria.Data.Models;
@@ -37,7 +37,8 @@ public partial class HomeWidgetServiceTests
         UserSettings? setting = new()
         {
             UserId = Owner, Key = UserSettingKeys.HomePreferences,
-            Value = """{"initialized":true,"hasMobileLayout":false,"useSeparateMobileLayout":false,"showWidgetTitles":false}"""
+            Value =
+                """{"initialized":true,"hasMobileLayout":false,"useSeparateMobileLayout":false,"showWidgetTitles":false}"""
         };
 
         unit.UserSettings.GetByKeyAsync(UserSettingKeys.HomePreferences, Owner, TestContext.Current.CancellationToken)
@@ -341,7 +342,8 @@ public partial class HomeWidgetServiceTests
         var action = () => service.SaveAsync(Owner, changes, TestContext.Current.CancellationToken);
 
         await action.Should().ThrowAsync<HomeWidgetNotFoundException>();
-        await unit.HomeWidgets.DidNotReceive().AddRangeAsync(Arg.Any<IEnumerable<HomeWidget>>(), Arg.Any<CancellationToken>());
+        await unit.HomeWidgets.DidNotReceive()
+            .AddRangeAsync(Arg.Any<IEnumerable<HomeWidget>>(), Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -392,12 +394,15 @@ public partial class HomeWidgetServiceTests
 
         var created = await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Creates = [new HomeWidgetCreate
-            {
-                Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.LibraryShortcuts,
-                Width = 3, Height = 2,
-                Options = Json($$"""{"libraryStyle":{{style}},"shortcutGroup":1}""")
-            }]
+            Creates =
+            [
+                new HomeWidgetCreate
+                {
+                    Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.LibraryShortcuts,
+                    Width = 3, Height = 2,
+                    Options = Json($$"""{"libraryStyle":{{style}},"shortcutGroup":1}""")
+                }
+            ]
         }, TestContext.Current.CancellationToken);
 
         created.Widgets.Single(row => row.Id == id).Options.GetProperty("libraryStyle")
@@ -477,19 +482,24 @@ public partial class HomeWidgetServiceTests
     public async Task SaveAsync_custom_destinations_round_trip_without_mutating_mobile_options()
     {
         var mobile = Widget(HomeWidgetType.LibraryShortcuts, layout: HomeLayout.Mobile);
-        const string mobileJson = """{"shortcutGroup":3,"shortcuts":[{"destination":13,"label":"Highlights"}],"featuredDestination":13}""";
+        const string mobileJson =
+            """{"shortcutGroup":3,"shortcuts":[{"destination":13,"label":"Highlights"}],"featuredDestination":13}""";
         mobile.OptionsJson = mobileJson;
         var (service, unit) = CreateSut(mobile);
         var id = Guid.NewGuid();
 
         await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Creates = [new HomeWidgetCreate
-            {
-                Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.LibraryShortcuts,
-                Width = 3, Height = 2,
-                Options = Json("""{"libraryStyle":2,"shortcutGroup":3,"shortcuts":[{"destination":0,"label":"  Files  "},{"destination":6}],"featuredDestination":6}""")
-            }]
+            Creates =
+            [
+                new HomeWidgetCreate
+                {
+                    Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.LibraryShortcuts,
+                    Width = 3, Height = 2,
+                    Options = Json(
+                        """{"libraryStyle":2,"shortcutGroup":3,"shortcuts":[{"destination":0,"label":"  Files  "},{"destination":6}],"featuredDestination":6}""")
+                }
+            ]
         }, TestContext.Current.CancellationToken);
 
         await unit.HomeWidgets.Received(1).AddRangeAsync(
@@ -498,7 +508,12 @@ public partial class HomeWidgetServiceTests
 
         await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Updates = [new HomeWidgetUpdate(id, Json("""{"options":{"shortcuts":[{"destination":6,"label":"Listen"},{"destination":0,"label":"Files"}]}}"""))]
+            Updates =
+            [
+                new HomeWidgetUpdate(id,
+                    Json(
+                        """{"options":{"shortcuts":[{"destination":6,"label":"Listen"},{"destination":0,"label":"Files"}]}}"""))
+            ]
         }, TestContext.Current.CancellationToken);
 
         var result = await service.GetAsync(Owner, TestContext.Current.CancellationToken);
@@ -514,7 +529,8 @@ public partial class HomeWidgetServiceTests
     [Fact]
     public async Task SaveAsync_removing_a_stored_feature_rejects_the_entire_partial_batch()
     {
-        const string stored = """{"shortcutGroup":3,"shortcuts":[{"destination":0},{"destination":6}],"featuredDestination":6}""";
+        const string stored =
+            """{"shortcutGroup":3,"shortcuts":[{"destination":0},{"destination":6}],"featuredDestination":6}""";
         var library = Widget(HomeWidgetType.LibraryShortcuts);
         library.OptionsJson = stored;
         var other = Widget(HomeWidgetType.Storage, x: 4);
@@ -522,7 +538,8 @@ public partial class HomeWidgetServiceTests
 
         var action = () => service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Updates = [
+            Updates =
+            [
                 new HomeWidgetUpdate(other.Id, Json("""{"x":6}""")),
                 new HomeWidgetUpdate(library.Id, Json("""{"options":{"shortcuts":[{"destination":0}]}}"""))
             ],

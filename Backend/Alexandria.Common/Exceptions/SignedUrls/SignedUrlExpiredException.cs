@@ -1,4 +1,8 @@
 namespace Alexandria.Common.Exceptions.SignedUrls;
 
-public sealed class SignedUrlExpiredException(string token)
-    : Exception($"Shared file link with token '{token}' has expired or been revoked.");
+/// <summary>
+/// The link is past its expiry date. It surfaces as not found, like a link that never existed.
+/// The token stays out of the message so logs don't carry a working link.
+/// </summary>
+public sealed class SignedUrlExpiredException()
+    : NotFoundException("The shared file link has expired.");

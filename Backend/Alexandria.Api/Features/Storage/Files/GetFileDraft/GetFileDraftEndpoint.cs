@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
 using FastEndpoints;
@@ -29,17 +28,7 @@ internal sealed class GetFileDraftEndpoint(IFileDraftService drafts)
 
     public override async Task HandleAsync(GetFileDraftRequest req, CancellationToken ct)
     {
-        FileDraftDto? draft;
-
-        try
-        {
-            draft = await drafts.GetAsync(req.Id, User.GetUserId(), ct);
-        }
-        catch (FileRecordNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-            return;
-        }
+        var draft = await drafts.GetAsync(req.Id, User.GetUserId(), ct);
 
         HttpContext.Response.Headers.CacheControl = NoStore;
 

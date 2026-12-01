@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Settings;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings.Keys;
 using Alexandria.Common.Settings.Values;
@@ -86,7 +87,7 @@ public partial class AdminSettingsService(
         var results = new List<ValidationResult>();
 
         if (!Validator.TryValidateObject(value!, ctx, results, validateAllProperties: true))
-            throw new ValidationException(string.Join("; ", results.Select(r => r.ErrorMessage)));
+            throw new SettingValueInvalidException(string.Join("; ", results.Select(r => r.ErrorMessage)));
     }
 
     private static string CacheKey(string settingKey) => $"admin-setting:{settingKey}";

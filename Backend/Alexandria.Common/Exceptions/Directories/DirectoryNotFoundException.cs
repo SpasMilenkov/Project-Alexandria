@@ -1,6 +1,6 @@
 namespace Alexandria.Common.Exceptions.Directories;
 
-public class DirectoryNotFoundException : Exception
+public class DirectoryNotFoundException : NotFoundException
 {
     public Guid DirectoryId { get; }
 

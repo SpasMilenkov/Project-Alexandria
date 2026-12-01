@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators.Widgets;
 using Alexandria.Dto.Home;
@@ -40,7 +40,8 @@ public partial class HomeWidgetServiceTests
 
     [Theory]
     [MemberData(nameof(HomeGreetingOptionsTests.Decorations), MemberType = typeof(HomeGreetingOptionsTests))]
-    public async Task SaveAsync_each_greeting_decoration_can_be_created_and_changed_without_overwriting_mobile(HomeGreetingDecoration decoration)
+    public async Task SaveAsync_each_greeting_decoration_can_be_created_and_changed_without_overwriting_mobile(
+        HomeGreetingDecoration decoration)
     {
         var mobile = Widget(HomeWidgetType.Greeting, layout: HomeLayout.Mobile);
         const string mobileOptions = """{"greetingDecoration":1}""";
@@ -50,12 +51,15 @@ public partial class HomeWidgetServiceTests
 
         await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Creates = [new HomeWidgetCreate
-            {
-                Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.Greeting,
-                Width = 6, Height = 4,
-                Options = Json($$"""{"greetingDecoration":{{(int)decoration}}}""")
-            }]
+            Creates =
+            [
+                new HomeWidgetCreate
+                {
+                    Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.Greeting,
+                    Width = 6, Height = 4,
+                    Options = Json($$"""{"greetingDecoration":{{(int)decoration}}}""")
+                }
+            ]
         }, TestContext.Current.CancellationToken);
 
         var created = await service.GetAsync(Owner, TestContext.Current.CancellationToken);
@@ -69,7 +73,10 @@ public partial class HomeWidgetServiceTests
 
         await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Updates = [new HomeWidgetUpdate(id, Json($$$"""{"options":{"greetingDecoration":{{{(int)decoration}}}}}"""))]
+            Updates =
+            [
+                new HomeWidgetUpdate(id, Json($$$"""{"options":{"greetingDecoration":{{{(int)decoration}}}}}"""))
+            ]
         }, TestContext.Current.CancellationToken);
 
         var updated = await service.GetAsync(Owner, TestContext.Current.CancellationToken);
@@ -94,12 +101,16 @@ public partial class HomeWidgetServiceTests
 
         await service.SaveAsync(Owner, new HomeBoardChanges
         {
-            Creates = [new HomeWidgetCreate
-            {
-                Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.Greeting,
-                Width = 6, Height = 4,
-                Options = Json($$"""{"greetingStyle":{{style}},"greetingHeading":"  Welcome  ","greetingDecoration":3}""")
-            }],
+            Creates =
+            [
+                new HomeWidgetCreate
+                {
+                    Id = id, Layout = HomeLayout.Desktop, Type = HomeWidgetType.Greeting,
+                    Width = 6, Height = 4,
+                    Options = Json(
+                        $$"""{"greetingStyle":{{style}},"greetingHeading":"  Welcome  ","greetingDecoration":3}""")
+                }
+            ],
             Preferences = Json("""{"showHeaderGreeting":false}""")
         }, TestContext.Current.CancellationToken);
 
@@ -144,7 +155,8 @@ public partial class HomeWidgetServiceTests
     [InlineData(true, "{\"greetingHeading\":\"a\\nb\"}")]
     [InlineData(false, "{\"greetingStyle\":0,\"greetingStyle\":1}")]
     [InlineData(true, "{\"greetingDecoration\":1,\"svg\":\"<svg/>\"}")]
-    public async Task SaveAsync_invalid_greeting_create_or_update_does_not_mutate_any_tracked_state(bool create, string options)
+    public async Task SaveAsync_invalid_greeting_create_or_update_does_not_mutate_any_tracked_state(bool create,
+        string options)
     {
         var greeting = Widget(HomeWidgetType.Greeting);
         var other = Widget(HomeWidgetType.Storage, x: 4);
@@ -174,7 +186,8 @@ public partial class HomeWidgetServiceTests
         other.X.Should().Be(4);
         greeting.OptionsJson.Should().Be("{}");
         unit.UserSettings.DidNotReceive().Update(Arg.Any<UserSettings>());
-        await unit.HomeWidgets.DidNotReceive().AddRangeAsync(Arg.Any<IEnumerable<HomeWidget>>(), Arg.Any<CancellationToken>());
+        await unit.HomeWidgets.DidNotReceive()
+            .AddRangeAsync(Arg.Any<IEnumerable<HomeWidget>>(), Arg.Any<CancellationToken>());
         await unit.DidNotReceive().CommitAsync(Arg.Any<CancellationToken>());
 
         var reloaded = await service.GetAsync(Owner, TestContext.Current.CancellationToken);

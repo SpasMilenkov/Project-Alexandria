@@ -1,6 +1,5 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
@@ -40,33 +39,25 @@ sealed class RequeueFailedJobsEndpoint(
 
     public override async Task HandleAsync(RequeueFailedJobsRequest req, CancellationToken ct)
     {
-        try
-        {
-            var requeued = await requeueService.RequeueFailedAsync(req.Type, req.Limit, ct);
+        var requeued = await requeueService.RequeueFailedAsync(req.Type, req.Limit, ct);
 
-            if (requeued > 0)
+        if (requeued > 0)
+        {
+            auditWriter.Record(new AuditEntry
             {
-                auditWriter.Record(new AuditEntry
+                EventCode = AuditEventCode.JobsRequeuedBulk,
+                OperationType = OperationType.Update,
+                EntityType = EntityType.Job,
+                Metadata = new Dictionary<string, object?>
                 {
-                    EventCode = AuditEventCode.JobsRequeuedBulk,
-                    OperationType = OperationType.Update,
-                    EntityType = EntityType.Job,
-                    Metadata = new Dictionary<string, object?>
-                    {
-                        ["job_type"] = req.Type.ToString(),
-                        ["requeued"] = requeued,
-                        ["limit"] = req.Limit,
-                    },
-                });
-                await unitOfWork.SaveChangesAsync(ct);
-            }
+                    ["job_type"] = req.Type.ToString(),
+                    ["requeued"] = requeued,
+                    ["limit"] = req.Limit,
+                },
+            });
+            await unitOfWork.SaveChangesAsync(ct);
+        }
 
-            await Send.OkAsync(new RequeueFailedJobsResponse(requeued), ct);
-        }
-        catch (MessageBrokerUnavailableException ex)
-        {
-            AddError(ex.Message);
-            await Send.ErrorsAsync(503, ct);
-        }
+        await Send.OkAsync(new RequeueFailedJobsResponse(requeued), ct);
     }
 }

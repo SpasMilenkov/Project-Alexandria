@@ -5,7 +5,7 @@ namespace Alexandria.Common.Exceptions.FileVersions;
 /// example after a save from another tab or a version restore. Nothing is written.
 /// </summary>
 public sealed class FileVersionConflictException(Guid fileId, Guid parentVersionId, Guid? currentVersionId)
-    : Exception($"File {fileId} moved on from version {parentVersionId} to {currentVersionId}.")
+    : ConflictException("This file changed since the edit started.")
 {
     public Guid FileId { get; } = fileId;
     public Guid ParentVersionId { get; } = parentVersionId;

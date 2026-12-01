@@ -1,6 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
 using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Helpers;
 using Alexandria.Common.Policies;

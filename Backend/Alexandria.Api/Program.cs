@@ -1,7 +1,7 @@
-using Alexandria.Common.Health;
 using Alexandria.Api.Extensions;
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Api.Middlewares;
+using Alexandria.Common.Health;
 using Alexandria.Data.Models.Enumerators.Monitoring;
 using Alexandria.Infrastructure;
 using Alexandria.Infrastructure.HealthChecks;
@@ -36,7 +36,8 @@ bld.Services
     .AddAutoTagging(bld.Configuration)
     .AddHealthMonitoring(bld.Configuration)
     .AddAuthServices()
-    .AddTelemetry();
+    .AddTelemetry()
+    .AddExceptionHandler<ApiExceptionHandler>();
 
 bld.Host.UseSerilog((ctx, services, config) => config
     .ReadFrom.Configuration(ctx.Configuration)
@@ -57,6 +58,11 @@ try
             diagnosticContext.Set("Protocol", httpContext.Request.Protocol);
         };
     });
+
+    // After request logging, so the request log records the status the handler chose. The
+    // middleware refuses to start without a fallback pipeline; ApiExceptionHandler answers every
+    // exception, so the empty one never runs.
+    app.UseExceptionHandler(_ => { });
 
     if (!app.Configuration.GetValue<bool>("SkipDatabaseInit"))
     {

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Settings.Values;
 using Alexandria.Common.Widgets.Options;
 using Alexandria.Data.Models.Enumerators.Widgets;
@@ -73,8 +73,9 @@ public static class HomeWidgetOptionsCodec
         if (results.Count > 0)
         {
             throw new HomeWidgetValidationException(results.Select(result => new ValidationResult(
-                result.ErrorMessage,
-                result.MemberNames.Select(member => $"{path}.Options.{JsonNamingPolicy.CamelCase.ConvertName(member)}")))
+                    result.ErrorMessage,
+                    result.MemberNames.Select(member =>
+                        $"{path}.Options.{JsonNamingPolicy.CamelCase.ConvertName(member)}")))
                 .ToList());
         }
 

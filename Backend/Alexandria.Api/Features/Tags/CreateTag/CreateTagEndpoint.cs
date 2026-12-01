@@ -15,7 +15,8 @@ public class CreateTagEndpoint(IFileTagService tagService) : Endpoint<CreateTagR
             s.Summary = "Create a new tag";
             s.Description = "Creates a new tag for the current user. Tag names must be unique per user.";
             s.Responses[200] = "Tag created successfully";
-            s.Responses[400] = "Bad request - invalid tag name or duplicate";
+            s.Responses[400] = "Bad request - invalid tag name";
+            s.Responses[409] = "A tag with this name already exists";
             s.Responses[500] = "Internal server error";
             s.ExampleRequest = new CreateTagRequest
             {
@@ -32,29 +33,18 @@ public class CreateTagEndpoint(IFileTagService tagService) : Endpoint<CreateTagR
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var tag = await tagService.CreateAsync(name: req.Name,
-                color: req.Color,
-                icon: req.Icon,
-                description: req.Description,
-                userId, ct);
+        var tag = await tagService.CreateAsync(name: req.Name,
+            color: req.Color,
+            icon: req.Icon,
+            description: req.Description,
+            userId, ct);
 
-            await Send.OkAsync(new CreateTagResponse
-            {
-                Id = tag.Id,
-                Name = tag.Name,
-                UserId = tag.OwnerId,
-                CreatedAt = tag.CreatedAt
-            }, ct);
-        }
-        catch (InvalidOperationException ex)
+        await Send.OkAsync(new CreateTagResponse
         {
-            ThrowError(ex.Message, 400);
-        }
-        catch (ArgumentException ex)
-        {
-            ThrowError(ex.Message, 400);
-        }
+            Id = tag.Id,
+            Name = tag.Name,
+            UserId = tag.OwnerId,
+            CreatedAt = tag.CreatedAt
+        }, ct);
     }
 }

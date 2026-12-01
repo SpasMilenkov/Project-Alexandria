@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Users;
@@ -12,7 +12,13 @@ public interface IUserManagementService
 
     Task<PaginatedResult<UserDetailsDto>> GetUsersAsync(UserQueryDto query, CancellationToken ct = default);
     Task DeleteUsersAsync(Guid[] userIds, CancellationToken ct = default);
+
+    /// <exception cref="UserNotFoundException">No account has this id.</exception>
+    /// <exception cref="StorageQuotaNegativeException">The quota is below zero.</exception>
+    /// <exception cref="StorageQuotaBelowUsageException">The quota is below what the user already stores.</exception>
+    /// <exception cref="UserNameTakenException">Another account already uses the name.</exception>
     Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default);
+
     Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default);
     Task<UserProfileDto> GetUserProfileAsync(Guid userId, CancellationToken ct = default);
 

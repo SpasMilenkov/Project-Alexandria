@@ -1,6 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Playlist;
-using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
@@ -60,20 +58,9 @@ internal sealed class GetFilesForStreamingEndpoint(IFileService fileService)
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await Send.OkAsync(
-                await fileService.GetFilesForStreamingAsync(userId, req.Page, req.PageSize, req.Query,
-                    req.PlaylistId, req.IsVideo, req.AnchorFileId, req.AnchorPlaylistItemId, ct),
-                cancellation: ct);
-        }
-        catch (PlaylistNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (StreamingAnchorNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await Send.OkAsync(
+            await fileService.GetFilesForStreamingAsync(userId, req.Page, req.PageSize, req.Query,
+                req.PlaylistId, req.IsVideo, req.AnchorFileId, req.AnchorPlaylistItemId, ct),
+            cancellation: ct);
     }
 }

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Widgets;
 using Alexandria.Data.Models.Enumerators.Widgets;
 using AwesomeAssertions;
@@ -28,7 +28,8 @@ public class HomeGreetingOptionsTests
         result.GetProperty("greetingShowName").GetBoolean().Should().BeTrue();
         result.GetProperty("greetingShowDate").GetBoolean().Should().BeFalse();
         result.GetProperty("greetingHeading").ValueKind.Should().Be(JsonValueKind.Null);
-        result.GetProperty("greetingSubtitle").GetString().Should().Be("Everything in your library, arranged your way.");
+        result.GetProperty("greetingSubtitle").GetString().Should()
+            .Be("Everything in your library, arranged your way.");
     }
 
     [Theory]
@@ -39,7 +40,9 @@ public class HomeGreetingOptionsTests
     public void Normalize_valid_variants_round_trip_with_trimmed_text(int style, int decoration, int alignment)
     {
         var result = HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Greeting, 1,
-            Json($$"""{"greetingStyle":{{style}},"greetingDecoration":{{decoration}},"greetingAlignment":{{alignment}},"greetingHeading":"  Welcome home  ","greetingSubtitle":"  <b>Stay curious</b>  ","greetingShowName":false,"greetingShowDate":true}"""), "Widget");
+            Json(
+                $$"""{"greetingStyle":{{style}},"greetingDecoration":{{decoration}},"greetingAlignment":{{alignment}},"greetingHeading":"  Welcome home  ","greetingSubtitle":"  <b>Stay curious</b>  ","greetingShowName":false,"greetingShowDate":true}"""),
+            "Widget");
         var reloaded = HomeWidgetOptionsCodec.NormalizeStored(HomeWidgetType.Greeting, 1, result, "Widget");
 
         reloaded.GetRawText().Should().Be(result.GetRawText());
@@ -155,7 +158,9 @@ public class HomeGreetingOptionsTests
     [Fact]
     public void Merge_partial_edit_preserves_other_fields_and_accepts_maximum_text_lengths()
     {
-        var original = Json($$"""{"greetingStyle":1,"greetingDecoration":3,"greetingHeading":"{{new string('a', 80)}}","greetingSubtitle":"{{new string('b', 160)}}"}""");
+        var original =
+            Json(
+                $$"""{"greetingStyle":1,"greetingDecoration":3,"greetingHeading":"{{new string('a', 80)}}","greetingSubtitle":"{{new string('b', 160)}}"}""");
         var result = HomeWidgetOptionsCodec.Merge(HomeWidgetType.Greeting, 1, original.GetRawText(),
             Json("""{"greetingShowDate":true}"""), "Widget");
 

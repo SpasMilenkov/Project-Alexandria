@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators.Widgets;
 using Alexandria.Dto.Home;
@@ -26,13 +26,15 @@ public static class HomeWidgetBatchValidation
         foreach (var widget in changes.Creates)
         {
             if (widget is null || widget.Id == Guid.Empty || !ids.Add(widget.Id))
-                throw HomeWidgetOptionsCodec.Error("Creates", "Provide nonempty, distinct widget IDs across the batch.");
+                throw HomeWidgetOptionsCodec.Error("Creates",
+                    "Provide nonempty, distinct widget IDs across the batch.");
         }
 
         foreach (var update in changes.Updates)
         {
             if (update is null || update.Id == Guid.Empty || !ids.Add(update.Id))
-                throw HomeWidgetOptionsCodec.Error("Updates", "Provide nonempty, distinct widget IDs across the batch.");
+                throw HomeWidgetOptionsCodec.Error("Updates",
+                    "Provide nonempty, distinct widget IDs across the batch.");
 
             HomeWidgetOptionsCodec.RequireObject(update.Changes, "Updates.Changes");
         }
@@ -40,7 +42,8 @@ public static class HomeWidgetBatchValidation
         foreach (var id in changes.Deletes)
         {
             if (id == Guid.Empty || !ids.Add(id))
-                throw HomeWidgetOptionsCodec.Error("Deletes", "Provide nonempty, distinct widget IDs across the batch.");
+                throw HomeWidgetOptionsCodec.Error("Deletes",
+                    "Provide nonempty, distinct widget IDs across the batch.");
         }
 
         if (changes.Preferences.ValueKind != JsonValueKind.Undefined)
@@ -52,7 +55,8 @@ public static class HomeWidgetBatchValidation
         var errors = new List<ValidationResult>();
 
         if (preferences.UseSeparateMobileLayout && !preferences.HasMobileLayout)
-            errors.Add(new ValidationResult("Initialize a mobile layout before enabling it.", ["InitializeMobileLayout"]));
+            errors.Add(new ValidationResult("Initialize a mobile layout before enabling it.",
+                ["InitializeMobileLayout"]));
 
         foreach (var group in widgets.GroupBy(widget => widget.Layout))
         {

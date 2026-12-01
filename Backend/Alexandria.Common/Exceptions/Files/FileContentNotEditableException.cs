@@ -5,7 +5,7 @@ namespace Alexandria.Common.Exceptions.Files;
 /// not a text type, or not valid UTF-8 text.
 /// </summary>
 public sealed class FileContentNotEditableException(Guid id, string reason)
-    : Exception(reason)
+    : RuleViolationException(reason)
 {
     public Guid Id { get; } = id;
 }

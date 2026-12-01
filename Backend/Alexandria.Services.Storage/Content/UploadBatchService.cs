@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
 using Microsoft.Extensions.DependencyInjection;

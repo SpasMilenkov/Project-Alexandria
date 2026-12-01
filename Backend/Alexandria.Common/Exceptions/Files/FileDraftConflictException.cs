@@ -5,7 +5,7 @@ namespace Alexandria.Common.Exceptions.Files;
 /// or device wrote the draft since this editor last saw it. Nothing is written.
 /// </summary>
 public sealed class FileDraftConflictException(Guid fileId, Guid? expectedRevision, Guid storedRevision)
-    : Exception($"The draft of file {fileId} is at revision {storedRevision}, not {expectedRevision}.")
+    : ConflictException("The draft was changed somewhere else.")
 {
     public Guid FileId { get; } = fileId;
     public Guid? ExpectedRevision { get; } = expectedRevision;

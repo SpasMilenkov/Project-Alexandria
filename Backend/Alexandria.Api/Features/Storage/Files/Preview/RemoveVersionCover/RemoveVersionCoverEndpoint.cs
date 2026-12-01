@@ -27,14 +27,7 @@ internal sealed class RemoveVersionCoverEndpoint(IPreviewArtifactService preview
 
     public override async Task HandleAsync(RemoveVersionCoverRequest req, CancellationToken ct)
     {
-        try
-        {
-            await previewArtifacts.RemoveCustomCoverAsync(req.Id, req.VersionId, User.GetUserId(), ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (KeyNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await previewArtifacts.RemoveCustomCoverAsync(req.Id, req.VersionId, User.GetUserId(), ct);
+        await Send.NoContentAsync(ct);
     }
 }

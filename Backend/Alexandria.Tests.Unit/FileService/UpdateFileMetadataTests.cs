@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Tests.Common.Builders;
@@ -126,7 +127,7 @@ public class UpdateFileMetadataTests
 
         var act = () => _sut.UpdateFileMetadataAsync(_fileId, _userId, newTitle: "T", ct: ct);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<FileRecordNotFoundException>();
     }
 
     [Fact]

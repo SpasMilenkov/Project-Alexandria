@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Settings.Values;
 using Alexandria.Common.Widgets;
 using Alexandria.Data.Models.Enumerators.Widgets;
@@ -51,7 +51,7 @@ public class HomeTimeZoneTests
         var options = JsonSerializer.SerializeToElement(new { timeZone = identifier }, new JsonSerializerOptions());
         var action = () => HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Clock, 1, options, "Widget");
 
-        action.Should().Throw<HomeWidgetValidationException>().Which.Errors.SelectMany(error => error.MemberNames)
+        action.Should().Throw<HomeWidgetValidationException>().Which.Results.SelectMany(error => error.MemberNames)
             .Should().Contain("Widget.Options.timeZone");
     }
 
@@ -64,8 +64,10 @@ public class HomeTimeZoneTests
     [Fact]
     public void Normalize_unavailableStoredZone_preservesPreference_when_not_changing_zone()
     {
-        var options = JsonSerializer.SerializeToElement(new { timeZone = "Europe/RemovedZone" }, new JsonSerializerOptions());
-        var normalized = HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Clock, 1, options, "Widget", validateTimeZone: false);
+        var options =
+            JsonSerializer.SerializeToElement(new { timeZone = "Europe/RemovedZone" }, new JsonSerializerOptions());
+        var normalized =
+            HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Clock, 1, options, "Widget", validateTimeZone: false);
 
         normalized.GetProperty("timeZone").GetString().Should().Be("Europe/RemovedZone");
     }

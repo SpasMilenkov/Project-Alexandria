@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Policies;
 using Alexandria.Common.Services;
 using FastEndpoints;
 using FluentValidation;
@@ -32,14 +31,7 @@ internal sealed class DeleteRuleEndpoint(IDirectoryPolicyService policyService)
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await policyService.DeleteRuleAsync(req.RuleId, userId, ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (PolicyRuleNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await policyService.DeleteRuleAsync(req.RuleId, userId, ct);
+        await Send.NoContentAsync(ct);
     }
 }

@@ -35,35 +35,29 @@ public class SearchFilesByTagsEndpoint(IFileTagService tagService)
     public override async Task HandleAsync(SearchFilesByTagsRequest req, CancellationToken ct)
     {
         var userId = User.GetUserId();
-        try
+
+        var matchType = req.MatchType.ToLowerInvariant() switch
         {
-            var matchType = req.MatchType.ToLowerInvariant() switch
-            {
-                "all" => TagMatchType.All,
-                "exact" => TagMatchType.Exact,
-                _ => TagMatchType.Any
-            };
+            "all" => TagMatchType.All,
+            "exact" => TagMatchType.Exact,
+            _ => TagMatchType.Any
+        };
 
-            var query = new FileTagSearchQuery
-            {
-                TagIds = req.TagIds,
-                MatchType = matchType,
-                CurrentPage = req.Page,
-                PageSize = req.PageSize,
-                MinFileSize = req.MinFileSize,
-                MaxFileSize = req.MaxFileSize,
-                MimeTypePrefix = req.MimeTypePrefix,
-                CreatedAfter = req.CreatedAfter?.UtcDateTime,
-                CreatedBefore = req.CreatedBefore?.UtcDateTime
-            };
-
-            var result = await tagService.FindFilesByTagsAsync(query, userId, ct);
-
-            await Send.OkAsync(result, ct);
-        }
-        catch (ArgumentException ex)
+        var query = new FileTagSearchQuery
         {
-            ThrowError(ex.Message, 400);
-        }
+            TagIds = req.TagIds,
+            MatchType = matchType,
+            CurrentPage = req.Page,
+            PageSize = req.PageSize,
+            MinFileSize = req.MinFileSize,
+            MaxFileSize = req.MaxFileSize,
+            MimeTypePrefix = req.MimeTypePrefix,
+            CreatedAfter = req.CreatedAfter?.UtcDateTime,
+            CreatedBefore = req.CreatedBefore?.UtcDateTime
+        };
+
+        var result = await tagService.FindFilesByTagsAsync(query, userId, ct);
+
+        await Send.OkAsync(result, ct);
     }
 }

@@ -1,6 +1,6 @@
 namespace Alexandria.Common.Exceptions.Directories;
 
-public class CircularDirectoryReferenceException : Exception
+public class CircularDirectoryReferenceException : ConflictException
 {
     public Guid DirectoryId { get; }
     public Guid ParentId { get; }
