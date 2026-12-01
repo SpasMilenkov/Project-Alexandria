@@ -24,7 +24,7 @@ public interface IUserRepository : IRepository<ApplicationUser>
     /// <summary>Points a live account at a new avatar (or none). False when the account is gone.</summary>
     Task<bool> SetAvatarAsync(Guid userId, Guid? avatarId, CancellationToken ct = default);
 
-    Task SetupProfileAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>The account's onboarding step, or null when there is no live account with this id.</summary>
     Task<OnboardingStep?> GetOnboardingStatusAsync(Guid userId, CancellationToken ct);
 
     /// <summary>

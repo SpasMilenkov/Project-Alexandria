@@ -30,7 +30,6 @@ internal sealed class GetOnboardingStatusEndpoint(IUserManagementService userMan
             return;
         }
 
-        await Send.OkAsync(new GetOnboardingStatusResponse { OnboardingStep = step ?? OnboardingStep.Tour },
-            cancellation: ct);
+        await Send.OkAsync(new GetOnboardingStatusResponse { OnboardingStep = step.Value }, cancellation: ct);
     }
 }

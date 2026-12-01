@@ -215,7 +215,19 @@ public class UserManagementService(
 
     public async Task SetupProfileAsync(Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.Users.SetupProfileAsync(userId, ct);
+        var advanced = await unitOfWork.Users.AdvanceOnboardingAsync(
+            userId, OnboardingStep.CompleteProfile, OnboardingStep.Tour, ct);
+
+        if (advanced)
+            return;
+
+        var step = await unitOfWork.Users.GetOnboardingStatusAsync(userId, ct)
+                   ?? throw new UserNotFoundException(userId);
+
+        // An account already past this step keeps its place, so a retry after a lost response is
+        // harmless; only one that hasn't set its password yet is refused.
+        if (step == OnboardingStep.SetPassword)
+            throw new OnboardingStepMismatchException(userId, OnboardingStep.CompleteProfile);
     }
 
     public async Task<OnboardingStep?> GetOnboardingStepAsync(Guid userId, CancellationToken ct)

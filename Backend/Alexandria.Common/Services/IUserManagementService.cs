@@ -29,6 +29,9 @@ public interface IUserManagementService
     /// <exception cref="UserNameTakenException">Another account already uses the name.</exception>
     Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileDto dto, CancellationToken ct = default);
 
+    /// <summary>Moves the account from the profile step to the tour. A repeat once it has moved on does nothing.</summary>
+    /// <exception cref="UserNotFoundException">No live account has this id.</exception>
+    /// <exception cref="OnboardingStepMismatchException">The account hasn't set its password yet.</exception>
     Task SetupProfileAsync(Guid userId, CancellationToken ct = default);
     Task<OnboardingStep?> GetOnboardingStepAsync(Guid userId, CancellationToken ct);
 }
