@@ -80,6 +80,9 @@ public class UserManagementService(
         if (updateResult.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName)))
             throw new UserNameTakenException(user.UserName!);
 
+        if (updateResult.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateEmail)))
+            throw new EmailTakenException(user.Email!);
+
         ThrowIfFailed(updateResult);
 
         // Role swap — remove all current, assign new

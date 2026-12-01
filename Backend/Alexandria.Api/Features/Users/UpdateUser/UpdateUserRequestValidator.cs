@@ -1,3 +1,4 @@
+using Alexandria.Api.Features.Users.CommonValidators;
 using FastEndpoints;
 using FluentValidation;
 
@@ -15,15 +16,13 @@ sealed class UpdateUserRequestValidator : Validator<UpdateUserRequest>
 
         When(x => x.Payload != null, () =>
         {
+            // A blank field means "keep the current value", matching the service.
             RuleFor(x => x.Payload.UserName)
-                .MaximumLength(50).WithMessage("Username cannot exceed 50 characters.")
-                .Matches("^[a-zA-Z0-9_.-]*$")
-                .WithMessage("Username can only contain letters, numbers, underscores, dots and hyphens.")
+                .ValidUserName()
                 .When(x => !string.IsNullOrWhiteSpace(x.Payload.UserName));
 
             RuleFor(x => x.Payload.Email)
-                .EmailAddress().WithMessage("A valid email address is required.")
-                .MaximumLength(256).WithMessage("Email cannot exceed 256 characters.")
+                .ValidEmail()
                 .When(x => !string.IsNullOrWhiteSpace(x.Payload.Email));
 
             RuleFor(x => x.Payload.Role)

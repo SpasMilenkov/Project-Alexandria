@@ -19,6 +19,9 @@ public static class IdentityExtensions
                 options.Password.RequiredLength = AccountValidationRules.PasswordLength;
                 options.Password.RequiredUniqueChars = AccountValidationRules.PasswordUniqueCharacters;
                 options.User.AllowedUserNameCharacters = AccountValidationRules.UsernameCharacters;
+
+                // Sign-in looks accounts up by email, which fails once two accounts share one.
+                options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = false;
             })
             .AddEntityFrameworkStores<AlexandriaDbContext>()

@@ -44,6 +44,7 @@ public class AccountValidationParityTests
         var options = provider.GetRequiredService<IOptions<IdentityOptions>>().Value;
 
         options.User.AllowedUserNameCharacters.Should().Be(AccountValidationRules.UsernameCharacters);
+        options.User.RequireUniqueEmail.Should().BeTrue();
         options.Password.RequiredLength.Should().Be(6);
         options.Password.RequiredUniqueChars.Should().Be(1);
         options.Password.RequireDigit.Should().BeTrue();

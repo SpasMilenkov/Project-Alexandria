@@ -203,4 +203,22 @@ public class UpdateUserQuotaTests
         var exception = await act.Should().ThrowAsync<UserNameTakenException>();
         exception.Which.UserName.Should().Be("taken");
     }
+
+    [Fact]
+    public async Task update_to_taken_email_throws_email_taken()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = StoredUser();
+        StoredUserFound(user);
+        _userManager.UpdateAsync(user).Returns(IdentityResult.Failed(new IdentityError
+        {
+            Code = nameof(IdentityErrorDescriber.DuplicateEmail),
+            Description = "Email 'taken@example.com' is already taken."
+        }));
+
+        var act = () => _sut.UpdateUserAsync(_userId, new UpdateUserDto { Email = "taken@example.com" }, ct);
+
+        var exception = await act.Should().ThrowAsync<EmailTakenException>();
+        exception.Which.Email.Should().Be("taken@example.com");
+    }
 }
