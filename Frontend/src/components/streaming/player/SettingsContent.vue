@@ -2,7 +2,11 @@
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
-import { type VariantTrack } from "@/stores/player/transport";
+import {
+  formatBitrate as fmtBitrate,
+  shortSide,
+  videoQualityOptions,
+} from "@/features/player/quality";
 import { usePlayerStore } from "@/stores/stream-player";
 
 const store = usePlayerStore();
@@ -10,12 +14,6 @@ const { variantTracks, activeVariantId, abrEnabled, playbackRate, activeFile, af
   storeToRefs(store);
 
 const isAudioOnly = computed(() => activeFile.value?.mimeType.startsWith("audio/") ?? false);
-
-// A portrait 1080p lane is 1080 wide and 1920 tall; qualities are named by the short side.
-const shortSide = (t: VariantTrack) => {
-  if (t.width === null || t.height === null) return t.height ?? 0;
-  return Math.min(t.width, t.height);
-};
 
 const qualityOptions = computed(() => {
   if (!variantTracks.value.length) return [];
@@ -33,13 +31,7 @@ const qualityOptions = computed(() => {
       });
   }
 
-  const bySize = new Map<number, (typeof variantTracks.value)[0]>();
-  for (const t of variantTracks.value) {
-    const size = shortSide(t);
-    const existing = bySize.get(size);
-    if (!existing || t.bandwidth > existing.bandwidth) bySize.set(size, t);
-  }
-  return Array.from(bySize.values()).sort((a, b) => shortSide(b) - shortSide(a));
+  return videoQualityOptions(variantTracks.value);
 });
 
 const activeTrack = computed(() => variantTracks.value.find((t) => t.active) ?? null);
@@ -50,11 +42,6 @@ const autoLabel = computed(() => {
     ? `Auto · ${fmtBitrate(activeTrack.value.bandwidth)}`
     : `Auto · ${shortSide(activeTrack.value)}p`;
 });
-
-const fmtBitrate = (bps: number) => {
-  if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(1)} Mbps`;
-  return `${Math.round(bps / 1_000)} kbps`;
-};
 
 const trackLabel = (t: (typeof variantTracks.value)[0]) =>
   isAudioOnly.value ? fmtBitrate(t.bandwidth) : `${shortSide(t)}p`;

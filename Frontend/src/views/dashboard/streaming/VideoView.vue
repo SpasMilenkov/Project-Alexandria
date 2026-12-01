@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
+import { useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
@@ -9,76 +10,70 @@ import type { UpNextItem } from "@/stores/player/types";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import MediaGrid from "@/components/streaming/library/MediaGrid.vue";
 import VideoPlayerSkin from "@/components/streaming/player/VideoPlayerSkin.vue";
+import VideoContinueShelf from "@/components/streaming/video/VideoContinueShelf.vue";
 import VideoEmptyHero from "@/components/streaming/video/VideoEmptyHero.vue";
 import VideoEmptyRail from "@/components/streaming/video/VideoEmptyRail.vue";
 import VideoHero from "@/components/streaming/video/VideoHero.vue";
+import VideoNowPlayingCard from "@/components/streaming/video/VideoNowPlayingCard.vue";
 import VideoUpNext from "@/components/streaming/video/VideoUpNext.vue";
 import { useVideoHistory } from "@/composables/useVideoHistory";
 import { VIDEO_LIBRARY_LABEL, VIDEO_LIBRARY_REF } from "@/features/player/source";
+import { type VideoResumeCandidate, resumeCandidates } from "@/features/player/video-resume";
 import { getFilesForStreaming } from "@/queries/streaming";
 import { usePlayerStore } from "@/stores/stream-player";
 
-const store = usePlayerStore();
-const { activeFile, isPlaying, upNextItems, playingFrom, context } = storeToRefs(store);
+const HERO_CANDIDATE_LIMIT = 6;
+const SHELF_CANDIDATE_LIMIT = 8;
 
-const railOpen = ref(true);
+const store = usePlayerStore();
+const { activeFile, isPlaying, upNextItems, context } = storeToRefs(store);
+
 const skinRef = ref<InstanceType<typeof VideoPlayerSkin> | null>(null);
 
-const { data: libraryPreview, isLoading: libraryLoading } = useQuery(() =>
+const theatre = useLocalStorage("video-theatre-mode", false);
+
+// Theatre only changes anything while the up-next list sits beside the player.
+const isWide = useMediaQuery("(min-width: 1280px)");
+const theatreActive = computed(() => theatre.value && isWide.value);
+
+const toggleTheatre = () => {
+  theatre.value = !theatre.value;
+};
+
+const { data: libraryPreview, isPending: libraryPending } = useQuery(() =>
   getFilesForStreaming({ page: 1, pageSize: 20, isVideo: true, query: null }),
 );
 
-const { historyByFileId, recentEntries } = useVideoHistory();
+const { recentEntries } = useVideoHistory();
 
 const hasActiveVideo = computed(() => activeFile.value?.isVideo ?? false);
 
+const libraryItems = computed<MediaFileDto[]>(() => libraryPreview.value?.items ?? []);
 const libraryTotal = computed(() => libraryPreview.value?.totalCount ?? 0);
+
 const libraryEmpty = computed(
-  () => !libraryLoading.value && libraryTotal.value === 0 && !hasActiveVideo.value,
+  () => !libraryPending.value && libraryTotal.value === 0 && !hasActiveVideo.value,
 );
 
-const showRail = computed(() => railOpen.value && !libraryEmpty.value);
+const resumable = computed(() =>
+  resumeCandidates(recentEntries.value, libraryItems.value, SHELF_CANDIDATE_LIMIT),
+);
 
-// Hold the two-column grid until the rail finishes sliding out so the
-// layout does not snap while the exit transition is still running.
-const gridRail = ref(showRail.value);
-watch(showRail, (visible) => {
-  if (visible) gridRail.value = true;
+// With nothing unfinished the hero falls back to the newest video in the library.
+const heroCandidates = computed<VideoResumeCandidate[]>(() => {
+  if (hasActiveVideo.value) return [];
+
+  const unfinished = resumable.value.slice(0, HERO_CANDIDATE_LIMIT);
+  if (unfinished.length > 0) return unfinished;
+
+  const first = libraryItems.value[0];
+  if (!first) return [];
+  return [{ file: first, positionSeconds: null }];
 });
 
-const onRailHidden = () => {
-  gridRail.value = false;
-};
-
-const resumeCandidate = computed(() => {
-  if (hasActiveVideo.value) return null;
-  const items = libraryPreview.value?.items ?? [];
-  if (items.length === 0) return null;
-  const byId = new Map(items.map((file) => [file.fileId, file]));
-  for (const entry of recentEntries.value.slice(0, 10)) {
-    const isResumable = entry.positionSeconds > 5 && !entry.hasFinished;
-    if (isResumable) {
-      const file = byId.get(entry.fileId);
-      if (file) return { file, positionSeconds: entry.positionSeconds };
-    }
-  }
-  return null;
-});
-
-const suggested = computed<MediaFileDto[]>(() => libraryPreview.value?.items ?? []);
-
-interface HeroSelection {
-  file: MediaFileDto;
-  positionSeconds: number | null;
-}
-
-const heroFile = computed<HeroSelection | null>(() => {
-  if (hasActiveVideo.value) return null;
-  if (resumeCandidate.value) return resumeCandidate.value;
-  const first = libraryPreview.value?.items[0] ?? null;
-  if (!first) return null;
-  return { file: first, positionSeconds: null };
-});
+const shelfCandidates = computed(() =>
+  resumable.value.filter((candidate) => candidate.file.fileId !== activeFile.value?.fileId),
+);
 
 const videoEntries = computed<UpNextItem[]>(() =>
   upNextItems.value.filter((item) => item.file.isVideo && item.kind !== "history"),
@@ -86,31 +81,59 @@ const videoEntries = computed<UpNextItem[]>(() =>
 
 const contextLabel = computed(() => context.value?.label ?? VIDEO_LIBRARY_LABEL);
 
+const restartFileId = ref<string | null>(null);
+
 const playInLibrary = (file: MediaFileDto) => {
   void store.playTrackInContext(file, VIDEO_LIBRARY_REF, VIDEO_LIBRARY_LABEL);
   window.scrollTo({ top: 0, behavior: "smooth" });
 };
 
-const playCandidate = () => {
-  if (heroFile.value) playInLibrary(heroFile.value.file);
+const restartInLibrary = (file: MediaFileDto) => {
+  restartFileId.value = file.fileId;
+  playInLibrary(file);
 };
 
-const setRailOpen = (open: boolean) => {
-  railOpen.value = open;
+const clearRestart = () => {
+  restartFileId.value = null;
 };
 
-const onKeydown = (e: KeyboardEvent) => {
-  const target = e.target as HTMLElement | null;
-  const tag = target?.tagName ?? "";
-  if (tag === "INPUT" || tag === "TEXTAREA" || target?.isContentEditable) return;
-  if (e.code === "Space" && hasActiveVideo.value) {
-    e.preventDefault();
-    store.togglePlay();
-    return;
-  }
+// A video that starts without a saved spot never asks the skin, so playback itself clears the flag.
+watch(isPlaying, (playing) => {
+  if (playing) clearRestart();
+});
+
+const isTypingTarget = (target: EventTarget | null) => {
+  const element = target as HTMLElement | null;
+  const tag = element?.tagName ?? "";
+  const isField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+  return isField || Boolean(element?.isContentEditable);
+};
+
+const SHORTCUTS: Record<string, () => void> = {
+  " ": () => store.togglePlay(),
+  ArrowLeft: () => skinRef.value?.seekBy(-10),
+  ArrowRight: () => skinRef.value?.seekBy(10),
+  f: () => skinRef.value?.toggleFullscreen(),
+  m: () => skinRef.value?.toggleMute(),
+  n: () => void store.next(),
+  t: () => toggleTheatre(),
+};
+
+const onKeydown = (event: KeyboardEvent) => {
   if (!hasActiveVideo.value) return;
-  if (e.key === "n") store.next();
-  if (e.key === "f") skinRef.value?.toggleFullscreen();
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (isTypingTarget(event.target)) return;
+
+  const action = SHORTCUTS[event.key] ?? SHORTCUTS[event.key.toLowerCase()];
+  if (!action) return;
+
+  // Buttons and sliders keep their own Space and arrow behaviour.
+  const tag = (event.target as HTMLElement | null)?.tagName ?? "";
+  const ownsKey = tag === "BUTTON" && event.key === " ";
+  if (ownsKey) return;
+
+  event.preventDefault();
+  action();
 };
 
 onMounted(() => {
@@ -129,75 +152,75 @@ onUnmounted(() => {
     >
       <UIcon name="i-lucide-video" class="h-5 w-5 shrink-0 text-gray-600 dark:text-gray-400" />
       <h1 class="truncate text-xl font-semibold text-gray-900 dark:text-gray-100">Videos</h1>
-      <UBadge v-if="!libraryLoading" color="neutral" variant="subtle" size="sm">
+      <UBadge v-if="!libraryPending" color="neutral" variant="subtle" size="sm">
         {{ libraryTotal }}
       </UBadge>
     </header>
 
-    <div
-      class="grid gap-4"
-      :class="gridRail || libraryEmpty ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : 'grid-cols-1'"
-    >
-      <section aria-label="Video player" class="min-w-0">
-        <div v-if="libraryEmpty" class="video-stage-frame">
-          <VideoEmptyHero />
-        </div>
+    <div v-if="libraryEmpty" class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div class="video-stage-frame">
+        <VideoEmptyHero />
+      </div>
+      <VideoEmptyRail />
+    </div>
 
+    <div v-else class="video-layout" :class="{ 'video-layout-theatre': theatreActive }">
+      <section aria-label="Video player" class="video-area-player">
         <div
-          v-else-if="libraryLoading && !hasActiveVideo"
+          v-if="libraryPending && !hasActiveVideo"
           class="video-stage-frame flex items-center justify-center"
           role="status"
           aria-label="Loading videos"
         >
-          <BlockSpinner :size="32" class="text-gray-600 dark:text-gray-400" />
+          <BlockSpinner :size="32" class="text-gray-400" />
         </div>
 
-        <div v-else-if="heroFile" class="video-stage-frame">
+        <div v-else-if="heroCandidates.length > 0" class="video-stage-frame">
           <VideoHero
-            :file="heroFile.file"
-            :position-seconds="heroFile.positionSeconds"
-            @resume="playCandidate"
-            @restart="playCandidate"
+            :candidates="heroCandidates"
+            @resume="playInLibrary"
+            @restart="restartInLibrary"
           />
         </div>
 
         <VideoPlayerSkin
           v-else
           ref="skinRef"
-          :rail-open="railOpen"
-          @toggle-rail="setRailOpen(!railOpen)"
+          :theatre="theatreActive"
+          :can-theatre="isWide"
+          :restart-file-id="restartFileId"
+          @toggle-theatre="toggleTheatre"
+          @restart-handled="clearRestart"
         />
       </section>
 
-      <Transition
-        enter-active-class="transition-all duration-200 ease-out"
-        enter-from-class="opacity-0 translate-x-2"
-        enter-to-class="opacity-100 translate-x-0"
-        leave-active-class="transition-all duration-150 ease-in"
-        leave-from-class="opacity-100 translate-x-0"
-        leave-to-class="opacity-0 translate-x-2"
-        @after-leave="onRailHidden"
+      <VideoNowPlayingCard
+        v-if="hasActiveVideo && activeFile"
+        class="video-area-info"
+        :file="activeFile"
+      />
+
+      <aside
+        class="video-area-rail overflow-hidden rounded-xl border border-gray-200/70 frosted-glass glass-surface dark:border-gray-700/70"
+        aria-label="Up next"
       >
-        <aside
-          v-if="showRail"
-          class="rounded-2xl border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface overflow-hidden flex flex-col min-w-0 min-h-0 max-h-[420px] xl:max-h-[62vh]"
-          aria-label="Up next"
-        >
+        <div class="video-rail-inner">
           <VideoUpNext
             :entries="videoEntries"
-            :now-playing="activeFile?.isVideo ? activeFile : null"
-            :suggested="hasActiveVideo ? [] : suggested"
-            :is-playing="isPlaying"
-            :playing-from="playingFrom"
+            :has-active-video="hasActiveVideo"
+            :suggested="libraryItems"
             :context-label="contextLabel"
-            @hide="setRailOpen(false)"
             @select="playInLibrary"
           />
-        </aside>
-      </Transition>
-
-      <VideoEmptyRail v-if="libraryEmpty" />
+        </div>
+      </aside>
     </div>
+
+    <VideoContinueShelf
+      v-if="hasActiveVideo && shelfCandidates.length > 0"
+      :candidates="shelfCandidates"
+      @select="playInLibrary"
+    />
 
     <MediaGrid
       mediaType="video"
@@ -212,15 +235,81 @@ onUnmounted(() => {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 62vh;
+  max-height: 70vh;
   min-height: 20rem;
-  border-radius: var(--ui-radius);
+  border-radius: 0.75rem;
   overflow: hidden;
-  background: radial-gradient(
-    120% 100% at 50% 0%,
-    color-mix(in srgb, var(--ui-primary, #6366f1) 32%, #000000) 0%,
-    #000000 78%
-  );
+  background: #111113;
   border: 1px solid rgba(128, 128, 128, 0.25);
+}
+
+.video-layout {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "player"
+    "info"
+    "rail";
+}
+
+.video-area-player {
+  grid-area: player;
+  min-width: 0;
+}
+
+.video-area-info {
+  grid-area: info;
+  min-width: 0;
+  align-self: start;
+}
+
+.video-area-rail {
+  grid-area: rail;
+  min-width: 0;
+}
+
+.video-rail-inner {
+  max-height: 32rem;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 1280px) {
+  .video-layout {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-areas:
+      "player rail"
+      "info rail";
+    grid-template-rows: auto 1fr;
+  }
+
+  /* Beside the player the list takes the column's height instead of setting it. */
+  .video-area-rail {
+    position: relative;
+    min-height: 20rem;
+  }
+
+  .video-rail-inner {
+    position: absolute;
+    inset: 0;
+    max-height: none;
+  }
+
+  .video-layout-theatre {
+    grid-template-areas:
+      "player player"
+      "info rail";
+  }
+
+  .video-layout-theatre .video-area-rail {
+    position: static;
+    min-height: 0;
+  }
+
+  .video-layout-theatre .video-rail-inner {
+    position: static;
+    max-height: 32rem;
+  }
 }
 </style>

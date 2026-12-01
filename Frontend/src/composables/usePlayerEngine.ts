@@ -17,7 +17,21 @@ export interface PlayerEngineOptions {
   fullscreenElementRef?: Ref<HTMLElement | null>;
   mediaKind: "audio" | "video";
   headless?: boolean;
+  // Continue at the saved spot without asking. Headless engines always do.
+  autoResume?: boolean;
+  // Asked once per auto-resumed load; true starts the file from the beginning instead.
+  consumeRestart?: (fileId: string) => boolean;
 }
+
+// A few seconds in counts as not started, the last few as finished.
+const resumableSpot = (position: number, duration: number | null): number | null => {
+  if (position <= RESUME_MIN_POSITION) return null;
+
+  const nearEnd = duration !== null && duration > 0 && position >= duration - RESUME_CUTOFF_FROM_END;
+  if (nearEnd) return null;
+
+  return position;
+};
 
 const BASE_SHAKA_UI_CONFIG = {
   addSeekBar: true,
@@ -76,6 +90,8 @@ export const usePlayerEngine = (
   const isBuffering = computed(() => store.engineBuffering);
   const loadError = computed(() => store.engineLoadError);
   const resumePrompt = ref<{ positionSeconds: number } | null>(null);
+  const autoResumedAt = ref<number | null>(null);
+  const resumesWithoutPrompt = Boolean(options.headless || options.autoResume);
 
   let shakaPlayer: any = null;
   let shakaUi: any = null;
@@ -319,13 +335,8 @@ export const usePlayerEngine = (
             pos > RESUME_MIN_POSITION &&
             pos < dur - RESUME_CUTOFF_FROM_END
           ) {
-            if (options.headless) {
-              el.currentTime = pos;
-              delayedPlay(el, pendingLoadSequence);
-            } else {
-              resumePrompt.value = { positionSeconds: pos };
-              el.pause();
-            }
+            resumePrompt.value = { positionSeconds: pos };
+            el.pause();
           } else {
             delayedPlay(el, pendingLoadSequence);
           }
@@ -495,6 +506,7 @@ export const usePlayerEngine = (
     closeActiveSession();
     store.setEngineLoadError(null);
     resumePrompt.value = null;
+    autoResumedAt.value = null;
     pendingResumePosition = null;
     pendingRestored = restored;
     currentManifestUrl = "";
@@ -560,6 +572,17 @@ export const usePlayerEngine = (
         await shakaPlayer.load(manifestUrl, linkedStart);
         if (loadSequence !== loadSequenceCounter) return;
         delayedPlay(videoRef.value, loadSequence);
+      } else if (resumesWithoutPrompt && linkedStart === null) {
+        // Shaka seeks to its own start time once metadata loads, so a seek made any earlier
+        // is undone. Handing it the saved spot as that start time is the only reliable way.
+        pendingLoadSequence = loadSequence;
+        const savedSpot = resumableSpot(savedPosition, file.duration ?? history?.duration ?? null);
+        const restart = savedSpot !== null && (options.consumeRestart?.(file.fileId) ?? false);
+        const startAt = restart ? null : savedSpot;
+
+        await shakaPlayer.load(manifestUrl, startAt);
+        if (loadSequence !== loadSequenceCounter) return;
+        autoResumedAt.value = startAt;
       } else {
         pendingLoadSequence = loadSequence;
         if (linkedStart === null && savedPosition > RESUME_MIN_POSITION) {
@@ -648,6 +671,7 @@ export const usePlayerEngine = (
     loadError,
     playerReady,
     resumePrompt,
+    autoResumedAt: computed(() => autoResumedAt.value),
     acceptResumePrompt,
     dismissResumePrompt,
     toggleShakaFullscreen,

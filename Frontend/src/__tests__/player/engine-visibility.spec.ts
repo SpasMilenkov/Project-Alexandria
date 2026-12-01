@@ -2,7 +2,8 @@ import { mount } from "@vue/test-utils";
 import { expect, it, vi } from "vitest";
 import { defineComponent, ref } from "vue";
 
-import { usePlayerEngine } from "@/composables/usePlayerEngine";
+import { streamingApi } from "@/api/streaming";
+import { type PlayerEngineOptions, usePlayerEngine } from "@/composables/usePlayerEngine";
 
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
@@ -82,7 +83,10 @@ vi.mock("shaka-player/dist/shaka-player.ui.js", () => ({
   },
 }));
 
-const createEngine = (mediaKind: "audio" | "video") => {
+const createEngine = (
+  mediaKind: "audio" | "video",
+  extra: Partial<PlayerEngineOptions> = {},
+) => {
   vi.useFakeTimers();
   mocks.mediaKind = mediaKind;
   mocks.start.mockReset().mockResolvedValue({ id: "session-a" });
@@ -102,7 +106,11 @@ const createEngine = (mediaKind: "audio" | "video") => {
   const wrapper = mount(
     defineComponent({
       setup: () => {
-        usePlayerEngine(ref(media), ref<HTMLElement | null>(null), { headless: true, mediaKind });
+        usePlayerEngine(ref(media), ref<HTMLElement | null>(null), {
+          headless: true,
+          mediaKind,
+          ...extra,
+        });
 
         return () => null;
       },
@@ -336,6 +344,32 @@ it.each([
       expect(mocks.load).toHaveBeenCalledExactlyOnceWith("/test.mpd", 120);
       expect(media.play).toHaveBeenCalledTimes(plays);
       expect(mocks.handover).toBeNull();
+    } finally {
+      await cleanupEngine(wrapper);
+    }
+  },
+);
+
+it.each([
+  { position: 300, duration: null, restart: false, startAt: 300 },
+  { position: 300, duration: null, restart: true, startAt: null },
+  { position: 3, duration: null, restart: false, startAt: null },
+  { position: 305, duration: 310, restart: false, startAt: null },
+])(
+  "hands a saved spot of $position to Shaka as its start time (restart: $restart)",
+  async ({ position, duration, restart, startAt }) => {
+    vi.mocked(streamingApi.getHistoryByFile).mockResolvedValueOnce({
+      positionSeconds: position,
+      duration,
+    } as Awaited<ReturnType<typeof streamingApi.getHistoryByFile>>);
+    const consumeRestart = vi.fn().mockReturnValue(restart);
+    const { wrapper, media } = createEngine("video", { consumeRestart });
+
+    try {
+      await vi.advanceTimersByTimeAsync(100);
+
+      expect(mocks.load).toHaveBeenCalledExactlyOnceWith("/test.mpd", startAt);
+      expect(media.currentTime).toBe(0);
     } finally {
       await cleanupEngine(wrapper);
     }

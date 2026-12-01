@@ -2,7 +2,13 @@
 import { acceptHMRUpdate, defineStore } from "pinia";
 import { computed, ref, shallowRef } from "vue";
 
-import type { MediaKind, Order, UpNextItem, VideoHandover } from "@/stores/player/types";
+import type {
+  MediaKind,
+  Order,
+  RepeatMode,
+  UpNextItem,
+  VideoHandover,
+} from "@/stores/player/types";
 
 import { createAutoplayCountdown } from "@/stores/player/autoplay-countdown";
 import { createCommit } from "@/stores/player/commit";
@@ -218,6 +224,9 @@ export const usePlayerStore = defineStore(
       else if (state.repeatMode.value === "all") state.repeatMode.value = "one";
       else state.repeatMode.value = "off";
     };
+    const setRepeatMode = (mode: RepeatMode) => {
+      state.repeatMode.value = mode;
+    };
     const toggleVideoAutoplay = () => {
       state.videoAutoplay.value = !state.videoAutoplay.value;
       if (!state.videoAutoplay.value) countdown.clear();
@@ -394,6 +403,7 @@ export const usePlayerStore = defineStore(
       closeTransientSurfaces,
       setSnapCorner,
       toggleLoop,
+      setRepeatMode,
       toggleVideoAutoplay,
     };
   },
