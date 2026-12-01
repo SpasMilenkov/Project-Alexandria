@@ -58,10 +58,28 @@ for dependency direction. Workers also host HTTP health endpoints.
   endpoint. Routes carry no version segment; the `api` prefix comes from config.
 - Auth: `Policies(Common.Auth.Policies.RequireAdmin | RequireUser)`; anonymous endpoints use
   `AllowAnonymous()` explicitly (everything else defaults to RequireUser via configurator).
-- Responses: `Send.OkAsync(...)` / `Send.NotFoundAsync(ct)` etc. **Business-rule conflicts use
-  the validation channel**: `AddError(x => x.Prop, "message")` +
-  `await Send.ErrorsAsync(statusCode, ct)` — precedent `AddRuleEndpoint.cs`. Do not invent
-  custom result shapes for conflicts.
+- Responses: `Send.OkAsync(...)` / `Send.NotFoundAsync(ct)` etc. **Failures the service finds
+  are exceptions, not endpoint catches.** Throw a subclass of the matching category in
+  `Alexandria.Common/Exceptions`, one type per file:
+
+  | Category | Status | Body |
+  |---|---|---|
+  | `NotFoundException` (also someone else's record) | 404 | empty, like `Send.NotFoundAsync` |
+  | `ConflictException` | 409 | FastEndpoints `ErrorResponse` |
+  | `RuleViolationException` | 422 | `ErrorResponse` |
+  | `InvalidInputException` | 400 | `ErrorResponse` |
+  | `LimitReachedException` | 429 | `ErrorResponse` |
+  | `UnavailableException` | 503 | `ErrorResponse` |
+
+  `Api/Middlewares/ApiExceptionHandler.cs` does the mapping. Pass a `field` to the base
+  constructor when the frontend reads the error key (shuffle's `RequestId`/`AnchorFileId`);
+  otherwise the message lands under `GeneralErrors`. Messages of non-404 categories reach the
+  user, so write them for people. Anything else, `InvalidOperationException` included, is
+  logged and answered with a generic 500. Checks the endpoint can make itself (a validator, a
+  missing multipart section) still use `AddError(...)` + `Send.ErrorsAsync(statusCode, ct)`.
+  The frontend reads some statuses: 409 on directory delete opens the "delete anyway" prompt,
+  429 on a share download means its limit is used up, and 401 triggers a token refresh, so
+  never use 401 for anything but a missing session.
 - Stats/analytics endpoints: inject the stats service and mirror
   `Features/Admin/TranspilationStats/` for endpoint structure. Authenticated monitoring/stats
   endpoints send `ResponseCache(0, ResponseCacheLocation.None, noStore: true)`: cookie auth adds
