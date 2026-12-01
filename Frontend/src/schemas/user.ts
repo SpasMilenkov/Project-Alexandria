@@ -4,16 +4,36 @@ import { z } from "zod";
 import { SortBy } from "@/enums/SortBy";
 import { SortDirection } from "@/enums/SortDirection";
 import { UserRole } from "@/enums/UserRole";
+import {
+  ACCOUNT_PASSWORD_MAX_LENGTH,
+  ACCOUNT_PASSWORD_MIN_LENGTH,
+} from "@/features/password/strength";
 
 const MAX_PAGE_SIZE = 100;
 
 const dateValueSchema = z.instanceof(CalendarDate);
 
+// Mirrors the API's account password validator, so the form flags what the server would refuse.
+const accountPasswordSchema = z
+  .string()
+  .min(
+    ACCOUNT_PASSWORD_MIN_LENGTH,
+    `Password must be at least ${ACCOUNT_PASSWORD_MIN_LENGTH} characters`,
+  )
+  .max(
+    ACCOUNT_PASSWORD_MAX_LENGTH,
+    `Password must not exceed ${ACCOUNT_PASSWORD_MAX_LENGTH} characters`,
+  )
+  .regex(/[A-Z]/u, "Password must contain at least one uppercase letter")
+  .regex(/[a-z]/u, "Password must contain at least one lowercase letter")
+  .regex(/[0-9]/u, "Password must contain at least one number")
+  .regex(/[^a-zA-Z0-9]/u, "Password must contain at least one special character");
+
 export const createUserSchema = z
   .object({
     confirmPassword: z.string(),
     email: z.email("Invalid email address"),
-    password: z.string().min(8, "Must be at least 8 characters"),
+    password: accountPasswordSchema,
     role: z.enum(UserRole).default(UserRole.User),
     storageQuotaGb: z.number().min(0, "Quota cannot be negative").optional(),
     userName: z
@@ -187,14 +207,7 @@ export const changePasswordSchema = z
   .object({
     confirmPassword: z.string(),
     initialPassword: z.string().nonempty("Password is required"),
-    newPassword: z
-      .string()
-      .min(8, "Password must be at least 8 characters")
-      .max(100, "Password must not exceed 100 characters")
-      .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
-      .regex(/[a-z]/, "Password must contain at least one lowercase letter")
-      .regex(/[0-9]/, "Password must contain at least one number")
-      .regex(/[^a-zA-Z0-9]/, "Password must contain at least one special character"),
+    newPassword: accountPasswordSchema,
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: "Passwords do not match",
