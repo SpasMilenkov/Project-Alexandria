@@ -1,7 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Services;
 using FastEndpoints;
-using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Api.Features.Storage.Directories.CopyDirectory;
 
@@ -23,14 +22,7 @@ sealed class CopyDirectoryEndpoint(IDirectoryService directoryService) : Endpoin
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await directoryService.CopyDirectoryAsync(req.DirectoryId, req.DestinationId, userId, ct);
-            await Send.OkAsync(cancellation: ct);
-        }
-        catch (DirectoryNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await directoryService.CopyDirectoryAsync(req.DirectoryId, req.DestinationId, userId, ct);
+        await Send.OkAsync(cancellation: ct);
     }
 }

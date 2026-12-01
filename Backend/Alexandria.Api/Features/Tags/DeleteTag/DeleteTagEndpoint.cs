@@ -15,8 +15,7 @@ public class DeleteTagEndpoint(IFileTagService tagService) : Endpoint<DeleteTagR
             s.Summary = "Delete a tag";
             s.Description = "Soft-deletes a tag. User must own the tag.";
             s.Responses[204] = "Tag deleted successfully";
-            s.Responses[401] = "Unauthorized - user doesn't own this tag";
-            s.Responses[404] = "Tag not found";
+            s.Responses[404] = "Tag not found or not the owner";
         });
         Policies(Common.Auth.Policies.RequireUser);
     }
@@ -25,18 +24,7 @@ public class DeleteTagEndpoint(IFileTagService tagService) : Endpoint<DeleteTagR
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await tagService.DeleteTagAsync(req.TagId, userId, ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            ThrowError(ex.Message, 404);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            ThrowError(ex.Message, 401);
-        }
+        await tagService.DeleteTagAsync(req.TagId, userId, ct);
+        await Send.NoContentAsync(ct);
     }
 }

@@ -6,9 +6,11 @@ using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
+using Alexandria.Common.Exceptions.Streaming;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Mime;
 using Alexandria.Common.Queues;
 using Alexandria.Common.Services;
@@ -213,7 +215,7 @@ public partial class ContentStorageService(
         if (version is null)
         {
             LogFileNotFoundForDownload(logger, versionId);
-            throw new InvalidOperationException($"File {versionId} not found in database.");
+            throw new FileVersionNotFoundException(versionId);
         }
 
         var hashString = Convert.ToHexStringLower(version.ContentHash);
@@ -246,7 +248,7 @@ public partial class ContentStorageService(
         if (version is null)
         {
             LogFileNotFoundForDownload(logger, versionId);
-            throw new InvalidOperationException($"File {versionId} not found in database.");
+            throw new FileVersionNotFoundException(versionId);
         }
 
         var hashString = Convert.ToHexStringLower(version.ContentHash);
@@ -528,7 +530,7 @@ public partial class ContentStorageService(
             await unitOfWork.RollbackAsync(ct);
             await CleanupTempObjectAsync(tmp, tempObjectKey, ct);
 
-            throw new InvalidOperationException($"Upload failed: {ex.Message}", ex);
+            throw;
         }
     }
 
@@ -675,7 +677,7 @@ public partial class ContentStorageService(
             if (verified is not null)
                 await AbandonUploadAsync(uploadId, verified.TempObjectKey, CancellationToken.None);
 
-            throw new InvalidOperationException($"Upload failed: {ex.Message}", ex);
+            throw;
         }
     }
 
@@ -691,10 +693,10 @@ public partial class ContentStorageService(
         await fileService.FolderWithOwnershipExistsAsync(directoryId, uploadedBy, ct);
 
         if (!await unitOfWork.Uploads.TryClaimForFinalizeAsync(uploadId, uploadedBy, DateTime.UtcNow, ct))
-            throw new InvalidOperationException("Upload not found");
+            throw new UploadNotFoundException(uploadId);
 
         var upload = await unitOfWork.Uploads.FirstOrDefaultAsync(u => u.Id == uploadId, ct)
-                     ?? throw new InvalidOperationException("Upload not found");
+                     ?? throw new UploadNotFoundException(uploadId);
 
         try
         {
@@ -796,7 +798,7 @@ public partial class ContentStorageService(
                                                        u.DeletedAt == null &&
                                                        u.Status == UploadStatus.Finalizing,
                                  ct)
-                         ?? throw new InvalidOperationException("Upload not found");
+                         ?? throw new UploadNotFoundException(uploadId);
 
             upload.Status = UploadStatus.Finished;
             upload.FinishedAt = DateTime.UtcNow;
@@ -1149,7 +1151,7 @@ public partial class ContentStorageService(
     public async Task<string> GetVersionPresignedUrl(Guid fileVersionId, Guid ownerId, CancellationToken ct = default)
     {
         var downloadInfo = await unitOfWork.FileVersions.GetVersionDownloadInfoAsync(fileVersionId, ownerId, ct) ??
-                           throw new InvalidOperationException("Version not found");
+                           throw new FileVersionNotFoundException(fileVersionId);
 
         var request = new GetPreSignedUrlRequest
         {
@@ -1181,7 +1183,7 @@ public partial class ContentStorageService(
     {
         (DownloadMetadata downloadMetadata, byte[] fileHash) =
             await unitOfWork.Files.GetDownloadMetadataAsync(fileId, userId, ct) ??
-            throw new InvalidOperationException("File not found");
+            throw new FileRecordNotFoundException(fileId);
 
         return new DownloadInfo
         {
@@ -1203,7 +1205,7 @@ public partial class ContentStorageService(
     {
         var (downloadInfo, fileId, versionNumber) =
             await unitOfWork.FileVersions.GetDownloadMetadataAsync(versionId, userId, ct) ??
-            throw new InvalidOperationException("File not found");
+            throw new FileVersionNotFoundException(versionId);
 
         var info = new DownloadInfo
         {

@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
 using Alexandria.Common.Queues;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -54,7 +54,8 @@ public class PromotionWaitTests
             .FirstOrDefaultAsync(Arg.Any<Expression<Func<FileVersion, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(version);
         _unitOfWork.ContentObjects.GetByIdAsync(_contentObjectId, Arg.Any<CancellationToken>())
-            .Returns(new ContentObject { Id = _contentObjectId, Hash = [0xAB], StorageKey = "content/ab", IsPromoted = false });
+            .Returns(new ContentObject
+                { Id = _contentObjectId, Hash = [0xAB], StorageKey = "content/ab", IsPromoted = false });
 
         _s3.GetObjectAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(_ => new GetObjectResponse { ResponseStream = new MemoryStream([1, 2, 3]) });

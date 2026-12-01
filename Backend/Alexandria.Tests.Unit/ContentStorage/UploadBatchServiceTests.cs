@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;

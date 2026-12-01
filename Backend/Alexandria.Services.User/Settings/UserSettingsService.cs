@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Settings;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings;
 using Alexandria.Common.Settings.Keys;
@@ -89,7 +90,7 @@ public class UserSettingsService(
         if (!Validator.TryValidateObject(value!, ctx, results, validateAllProperties: true))
         {
             var errors = string.Join("; ", results.Select(r => r.ErrorMessage));
-            throw new ValidationException($"Invalid setting value: {errors}");
+            throw new SettingValueInvalidException($"Invalid setting value: {errors}");
         }
     }
 }

@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Widgets;
 using Alexandria.Data.Models.Enumerators.Widgets;
 using AwesomeAssertions;
@@ -84,7 +84,8 @@ public class HomeLibraryOptionsTests
     public void Normalize_custom_selection_preserves_order_trims_labels_and_round_trips_feature()
     {
         var normalized = HomeWidgetOptionsCodec.Normalize(HomeWidgetType.LibraryShortcuts, 1,
-            Json("""{"shortcutGroup":3,"shortcuts":[{"destination":13,"label":"  Highlights  "},{"destination":0}],"featuredDestination":0}"""),
+            Json(
+                """{"shortcutGroup":3,"shortcuts":[{"destination":13,"label":"  Highlights  "},{"destination":0}],"featuredDestination":0}"""),
             "Widget");
         var reloaded = HomeWidgetOptionsCodec.NormalizeStored(HomeWidgetType.LibraryShortcuts, 1, normalized, "Widget");
 
@@ -191,7 +192,8 @@ public class HomeLibraryOptionsTests
     [Fact]
     public void Merge_removing_a_feature_requires_clearing_it_in_the_same_patch()
     {
-        const string stored = """{"shortcutGroup":3,"shortcuts":[{"destination":0},{"destination":6}],"featuredDestination":6}""";
+        const string stored =
+            """{"shortcutGroup":3,"shortcuts":[{"destination":0},{"destination":6}],"featuredDestination":6}""";
         var invalid = () => HomeWidgetOptionsCodec.Merge(HomeWidgetType.LibraryShortcuts, 1,
             stored, Json("""{"shortcuts":[{"destination":0}]}"""), "Widget");
 

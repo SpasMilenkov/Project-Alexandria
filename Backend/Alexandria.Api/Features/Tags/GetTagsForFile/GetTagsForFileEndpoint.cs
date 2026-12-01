@@ -24,35 +24,29 @@ public class GetTagsForFileEndpoint(IFileTagService tagService)
     public override async Task HandleAsync(GetTagsForFileRequest req, CancellationToken ct)
     {
         var userId = User.GetUserId();
-        try
-        {
-            var tags = await tagService.GetTagsForFileAsync(userId, req.FileId, ct);
 
-            await Send.OkAsync(new GetTagsForFileResponse
-            {
-                FileId = req.FileId,
-                Tags = tags.Select(t => new TagDto
-                {
-                    Id = t.Id,
-                    Name = t.Name,
-                    UserId = t.UserId,
-                    Color = t.Color,
-                    Description = t.Description,
-                    Icon = t.Icon,
-                    CreatedAt = t.CreatedAt,
-                    UpdatedAt = t.UpdatedAt,
-                    Source = t.Source,
-                    Confidence = t.Confidence,
-                    IsSystem = t.IsSystem,
-                    Facet = t.Facet,
-                    ParentId = t.ParentId,
-                    ParentName = t.ParentName
-                }).ToList()
-            }, ct);
-        }
-        catch (InvalidOperationException ex)
+        var tags = await tagService.GetTagsForFileAsync(userId, req.FileId, ct);
+
+        await Send.OkAsync(new GetTagsForFileResponse
         {
-            ThrowError(ex.Message, 404);
-        }
+            FileId = req.FileId,
+            Tags = tags.Select(t => new TagDto
+            {
+                Id = t.Id,
+                Name = t.Name,
+                UserId = t.UserId,
+                Color = t.Color,
+                Description = t.Description,
+                Icon = t.Icon,
+                CreatedAt = t.CreatedAt,
+                UpdatedAt = t.UpdatedAt,
+                Source = t.Source,
+                Confidence = t.Confidence,
+                IsSystem = t.IsSystem,
+                Facet = t.Facet,
+                ParentId = t.ParentId,
+                ParentName = t.ParentName
+            }).ToList()
+        }, ct);
     }
 }

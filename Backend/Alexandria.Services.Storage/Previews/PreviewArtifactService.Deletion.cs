@@ -1,4 +1,6 @@
 using System.Net;
+using Alexandria.Common.Exceptions.Files;
+using Alexandria.Common.Exceptions.Preview;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Amazon.S3;
@@ -27,13 +29,13 @@ public partial class PreviewArtifactService
         Guid previewId, Guid userId, bool isAdmin, CancellationToken ct = default)
     {
         var preview = await unitOfWork.Previews.GetWithFileAsync(previewId, ct)
-                      ?? throw new KeyNotFoundException($"Preview {previewId} not found.");
+                      ?? throw new PreviewNotFoundException(previewId);
 
         var ownerId = preview.Version?.File?.OwnerId
-                      ?? throw new KeyNotFoundException($"Preview {previewId} has no owning file.");
+                      ?? throw new PreviewNotFoundException(previewId);
 
         if (!isAdmin && ownerId != userId)
-            throw new UnauthorizedAccessException("Preview does not belong to the user.");
+            throw new PreviewNotFoundException(previewId);
 
         await unitOfWork.BeginTransactionAsync(ct);
         try
@@ -55,10 +57,10 @@ public partial class PreviewArtifactService
         Guid fileId, Guid userId, bool isAdmin, DateTime? createdBefore, CancellationToken ct = default)
     {
         var file = await unitOfWork.Files.GetByIdAsync(fileId, ct)
-                   ?? throw new KeyNotFoundException($"File {fileId} not found.");
+                   ?? throw new FileRecordNotFoundException(fileId);
 
         if (!isAdmin && file.OwnerId != userId)
-            throw new UnauthorizedAccessException("File does not belong to the user.");
+            throw new FileRecordNotFoundException(fileId);
 
         // Bulk cleanup assumes everything it removes regenerates from the file. A manual cover
         // would not, so it only goes through an explicit single delete or cover removal.

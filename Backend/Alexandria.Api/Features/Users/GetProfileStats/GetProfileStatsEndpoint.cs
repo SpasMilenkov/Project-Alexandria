@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Users;
 using FastEndpoints;
@@ -17,14 +16,7 @@ sealed class GetProfileStatsEndpoint(IUserManagementService userManagementServic
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        try
-        {
-            var stats = await userManagementService.GetProfileStatsAsync(User.GetUserId(), ct);
-            await Send.OkAsync(stats, cancellation: ct);
-        }
-        catch (UserNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        var stats = await userManagementService.GetProfileStatsAsync(User.GetUserId(), ct);
+        await Send.OkAsync(stats, cancellation: ct);
     }
 }

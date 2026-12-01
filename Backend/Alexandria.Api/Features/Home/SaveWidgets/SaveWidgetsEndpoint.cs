@@ -1,5 +1,5 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Services;
 using Alexandria.Common.Widgets;
 using Alexandria.Dto.Home;
@@ -20,7 +20,7 @@ public sealed class SaveWidgetsValidator : Validator<HomeBoardChanges>
             }
             catch (HomeWidgetValidationException error)
             {
-                foreach (var result in error.Errors)
+                foreach (var result in error.Results)
                 {
                     foreach (var member in result.MemberNames)
                         context.AddFailure(member, result.ErrorMessage!);
@@ -40,23 +40,6 @@ public sealed class SaveWidgetsEndpoint(IHomeWidgetService service) : Endpoint<H
 
     public override async Task HandleAsync(HomeBoardChanges req, CancellationToken ct)
     {
-        try
-        {
-            await Send.OkAsync(await service.SaveAsync(User.GetUserId(), req, ct), ct);
-        }
-        catch (HomeWidgetNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (HomeWidgetValidationException error)
-        {
-            foreach (var result in error.Errors)
-            {
-                foreach (var member in result.MemberNames)
-                    AddError(member, result.ErrorMessage!);
-            }
-
-            await Send.ErrorsAsync(error.StatusCode, ct);
-        }
+        await Send.OkAsync(await service.SaveAsync(User.GetUserId(), req, ct), ct);
     }
 }

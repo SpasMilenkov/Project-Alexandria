@@ -6,4 +6,4 @@ public class InvalidTranspilationTransitionException(
     JobStatus status,
     JobStatus statusTarget,
     Guid id)
-    : Exception($"Status transition from {status} to {statusTarget} failed for job with ID: {id}.");
+    : ConflictException($"Status transition from {status} to {statusTarget} failed for job with ID: {id}.");

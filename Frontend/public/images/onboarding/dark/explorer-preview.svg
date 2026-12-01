@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" width="520" height="340">
 
-  <rect width="520" height="340" rx="10" fill="#1a1a1a"/>
+  <rect width="520" height="340" rx="10" fill="#1a1a14"/>
 
   <!-- SIDEBAR -->
   <rect x="12" y="12" width="110" height="316" rx="7" fill="#222" stroke="#333" stroke-width="1"/>
-  <rect x="20" y="22" width="22" height="22" rx="5" fill="#e07b30"/>
+  <rect x="20" y="22" width="22" height="22" rx="5" fill="#10b981"/>
   <rect x="48" y="27" width="52" height="8" rx="4" fill="#444"/>
 
   <!-- Active nav -->
-  <rect x="18" y="56" width="96" height="18" rx="4" fill="#2e2010" stroke="#e07b30" stroke-width="0.8"/>
-  <rect x="24" y="61" width="8" height="8" rx="1" fill="#e07b30"/>
-  <rect x="36" y="63" width="40" height="4" rx="2" fill="#e07b30" opacity="0.8"/>
+  <rect x="18" y="56" width="96" height="18" rx="4" fill="#0f2e22" stroke="#10b981" stroke-width="0.8"/>
+  <rect x="24" y="61" width="8" height="8" rx="1" fill="#10b981"/>
+  <rect x="36" y="63" width="40" height="4" rx="2" fill="#10b981" opacity="0.8"/>
 
   <!-- Other nav items -->
   <circle cx="26" cy="88" r="3" fill="none" stroke="#666" stroke-width="1"/>
@@ -23,7 +23,7 @@
   <!-- Storage bar -->
   <rect x="18" y="282" width="96" height="32" rx="5" fill="#1e1e1e" stroke="#333" stroke-width="0.8"/>
   <rect x="24" y="290" width="56" height="4" rx="2" fill="#333"/>
-  <rect x="24" y="290" width="47" height="4" rx="2" fill="#e07b30" opacity="0.7"/>
+  <rect x="24" y="290" width="47" height="4" rx="2" fill="#10b981" opacity="0.7"/>
   <rect x="24" y="298" width="30" height="3" rx="1" fill="#444"/>
 
   <!-- MAIN AREA -->
@@ -37,11 +37,11 @@
 
   <!-- Toolbar -->
   <rect x="130" y="72" width="378" height="28" fill="#1e1e1e"/>
-  <rect x="140" y="78" width="65" height="16" rx="4" fill="#e07b30"/>
+  <rect x="140" y="78" width="65" height="16" rx="4" fill="#10b981"/>
   <rect x="148" y="83" width="36" height="4" rx="2" fill="#fff" opacity="0.7"/>
-  <rect x="212" y="78" width="60" height="16" rx="4" fill="#2a2010" stroke="#e07b30" stroke-width="0.8"/>
-  <rect x="220" y="83" width="32" height="4" rx="2" fill="#e07b30" opacity="0.7"/>
-  <rect x="450" y="80" width="14" height="12" rx="2" fill="#e07b30" opacity="0.9"/>
+  <rect x="212" y="78" width="60" height="16" rx="4" fill="#0d2a1f" stroke="#10b981" stroke-width="0.8"/>
+  <rect x="220" y="83" width="32" height="4" rx="2" fill="#10b981" opacity="0.7"/>
+  <rect x="450" y="80" width="14" height="12" rx="2" fill="#10b981" opacity="0.9"/>
   <rect x="468" y="80" width="14" height="12" rx="2" fill="#333"/>
 
   <!-- Breadcrumb -->
@@ -55,14 +55,14 @@
   <circle cx="154.5" cy="161.5" r="2" fill="#888"/>
   <path d="M156.5,161.5 L156.5,153.5 Q159.5,154 160,157" fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="141" y="174" width="30" height="3" rx="1.5" fill="#666"/>
-  <circle cx="172" cy="147" r="6.5" fill="#e07b30" stroke="#1a1a1a" stroke-width="1.5"/>
-  <path d="M173.26,143.22 L169.69,147.63 L172.00,147.63 L170.74,150.78 L174.31,146.37 L172.00,146.37 Z" fill="#2a1a0c" stroke="#2a1a0c" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="172" cy="147" r="6.5" fill="#10b981" stroke="#1a1a1a" stroke-width="1.5"/>
+  <path d="M173.26,143.22 L169.69,147.63 L172.00,147.63 L170.74,150.78 L174.31,146.37 L172.00,146.37 Z" fill="#022c22" stroke="#022c22" stroke-width="0.9" stroke-linejoin="round"/>
 
   <path d="M199,148 Q199,144 203,144 L209,144 C211.5,144 212,147 214.5,147 L229,147 Q233,147 233,151 L233,165 Q233,169 229,169 L203,169 Q199,169 199,165 Z" fill="none" stroke="#aaa" stroke-width="1.5" stroke-linejoin="round"/>
   <path d="M213.5,154 L213.5,162 L220,158 Z" fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="203" y="174" width="26" height="3" rx="1.5" fill="#666"/>
-  <circle cx="232" cy="147" r="6.5" fill="#e07b30" stroke="#1a1a1a" stroke-width="1.5"/>
-  <path d="M233.26,143.22 L229.69,147.63 L232.00,147.63 L230.74,150.78 L234.31,146.37 L232.00,146.37 Z" fill="#2a1a0c" stroke="#2a1a0c" stroke-width="0.9" stroke-linejoin="round"/>
+  <circle cx="232" cy="147" r="6.5" fill="#10b981" stroke="#1a1a1a" stroke-width="1.5"/>
+  <path d="M233.26,143.22 L229.69,147.63 L232.00,147.63 L230.74,150.78 L234.31,146.37 L232.00,146.37 Z" fill="#022c22" stroke="#022c22" stroke-width="0.9" stroke-linejoin="round"/>
 
   <path d="M259,148 Q259,144 263,144 L269,144 C271.5,144 272,147 274.5,147 L289,147 Q293,147 293,151 L293,165 Q293,169 289,169 L263,169 Q259,169 259,165 Z" fill="none" stroke="#aaa" stroke-width="1.5" stroke-linejoin="round"/>
   <circle cx="272.5" cy="155" r="1.5" fill="none" stroke="#888" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -119,9 +119,9 @@
   <rect x="382" y="245" width="28" height="3" rx="1" fill="#555"/>
 
   <!-- File 6 - PDF -->
-  <path d="M448,212 L458,212 L464,218 L464,236 L448,236 Z" fill="none" stroke="#e07b30" stroke-width="1.3"/>
-  <path d="M458,212 L458,218 L464,218" fill="none" stroke="#e07b30" stroke-width="1.3"/>
-  <text x="450" y="229" font-size="6" fill="#e07b30" font-weight="bold">PDF</text>
+  <path d="M448,212 L458,212 L464,218 L464,236 L448,236 Z" fill="none" stroke="#10b981" stroke-width="1.3"/>
+  <path d="M458,212 L458,218 L464,218" fill="none" stroke="#10b981" stroke-width="1.3"/>
+  <text x="450" y="229" font-size="6" fill="#10b981" font-weight="bold">PDF</text>
   <rect x="442" y="240" width="36" height="3" rx="1" fill="#555"/>
 
 </svg>

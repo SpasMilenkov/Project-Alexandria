@@ -112,8 +112,11 @@ Backend:
 - Request DTOs take **`DateTimeOffset`/`DateTimeOffset?`** for dates and handlers convert with
   `.UtcDateTime`; `timestamp with time zone` rejects `Local`/`Unspecified` kinds.
 - `CancellationToken ct` is always the last parameter.
-- Business-rule conflicts use `AddError(...)` + `Send.ErrorsAsync(statusCode, ct)`, never a
-  custom result shape.
+- Services throw a `DomainException` subclass (`NotFound`, `Conflict`, `RuleViolation`,
+  `InvalidInput`, `LimitReached`, `Unavailable` in `Alexandria.Common/Exceptions`) and
+  endpoints don't catch it: `ApiExceptionHandler` maps the category to its status. Never throw
+  a bare `InvalidOperationException`/`KeyNotFoundException` for a client error; those are 500s.
+  Never invent a custom error shape.
 
 Frontend:
 

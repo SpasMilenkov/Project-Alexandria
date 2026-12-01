@@ -2,7 +2,7 @@ using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Streaming.Lyrics;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
@@ -12,8 +12,8 @@ using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Services.Streaming;
 using AwesomeAssertions;
-using NSubstitute;
 using Microsoft.Extensions.Options;
+using NSubstitute;
 
 namespace Alexandria.Tests.Unit.Lyrics;
 
@@ -69,7 +69,8 @@ public class TrackLyricsServiceTests
 
         await _jobsRepo.DidNotReceive().AddAsync(Arg.Any<Job>(), Arg.Any<CancellationToken>());
         _lyricsRepo.DidNotReceive().Update(Arg.Any<TrackLyrics>());
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -82,7 +83,8 @@ public class TrackLyricsServiceTests
         var result = await _sut.GetLyricsForMediaAsync(_jobId, _userId, TestContext.Current.CancellationToken);
 
         result.PlayLyrics.Should().Be("User lyrics");
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -94,7 +96,8 @@ public class TrackLyricsServiceTests
 
         await _lyricsRepo.Received(1).AddAsync(Arg.Is<TrackLyrics>(l => l.SourceProvider == LyricsProvider.Manual),
             TestContext.Current.CancellationToken);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     // ---- GetLyricsForMediaAsync ----
@@ -154,7 +157,8 @@ public class TrackLyricsServiceTests
 
         result.Status.Should().Be(LyricsStatus.PendingFetch);
         await _jobsRepo.DidNotReceive().AddAsync(Arg.Any<Job>(), Arg.Any<CancellationToken>());
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -239,7 +243,8 @@ public class TrackLyricsServiceTests
         _lyricsRepo.DidNotReceiveWithAnyArgs().Update(default!);
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         _audit.DidNotReceiveWithAnyArgs().Record(default!);
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, Guid.Empty, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, Guid.Empty, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -258,7 +263,7 @@ public class TrackLyricsServiceTests
 
         var act = async () => await _sut.QueueLyricsRefetchAsync(_jobId, _userId);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<LyricsRequestRejectedException>();
     }
 
     [Fact]
@@ -309,7 +314,8 @@ public class TrackLyricsServiceTests
         await act.Should().ThrowAsync<LyricsNotFoundException>();
         await _lyricsRepo.DidNotReceive().AddAsync(
             Arg.Any<TrackLyrics>(), Arg.Any<CancellationToken>());
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 
     // ---- RemoveLyricsAsync ----
@@ -428,7 +434,7 @@ public class TrackLyricsServiceTests
     {
         var act = async () => await _sut.UploadLyricsAsync(_jobId, _userId, null, null);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<LyricsRequestRejectedException>();
     }
 
     // ---- ChangeProviderAsync ----
@@ -498,7 +504,8 @@ public class TrackLyricsServiceTests
         _lyricsRepo.DidNotReceiveWithAnyArgs().Update(default!);
         await _uow.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
         await _uow.Received(1).RollbackAsync(Arg.Any<CancellationToken>());
-        await _outbox.DidNotReceiveWithAnyArgs().EnqueueJobAsync(default!, Guid.Empty, TestContext.Current.CancellationToken);
+        await _outbox.DidNotReceiveWithAnyArgs()
+            .EnqueueJobAsync(default!, Guid.Empty, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -506,7 +513,7 @@ public class TrackLyricsServiceTests
     {
         var act = async () => await _sut.ChangeProviderAsync(Guid.NewGuid(), _userId, LyricsProvider.Manual);
 
-        await act.Should().ThrowAsync<ArgumentException>();
+        await act.Should().ThrowAsync<LyricsRequestRejectedException>();
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Services.Storage.Static;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -71,7 +72,7 @@ public class UploadBackgroundImageTests
         var act = async () => await _sut.UploadBackgroundImageAsync(
             new MemoryStream(bytes), _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(
             Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }
@@ -84,7 +85,7 @@ public class UploadBackgroundImageTests
         var act = async () => await _sut.UploadBackgroundImageAsync(
             new MemoryStream(svg), _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(
             Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }

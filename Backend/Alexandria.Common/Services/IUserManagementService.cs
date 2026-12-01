@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Users;
@@ -12,7 +12,14 @@ public interface IUserManagementService
 
     Task<PaginatedResult<UserDetailsDto>> GetUsersAsync(UserQueryDto query, CancellationToken ct = default);
     Task DeleteUsersAsync(Guid[] userIds, CancellationToken ct = default);
+
+    /// <exception cref="UserNotFoundException">No account has this id.</exception>
+    /// <exception cref="StorageQuotaNegativeException">The quota is below zero.</exception>
+    /// <exception cref="StorageQuotaBelowUsageException">The quota is below what the user already stores.</exception>
+    /// <exception cref="UserNameTakenException">Another account already uses the name.</exception>
+    /// <exception cref="EmailTakenException">Another account already uses the email address.</exception>
     Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default);
+
     Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default);
     Task<UserProfileDto> GetUserProfileAsync(Guid userId, CancellationToken ct = default);
 
@@ -22,6 +29,9 @@ public interface IUserManagementService
     /// <exception cref="UserNameTakenException">Another account already uses the name.</exception>
     Task<UserProfileDto> UpdateProfileAsync(Guid userId, UpdateProfileDto dto, CancellationToken ct = default);
 
+    /// <summary>Moves the account from the profile step to the tour. A repeat once it has moved on does nothing.</summary>
+    /// <exception cref="UserNotFoundException">No live account has this id.</exception>
+    /// <exception cref="OnboardingStepMismatchException">The account hasn't set its password yet.</exception>
     Task SetupProfileAsync(Guid userId, CancellationToken ct = default);
     Task<OnboardingStep?> GetOnboardingStepAsync(Guid userId, CancellationToken ct);
 }

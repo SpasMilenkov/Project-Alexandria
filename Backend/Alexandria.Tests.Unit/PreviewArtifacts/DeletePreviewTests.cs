@@ -3,6 +3,8 @@ using System.Net;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.Files;
+using Alexandria.Common.Exceptions.Preview;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -129,7 +131,7 @@ public class DeletePreviewTests
 
         var act = () => _sut.DeletePreviewAsync(_previewId, _userId, false, ct);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<PreviewNotFoundException>();
         await _s3.DidNotReceive().DeleteObjectAsync(Arg.Any<string>(), Arg.Any<string>(), ct);
     }
 
@@ -143,12 +145,12 @@ public class DeletePreviewTests
 
         var act = () => _sut.DeletePreviewAsync(_previewId, _userId, false, ct);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<PreviewNotFoundException>();
         await _s3.DidNotReceive().DeleteObjectAsync(Arg.Any<string>(), Arg.Any<string>(), ct);
     }
 
     [Fact]
-    public async Task delete_single_foreign_non_admin_throws_forbidden()
+    public async Task delete_single_foreign_non_admin_throws_not_found()
     {
         var ct = TestContext.Current.CancellationToken;
         _previews.GetWithFileAsync(_previewId, ct)
@@ -156,7 +158,7 @@ public class DeletePreviewTests
 
         var act = () => _sut.DeletePreviewAsync(_previewId, _userId, false, ct);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<PreviewNotFoundException>();
         await _s3.DidNotReceive().DeleteObjectAsync(Arg.Any<string>(), Arg.Any<string>(), ct);
         _previews.DidNotReceive().Remove(Arg.Any<Preview>());
     }
@@ -271,18 +273,18 @@ public class DeletePreviewTests
 
         var act = () => _sut.DeletePreviewsByFileAsync(_fileId, _userId, false, null, ct);
 
-        await act.Should().ThrowAsync<KeyNotFoundException>();
+        await act.Should().ThrowAsync<FileRecordNotFoundException>();
     }
 
     [Fact]
-    public async Task delete_by_file_foreign_non_admin_throws_forbidden()
+    public async Task delete_by_file_foreign_non_admin_throws_not_found()
     {
         var ct = TestContext.Current.CancellationToken;
         _files.GetByIdAsync(_fileId, ct).Returns(OwnedFile(ownerId: Guid.NewGuid()));
 
         var act = () => _sut.DeletePreviewsByFileAsync(_fileId, _userId, false, null, ct);
 
-        await act.Should().ThrowAsync<UnauthorizedAccessException>();
+        await act.Should().ThrowAsync<FileRecordNotFoundException>();
         await _s3.DidNotReceive().DeleteObjectAsync(Arg.Any<string>(), Arg.Any<string>(), ct);
     }
 

@@ -1,23 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" width="520" height="340">
 
-  <rect width="520" height="340" rx="10" fill="#1a1a1a" />
+  <rect width="520" height="340" rx="10" fill="#1a1a14" />
 
   <!-- SIDEBAR -->
   <rect x="12" y="12" width="110" height="316" rx="7" fill="#222" stroke="#333" stroke-width="1" />
-  <rect x="20" y="22" width="22" height="22" rx="5" fill="#e07b30" />
+  <rect x="20" y="22" width="22" height="22" rx="5" fill="#10b981" />
   <rect x="48" y="27" width="52" height="8" rx="4" fill="#444" />
   <circle cx="26" cy="70" r="3" fill="none" stroke="#666" stroke-width="1" />
   <rect x="36" y="67" width="48" height="4" rx="2" fill="#555" />
   <circle cx="26" cy="88" r="3" fill="none" stroke="#666" stroke-width="1" />
   <rect x="36" y="85" width="60" height="4" rx="2" fill="#555" />
-  <rect x="18" y="100" width="96" height="16" rx="4" fill="#2e2010" stroke="#e07b30" stroke-width="0.8" />
-  <circle cx="26" cy="108" r="3" fill="none" stroke="#e07b30" stroke-width="1" />
-  <rect x="36" y="105" width="56" height="4" rx="2" fill="#e07b30" opacity="0.85" />
+  <rect x="18" y="100" width="96" height="16" rx="4" fill="#0f2e22" stroke="#10b981" stroke-width="0.8" />
+  <circle cx="26" cy="108" r="3" fill="none" stroke="#10b981" stroke-width="1" />
+  <rect x="36" y="105" width="56" height="4" rx="2" fill="#10b981" opacity="0.85" />
   <circle cx="26" cy="126" r="3" fill="none" stroke="#666" stroke-width="1" />
   <rect x="36" y="123" width="24" height="4" rx="2" fill="#555" />
   <rect x="18" y="282" width="96" height="32" rx="5" fill="#1e1e1e" stroke="#333" stroke-width="0.8" />
   <rect x="24" y="290" width="56" height="4" rx="2" fill="#333" />
-  <rect x="24" y="290" width="47" height="4" rx="2" fill="#e07b30" opacity="0.7" />
+  <rect x="24" y="290" width="47" height="4" rx="2" fill="#10b981" opacity="0.7" />
   <rect x="24" y="298" width="30" height="3" rx="1" fill="#444" />
 
   <!-- MAIN -->
@@ -92,7 +92,7 @@
   <!-- PAGINATION -->
   <rect x="310" y="278" width="14" height="14" rx="3" fill="#2a2a2a" stroke="#444" stroke-width="0.7" />
   <rect x="328" y="278" width="14" height="14" rx="3" fill="#2a2a2a" stroke="#444" stroke-width="0.7" />
-  <rect x="346" y="278" width="14" height="14" rx="3" fill="#e07b30" />
+  <rect x="346" y="278" width="14" height="14" rx="3" fill="#10b981" />
   <rect x="364" y="278" width="14" height="14" rx="3" fill="#2a2a2a" stroke="#444" stroke-width="0.7" />
   <rect x="382" y="278" width="14" height="14" rx="3" fill="#2a2a2a" stroke="#444" stroke-width="0.7" />
   <rect x="400" y="278" width="14" height="14" rx="3" fill="#2a2a2a" stroke="#444" stroke-width="0.7" />

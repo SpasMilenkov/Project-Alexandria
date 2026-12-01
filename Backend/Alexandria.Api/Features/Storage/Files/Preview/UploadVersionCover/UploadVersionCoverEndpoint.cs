@@ -47,23 +47,12 @@ internal sealed class UploadVersionCoverEndpoint(IPreviewArtifactService preview
             return;
         }
 
-        try
-        {
-            // The section body is read directly, so the size cap stops an oversized upload
-            // early instead of buffering it first.
-            var coverUpdatedAt = await previewArtifacts.SetCustomCoverAsync(
-                fileId, versionId, User.GetUserId(), image.Body, ct);
+        // The section body is read directly, so the size cap stops an oversized upload
+        // early instead of buffering it first.
+        var coverUpdatedAt = await previewArtifacts.SetCustomCoverAsync(
+            fileId, versionId, User.GetUserId(), image.Body, ct);
 
-            await Send.OkAsync(new UploadVersionCoverResponse { CoverUpdatedAt = coverUpdatedAt }, ct);
-        }
-        catch (KeyNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            await FailAsync(ex.Message, ct);
-        }
+        await Send.OkAsync(new UploadVersionCoverResponse { CoverUpdatedAt = coverUpdatedAt }, ct);
     }
 
     private string? TryGetBoundary()

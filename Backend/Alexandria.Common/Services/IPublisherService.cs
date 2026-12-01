@@ -9,7 +9,7 @@ public interface IPublisherService
 {
     /// <remarks>
     /// Throws RabbitMQ's <c>PublishException</c> when the broker refuses the message or cannot
-    /// route it to any queue, and <see cref="Exceptions.MessageBrokerUnavailableException"/> when
+    /// route it to any queue, and <see cref="Exceptions.Infrastructure.MessageBrokerUnavailableException"/> when
     /// there is no connection.
     /// </remarks>
     Task PublishAsync(OutgoingMessage message, CancellationToken ct);

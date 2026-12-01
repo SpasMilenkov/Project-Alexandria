@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Seeding;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -30,7 +30,7 @@ public class UserManagementService(
     public async Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
-                   ?? throw new KeyNotFoundException($"User {userId} not found.");
+                   ?? throw new UserNotFoundException(userId);
 
         user.LockoutStartedAt = DateTime.UtcNow;
         user.UpdatedAt = DateTime.UtcNow;
@@ -48,7 +48,7 @@ public class UserManagementService(
     public async Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default)
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
-                   ?? throw new KeyNotFoundException($"User {userId} not found.");
+                   ?? throw new UserNotFoundException(userId);
 
         if (!string.IsNullOrWhiteSpace(dto.UserName))
             user.UserName = dto.UserName;
@@ -62,7 +62,7 @@ public class UserManagementService(
         if (dto.StorageQuotaBytes.HasValue)
         {
             if (dto.StorageQuotaBytes.Value < 0)
-                throw new InvalidOperationException("Storage quota cannot be negative.");
+                throw new StorageQuotaNegativeException();
 
             if (dto.StorageQuotaBytes.Value > 0)
             {
@@ -77,6 +77,12 @@ public class UserManagementService(
         user.UpdatedAt = DateTime.UtcNow;
 
         var updateResult = await userManager.UpdateAsync(user);
+        if (updateResult.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateUserName)))
+            throw new UserNameTakenException(user.UserName!);
+
+        if (updateResult.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.DuplicateEmail)))
+            throw new EmailTakenException(user.Email!);
+
         ThrowIfFailed(updateResult);
 
         // Role swap — remove all current, assign new
@@ -209,7 +215,19 @@ public class UserManagementService(
 
     public async Task SetupProfileAsync(Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.Users.SetupProfileAsync(userId, ct);
+        var advanced = await unitOfWork.Users.AdvanceOnboardingAsync(
+            userId, OnboardingStep.CompleteProfile, OnboardingStep.Tour, ct);
+
+        if (advanced)
+            return;
+
+        var step = await unitOfWork.Users.GetOnboardingStatusAsync(userId, ct)
+                   ?? throw new UserNotFoundException(userId);
+
+        // An account already past this step keeps its place, so a retry after a lost response is
+        // harmless; only one that hasn't set its password yet is refused.
+        if (step == OnboardingStep.SetPassword)
+            throw new OnboardingStepMismatchException(userId, OnboardingStep.CompleteProfile);
     }
 
     public async Task<OnboardingStep?> GetOnboardingStepAsync(Guid userId, CancellationToken ct)

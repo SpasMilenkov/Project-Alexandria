@@ -1,7 +1,7 @@
 using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;

@@ -30,6 +30,7 @@ public static class WorkerDbExtensions
                 options.Password.RequiredLength = AccountValidationRules.PasswordLength;
                 options.Password.RequiredUniqueChars = AccountValidationRules.PasswordUniqueCharacters;
                 options.User.AllowedUserNameCharacters = AccountValidationRules.UsernameCharacters;
+                options.User.RequireUniqueEmail = true;
                 options.SignIn.RequireConfirmedEmail = false;
             })
             .AddEntityFrameworkStores<AlexandriaDbContext>()

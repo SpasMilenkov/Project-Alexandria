@@ -59,18 +59,7 @@ public class UploadBackgroundImageEndpoint(
 
         var userId = User.GetUserId();
 
-        string newKey;
-        try
-        {
-            newKey = await staticAssetService.UploadBackgroundImageAsync(
-                section.Body, userId, ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            AddError("file", ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status400BadRequest, ct);
-            return;
-        }
+        var newKey = await staticAssetService.UploadBackgroundImageAsync(section.Body, userId, ct);
 
         var settings = await userSettingsService.GetAppearanceAsync(userId, ct);
         var oldKey = settings.BackgroundImageKey;

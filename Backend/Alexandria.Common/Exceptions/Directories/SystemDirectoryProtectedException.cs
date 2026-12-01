@@ -7,7 +7,7 @@ namespace Alexandria.Common.Exceptions.Directories;
 /// folders stay at the root of their owner's tree under their own name, because notes are found
 /// by living under them.
 /// </summary>
-public class SystemDirectoryProtectedException : Exception
+public class SystemDirectoryProtectedException : ConflictException
 {
     public Guid DirectoryId { get; }
     public DirectorySystemKind Kind { get; }

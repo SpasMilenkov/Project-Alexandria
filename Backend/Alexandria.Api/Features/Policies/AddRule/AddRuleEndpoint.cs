@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Api.Features.Policies.GetPolicy;
-using Alexandria.Common.Exceptions.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Policies;
@@ -61,22 +60,10 @@ internal sealed class AddRuleEndpoint(IDirectoryPolicyService policyService)
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var result = await policyService.AddRuleAsync(req.PolicyId, req.ToServiceRequest(), userId, ct);
-            await Send.CreatedAtAsync<GetPolicyEndpoint>(
-                new { DirectoryId = result.PolicyId },
-                result,
-                cancellation: ct);
-        }
-        catch (DirectoryPolicyNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (InvalidPolicyParametersException ex)
-        {
-            AddError(nameof(req.Parameters), ex.Message);
-            await Send.ErrorsAsync(422, ct);
-        }
+        var result = await policyService.AddRuleAsync(req.PolicyId, req.ToServiceRequest(), userId, ct);
+        await Send.CreatedAtAsync<GetPolicyEndpoint>(
+            new { DirectoryId = result.PolicyId },
+            result,
+            cancellation: ct);
     }
 }

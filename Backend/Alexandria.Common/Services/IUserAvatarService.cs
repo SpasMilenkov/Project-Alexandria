@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 
 namespace Alexandria.Common.Services;
 

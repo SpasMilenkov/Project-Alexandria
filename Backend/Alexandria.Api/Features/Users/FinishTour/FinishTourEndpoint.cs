@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Library;
 using Alexandria.Common.Services;
 using Alexandria.Common.Validation;
@@ -54,15 +53,7 @@ internal sealed class FinishTourEndpoint(ILibrarySetupService librarySetupServic
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            await librarySetupService.FinishTourAsync(userId, req.Folders, ct);
-            await Send.OkAsync(cancellation: ct);
-        }
-        catch (OnboardingStepMismatchException)
-        {
-            AddError("The tour is already finished.");
-            await Send.ErrorsAsync(409, ct);
-        }
+        await librarySetupService.FinishTourAsync(userId, req.Folders, ct);
+        await Send.OkAsync(cancellation: ct);
     }
 }

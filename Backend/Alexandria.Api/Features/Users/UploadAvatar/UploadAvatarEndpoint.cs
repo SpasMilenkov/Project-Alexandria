@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using FastEndpoints;
 using Microsoft.AspNetCore.WebUtilities;
@@ -55,20 +54,8 @@ sealed class UploadAvatarEndpoint(IUserAvatarService avatarService)
             return;
         }
 
-        try
-        {
-            var avatarUrl = await avatarService.ReplaceAsync(section.Body, User.GetUserId(), ct);
+        var avatarUrl = await avatarService.ReplaceAsync(section.Body, User.GetUserId(), ct);
 
-            await Send.OkAsync(new UploadAvatarResponse { AvatarUrl = avatarUrl }, ct);
-        }
-        catch (UserNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (InvalidOperationException ex)
-        {
-            AddError("file", ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status400BadRequest, ct);
-        }
+        await Send.OkAsync(new UploadAvatarResponse { AvatarUrl = avatarUrl }, ct);
     }
 }

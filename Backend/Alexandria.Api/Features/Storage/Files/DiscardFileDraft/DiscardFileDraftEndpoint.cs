@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Services;
 using FastEndpoints;
 using FluentValidation;
@@ -40,16 +39,7 @@ internal sealed class DiscardFileDraftEndpoint(IFileDraftService drafts)
 
     public override async Task HandleAsync(DiscardFileDraftRequest req, CancellationToken ct)
     {
-        try
-        {
-            await drafts.DiscardAsync(req.Id, req.Revision, User.GetUserId(), ct);
-        }
-        catch (FileRecordNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-            return;
-        }
-
+        await drafts.DiscardAsync(req.Id, req.Revision, User.GetUserId(), ct);
         await Send.NoContentAsync(ct);
     }
 }

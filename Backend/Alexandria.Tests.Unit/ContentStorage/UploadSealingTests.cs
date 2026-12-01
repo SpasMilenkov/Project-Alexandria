@@ -3,7 +3,7 @@ using System.Net;
 using Alexandria.Common;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Queues;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
@@ -141,7 +141,7 @@ public class UploadSealingTests
 
         var act = () => _sut.VerifyUploadAsync(_upload.Id, _userId, null, ct);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadNotFoundException>();
         await _s3.DidNotReceive().CopyObjectAsync(Arg.Any<CopyObjectRequest>(), Arg.Any<CancellationToken>());
     }
 
@@ -227,7 +227,7 @@ public class UploadSealingTests
     }
 
     [Fact]
-    public async Task FinalizeFileUpload_verification_failure_is_wrapped_with_its_cause()
+    public async Task FinalizeFileUpload_verification_failure_keeps_its_type()
     {
         var ct = TestContext.Current.CancellationToken;
 
@@ -237,7 +237,6 @@ public class UploadSealingTests
         var act = () => _sut.FinalizeFileUpload(
             "file.bin", _upload.Id, _userId, null, null, null, null, null, ct: ct);
 
-        var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
-        thrown.Which.InnerException.Should().BeOfType<UploadVerificationException>();
+        await act.Should().ThrowAsync<UploadVerificationException>();
     }
 }

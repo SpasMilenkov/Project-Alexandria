@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Processes;
 using Alexandria.Data.Models.Enumerators;
@@ -69,7 +69,8 @@ internal static partial class TranscodeProcess
         using var watchdogStop = new CancellationTokenSource();
 
         var progress = request.SourceDuration is null ? null : new FfmpegProgress();
-        var watchdog = WatchJobAsync(request, progress, runCancel, pollInterval, unitOfWork, logger, watchdogStop.Token);
+        var watchdog = WatchJobAsync(request, progress, runCancel, pollInterval, unitOfWork, logger,
+            watchdogStop.Token);
 
         ExternalProcessResult result;
 
@@ -77,7 +78,8 @@ internal static partial class TranscodeProcess
         {
             result = progress is null
                 ? await ExternalProcess.RunAsync(tool, request.Arguments, maxDuration, logger, runCancel.Token)
-                : await ExternalProcess.RunAsync(tool, request.Arguments, maxDuration, progress.Read, logger, runCancel.Token);
+                : await ExternalProcess.RunAsync(tool, request.Arguments, maxDuration, progress.Read, logger,
+                    runCancel.Token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {

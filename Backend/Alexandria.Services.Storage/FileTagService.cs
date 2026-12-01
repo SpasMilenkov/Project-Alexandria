@@ -1,5 +1,7 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Exceptions.Files;
+using Alexandria.Common.Exceptions.Tags;
 using Alexandria.Common.Playlists;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -32,7 +34,7 @@ public partial class FileTagService(
         if (existingTag != null)
         {
             LogTagAlreadyExists(logger, name, userId);
-            throw new InvalidOperationException($"Tag '{name}' already exists for this user");
+            throw new TagNameTakenException(name);
         }
 
         var tag = new Tag
@@ -74,13 +76,13 @@ public partial class FileTagService(
             throw new ArgumentException("User ID cannot be empty", nameof(userId));
 
         var tag = await unitOfWork.Tags.GetByIdAndUserIdAsync(userId, tagId, ct)
-                  ?? throw new InvalidOperationException("Tag not found");
+                  ?? throw new TagNotFoundException(tagId);
 
         if (tag.Name != name?.Trim())
         {
             var existingTag = await unitOfWork.Tags.GetByNameAndUserIdAsync(name, userId, ct);
             if (existingTag != null && existingTag.Id != tagId)
-                throw new InvalidOperationException($"Tag '{name}' already exists for this user");
+                throw new TagNameTakenException(name!);
         }
 
         if (!string.IsNullOrEmpty(name))
@@ -118,11 +120,8 @@ public partial class FileTagService(
     {
         var tag = await unitOfWork.Tags.GetByIdAsync(tagId, ct);
 
-        if (tag is not { DeletedAt: null })
-            throw new InvalidOperationException($"Tag {tagId} not found");
-
-        if (tag.OwnerId != userId)
-            throw new UnauthorizedAccessException("You do not have permission to delete this tag");
+        if (tag is not { DeletedAt: null } || tag.OwnerId != userId)
+            throw new TagNotFoundException(tagId);
 
         tag.DeletedAt = DateTime.UtcNow;
         tag.UpdatedBy = userId;
@@ -155,11 +154,8 @@ public partial class FileTagService(
 
         var file = await unitOfWork.Files.GetFileEntityWithTagsAsync(fileId, ct);
 
-        if (file is not { DeletedAt: null })
-            throw new InvalidOperationException($"File {fileId} not found");
-
-        if (file.OwnerId != userId)
-            throw new UnauthorizedAccessException("You do not have permission to tag this file");
+        if (file is not { DeletedAt: null } || file.OwnerId != userId)
+            throw new FileRecordNotFoundException(fileId);
 
         try
         {
@@ -233,11 +229,8 @@ public partial class FileTagService(
     {
         var file = await unitOfWork.Files.GetFileEntityWithTagsAsync(fileId, ct);
 
-        if (file is not { DeletedAt: null })
-            throw new InvalidOperationException($"File {fileId} not found");
-
-        if (file.OwnerId != userId)
-            throw new UnauthorizedAccessException("You do not have permission to remove this tag");
+        if (file is not { DeletedAt: null } || file.OwnerId != userId)
+            throw new FileRecordNotFoundException(fileId);
 
         var fileTag = file.FileTags!.FirstOrDefault(ft => ft.TagId == tagId && ft.Source != TagSource.Suppressed);
 
@@ -302,7 +295,7 @@ public partial class FileTagService(
         var file = await unitOfWork.Files.GetFileWithTagsAsync(userId, fileId, ct);
 
         if (file is not { DeletedAt: null })
-            throw new InvalidOperationException($"File {fileId} not found");
+            throw new FileRecordNotFoundException(fileId);
 
         return file.Tags;
     }

@@ -1,6 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
-using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Services;
 using FastEndpoints;
 
@@ -32,22 +30,10 @@ internal sealed class GetVersionContentEndpoint(IContentStorageService storage)
     {
         var userId = User.GetUserId();
 
-        try
-        {
-            var text = await storage.ReadVersionTextAsync(req.Id, userId, ct);
+        var text = await storage.ReadVersionTextAsync(req.Id, userId, ct);
 
-            HttpContext.Response.Headers.CacheControl = NoStore;
+        HttpContext.Response.Headers.CacheControl = NoStore;
 
-            await Send.BytesAsync(text.Content, contentType: $"{text.MimeType}; charset=utf-8", cancellation: ct);
-        }
-        catch (FileVersionNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (FileContentNotEditableException ex)
-        {
-            AddError(r => r.Id, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status422UnprocessableEntity, ct);
-        }
+        await Send.BytesAsync(text.Content, contentType: $"{text.MimeType}; charset=utf-8", cancellation: ct);
     }
 }

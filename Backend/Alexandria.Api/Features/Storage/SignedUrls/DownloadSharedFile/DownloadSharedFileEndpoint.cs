@@ -1,4 +1,3 @@
-using Alexandria.Common.Exceptions.SignedUrls;
 using Alexandria.Common.Services;
 using Alexandria.Dto.SignedUrls;
 using FastEndpoints;
@@ -10,6 +9,10 @@ internal sealed class DownloadSharedFileRequest
     public string Token { get; init; } = string.Empty;
 }
 
+/// <summary>
+/// The share page reads the status: 429 means the download limit is used up, and any other
+/// failure, an expired link included, shows as not found.
+/// </summary>
 internal sealed class DownloadSharedFileEndpoint(ISignedUrlService signedUrlService)
     : Endpoint<DownloadSharedFileRequest, ShareDownloadResponse>
 {
@@ -21,22 +24,7 @@ internal sealed class DownloadSharedFileEndpoint(ISignedUrlService signedUrlServ
 
     public override async Task HandleAsync(DownloadSharedFileRequest req, CancellationToken ct)
     {
-        try
-        {
-            var result = await signedUrlService.GetDownloadUrlAsync(req.Token, ct);
-            await Send.OkAsync(result, ct);
-        }
-        catch (SignedUrlNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (SignedUrlExpiredException)
-        {
-            await Send.ErrorsAsync(429, ct);
-        }
-        catch (SignedUrlRevokedException)
-        {
-            await Send.ErrorsAsync(410, ct);
-        }
+        var result = await signedUrlService.GetDownloadUrlAsync(req.Token, ct);
+        await Send.OkAsync(result, ct);
     }
 }

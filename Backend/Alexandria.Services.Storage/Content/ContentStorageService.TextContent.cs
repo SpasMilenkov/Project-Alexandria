@@ -1,5 +1,5 @@
 using System.Net;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Content;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Notes;
@@ -9,6 +9,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Services.Storage.Content.Mime;
 using Amazon.S3;
 using Amazon.S3.Model;
+using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Services.Storage.Content;
 
@@ -206,7 +207,7 @@ public partial class ContentStorageService
     };
 
     private static FileContentSaveResult ToSaveResult(
-        Data.Models.File file,
+        File file,
         Guid versionId,
         int versionNumber,
         long size,

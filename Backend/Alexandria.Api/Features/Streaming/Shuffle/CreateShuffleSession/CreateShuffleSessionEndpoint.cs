@@ -1,6 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Playlist;
-using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using FastEndpoints;
@@ -72,33 +70,18 @@ internal sealed class CreateShuffleSessionEndpoint(IShuffleService shuffleServic
         HttpContext.Response.Headers.CacheControl = "no-store";
         var userId = User.GetUserId();
 
-        try
-        {
-            await Send.OkAsync(
-                await shuffleService.CreateSessionAsync(userId, new CreateShuffleSessionCommand
-                {
-                    RequestId = req.RequestId,
-                    Source = req.Source,
-                    AnchorFileId = req.AnchorFileId,
-                    AnchorPlaylistItemId = req.AnchorPlaylistItemId,
-                    AvoidFirstFileId = req.AvoidFirstFileId,
-                    Limit = req.Limit,
-                }, ct),
-                cancellation: ct);
-        }
-        catch (PlaylistNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (ShuffleRequestConflictException ex)
-        {
-            AddError(x => x.RequestId, ex.Message);
-            await Send.ErrorsAsync(409, ct);
-        }
-        catch (ShuffleAnchorConflictException ex)
-        {
-            AddError(x => x.AnchorFileId, ex.Message);
-            await Send.ErrorsAsync(409, ct);
-        }
+        // A conflict names RequestId or AnchorFileId as its field, which the player reads to tell
+        // a reused request id from a stale anchor.
+        await Send.OkAsync(
+            await shuffleService.CreateSessionAsync(userId, new CreateShuffleSessionCommand
+            {
+                RequestId = req.RequestId,
+                Source = req.Source,
+                AnchorFileId = req.AnchorFileId,
+                AnchorPlaylistItemId = req.AnchorPlaylistItemId,
+                AvoidFirstFileId = req.AvoidFirstFileId,
+                Limit = req.Limit,
+            }, ct),
+            cancellation: ct);
     }
 }

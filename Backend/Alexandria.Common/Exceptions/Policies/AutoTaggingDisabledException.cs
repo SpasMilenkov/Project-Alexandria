@@ -1,9 +1,7 @@
 namespace Alexandria.Common.Exceptions.Policies;
 
-public sealed class AutoTaggingDisabledException : Exception
-{
-    public AutoTaggingDisabledException()
-        : base("Auto-tagging is disabled.")
-    {
-    }
-}
+/// <summary>
+/// The frontend recognises this case by the word "disabled" in the message, so keep it there.
+/// </summary>
+public sealed class AutoTaggingDisabledException()
+    : ConflictException("Auto-tagging is disabled.");

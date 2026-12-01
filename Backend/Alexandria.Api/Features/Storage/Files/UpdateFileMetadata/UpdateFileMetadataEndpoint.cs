@@ -96,8 +96,7 @@ sealed class UpdateFileMetadataEndpoint(
             s.Summary = "Update file metadata";
             s.Description = "Updates file metadata such as name, title, artist, album and year.";
             s.Responses[200] = "File metadata updated successfully";
-            s.Responses[404] = "File not found";
-            s.Responses[403] = "Forbidden - not the file owner";
+            s.Responses[404] = "File not found or not the owner";
             s.Responses[400] = "Bad request - validation error";
             s.Responses[500] = "Internal server error";
         });
@@ -105,54 +104,38 @@ sealed class UpdateFileMetadataEndpoint(
 
     public override async Task HandleAsync(UpdateFileMetadataRequest req, CancellationToken ct)
     {
-        try
-        {
-            var userId = User.GetUserId();
+        var userId = User.GetUserId();
 
-            var file = await unitOfWork.Files.GetByIdAsync(req.Id, ct);
-            if (file is null)
-            {
-                await Send.NotFoundAsync(ct);
-                return;
-            }
+        var file = await unitOfWork.Files.GetByIdAsync(req.Id, ct);
+        var isAdmin = User.IsInRole(Common.Seeding.Roles.Admin);
 
-            var isOwner = file.OwnerId == userId;
-            var isAdmin = User.IsInRole(Common.Seeding.Roles.Admin);
-            if (!isOwner && !isAdmin)
-            {
-                await Send.ForbiddenAsync(ct);
-                return;
-            }
-
-            var updatedFile = await fileService.UpdateFileMetadataAsync(
-                req.Id,
-                userId,
-                req.Name,
-                req.Title,
-                req.Artist,
-                req.Album,
-                req.Year,
-                ct);
-
-            await Send.OkAsync(new UpdateFileMetadataResponse
-            {
-                Id = updatedFile.Id,
-                Name = updatedFile.Name,
-                Title = updatedFile.MediaMetadata?.Title,
-                Artist = updatedFile.MediaMetadata?.Artist,
-                Album = updatedFile.MediaMetadata?.Album,
-                Year = updatedFile.MediaMetadata?.Year,
-                UpdatedAt = updatedFile.UpdatedAt,
-                UpdatedBy = updatedFile.UpdatedBy ?? userId
-            }, ct);
-        }
-        catch (InvalidOperationException ex) when (ex.Message.Contains("not found"))
+        // Someone else's file looks missing, so a request can't tell whether it exists.
+        if (file is null || (file.OwnerId != userId && !isAdmin))
         {
             await Send.NotFoundAsync(ct);
+            return;
         }
-        catch (Exception ex)
+
+        var updatedFile = await fileService.UpdateFileMetadataAsync(
+            req.Id,
+            userId,
+            req.Name,
+            req.Title,
+            req.Artist,
+            req.Album,
+            req.Year,
+            ct);
+
+        await Send.OkAsync(new UpdateFileMetadataResponse
         {
-            ThrowError($"Update failed: {ex.Message}");
-        }
+            Id = updatedFile.Id,
+            Name = updatedFile.Name,
+            Title = updatedFile.MediaMetadata?.Title,
+            Artist = updatedFile.MediaMetadata?.Artist,
+            Album = updatedFile.MediaMetadata?.Album,
+            Year = updatedFile.MediaMetadata?.Year,
+            UpdatedAt = updatedFile.UpdatedAt,
+            UpdatedBy = updatedFile.UpdatedBy ?? userId
+        }, ct);
     }
 }

@@ -5,7 +5,7 @@ namespace Alexandria.Common.Exceptions.Notes;
 /// count as a note, so it would never show up in notes search.
 /// </summary>
 public sealed class NotesFolderRequiredException(Guid directoryId)
-    : Exception("New notes go in the Notes folder or one of its subfolders.")
+    : RuleViolationException("New notes go in the Notes folder or one of its subfolders.", "DirectoryId")
 {
     public Guid DirectoryId { get; } = directoryId;
 }

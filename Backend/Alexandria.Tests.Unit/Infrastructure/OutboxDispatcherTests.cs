@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings;
@@ -148,7 +148,8 @@ public class OutboxDispatcherTests
         first.AvailableAt.Should().Be(Now);
         first.SentAt.Should().BeNull();
         await _publisher.Received(1).PublishAsync(Arg.Any<OutgoingMessage>(), Arg.Any<CancellationToken>());
-        await _events.DidNotReceiveWithAnyArgs().AddActiveIfAbsentAsync(default!, TestContext.Current.CancellationToken);
+        await _events.DidNotReceiveWithAnyArgs()
+            .AddActiveIfAbsentAsync(default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -223,7 +224,8 @@ public class OutboxDispatcherTests
 
         await CreateSut().DispatchDueAsync(Now, TestContext.Current.CancellationToken);
 
-        await _jobs.DidNotReceiveWithAnyArgs().FailIfQueuedAsync(default, default!, TestContext.Current.CancellationToken);
+        await _jobs.DidNotReceiveWithAnyArgs()
+            .FailIfQueuedAsync(default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -234,7 +236,8 @@ public class OutboxDispatcherTests
 
         await CreateSut().DispatchDueAsync(Now, TestContext.Current.CancellationToken);
 
-        await _jobs.DidNotReceiveWithAnyArgs().FailIfQueuedAsync(default, default!, TestContext.Current.CancellationToken);
+        await _jobs.DidNotReceiveWithAnyArgs()
+            .FailIfQueuedAsync(default, default!, TestContext.Current.CancellationToken);
     }
 
     [Fact]

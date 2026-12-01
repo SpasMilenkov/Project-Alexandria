@@ -1,6 +1,7 @@
 namespace Alexandria.Common.Exceptions.Directories;
 
-public class InvalidDirectoryDestinationException : Exception
+/// <summary>The destination is missing or belongs to someone else.</summary>
+public class InvalidDirectoryDestinationException : NotFoundException
 {
     public Guid DestinationId { get; }
 

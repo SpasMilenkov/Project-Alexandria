@@ -21,11 +21,13 @@
               Account
             </legend>
 
+            <!-- Hints sit under the inputs: above them, a hint that wraps to two lines in a
+                 half-width column pushes its input below its neighbour's. -->
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
               <UFormField
                 label="Username"
                 name="userName"
-                description="Letters, numbers, dots, dashes, underscores."
+                help="Letters, numbers, dots, dashes, underscores."
                 required
               >
                 <UInput
@@ -42,7 +44,7 @@
               <UFormField
                 label="Email address"
                 name="email"
-                description="Saved on their profile. Alexandria doesn't send email."
+                help="Saved on their profile. Alexandria doesn't send email."
                 required
               >
                 <UInput

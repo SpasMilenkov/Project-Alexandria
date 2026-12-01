@@ -1,13 +1,10 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
-using Alexandria.Common.Exceptions.Notes;
 using Alexandria.Common.Notes;
 using Alexandria.Common.Services;
 using Alexandria.Common.Validation;
 using Alexandria.Dto.Files;
 using FastEndpoints;
 using FluentValidation;
-using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Api.Features.Notes.CreateNote;
 
@@ -57,35 +54,8 @@ internal sealed class CreateNoteEndpoint(INoteService noteService, IPolicyDispat
     public override async Task HandleAsync(CreateNoteRequest req, CancellationToken ct)
     {
         var userId = User.GetUserId();
-        FileContentSaveResult created;
 
-        try
-        {
-            created = await noteService.CreateNoteAsync(userId, req.DirectoryId, req.Title, req.Content, ct);
-        }
-        catch (DirectoryNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-            return;
-        }
-        catch (NotesFolderRequiredException ex)
-        {
-            AddError(r => r.DirectoryId, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status422UnprocessableEntity, ct);
-            return;
-        }
-        catch (FileNameTakenException ex)
-        {
-            AddError(r => r.Title, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status409Conflict, ct);
-            return;
-        }
-        catch (FileContentNotEditableException ex)
-        {
-            AddError(r => r.Content, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status422UnprocessableEntity, ct);
-            return;
-        }
+        var created = await noteService.CreateNoteAsync(userId, req.DirectoryId, req.Title, req.Content, ct);
 
         await policyDispatcher.DispatchAsync(new FileFinalizedEvent(created.FileId,
             created.VersionId,

@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using FastEndpoints;
@@ -43,20 +42,8 @@ internal sealed class GetShuffleSessionEndpoint(IShuffleService shuffleService)
         HttpContext.Response.Headers.CacheControl = "no-store";
         var userId = User.GetUserId();
 
-        try
-        {
-            await Send.OkAsync(
-                await shuffleService.GetSessionBatchAsync(userId, req.Id, req.Offset, req.Limit, ct),
-                cancellation: ct);
-        }
-        catch (ShuffleSessionNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
-        catch (ShuffleOffsetOutOfRangeException ex)
-        {
-            AddError(x => x.Offset, ex.Message);
-            await Send.ErrorsAsync(400, ct);
-        }
+        await Send.OkAsync(
+            await shuffleService.GetSessionBatchAsync(userId, req.Id, req.Offset, req.Limit, ct),
+            cancellation: ct);
     }
 }

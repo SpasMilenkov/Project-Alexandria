@@ -1,4 +1,5 @@
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -243,7 +244,7 @@ public class FileTagServiceApplyAutoTagsTests
         var act = async () => await service.ApplyAutoTagsAsync(Guid.NewGuid(),
             [Cand(NuMetalId, 0.8, TagFacet.Genre)], allowAutoTagRegression: false);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<FileRecordNotFoundException>();
     }
 
     private static FileTagService CreateService(File file)

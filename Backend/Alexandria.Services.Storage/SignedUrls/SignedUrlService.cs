@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Exceptions.SignedUrls;
 using Alexandria.Common.Services;
@@ -32,7 +33,7 @@ public sealed partial class SignedUrlService(
             .AnyAsync(f => f.Id == fileId && f.OwnerId == userId && f.DeletedAt == null, ct);
 
         if (!fileExists)
-            throw new FileNotFoundException($"File {fileId} not found for user {userId}.");
+            throw new FileRecordNotFoundException(fileId);
 
         if (fileVersionId.HasValue)
         {
@@ -81,8 +82,7 @@ public sealed partial class SignedUrlService(
         var version = await ResolveVersionAsync(signedUrl, ct);
 
         if (signedUrl.AccessCount >= signedUrl.MaxAccessCount)
-            throw
-                new SignedUrlExpiredException(token);
+            throw new SignedUrlLimitReachedException();
 
         LogGeneratingDownloadUrl(signedUrl.FileId, signedUrl.FileVersionId, token);
 
@@ -111,7 +111,7 @@ public sealed partial class SignedUrlService(
             .AnyAsync(f => f.Id == fileId && f.OwnerId == userId && f.DeletedAt == null, ct);
 
         if (!fileExists)
-            throw new FileNotFoundException($"File {fileId} not found for user {userId}.");
+            throw new FileRecordNotFoundException(fileId);
 
         var links = await unitOfWork.SignedUrls.GetByFileIdAsync(fileId, ct);
         return links.Select(ShareLinkSummaryDto.FromEntity);
@@ -126,11 +126,14 @@ public sealed partial class SignedUrlService(
     private async Task<SignedUrl> ValidateTokenAsync(string token, CancellationToken ct)
     {
         var signedUrl = await unitOfWork.SignedUrls.GetByTokenAsync(token, ct)
-                        ?? throw new SignedUrlNotFoundException(token);
+                        ?? throw new SignedUrlNotFoundException();
 
-        if (signedUrl.ExpiresAt < DateTime.UtcNow || (signedUrl.MaxAccessCount != null &&
-                                                      signedUrl.MaxAccessCount.Value < signedUrl.AccessCount))
-            throw new SignedUrlExpiredException(token);
+        if (signedUrl.ExpiresAt < DateTime.UtcNow)
+            throw new SignedUrlExpiredException();
+
+        if (signedUrl.MaxAccessCount != null && signedUrl.MaxAccessCount.Value < signedUrl.AccessCount)
+            throw new SignedUrlLimitReachedException();
+
         return signedUrl;
     }
 
@@ -164,7 +167,7 @@ public sealed partial class SignedUrlService(
                        v.ContentObject.DeletedAt == null &&
                        v.ContentObject.OrphanedAt == null)
                    .FirstOrDefaultAsync(ct)
-               ?? throw new FileNotFoundException($"No active version found for file {signedUrl.FileId}.");
+               ?? throw new FileRecordNotFoundException(signedUrl.FileId);
     }
 
     //Could use webencoder here but don't want to bring the dependency

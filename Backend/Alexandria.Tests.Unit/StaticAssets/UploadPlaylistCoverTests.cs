@@ -1,7 +1,8 @@
 using System.Linq.Expressions;
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions.Playlist;
+using Alexandria.Common.Exceptions.Playlists;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Models;
 using Alexandria.Services.Storage.Static;
@@ -85,7 +86,7 @@ public class UploadPlaylistCoverTests
             new MemoryStream(bytes), _playlistId, _userId,
             TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(
             Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }
@@ -98,7 +99,7 @@ public class UploadPlaylistCoverTests
         var act = async () => await _sut.UploadPlaylistCoverAsync(
             new MemoryStream(svg), _playlistId, _userId, TestContext.Current.CancellationToken);
 
-        await act.Should().ThrowAsync<InvalidOperationException>();
+        await act.Should().ThrowAsync<UploadRejectedException>();
         await _s3.DidNotReceive().PutObjectAsync(
             Arg.Any<PutObjectRequest>(), Arg.Any<CancellationToken>());
     }

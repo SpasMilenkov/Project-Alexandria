@@ -17,23 +17,15 @@ sealed class GetAdminStorageOverviewEndpoint(MetricsService metricsService, IUni
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        try
-        {
-            var capacity = await metricsService.GetStorageInfoAsync();
-            var (totalAssignedQuotaBytes, totalUsers) =
-                await unitOfWork.Users.GetTotalStorageQuotaAsync(ct);
+        var capacity = await metricsService.GetStorageInfoAsync();
+        var (totalAssignedQuotaBytes, totalUsers) =
+            await unitOfWork.Users.GetTotalStorageQuotaAsync(ct);
 
-            await Send.OkAsync(new AdminStorageOverview
-            {
-                Capacity = capacity,
-                TotalAssignedQuotaBytes = totalAssignedQuotaBytes,
-                TotalUsers = totalUsers
-            }, ct);
-        }
-        catch (Exception ex)
+        await Send.OkAsync(new AdminStorageOverview
         {
-            await Send.ErrorsAsync(500, ct);
-            ThrowError(ex.Message);
-        }
+            Capacity = capacity,
+            TotalAssignedQuotaBytes = totalAssignedQuotaBytes,
+            TotalUsers = totalUsers
+        }, ct);
     }
 }

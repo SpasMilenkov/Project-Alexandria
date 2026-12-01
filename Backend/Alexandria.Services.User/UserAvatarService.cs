@@ -1,5 +1,5 @@
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Users;
 using Microsoft.Extensions.Logging;

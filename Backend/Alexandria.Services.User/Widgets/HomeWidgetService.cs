@@ -1,7 +1,6 @@
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Alexandria.Common;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Home;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings.Keys;
 using Alexandria.Common.Widgets;
@@ -75,8 +74,7 @@ public sealed class HomeWidgetService(IUnitOfWork unitOfWork) : IHomeWidgetServi
             var createIds = changes.Creates.Select(widget => widget.Id).ToArray();
 
             if (createIds.Length > 0 && await unitOfWork.HomeWidgets.AnyIdsExistAsync(createIds, ct))
-                throw new HomeWidgetValidationException(
-                    [new ValidationResult("A widget with this ID already exists.", ["Creates"])], 409);
+                throw new HomeWidgetIdTakenException();
 
             var proposed = existing.Select(Clone).ToDictionary(widget => widget.Id);
 
@@ -179,7 +177,7 @@ public sealed class HomeWidgetService(IUnitOfWork unitOfWork) : IHomeWidgetServi
             return new HomePreferencesValue();
 
         return JsonSerializer.Deserialize<HomePreferencesValue>(setting.Value, JsonOptions)
-            ?? throw new JsonException("Home preferences must be an object.");
+               ?? throw new JsonException("Home preferences must be an object.");
     }
 
     private static JsonElement Parse(string json)

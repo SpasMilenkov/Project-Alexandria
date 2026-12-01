@@ -1,6 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
+using Alexandria.Common.Summaries;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.OverviewSummaries;
 using FastEndpoints;
@@ -42,17 +42,9 @@ internal sealed class FinalizeSummaryEndpoint(IOverviewSummaryService summaries)
     {
         var userId = User.GetUserId();
 
-        var period = new Common.Summaries.SummaryPeriod(
+        var period = new SummaryPeriod(
             req.From!.Value.UtcDateTime, req.To!.Value.UtcDateTime);
 
-        try
-        {
-            await Send.OkAsync(await summaries.FinalizeAsync(userId, req.Kind, period, ct), ct);
-        }
-        catch (SummaryPeriodNotClosedException ex)
-        {
-            AddError(x => x.To, ex.Message);
-            await Send.ErrorsAsync(422, ct);
-        }
+        await Send.OkAsync(await summaries.FinalizeAsync(userId, req.Kind, period, ct), ct);
     }
 }

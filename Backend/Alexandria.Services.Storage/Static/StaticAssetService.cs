@@ -1,6 +1,7 @@
 using Alexandria.Common;
 using Alexandria.Common.Config;
-using Alexandria.Common.Exceptions.Playlist;
+using Alexandria.Common.Exceptions.Playlists;
+using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Users;
 using Amazon.S3;
@@ -45,7 +46,7 @@ public class StaticAssetService(
         var bytes = await ReadCappedAsync(content, MaxImageBytes, "Background image", ct);
 
         var contentType = DetectImageContentType(bytes)
-            ?? throw new InvalidOperationException("Upload content is not a supported image format.");
+                          ?? throw new UploadRejectedException("Upload content is not a supported image format.");
 
         var objectKey = $"background_images/{userId}/{Guid.NewGuid()}";
 
@@ -113,7 +114,7 @@ public class StaticAssetService(
         var bytes = await ReadCappedAsync(content, MaxImageBytes, "cover image", ct);
 
         var contentType = DetectImageContentType(bytes)
-            ?? throw new InvalidOperationException("Upload content is not a supported image format.");
+                          ?? throw new UploadRejectedException("Upload content is not a supported image format.");
 
         var objectKey = $"covers/{playlistId}";
 
@@ -137,12 +138,12 @@ public class StaticAssetService(
 
         var contentType = DetectImageContentType(bytes);
         if (contentType is null || !AvatarContentTypes.Contains(contentType))
-            throw new InvalidOperationException("Profile pictures must be JPEG, PNG, WebP or GIF images.");
+            throw new UploadRejectedException("Profile pictures must be JPEG, PNG, WebP or GIF images.");
 
         if (contentType == "image/gif")
             EnsureGifFits(bytes);
         else if (bytes.Length > MaxAvatarBytes)
-            throw new InvalidOperationException($"Profile picture exceeds the {MaxAvatarBytes} byte limit.");
+            throw new UploadRejectedException($"Profile picture exceeds the {MaxAvatarBytes} byte limit.");
 
         var avatarId = Guid.NewGuid();
 
@@ -201,13 +202,13 @@ public class StaticAssetService(
     internal static void EnsureGifFits(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length < 10)
-            throw new InvalidOperationException("Profile picture is not a complete GIF.");
+            throw new UploadRejectedException("Profile picture is not a complete GIF.");
 
         var width = bytes[6] | (bytes[7] << 8);
         var height = bytes[8] | (bytes[9] << 8);
 
         if (width > MaxGifAvatarDimension || height > MaxGifAvatarDimension)
-            throw new InvalidOperationException(
+            throw new UploadRejectedException(
                 $"Animated profile pictures can be at most {MaxGifAvatarDimension}x{MaxGifAvatarDimension} pixels.");
     }
 
@@ -228,7 +229,7 @@ public class StaticAssetService(
         }
 
         return remaining == 0
-            ? throw new InvalidOperationException($"{what} exceeds the {cap} byte limit.")
+            ? throw new UploadRejectedException($"{what} exceeds the {cap} byte limit.")
             : buffered.ToArray();
     }
 }

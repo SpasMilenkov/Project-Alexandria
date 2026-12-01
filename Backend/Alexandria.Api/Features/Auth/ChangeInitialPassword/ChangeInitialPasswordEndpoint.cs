@@ -14,6 +14,8 @@ internal sealed class ChangeInitialPasswordRequest
 
 internal sealed class ChangeInitialPasswordRequestValidator : Validator<ChangeInitialPasswordRequest>
 {
+    internal const string SameAsTemporaryMessage = "Choose a password different from the temporary one.";
+
     public ChangeInitialPasswordRequestValidator()
     {
         RuleFor(x => x.InitialPassword)
@@ -26,7 +28,10 @@ internal sealed class ChangeInitialPasswordRequestValidator : Validator<ChangeIn
             .Matches("[A-Z]").WithMessage("Password must contain at least one uppercase letter")
             .Matches("[a-z]").WithMessage("Password must contain at least one lowercase letter")
             .Matches("[0-9]").WithMessage("Password must contain at least one number")
-            .Matches("[^a-zA-Z0-9]").WithMessage("Password must contain at least one special character");
+            .Matches("[^a-zA-Z0-9]").WithMessage("Password must contain at least one special character")
+            // The admin chose the temporary password and may have shared it, so keeping it would
+            // leave the account in someone else's hands.
+            .NotEqual(x => x.InitialPassword).WithMessage(SameAsTemporaryMessage);
 
         RuleFor(x => x.ConfirmPassword)
             .Equal(x => x.NewPassword);

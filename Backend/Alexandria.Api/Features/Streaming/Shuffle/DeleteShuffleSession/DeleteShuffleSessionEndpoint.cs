@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using FastEndpoints;
 using FluentValidation;
@@ -34,14 +33,7 @@ internal sealed class DeleteShuffleSessionEndpoint(IShuffleService shuffleServic
         HttpContext.Response.Headers.CacheControl = "no-store";
         var userId = User.GetUserId();
 
-        try
-        {
-            await shuffleService.DeleteSessionAsync(userId, req.Id, ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (ShuffleSessionNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await shuffleService.DeleteSessionAsync(userId, req.Id, ct);
+        await Send.NoContentAsync(ct);
     }
 }

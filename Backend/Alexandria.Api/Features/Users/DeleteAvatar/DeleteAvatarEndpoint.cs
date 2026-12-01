@@ -1,5 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions;
 using Alexandria.Common.Services;
 using FastEndpoints;
 
@@ -15,14 +14,7 @@ sealed class DeleteAvatarEndpoint(IUserAvatarService avatarService) : EndpointWi
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        try
-        {
-            await avatarService.RemoveAsync(User.GetUserId(), ct);
-            await Send.NoContentAsync(ct);
-        }
-        catch (UserNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-        }
+        await avatarService.RemoveAsync(User.GetUserId(), ct);
+        await Send.NoContentAsync(ct);
     }
 }

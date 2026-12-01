@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions.Playlist;
+using Alexandria.Common.Exceptions.Playlists;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;

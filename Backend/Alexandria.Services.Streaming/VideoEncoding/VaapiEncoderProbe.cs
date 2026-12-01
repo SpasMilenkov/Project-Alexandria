@@ -1,6 +1,6 @@
 using System.ComponentModel;
 using System.Text.RegularExpressions;
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Processes;
 using Microsoft.Extensions.Logging;
 
@@ -36,7 +36,8 @@ public sealed partial class VaapiEncoderProbe(ILogger<VaapiEncoderProbe> logger)
         }
         catch (ExternalProcessTimeoutException)
         {
-            return new GpuProbeResult(device, false, null, $"The test encode did not finish within {Timeout.TotalSeconds:0} s.");
+            return new GpuProbeResult(device, false, null,
+                $"The test encode did not finish within {Timeout.TotalSeconds:0} s.");
         }
         catch (Win32Exception ex)
         {

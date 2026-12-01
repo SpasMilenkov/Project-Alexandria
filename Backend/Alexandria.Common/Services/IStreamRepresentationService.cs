@@ -1,4 +1,5 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Streaming;
+using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 

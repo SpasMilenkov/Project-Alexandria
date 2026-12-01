@@ -1,4 +1,4 @@
-using Alexandria.Common.Exceptions;
+using Alexandria.Common.Exceptions.Gallery;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Gallery;

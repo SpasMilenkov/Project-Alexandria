@@ -354,12 +354,6 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
         return updated > 0;
     }
 
-    public async Task SetupProfileAsync(Guid userId, CancellationToken ct = default)
-    {
-        await context.Users.Where(u => u.Id == userId && u.DeletedAt == null)
-            .ExecuteUpdateAsync(u => u.SetProperty(u => u.OnboardinStep, OnboardingStep.Tour), ct);
-    }
-
     public async Task<bool> AdvanceOnboardingAsync(Guid userId, OnboardingStep from, OnboardingStep to,
         CancellationToken ct = default)
     {
@@ -376,8 +370,10 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
 
     public async Task<OnboardingStep?> GetOnboardingStatusAsync(Guid userId, CancellationToken ct)
     {
-        var result = await context.Users.Where(u => userId == u.Id && u.DeletedAt == null).Select(u => u.OnboardinStep)
+        // Cast so a missing account reads as null; the plain enum would default to SetPassword.
+        return await context.Users
+            .Where(u => userId == u.Id && u.DeletedAt == null)
+            .Select(u => (OnboardingStep?)u.OnboardinStep)
             .FirstOrDefaultAsync(ct);
-        return result;
     }
 }

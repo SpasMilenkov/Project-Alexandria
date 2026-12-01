@@ -260,11 +260,28 @@ watch(status, (s) => {
 const form = reactive({ confirmPassword: "", initialPassword: "", newPassword: "" });
 const show = reactive({ confirm: false, initial: false, new: false });
 
+interface ServerErrorBody {
+  errors?: Record<string, string[]>;
+  message?: string;
+}
+
+const firstFieldError = (body: ServerErrorBody | undefined, field: string) =>
+  body?.errors?.[field]?.[0];
+
 const serverError = computed(() => {
   if (!mutationError.value) return null;
-  const apiErr = mutationError.value as ApiError<{ message?: string }>;
+  const apiErr = mutationError.value as ApiError<ServerErrorBody>;
   const httpStatus = apiErr?.status;
   const serverMessage = apiErr?.data?.message;
+
+  // A 400 can be about either password, so the field the server named decides the wording.
+  const newPasswordError = firstFieldError(apiErr?.data, "newPassword");
+  if (httpStatus === 400 && newPasswordError) {
+    return {
+      hint: "Update the new password, then try again.",
+      title: newPasswordError,
+    };
+  }
 
   const map: Record<number, { title: string; hint?: string }> = {
     400: {
@@ -284,8 +301,8 @@ const serverError = computed(() => {
       title: "Account not found.",
     },
     409: {
-      hint: "Choose a different password that you haven't used on this account before.",
-      title: "That password has already been used.",
+      hint: "Reload the page to continue setting up your account.",
+      title: "Your password is already set.",
     },
     422: {
       hint: "Make sure all five requirements are satisfied.",

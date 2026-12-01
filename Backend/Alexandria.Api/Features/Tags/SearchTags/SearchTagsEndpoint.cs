@@ -33,32 +33,25 @@ public class SearchTagsEndpoint(IFileTagService tagService) : Endpoint<SearchTag
     {
         var userId = User.GetUserId();
 
-        try
+        var query = new TagSearchQuery
         {
-            var query = new TagSearchQuery
-            {
-                UserId = userId,
-                CreatedBy = req.CreatedBy,
-                UpdatedBy = req.UpdatedBy,
-                CreatedAfter = req.CreatedAfter,
-                CreatedBefore = req.CreatedBefore,
-                UpdatedAfter = req.UpdatedAfter,
-                UpdatedBefore = req.UpdatedBefore,
-                NameContains = req.NameContains,
-                ExcludeOnFile = req.ExcludeOnFile,
-                HasFiles = req.HasFiles,
-                OwnerScope = req.OwnerScope,
-                CurrentPage = req.Page,
-                PageSize = req.PageSize
-            };
+            UserId = userId,
+            CreatedBy = req.CreatedBy,
+            UpdatedBy = req.UpdatedBy,
+            CreatedAfter = req.CreatedAfter,
+            CreatedBefore = req.CreatedBefore,
+            UpdatedAfter = req.UpdatedAfter,
+            UpdatedBefore = req.UpdatedBefore,
+            NameContains = req.NameContains,
+            ExcludeOnFile = req.ExcludeOnFile,
+            HasFiles = req.HasFiles,
+            OwnerScope = req.OwnerScope,
+            CurrentPage = req.Page,
+            PageSize = req.PageSize
+        };
 
-            var result = await tagService.FindTagsAsync(query, ct);
+        var result = await tagService.FindTagsAsync(query, ct);
 
-            await Send.OkAsync(result, ct);
-        }
-        catch (ArgumentException ex)
-        {
-            ThrowError(ex.Message, 400);
-        }
+        await Send.OkAsync(result, ct);
     }
 }

@@ -21,15 +21,7 @@ public class GetStorageMetricsEndpoint(MetricsService metricsService) : Endpoint
 
     public override async Task HandleAsync(CancellationToken ct)
     {
-        try
-        {
-            var storageInfo = await metricsService.GetStorageInfoAsync();
-            await Send.OkAsync(storageInfo, ct);
-        }
-        catch (Exception ex)
-        {
-            await Send.ErrorsAsync(500, ct);
-            ThrowError(ex.Message);
-        }
+        var storageInfo = await metricsService.GetStorageInfoAsync();
+        await Send.OkAsync(storageInfo, ct);
     }
 }

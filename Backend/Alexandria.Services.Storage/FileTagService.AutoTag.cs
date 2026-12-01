@@ -1,3 +1,4 @@
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Autotag;
@@ -14,7 +15,7 @@ public partial class FileTagService
     {
         var file = await unitOfWork.Files.GetFileEntityWithTagsAsync(fileId, ct);
         if (file is null)
-            throw new InvalidOperationException($"File {fileId} not found");
+            throw new FileRecordNotFoundException(fileId);
 
         var candidateIds = candidates.Select(c => c.TagId).ToHashSet();
         var now = DateTime.UtcNow;

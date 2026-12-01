@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 340" width="520" height="340">
 
-  <rect width="520" height="340" rx="10" fill="#1a1a1a" />
+  <rect width="520" height="340" rx="10" fill="#1a1a14" />
 
   <!-- SIDEBAR -->
   <rect x="12" y="12" width="110" height="316" rx="7" fill="#222" stroke="#333" stroke-width="1" />
-  <rect x="20" y="22" width="22" height="22" rx="5" fill="#e07b30" />
+  <rect x="20" y="22" width="22" height="22" rx="5" fill="#10b981" />
   <rect x="48" y="27" width="52" height="8" rx="4" fill="#444" />
   <circle cx="26" cy="70" r="3" fill="none" stroke="#666" stroke-width="1" />
   <rect x="36" y="67" width="48" height="4" rx="2" fill="#555" />
@@ -14,10 +14,10 @@
   <rect x="36" y="103" width="52" height="4" rx="2" fill="#555" />
   <circle cx="26" cy="124" r="3" fill="none" stroke="#666" stroke-width="1" />
   <rect x="36" y="121" width="24" height="4" rx="2" fill="#555" />
-  <rect x="18" y="272" width="96" height="36" rx="5" fill="#2e2010" stroke="#e07b30" stroke-width="0.8" />
+  <rect x="18" y="272" width="96" height="36" rx="5" fill="#0f2e22" stroke="#10b981" stroke-width="0.8" />
   <rect x="24" y="280" width="56" height="4" rx="2" fill="#333" />
-  <rect x="24" y="280" width="47" height="4" rx="2" fill="#e07b30" opacity="0.9" />
-  <rect x="24" y="288" width="30" height="3" rx="1" fill="#e07b30" opacity="0.4" />
+  <rect x="24" y="280" width="47" height="4" rx="2" fill="#10b981" opacity="0.9" />
+  <rect x="24" y="288" width="30" height="3" rx="1" fill="#10b981" opacity="0.4" />
 
   <!-- PAGE HEADER -->
   <rect x="130" y="12" width="378" height="40" rx="5" fill="#1e1e1e" />
@@ -25,8 +25,8 @@
   <circle cx="152" cy="32" r="3.5" fill="none" stroke="#888" stroke-width="1" />
   <rect x="168" y="26" width="36" height="5" rx="2" fill="#ccc" />
   <rect x="168" y="35" width="68" height="3" rx="2" fill="#555" />
-  <rect x="462" y="28" width="36" height="8" rx="2" fill="none" stroke="#e07b30" stroke-width="0.8" />
-  <rect x="466" y="31" width="24" height="3" rx="1" fill="#e07b30" opacity="0.7" />
+  <rect x="462" y="28" width="36" height="8" rx="2" fill="none" stroke="#10b981" stroke-width="0.8" />
+  <rect x="466" y="31" width="24" height="3" rx="1" fill="#10b981" opacity="0.7" />
   <line x1="130" y1="54" x2="508" y2="54" stroke="#333" stroke-width="0.7" />
 
   <!-- STORAGE BAR CARD -->
@@ -35,7 +35,7 @@
   <rect x="420" y="70" width="28" height="8" rx="3" fill="#2a2a2a" />
   <rect x="422" y="72" width="18" height="4" rx="2" fill="#888" />
   <rect x="144" y="84" width="350" height="8" rx="4" fill="#333" />
-  <rect x="144" y="84" width="294" height="8" rx="4" fill="#e07b30" />
+  <rect x="144" y="84" width="294" height="8" rx="4" fill="#10b981" />
   <rect x="144" y="98" width="50" height="3" rx="1" fill="#555" />
   <rect x="424" y="98" width="70" height="3" rx="1" fill="#555" />
   <rect x="144" y="108" width="60" height="12" rx="3" fill="#2a2a2a" />
@@ -53,7 +53,7 @@
 
   <!-- DONUT — r=30, circumference=188.5, stroke-width=11 -->
   <!-- Documents 37% = 69.7, offset=-47.1 -->
-  <circle cx="172" cy="222" r="30" fill="none" stroke="#e07b30" stroke-width="11" stroke-dasharray="69.7 118.8" stroke-dashoffset="-47.1" />
+  <circle cx="172" cy="222" r="30" fill="none" stroke="#10b981" stroke-width="11" stroke-dasharray="69.7 118.8" stroke-dashoffset="-47.1" />
   <!-- Audio 22% = 41.5, offset=-116.8 -->
   <circle cx="172" cy="222" r="30" fill="none" stroke="#6366f1" stroke-width="11" stroke-dasharray="41.5 147" stroke-dashoffset="-116.8" />
   <!-- Code 15% = 28.3, offset=-158.3 -->
@@ -70,7 +70,7 @@
   <rect x="159" y="227" width="26" height="3" rx="2" fill="#666" />
 
   <!-- LEGEND -->
-  <circle cx="222" cy="180" r="3" fill="#e07b30" /><rect x="230" y="177" width="38" height="4" rx="2" fill="#888" /><rect x="370" y="177" width="30" height="4" rx="2" fill="#555" /><rect x="408" y="177" width="28" height="4" rx="2" fill="#666" />
+  <circle cx="222" cy="180" r="3" fill="#10b981" /><rect x="230" y="177" width="38" height="4" rx="2" fill="#888" /><rect x="370" y="177" width="30" height="4" rx="2" fill="#555" /><rect x="408" y="177" width="28" height="4" rx="2" fill="#666" />
   <circle cx="222" cy="196" r="3" fill="#6366f1" /><rect x="230" y="193" width="28" height="4" rx="2" fill="#888" /><rect x="370" y="193" width="22" height="4" rx="2" fill="#555" /><rect x="408" y="193" width="28" height="4" rx="2" fill="#666" />
   <circle cx="222" cy="212" r="3" fill="#22c55e" /><rect x="230" y="209" width="22" height="4" rx="2" fill="#888" /><rect x="370" y="209" width="16" height="4" rx="2" fill="#555" /><rect x="408" y="209" width="28" height="4" rx="2" fill="#666" />
   <circle cx="222" cy="228" r="3" fill="#eab308" /><rect x="230" y="225" width="28" height="4" rx="2" fill="#888" /><rect x="370" y="225" width="14" height="4" rx="2" fill="#555" /><rect x="408" y="225" width="28" height="4" rx="2" fill="#666" />

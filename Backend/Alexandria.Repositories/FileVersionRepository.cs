@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
@@ -232,7 +233,7 @@ public class FileVersionRepository : IFileVersionRepository
                 .SetProperty(v => v.DeletedAt, (DateTime?)null), ct);
 
         if (updated == 0)
-            throw new InvalidOperationException("Version not found or not eligible for restore");
+            throw new FileVersionNotFoundException(versionId);
 
         // Get the file ID and its current state
         var version = await _dbSet

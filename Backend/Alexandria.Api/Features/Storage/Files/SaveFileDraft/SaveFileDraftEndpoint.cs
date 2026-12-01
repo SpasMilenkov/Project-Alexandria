@@ -1,6 +1,4 @@
 using Alexandria.Api.Features.Auth.Extensions;
-using Alexandria.Common.Exceptions.Files;
-using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Notes;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
@@ -58,36 +56,8 @@ internal sealed class SaveFileDraftEndpoint(IFileDraftService drafts)
 
     public override async Task HandleAsync(SaveFileDraftRequest req, CancellationToken ct)
     {
-        FileDraftSaveResult saved;
-
-        try
-        {
-            saved = await drafts.SaveAsync(req.Id, req.BaseVersionId, req.ExpectedRevision, req.Content,
-                User.GetUserId(), ct);
-        }
-        catch (FileVersionConflictException)
-        {
-            AddError(r => r.BaseVersionId, "This file has a newer version than the draft builds on.");
-            await Send.ErrorsAsync(StatusCodes.Status409Conflict, ct);
-            return;
-        }
-        catch (FileDraftConflictException)
-        {
-            AddError(r => r.ExpectedRevision, "The draft was changed somewhere else.");
-            await Send.ErrorsAsync(StatusCodes.Status409Conflict, ct);
-            return;
-        }
-        catch (Exception ex) when (ex is FileRecordNotFoundException or FileVersionNotFoundException)
-        {
-            await Send.NotFoundAsync(ct);
-            return;
-        }
-        catch (FileContentNotEditableException ex)
-        {
-            AddError(r => r.Content, ex.Message);
-            await Send.ErrorsAsync(StatusCodes.Status422UnprocessableEntity, ct);
-            return;
-        }
+        var saved = await drafts.SaveAsync(req.Id, req.BaseVersionId, req.ExpectedRevision, req.Content,
+            User.GetUserId(), ct);
 
         await Send.OkAsync(saved, ct);
     }
