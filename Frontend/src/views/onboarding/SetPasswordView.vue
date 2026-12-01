@@ -171,24 +171,12 @@
               >
                 Password strength
               </p>
-              <div class="flex gap-1.5 mb-3">
-                <div
-                  v-for="i in 5"
-                  :key="i"
-                  class="h-2 flex-1 rounded-full transition-all duration-300"
-                  :class="
-                    form.newPassword && i <= strength.score
-                      ? strength.barColor
-                      : 'bg-gray-200/70 dark:bg-gray-700/70'
-                  "
-                />
-              </div>
-              <p
-                class="text-sm font-medium transition-colors duration-200"
-                :class="form.newPassword ? strength.textColor : 'text-gray-400 dark:text-gray-400'"
-              >
-                {{ form.newPassword ? strength.label : "Enter a password to see its strength" }}
-              </p>
+              <PasswordStrengthMeter
+                :password="form.newPassword"
+                :user-inputs="strengthInputs"
+                size="md"
+                idle-label="Enter a password to see its strength"
+              />
             </div>
 
             <!-- Divider -->
@@ -201,33 +189,7 @@
               >
                 Requirements
               </p>
-              <div class="space-y-3">
-                <div
-                  v-for="req in requirements"
-                  :key="req.label"
-                  class="flex items-center gap-3 transition-colors duration-200"
-                  :class="
-                    req.met
-                      ? 'text-green-600 dark:text-green-400'
-                      : 'text-gray-400 dark:text-gray-400'
-                  "
-                >
-                  <div
-                    class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors duration-200"
-                    :class="
-                      req.met
-                        ? 'bg-green-100 dark:bg-green-900/30'
-                        : 'bg-gray-100/80 dark:bg-white/5'
-                    "
-                  >
-                    <UIcon
-                      :name="req.met ? 'i-lucide-check' : 'i-lucide-minus'"
-                      class="h-3.5 w-3.5"
-                    />
-                  </div>
-                  <span class="text-sm">{{ req.label }}</span>
-                </div>
-              </div>
+              <PasswordRequirementList :requirements="requirements" size="md" />
             </div>
           </div>
         </div>
@@ -242,13 +204,22 @@ import { useRoute, useRouter } from "vue-router";
 
 import type { ApiError } from "@/api/errors";
 
+import PasswordRequirementList from "@/components/common/PasswordRequirementList.vue";
+import PasswordStrengthMeter from "@/components/common/PasswordStrengthMeter.vue";
 import { useOnboardingGuard } from "@/composables/useOnboardingGuard";
 import { OnboardingStep } from "@/enums";
+import {
+  ACCOUNT_PASSWORD_MIN_LENGTH,
+  getPasswordRequirements,
+  personalPasswordWords,
+} from "@/features/password/strength";
 import { changeInitialPassword } from "@/mutations/user";
 import { changePasswordSchema } from "@/schemas/user";
+import { useAuthStore } from "@/stores/auth";
 
 useOnboardingGuard(OnboardingStep.SetPassword);
 
+const authStore = useAuthStore();
 const router = useRouter();
 const route = useRoute();
 const { mutate, error: mutationError, status } = changeInitialPassword();
@@ -324,25 +295,15 @@ const serverError = computed(() => {
   };
 });
 
-const requirements = computed(() => [
-  { label: "At least 8 characters", met: form.newPassword.length >= 8 },
-  { label: "One uppercase letter", met: /[A-Z]/.test(form.newPassword) },
-  { label: "One lowercase letter", met: /[a-z]/.test(form.newPassword) },
-  { label: "One number", met: /[0-9]/.test(form.newPassword) },
-  { label: "One special character", met: /[^a-zA-Z0-9]/.test(form.newPassword) },
-]);
+const requirements = computed(() =>
+  getPasswordRequirements(form.newPassword, ACCOUNT_PASSWORD_MIN_LENGTH),
+);
 
-const strength = computed(() => {
-  const score = requirements.value.filter((r) => r.met).length;
-  const levels = [
-    { barColor: "bg-red-400", label: "Very weak", textColor: "text-red-500" },
-    { barColor: "bg-orange-400", label: "Weak", textColor: "text-orange-500" },
-    { barColor: "bg-yellow-400", label: "Fair", textColor: "text-yellow-600 dark:text-yellow-400" },
-    { barColor: "bg-lime-400", label: "Good", textColor: "text-lime-600 dark:text-lime-400" },
-    { barColor: "bg-green-500", label: "Strong", textColor: "text-green-600 dark:text-green-400" },
-  ];
-  return { score, ...(levels[score - 1] ?? levels[0]) };
-});
+// The temporary password counts too: a small change to it is as guessable as keeping it.
+const strengthInputs = computed(() => [
+  ...personalPasswordWords(authStore.user?.user.name, authStore.user?.user.email),
+  form.initialPassword,
+]);
 
 const handleSubmit = () => {
   mutate({ ...form });

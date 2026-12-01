@@ -6,60 +6,67 @@
 <meta http-equiv="refresh" content="15">
 <title>502 Bad Gateway</title>
 <style>
-  /* Tokens mirror the app: Tailwind gray/neutral scale, orange primary */
+  /* Tokens mirror the app defaults: cream background, emerald (mint) accent,
+     Tailwind gray scale for text. The production CSP blocks inline scripts,
+     so the page is HTML and CSS only. */
   :root {
     color-scheme: light dark;
 
-    --page: #fafafa;
-    --surface: #ffffff;
+    --page: #fdfcf8;
+    --surface: rgba(255, 255, 255, 0.6);
     --border: rgba(229, 231, 235, 0.7);
+    --rule: rgba(209, 213, 219, 0.8);
+    --tile: rgba(107, 114, 128, 0.12);
+    --line: #d1d5db;
 
     --text: #111827;
     --text-muted: #4b5563;
-    --icon-empty: #9ca3af;
+    --text-faint: #6b7280;
 
-    --primary: #c2410c;
-    --primary-hover: #9a3412;
+    --primary: #047857;
+    --primary-hover: #065f46;
     --on-primary: #ffffff;
+    --focus: #10b981;
 
     --ok: #15803d;
     --ok-wash: rgba(22, 163, 74, 0.12);
     --error: #b91c1c;
     --error-wash: rgba(220, 38, 38, 0.1);
-    --error-row: rgba(220, 38, 38, 0.06);
   }
 
   /* Standalone page, so there is no dark class to follow */
   @media (prefers-color-scheme: dark) {
     :root {
-      --page: #171717;
-      --surface: #262626;
+      --page: #1a1a14;
+      --surface: rgba(23, 23, 23, 0.6);
       --border: rgba(55, 65, 81, 0.7);
+      --rule: rgba(75, 85, 99, 0.8);
+      --tile: rgba(107, 114, 128, 0.18);
+      --line: #4b5563;
 
       --text: #f3f4f6;
       --text-muted: #9ca3af;
-      --icon-empty: #4b5563;
+      --text-faint: #6b7280;
 
-      --primary: #fb923c;
-      --primary-hover: #fdba74;
-      --on-primary: #171717;
+      --primary: #34d399;
+      --primary-hover: #6ee7b7;
+      --on-primary: #022c22;
+      --focus: #34d399;
 
       --ok: #4ade80;
       --ok-wash: rgba(74, 222, 128, 0.14);
       --error: #f87171;
       --error-wash: rgba(248, 113, 113, 0.14);
-      --error-row: rgba(248, 113, 113, 0.08);
     }
   }
 
   * { box-sizing: border-box; }
 
-  html, body { height: 100%; margin: 0; }
+  html, body { min-height: 100%; margin: 0; }
 
   body {
-    display: grid;
-    place-items: center;
-    padding: 32px;
+    display: flex;
+    padding: 16px;
     background: var(--page);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -69,104 +76,104 @@
 
   main {
     width: 100%;
-    max-width: 32rem;
+    max-width: 44rem;
+    margin: auto;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 24px;
-    text-align: center;
+    gap: 32px;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 24px;
   }
 
-  .hero-icon {
-    width: 48px;
-    height: 48px;
-    color: var(--icon-empty);
+  .eyebrow {
+    margin: 0 0 12px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
 
   h1 {
     margin: 0;
     font-size: 24px;
     font-weight: 600;
-    line-height: 1.3;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
 
   .lead {
-    margin: 8px 0 0;
-    font-size: 14px;
+    max-width: 36rem;
+    margin: 12px 0 0;
     color: var(--text-muted);
+    line-height: 1.6;
   }
 
-  .button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 40px;
-    padding: 0 16px;
-    border-radius: 8px;
-    background: var(--primary);
-    color: var(--on-primary);
-    font-size: 14px;
-    font-weight: 500;
-    text-decoration: none;
-    transition: background-color 150ms ease-in;
-  }
-
-  .button:hover { background: var(--primary-hover); }
-
-  .button:focus-visible {
-    outline: 2px solid var(--primary);
-    outline-offset: 2px;
-  }
-
-  .hint {
-    margin: 8px 0 0;
-    font-size: 14px;
-    color: var(--text-muted);
-  }
-
-  /* Request path as a short list: icon and label left, status right */
-  .status {
-    width: 100%;
+  /* Request path drawn as a route: three stops, the broken hop marked */
+  .route {
+    display: grid;
+    grid-template-columns: auto minmax(24px, 1fr) auto minmax(24px, 1fr) auto;
+    align-items: start;
     margin: 0;
     padding: 0;
     list-style: none;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-    text-align: left;
   }
 
-  .row {
+  .stop {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 16px;
-  }
-
-  .row + .row { border-top: 1px solid var(--border); }
-
-  .row.failed { background: var(--error-row); }
-
-  .name {
-    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 8px;
+    min-width: 7rem;
+    text-align: center;
+  }
+
+  .tile {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: var(--tile);
+    color: var(--text);
+  }
+
+  .tile svg { width: 24px; height: 24px; }
+
+  .stop.failed .tile {
+    background: var(--error-wash);
+    color: var(--error);
+  }
+
+  .stop-text {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .names {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .label {
     font-size: 14px;
     font-weight: 500;
   }
 
-  .name svg {
-    width: 20px;
-    height: 20px;
-    flex: none;
-    color: var(--text-muted);
+  .sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--text-faint);
   }
 
-  .failed .name svg { color: var(--error); }
-
   .badge {
+    margin-top: 4px;
     padding: 2px 8px;
     border-radius: 6px;
     font-size: 12px;
@@ -177,9 +184,138 @@
   .badge.ok { background: var(--ok-wash); color: var(--ok); }
   .badge.error { background: var(--error-wash); color: var(--error); }
 
-  footer {
+  /* Connectors sit on the tile's centre line */
+  .hop {
+    position: relative;
+    height: 56px;
+  }
+
+  .hop::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    right: 8px;
+    border-top: 2px solid var(--line);
+  }
+
+  .hop.broken::before { border-top: 2px dashed var(--error); }
+
+  .break {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--error);
+    border-radius: 999px;
+    background: var(--page);
+    color: var(--error);
+    transform: translate(-50%, -50%);
+  }
+
+  .break svg { width: 14px; height: 14px; }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 20px;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--on-primary);
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 150ms ease-in;
+  }
+
+  .button svg { width: 16px; height: 16px; }
+
+  .button:hover { background: var(--primary-hover); }
+
+  .button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .hint {
+    margin: 0;
     font-size: 14px;
     color: var(--text-muted);
+  }
+
+  footer {
+    padding-top: 16px;
+    border-top: 1px dashed var(--rule);
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  footer p { margin: 0; }
+
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  @media (min-width: 640px) {
+    body { padding: 32px; }
+    main { padding: 40px; }
+    h1 { font-size: 30px; }
+  }
+
+  /* Narrow screens: the route turns vertical, connectors run down the tiles */
+  @media (max-width: 519px) {
+    .route { grid-template-columns: 1fr; }
+
+    .stop {
+      flex-direction: row;
+      gap: 16px;
+      min-width: 0;
+      text-align: left;
+    }
+
+    .stop-text {
+      flex: 1;
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      column-gap: 8px;
+    }
+
+    .names { align-items: flex-start; }
+
+    .badge { margin-top: 0; }
+
+    .hop { width: 56px; height: 32px; }
+
+    .hop::before {
+      top: 4px;
+      bottom: 4px;
+      left: 50%;
+      right: auto;
+      border-top: 0;
+      border-left: 2px solid var(--line);
+    }
+
+    .hop.broken::before {
+      border-top: 0;
+      border-left: 2px dashed var(--error);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -189,47 +325,72 @@
 </head>
 <body>
 <main>
-  <svg class="hero-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/>
-    <path d="M12 9v4"/>
-    <path d="M12 17h.01"/>
-  </svg>
-
-  <div>
+  <header>
+    <p class="eyebrow">Error 502 · Bad gateway</p>
     <h1>The app isn't responding</h1>
-    <p class="lead">The server is running, but the app behind it didn't answer. It's usually restarting or still starting up.</p>
-  </div>
+    <p class="lead">The server is up, but the app behind it didn't answer. It's usually restarting or still starting up, so give it a moment.</p>
+  </header>
 
-  <div>
-    <a class="button" href="">Reload</a>
+  <ol class="route" aria-label="Request path">
+    <li class="stop">
+      <span class="tile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+      </span>
+      <span class="stop-text">
+        <span class="names">
+          <span class="label">Your browser</span>
+          <span class="sub">this device</span>
+        </span>
+        <span class="badge ok">Connected</span>
+      </span>
+    </li>
+
+    <li class="hop" aria-hidden="true"></li>
+
+    <li class="stop">
+      <span class="tile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></svg>
+      </span>
+      <span class="stop-text">
+        <span class="names">
+          <span class="label">Gateway</span>
+          <span class="sub">nginx</span>
+        </span>
+        <span class="badge ok">Running</span>
+      </span>
+    </li>
+
+    <li class="hop broken" aria-hidden="true">
+      <span class="break">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m19 5 3-3"/><path d="m2 22 3-3"/><path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m12 6 6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/></svg>
+      </span>
+    </li>
+
+    <li class="stop failed">
+      <span class="tile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="18" x="3" y="3" rx="1"/><path d="M7 3v18"/><path d="M20.4 18.9c.2.5-.1 1.1-.6 1.3l-1.9.7c-.5.2-1.1-.1-1.3-.6L11.1 5.1c-.2-.5.1-1.1.6-1.3l1.9-.7c.5-.2 1.1.1 1.3.6Z"/></svg>
+      </span>
+      <span class="stop-text">
+        <span class="names">
+          <span class="label">Alexandria</span>
+          <span class="sub">app</span>
+        </span>
+        <span class="badge error">No response</span>
+      </span>
+    </li>
+  </ol>
+
+  <div class="actions">
+    <a class="button" href="">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      Reload
+    </a>
     <p class="hint">This page also reloads itself every 15 seconds.</p>
   </div>
 
-  <ul class="status" aria-label="Request path">
-    <li class="row">
-      <span class="name">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-        Browser
-      </span>
-      <span class="badge ok">Connected</span>
-    </li>
-    <li class="row">
-      <span class="name">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></svg>
-        nginx
-      </span>
-      <span class="badge ok">Running</span>
-    </li>
-    <li class="row failed">
-      <span class="name">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
-        App
-      </span>
-      <span class="badge error">No response</span>
-    </li>
-  </ul>
-
-  <footer>Error 502, Bad Gateway. Still here after a minute? Check the app container's logs.</footer>
+  <footer>
+    <p>Still here after a minute? Check the app container's logs with <code>docker compose logs</code>.</p>
+  </footer>
 </main>
 </body>
 </html>

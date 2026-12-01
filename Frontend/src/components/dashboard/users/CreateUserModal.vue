@@ -102,24 +102,9 @@
               </UFormField>
             </div>
 
-            <div class="flex items-center gap-3">
-              <div class="flex flex-1 gap-1" aria-hidden="true">
-                <span
-                  v-for="bar in STRENGTH_BARS"
-                  :key="bar"
-                  class="h-1 flex-1 rounded-full transition-colors duration-200"
-                  :class="strengthBarClass(bar)"
-                />
-              </div>
+            <PasswordStrengthMeter :password="state.password" :user-inputs="strengthInputs" />
 
-              <p
-                class="w-24 shrink-0 text-right text-xs"
-                :class="strengthTextClass"
-                aria-live="polite"
-              >
-                {{ strengthLabel }}
-              </p>
-            </div>
+            <PasswordRequirementList :requirements="requirements" />
           </fieldset>
 
           <fieldset class="min-w-0 space-y-4">
@@ -233,8 +218,15 @@ import type { FormSubmitEvent } from "@nuxt/ui";
 
 import { computed, reactive, ref } from "vue";
 
+import PasswordRequirementList from "@/components/common/PasswordRequirementList.vue";
+import PasswordStrengthMeter from "@/components/common/PasswordStrengthMeter.vue";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { UserRole } from "@/enums/UserRole";
+import {
+  ACCOUNT_PASSWORD_MIN_LENGTH,
+  getPasswordRequirements,
+  personalPasswordWords,
+} from "@/features/password/strength";
 import { type CreateUserSchema, createUserSchema } from "@/schemas/user";
 import { formModalUi } from "@/utils/modal-ui";
 import { parseQuotaGbInput } from "@/utils/size";
@@ -266,31 +258,6 @@ const ROLE_OPTIONS = [
   },
 ];
 
-const STRENGTH_BARS = [1, 2, 3, 4];
-
-const STRENGTH_LEVELS = [
-  {
-    bar: "bg-red-500",
-    label: "Too weak",
-    text: "text-red-600 dark:text-red-400",
-  },
-  {
-    bar: "bg-orange-500",
-    label: "Weak",
-    text: "text-orange-600 dark:text-orange-400",
-  },
-  {
-    bar: "bg-yellow-500",
-    label: "Fair",
-    text: "text-yellow-700 dark:text-yellow-400",
-  },
-  {
-    bar: "bg-emerald-500",
-    label: "Strong",
-    text: "text-emerald-600 dark:text-emerald-400",
-  },
-];
-
 const state = reactive<CreateUserSchema>({
   confirmPassword: "",
   email: "",
@@ -306,54 +273,11 @@ const passwordInputType = computed(() => (showPasswords.value ? "text" : "passwo
 const visibilityIcon = computed(() => (showPasswords.value ? "i-lucide-eye-off" : "i-lucide-eye"));
 const visibilityLabel = computed(() => (showPasswords.value ? "Hide passwords" : "Show passwords"));
 
-const strengthScore = computed(() => {
-  const password = state.password;
+const requirements = computed(() =>
+  getPasswordRequirements(state.password, ACCOUNT_PASSWORD_MIN_LENGTH),
+);
 
-  if (!password) {
-    return 0;
-  }
-
-  // Under the minimum length the backend rejects it, so variety cannot lift it.
-  if (password.length < 8) {
-    return 1;
-  }
-
-  let score = 1;
-  if (password.length >= 12) {
-    score++;
-  }
-  if (/[A-Z]/u.test(password) && /[0-9]/u.test(password)) {
-    score++;
-  }
-  if (/[^A-Za-z0-9]/u.test(password)) {
-    score++;
-  }
-
-  return score;
-});
-
-const strengthLevel = computed(() => STRENGTH_LEVELS[Math.max(strengthScore.value, 1) - 1]);
-
-const strengthLabel = computed(() => {
-  if (strengthScore.value === 0) {
-    return "At least 8 characters";
-  }
-  return strengthLevel.value.label;
-});
-
-const strengthTextClass = computed(() => {
-  if (strengthScore.value === 0) {
-    return "text-gray-500 dark:text-gray-500";
-  }
-  return strengthLevel.value.text;
-});
-
-const strengthBarClass = (bar: number) => {
-  if (bar <= strengthScore.value) {
-    return strengthLevel.value.bar;
-  }
-  return "bg-gray-200 dark:bg-gray-700";
-};
+const strengthInputs = computed(() => personalPasswordWords(state.userName, state.email));
 
 const roleTileClass = (role: UserRole) => {
   if (state.role === role) {

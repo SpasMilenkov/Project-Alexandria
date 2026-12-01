@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 
+import PasswordRequirementList from "@/components/common/PasswordRequirementList.vue";
+import PasswordStrengthMeter from "@/components/common/PasswordStrengthMeter.vue";
 import UploadEmptyState from "@/components/dashboard/file-system/Modals/upload/UploadEmptyState.vue";
 import UploadModalFooter from "@/components/dashboard/file-system/Modals/upload/UploadModalFooter.vue";
 import UploadModalShell from "@/components/dashboard/file-system/Modals/upload/UploadModalShell.vue";
@@ -11,14 +13,15 @@ import { FALLBACK_CONTENT_TYPE } from "@/composables/useDirectoryUpload";
 import { encryptFile } from "@/composables/useFileEncryption";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { useReportUploadActivity } from "@/composables/useReportUploadActivity";
+import {
+  ENCRYPTION_MIN_SCORE,
+  ENCRYPTION_PASSWORD_MIN_LENGTH,
+  getPasswordRequirements,
+  meetsPasswordRequirements,
+  personalPasswordWords,
+} from "@/features/password/strength";
 import { quoted } from "@/features/toast/format";
 import { hashFile } from "@/features/upload/hash-pool";
-import {
-  STRENGTH_IDLE_TEXT,
-  getPasswordRequirements,
-  strengthBarClass,
-  strengthLevel,
-} from "@/features/upload/password-strength";
 import {
   UploadItemError,
   finalizeUpload,
@@ -26,10 +29,12 @@ import {
   runUploadWindow,
   sendUpload,
 } from "@/features/upload/upload-batches";
+import { useAuthStore } from "@/stores/auth";
 import { formatCount } from "@/utils/count";
 import { formatBytes } from "@/utils/size";
 
 const appToast = useAppToast("upload");
+const authStore = useAuthStore();
 
 // enums & constants
 
@@ -81,6 +86,7 @@ interface FileUploadState {
   abortController: AbortController;
   isEncrypted: boolean;
   password: string;
+  passwordScore: number | null;
   confirmPassword: string;
   encryptionHint: string;
   passwordVisible: boolean;
@@ -120,6 +126,7 @@ const createUploadState = (file: File): FileUploadState => ({
   isEncrypted: false,
   overallProgress: 0,
   password: "",
+  passwordScore: null,
   passwordVisible: false,
   stage: UploadStage.IDLE,
   stageProgress: 0,
@@ -155,10 +162,7 @@ const completedCount = computed(
 const passwordsValid = computed(() =>
   uploads.value
     .filter((u) => u.isEncrypted)
-    .every(
-      (u) =>
-        getPasswordRequirements(u.password).every((r) => r.met) && u.password === u.confirmPassword,
-    ),
+    .every((u) => isPasswordAcceptable(u) && u.password === u.confirmPassword),
 );
 
 const canUpload = computed(() => idleCount.value > 0 && !isUploading.value && passwordsValid.value);
@@ -225,11 +229,23 @@ const updateProgress = (state: FileUploadState, stagePercent: number) => {
   state.overallProgress = range.start + (stagePercent * (range.end - range.start)) / 100;
 };
 
-const passwordFieldColor = (state: FileUploadState) => {
-  const hasUnmet = getPasswordRequirements(state.password).some((req) => !req.met);
+const strengthInputs = computed(() =>
+  personalPasswordWords(authStore.user?.user.name, authStore.user?.user.email),
+);
 
-  return state.password && hasUnmet ? ("error" as const) : ("neutral" as const);
-};
+const encryptionRequirements = (password: string) =>
+  getPasswordRequirements(password, ENCRYPTION_PASSWORD_MIN_LENGTH);
+
+// A missing score means the estimator is still loading or failed to load; the rules alone
+// then decide, rather than locking encryption behind a download.
+const isGuessable = (state: FileUploadState) =>
+  state.passwordScore !== null && state.passwordScore < ENCRYPTION_MIN_SCORE;
+
+const isPasswordAcceptable = (state: FileUploadState) =>
+  meetsPasswordRequirements(state.password, ENCRYPTION_PASSWORD_MIN_LENGTH) && !isGuessable(state);
+
+const passwordFieldColor = (state: FileUploadState) =>
+  state.password && !isPasswordAcceptable(state) ? ("error" as const) : ("neutral" as const);
 
 const confirmFieldColor = (state: FileUploadState) => {
   const mismatch = state.confirmPassword && state.password !== state.confirmPassword;
@@ -240,8 +256,9 @@ const confirmFieldColor = (state: FileUploadState) => {
 const getPasswordError = (state: FileUploadState): string | null => {
   if (!state.isEncrypted) return null;
   if (state.password.length === 0) return "Password required";
-  const unmet = getPasswordRequirements(state.password).filter((r) => !r.met);
-  if (unmet.length > 0) return "Password does not meet all requirements";
+  if (!meetsPasswordRequirements(state.password, ENCRYPTION_PASSWORD_MIN_LENGTH))
+    return "Password does not meet all requirements";
+  if (isGuessable(state)) return "Password is too easy to guess";
   if (state.password !== state.confirmPassword) return "Passwords do not match";
   return null;
 };
@@ -806,50 +823,15 @@ const onDrop = (e: DragEvent) => {
                           </template>
                         </UInput>
 
-                        <div class="space-y-1">
-                          <div class="flex gap-1">
-                            <div
-                              v-for="i in 5"
-                              :key="i"
-                              class="h-1.5 flex-1 rounded-full transition-colors duration-300"
-                              :class="strengthBarClass(upload.password, i)"
-                            />
-                          </div>
-                          <p
-                            class="text-xs font-medium transition-colors duration-200"
-                            :class="strengthLevel(upload.password)?.textColor ?? STRENGTH_IDLE_TEXT"
-                          >
-                            {{ strengthLevel(upload.password)?.label ?? "Enter a password" }}
-                          </p>
-                        </div>
+                        <PasswordStrengthMeter
+                          :password="upload.password"
+                          :user-inputs="strengthInputs"
+                          @update:score="upload.passwordScore = $event"
+                        />
 
-                        <ul class="grid grid-cols-2 gap-x-6 gap-y-2">
-                          <li
-                            v-for="req in getPasswordRequirements(upload.password)"
-                            :key="req.label"
-                            class="flex items-center gap-2 text-xs transition-colors duration-150"
-                            :class="
-                              req.met
-                                ? 'text-green-600 dark:text-green-400'
-                                : 'text-gray-600 dark:text-gray-400'
-                            "
-                          >
-                            <span
-                              class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full transition-colors duration-150"
-                              :class="
-                                req.met
-                                  ? 'bg-green-100 dark:bg-green-900/30'
-                                  : 'bg-gray-100 dark:bg-white/5'
-                              "
-                            >
-                              <UIcon
-                                :name="req.met ? 'i-lucide-check' : 'i-lucide-minus'"
-                                class="size-2.5"
-                              />
-                            </span>
-                            {{ req.label }}
-                          </li>
-                        </ul>
+                        <PasswordRequirementList
+                          :requirements="encryptionRequirements(upload.password)"
+                        />
 
                         <p v-if="getPasswordError(upload)" class="px-1 text-xs text-error">
                           {{ getPasswordError(upload) }}
