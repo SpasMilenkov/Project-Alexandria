@@ -197,6 +197,28 @@ for (const destination of [undefined, "/media?source=onboarding#library"]) {
   });
 }
 
+test("onboarding refuses to keep the temporary password", async ({ page }) => {
+  let passwordChanges = 0;
+
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/auth/change-initial-password") passwordChanges++;
+  });
+
+  await prepareLanding(page, { onboardingStep: 0 });
+  await page.goto("/auth");
+  await signIn(page);
+
+  await expect(page).toHaveURL(/\/onboarding\/set-password/u);
+  await page.getByLabel("Temporary password", { exact: true }).fill("Temporary123!");
+  await page.getByLabel("New password", { exact: true }).fill("Temporary123!");
+  await page.getByLabel("Confirm new password", { exact: true }).fill("Temporary123!");
+  await page.getByRole("button", { name: "Set password & continue", exact: true }).click();
+
+  await expect(page.getByText("Choose a password different from the temporary one.")).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding\/set-password/u);
+  expect(passwordChanges).toBe(0);
+});
+
 test.describe("on a phone", () => {
   // Modals add a history entry for the Back button only at this width, which once sent the
   // profile step and the tour redirecting into each other.
