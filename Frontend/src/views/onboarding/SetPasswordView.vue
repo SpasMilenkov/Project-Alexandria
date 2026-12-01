@@ -284,8 +284,8 @@ const serverError = computed(() => {
       title: "Account not found.",
     },
     409: {
-      hint: "Choose a different password that you haven't used on this account before.",
-      title: "That password has already been used.",
+      hint: "Reload the page to continue setting up your account.",
+      title: "Your password is already set.",
     },
     422: {
       hint: "Make sure all five requirements are satisfied.",
