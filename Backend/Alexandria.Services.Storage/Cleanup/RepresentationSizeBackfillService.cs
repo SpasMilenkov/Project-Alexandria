@@ -29,7 +29,7 @@ public class RepresentationSizeBackfillService(
     IOptions<S3Config> config,
     ILogger<RepresentationSizeBackfillService> logger)
 {
-    private const int BatchSize = 200;
+    private const int JobBatchSize = 50;
 
     public async Task<RepresentationSizeBackfillResult> BackfillAsync(CancellationToken ct = default)
     {
@@ -45,12 +45,17 @@ public class RepresentationSizeBackfillService(
         var jobs = 0;
         var unmatched = 0;
         var failed = 0;
+        Guid? cursor = null;
 
+        // The cursor keeps jobs whose lanes stay unfilled (no bytes, listing error) from
+        // being fetched again, so one pass covers each job at most once.
         while (!ct.IsCancellationRequested)
         {
-            var batch = await representations.GetMissingSizesAsync(BatchSize, ct);
+            var batch = await representations.GetMissingSizesAsync(cursor, JobBatchSize, ct);
             if (batch.Count == 0)
                 break;
+
+            cursor = batch[^1].TranspilationId;
 
             foreach (var group in batch.GroupBy(r => r.TranspilationId))
             {

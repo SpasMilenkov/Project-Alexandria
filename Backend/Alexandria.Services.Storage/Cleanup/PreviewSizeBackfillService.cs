@@ -35,12 +35,17 @@ public class PreviewSizeBackfillService(
         var missing = 0;
         var skipped = 0;
         var failed = 0;
+        Guid? cursor = null;
 
+        // The cursor keeps rows that stay unfilled (missing object, no key, lookup error)
+        // from being fetched again, so one pass covers each row at most once.
         while (!ct.IsCancellationRequested)
         {
-            var batch = await previews.GetMissingSizesAsync(BatchSize, ct);
+            var batch = await previews.GetMissingSizesAsync(cursor, BatchSize, ct);
             if (batch.Count == 0)
                 break;
+
+            cursor = batch[^1].Id;
 
             foreach (var preview in batch)
             {

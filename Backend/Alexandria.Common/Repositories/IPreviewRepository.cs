@@ -51,11 +51,12 @@ public interface IPreviewRepository : IRepository<Preview>
         CancellationToken ct = default);
 
     /// <summary>
-    /// Oldest-first page of previews with no recorded size, for the startup backfill.
-    /// Tracked, version included for object-key fallback.
+    /// Page of previews with no recorded size and an id after <paramref name="afterId"/>,
+    /// ordered by id, for the startup backfill. Rows it cannot fill stay behind the cursor.
+    /// No tracking, version included for object-key fallback.
     /// </summary>
     Task<IReadOnlyList<Preview>> GetMissingSizesAsync(
-        int take, CancellationToken ct = default);
+        Guid? afterId, int take, CancellationToken ct = default);
 
     /// <summary>
     /// Sets size only while none is recorded. Returns false when another writer won the race.

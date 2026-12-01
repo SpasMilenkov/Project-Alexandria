@@ -70,12 +70,13 @@ public interface IStreamingRepresentationRepository : IRepository<StreamingRepre
     Task<Dictionary<Guid, long>> GetSizeByOwnerAsync(CancellationToken ct = default);
 
     /// <summary>
-    /// Oldest-first page of representations with no recorded size, limited to ready
-    /// rows of ready jobs with a segment prefix. Job included for prefix access.
-    /// No tracking.
+    /// Representations with no recorded size for the next <paramref name="takeJobs"/> jobs
+    /// after <paramref name="afterJobId"/>, limited to ready rows of ready jobs with a
+    /// segment prefix. Paged by job so a job's rows never split across pages, and ordered
+    /// by job id. Job included for prefix access. No tracking.
     /// </summary>
     Task<IReadOnlyList<StreamingRepresentation>> GetMissingSizesAsync(
-        int take, CancellationToken ct = default);
+        Guid? afterJobId, int takeJobs, CancellationToken ct = default);
 
     /// <summary>
     /// Sets size only while none is recorded. Returns false when another writer won the race.

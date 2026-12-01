@@ -210,22 +210,33 @@ public class StreamingRepresentationRepository(AlexandriaDbContext context)
     }
 
     public async Task<IReadOnlyList<StreamingRepresentation>> GetMissingSizesAsync(
-        int take, CancellationToken ct = default)
+        Guid? afterJobId, int takeJobs, CancellationToken ct = default)
     {
-        return await _representations
-            .AsNoTracking()
-            .Include(r => r.Job)
-            .ThenInclude(t => t.Job)
+        var missing = _representations
             .Where(r => r.Size <= 0
                         && r.DeletedAt == null
                         && r.Status == RepresentationStatus.Ready
                         && r.Job.DeletedAt == null
                         && r.Job.SegmentPrefix != null
                         && r.Job.Job.Status == JobStatus.Ready
-                        && r.Job.Job.DeletedAt == null)
-            .OrderBy(r => r.CreatedAt)
+                        && r.Job.Job.DeletedAt == null);
+
+        var jobs = missing.Select(r => r.TranspilationId);
+        if (afterJobId is { } after)
+            jobs = jobs.Where(id => id.CompareTo(after) > 0);
+
+        var jobPage = jobs
+            .Distinct()
+            .OrderBy(id => id)
+            .Take(takeJobs);
+
+        return await missing
+            .AsNoTracking()
+            .Include(r => r.Job)
+            .ThenInclude(t => t.Job)
+            .Where(r => jobPage.Contains(r.TranspilationId))
+            .OrderBy(r => r.TranspilationId)
             .ThenBy(r => r.Id)
-            .Take(take)
             .ToListAsync(ct);
     }
 

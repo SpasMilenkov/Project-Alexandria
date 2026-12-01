@@ -49,12 +49,12 @@ public class RepresentationSizeBackfillTests
         var ct = TestContext.Current.CancellationToken;
         if (batches.Length == 0)
         {
-            _representations.GetMissingSizesAsync(Arg.Any<int>(), ct)
+            _representations.GetMissingSizesAsync(Arg.Any<Guid?>(), Arg.Any<int>(), ct)
                 .Returns(new List<StreamingRepresentation>());
             return;
         }
 
-        _representations.GetMissingSizesAsync(Arg.Any<int>(), ct).Returns(batches[0], batches[1..]);
+        _representations.GetMissingSizesAsync(Arg.Any<Guid?>(), Arg.Any<int>(), ct).Returns(batches[0], batches[1..]);
     }
 
     private void ListObjects(Dictionary<string, List<S3Object>> byPrefix)
@@ -187,6 +187,28 @@ public class RepresentationSizeBackfillTests
         result.Should().Be(new RepresentationSizeBackfillResult(
             Scanned: 0, Backfilled: 0, Jobs: 0, Unmatched: 0, Failed: 0));
         await _representations.DidNotReceive().GetMissingSizesAsync(
-            Arg.Any<int>(), Arg.Any<CancellationToken>());
+            Arg.Any<Guid?>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task backfill_moves_past_jobs_it_cannot_fill()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var jobId = Guid.NewGuid();
+        var stuck = Rep(jobId, "v/empty/h264", 800);
+
+        // The row stays unfilled, so the repository keeps returning it until the cursor
+        // passes its job.
+        _representations.GetMissingSizesAsync(null, Arg.Any<int>(), ct).Returns([stuck]);
+        _representations.GetMissingSizesAsync(jobId, Arg.Any<int>(), ct)
+            .Returns(new List<StreamingRepresentation>());
+        ListObjects(new Dictionary<string, List<S3Object>>());
+
+        var result = await _sut.BackfillAsync(ct);
+
+        result.Should().Be(new RepresentationSizeBackfillResult(
+            Scanned: 1, Backfilled: 0, Jobs: 1, Unmatched: 1, Failed: 0));
+        await _representations.Received(1).GetMissingSizesAsync(null, Arg.Any<int>(), ct);
+        await _representations.Received(1).GetMissingSizesAsync(jobId, Arg.Any<int>(), ct);
     }
 }
