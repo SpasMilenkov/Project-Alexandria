@@ -241,13 +241,18 @@ public class PreviewRepository(AlexandriaDbContext context) : IPreviewRepository
     }
 
     public async Task<IReadOnlyList<Preview>> GetMissingSizesAsync(
-        int take, CancellationToken ct = default)
+        Guid? afterId, int take, CancellationToken ct = default)
     {
-        return await _previews
+        var query = _previews
+            .AsNoTracking()
             .Include(p => p.Version)
-            .Where(p => p.Size <= 0 && p.DeletedAt == null)
-            .OrderBy(p => p.CreatedAt)
-            .ThenBy(p => p.Id)
+            .Where(p => p.Size <= 0 && p.DeletedAt == null);
+
+        if (afterId is { } after)
+            query = query.Where(p => p.Id.CompareTo(after) > 0);
+
+        return await query
+            .OrderBy(p => p.Id)
             .Take(take)
             .ToListAsync(ct);
     }

@@ -45,12 +45,12 @@ public class PreviewSizeBackfillTests
         var ct = TestContext.Current.CancellationToken;
         if (batches.Length == 0)
         {
-            _previews.GetMissingSizesAsync(Arg.Any<int>(), ct)
+            _previews.GetMissingSizesAsync(Arg.Any<Guid?>(), Arg.Any<int>(), ct)
                 .Returns(new List<Preview>());
             return;
         }
 
-        _previews.GetMissingSizesAsync(Arg.Any<int>(), ct).Returns(batches[0], batches[1..]);
+        _previews.GetMissingSizesAsync(Arg.Any<Guid?>(), Arg.Any<int>(), ct).Returns(batches[0], batches[1..]);
     }
 
     private void MetadataSizes(Dictionary<string, long> sizes)
@@ -160,5 +160,27 @@ public class PreviewSizeBackfillTests
             Scanned: 0, Backfilled: 0, Missing: 0, Skipped: 0, Failed: 0));
         await _s3.DidNotReceive().GetObjectMetadataAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task backfill_moves_past_rows_it_cannot_fill()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var gone = MissingPreview(objectKey: "thumbnails/gone");
+
+        // The row stays unfilled, so the repository keeps returning it until the cursor
+        // passes it.
+        _previews.GetMissingSizesAsync(null, Arg.Any<int>(), ct).Returns([gone]);
+        _previews.GetMissingSizesAsync(gone.Id, Arg.Any<int>(), ct).Returns(new List<Preview>());
+        _s3.GetObjectMetadataAsync(Arg.Any<string>(), Arg.Any<string>(), ct)
+            .Returns<GetObjectMetadataResponse>(_ => throw new AmazonS3Exception(
+                "not found", ErrorType.Sender, "NoSuchKey", "req", HttpStatusCode.NotFound));
+
+        var result = await _sut.BackfillAsync(ct);
+
+        result.Should().Be(new PreviewSizeBackfillResult(
+            Scanned: 1, Backfilled: 0, Missing: 1, Skipped: 0, Failed: 0));
+        await _previews.Received(1).GetMissingSizesAsync(null, Arg.Any<int>(), ct);
+        await _previews.Received(1).GetMissingSizesAsync(gone.Id, Arg.Any<int>(), ct);
     }
 }
