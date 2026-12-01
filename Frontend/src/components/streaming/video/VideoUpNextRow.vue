@@ -9,14 +9,10 @@ import { formatPlaybackTime } from "@/utils/date-formatters";
 
 const {
   file,
-  active = false,
-  playing = false,
   progressPercent = null,
   watched = false,
 } = defineProps<{
   file: MediaFileDto;
-  active?: boolean;
-  playing?: boolean;
   progressPercent?: number | null;
   watched?: boolean;
 }>();
@@ -29,6 +25,7 @@ const { thumbnailUrl, thumbnailLoaded, thumbnailErrored, onThumbnailLoad, onThum
   useFileThumbnail(() => ({
     fileId: file.fileId,
     versionId: file.currentVersionId,
+    coverUpdatedAt: file.coverUpdatedAt ?? null,
   }));
 
 const showArtwork = computed(() => !thumbnailErrored.value);
@@ -36,9 +33,13 @@ const showSpinner = computed(() => !thumbnailLoaded.value && !thumbnailErrored.v
 const showProgress = computed(() => progressPercent !== null && progressPercent > 0 && !watched);
 
 const displayName = computed(() => file.title ?? file.fileName);
+
 const subtitle = computed(() => {
   if (watched) return "Watched";
-  return file.artist ?? "Video";
+
+  const parts = [file.album ?? file.artist, file.year].filter(Boolean);
+  if (parts.length === 0) return "Video";
+  return parts.join(" · ");
 });
 
 const onSelect = () => emit("select", file);
@@ -47,21 +48,19 @@ const onSelect = () => emit("select", file);
 <template>
   <button
     type="button"
-    class="group w-full flex items-center gap-3 p-1.5 rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-    :class="active ? 'bg-primary/10' : 'hover:bg-black/5 dark:hover:bg-white/5'"
+    class="group flex w-full items-start gap-3 rounded-xl p-1.5 text-left transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary dark:hover:bg-white/5"
     :aria-label="`Play ${displayName}`"
-    :aria-current="active ? 'true' : undefined"
     @click="onSelect"
   >
     <span
-      class="relative block w-[104px] shrink-0 aspect-video rounded-lg overflow-hidden bg-gray-100 dark:bg-neutral-900"
+      class="relative block aspect-video w-[132px] shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-neutral-900"
     >
       <img
         v-if="showArtwork"
         :src="thumbnailUrl"
-        :alt="displayName"
+        alt=""
         loading="lazy"
-        class="absolute inset-0 w-full h-full object-cover"
+        class="absolute inset-0 h-full w-full object-cover"
         :class="{ 'opacity-0': showSpinner }"
         @load="onThumbnailLoad"
         @error="onThumbnailError"
@@ -79,61 +78,32 @@ const onSelect = () => emit("select", file);
         class="absolute inset-0 flex items-center justify-center"
         aria-hidden="true"
       >
-        <UIcon name="i-lucide-file-play" class="w-6 h-6 text-gray-500 dark:text-gray-400" />
-      </span>
-      <span
-        v-if="active && playing"
-        class="absolute left-1.5 top-1.5 flex items-center justify-center w-7 h-6 rounded-md bg-black/65"
-        role="status"
-        aria-label="Now playing"
-      >
-        <UIcon name="i-lucide-eye" class="w-4 h-4 text-white animate-blink" />
+        <UIcon name="i-lucide-file-play" class="h-6 w-6 text-gray-500 dark:text-gray-400" />
       </span>
       <span
         v-if="file.duration"
-        class="absolute right-1.5 bottom-1.5 px-1.5 py-px rounded text-[11px] tabular-nums bg-black/70 text-white"
+        class="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-px text-[11px] text-white tabular-nums"
       >
         {{ formatPlaybackTime(file.duration) }}
       </span>
       <span
         v-if="showProgress"
-        class="absolute left-0 right-0 bottom-0 h-[3px] bg-white/25"
+        class="absolute right-0 bottom-0 left-0 h-[3px] bg-white/40"
         aria-hidden="true"
       >
         <span class="block h-full bg-primary" :style="{ width: `${progressPercent}%` }" />
       </span>
     </span>
-    <span class="flex-1 min-w-0">
+
+    <span class="min-w-0 flex-1 pt-0.5">
       <span
-        class="block font-semibold text-[13px] leading-snug line-clamp-2"
-        :class="active ? 'text-primary' : 'text-gray-900 dark:text-gray-100'"
+        class="line-clamp-2 block text-[13px] leading-snug font-semibold text-gray-900 dark:text-gray-100"
       >
         {{ displayName }}
       </span>
-      <span class="block text-xs text-gray-500 dark:text-gray-500 truncate mt-0.5">
+      <span class="mt-0.5 block truncate text-xs text-gray-500 dark:text-gray-400">
         {{ subtitle }}
       </span>
     </span>
   </button>
 </template>
-
-<style scoped>
-@keyframes blink-eye {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.25;
-  }
-}
-.animate-blink {
-  animation: blink-eye 1.2s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .animate-blink {
-    animation: none;
-  }
-}
-</style>

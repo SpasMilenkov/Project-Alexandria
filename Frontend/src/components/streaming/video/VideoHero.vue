@@ -1,88 +1,146 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
+import type { VideoResumeCandidate } from "@/features/player/video-resume";
 
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
-import { formatDuration, formatPlaybackTime } from "@/utils/date-formatters";
+import { formatPlaybackTime } from "@/utils/date-formatters";
 
-const { file, positionSeconds } = defineProps<{
-  file: MediaFileDto;
-  positionSeconds: number | null;
+const { candidates } = defineProps<{
+  candidates: VideoResumeCandidate[];
 }>();
 
 const emit = defineEmits<{
-  resume: [];
-  restart: [];
+  resume: [file: MediaFileDto];
+  restart: [file: MediaFileDto];
 }>();
 
-const { thumbnailUrl, thumbnailLoaded, thumbnailErrored, onThumbnailLoad, onThumbnailError } =
-  useFileThumbnail(() => ({
-    fileId: file.fileId,
-    versionId: file.currentVersionId,
-  }));
+const index = ref(0);
 
-const showArtwork = computed(() => !thumbnailErrored.value);
-const showSpinner = computed(() => !thumbnailLoaded.value && !thumbnailErrored.value);
+watch(
+  () => candidates.length,
+  (length) => {
+    if (index.value >= length) index.value = 0;
+  },
+);
 
-const displayName = computed(() => file.title ?? file.fileName);
+const current = computed<VideoResumeCandidate | null>(() => candidates[index.value] ?? null);
+const canCycle = computed(() => candidates.length > 1);
+const cycleLabel = computed(() => `${index.value + 1} of ${candidates.length}`);
 
-const headingLabel = computed(() => {
-  if (positionSeconds !== null) return "Continue watching";
+const showPrevious = () => {
+  const length = candidates.length;
+  if (length === 0) return;
+  index.value = (index.value - 1 + length) % length;
+};
+
+const showNext = () => {
+  const length = candidates.length;
+  if (length === 0) return;
+  index.value = (index.value + 1) % length;
+};
+
+const { thumbnailUrl, thumbnailErrored, onThumbnailLoad, onThumbnailError } = useFileThumbnail(
+  () => ({
+    fileId: current.value?.file.fileId ?? "",
+    versionId: current.value?.file.currentVersionId,
+    coverUpdatedAt: current.value?.file.coverUpdatedAt ?? null,
+  }),
+);
+
+const showArtwork = computed(() => current.value !== null && !thumbnailErrored.value);
+
+const displayName = computed(() => {
+  const file = current.value?.file;
+  if (!file) return "";
+  return file.title ?? file.fileName;
+});
+
+const hasProgress = computed(() => current.value?.positionSeconds !== null);
+
+const eyebrow = computed(() => {
+  if (hasProgress.value) return "Continue watching";
   return "Suggested";
 });
 
-const hasProgress = computed(() => positionSeconds !== null);
-
 const progressPercent = computed(() => {
-  if (!file.duration || file.duration <= 0) return 0;
-  if (positionSeconds === null) return 0;
-  return Math.min(100, Math.max(0, (positionSeconds / file.duration) * 100));
-});
-
-const remainingText = computed(() => {
-  if (!file.duration || file.duration <= 0) return null;
-  if (positionSeconds === null) return null;
-  // Whole minutes, at least one: seconds left are noise on a resume card.
-  const minutes = Math.max(1, Math.round((file.duration - positionSeconds) / 60));
-  return `${formatDuration(minutes * 60)} left`;
+  const candidate = current.value;
+  const total = candidate?.file.duration ?? 0;
+  if (!candidate || candidate.positionSeconds === null || total <= 0) return 0;
+  return Math.min(100, Math.max(0, (candidate.positionSeconds / total) * 100));
 });
 
 const metaText = computed(() => {
+  const candidate = current.value;
+  if (!candidate) return "";
+
+  const { file, positionSeconds } = candidate;
+  const folder = file.album ?? file.artist;
+
   if (positionSeconds === null) {
-    if (file.duration) return formatPlaybackTime(file.duration);
-    return file.artist ?? "Video";
+    const parts = [file.duration ? formatPlaybackTime(file.duration) : null, folder, file.year];
+    return parts.filter(Boolean).join(" · ");
   }
+
   const stopped = `stopped at ${formatPlaybackTime(positionSeconds)}`;
-  if (remainingText.value) return `${remainingText.value}, ${stopped}`;
-  return stopped;
+  if (!file.duration || file.duration <= 0) return stopped;
+
+  // Whole minutes, at least one: seconds left are noise on a resume card.
+  const minutesLeft = Math.max(1, Math.round((file.duration - positionSeconds) / 60));
+  const parts = [`${minutesLeft} min left, ${stopped}`, folder];
+  return parts.filter(Boolean).join(" · ");
 });
 
-const onResume = () => emit("resume");
-const onRestart = () => emit("restart");
+const primaryLabel = computed(() => {
+  if (hasProgress.value) return "Resume";
+  return "Play";
+});
+
+const onResume = () => {
+  if (current.value) emit("resume", current.value.file);
+};
+
+const onRestart = () => {
+  if (current.value) emit("restart", current.value.file);
+};
 </script>
 
 <template>
-  <div class="video-hero absolute inset-0 flex items-center gap-4 md:gap-12 px-4 md:px-[6%]">
-    <div class="flex-1 min-w-0 max-w-xl">
-      <p class="text-sm text-gray-300 mb-1.5">{{ headingLabel }}</p>
-      <h2 class="hero-title text-white">{{ displayName }}</h2>
-      <p class="text-sm text-gray-300 mt-2 mb-5">{{ metaText }}</p>
+  <div v-if="current" class="video-hero">
+    <img
+      v-if="showArtwork"
+      :src="thumbnailUrl"
+      alt=""
+      class="absolute inset-0 h-full w-full object-cover"
+      @load="onThumbnailLoad"
+      @error="onThumbnailError"
+    />
+    <span v-else class="absolute inset-0 flex items-center justify-center" aria-hidden="true">
+      <UIcon name="i-lucide-file-play" class="h-12 w-12 text-gray-400" />
+    </span>
+
+    <div class="hero-panel">
+      <p class="hero-eyebrow">{{ eyebrow }}</p>
+      <h2 class="hero-title">{{ displayName }}</h2>
+      <p class="hero-meta">{{ metaText }}</p>
+
       <div
-        v-if="file.duration && hasProgress"
-        class="h-1 rounded-full bg-white/20 overflow-hidden mb-5"
+        v-if="hasProgress && current.file.duration"
+        class="h-1 overflow-hidden rounded-full bg-white/25"
         role="progressbar"
         :aria-valuenow="Math.round(progressPercent)"
         aria-valuemin="0"
         aria-valuemax="100"
         :aria-label="`${Math.round(progressPercent)} percent watched`"
       >
-        <div class="h-full bg-primary rounded-full" :style="{ width: `${progressPercent}%` }" />
+        <div class="h-full rounded-full bg-primary" :style="{ width: `${progressPercent}%` }" />
       </div>
-      <div class="flex gap-2 flex-wrap">
+
+      <div class="mt-1.5 flex flex-wrap gap-2">
         <button type="button" class="hero-btn hero-btn-primary" @click="onResume">
-          <UIcon name="i-lucide-play" class="w-4 h-4 icon-solid" />
-          {{ hasProgress ? "Resume" : "Play" }}
+          <UIcon name="i-lucide-play" class="h-4 w-4 icon-solid" />
+          {{ primaryLabel }}
         </button>
         <button
           v-if="hasProgress"
@@ -94,139 +152,158 @@ const onRestart = () => emit("restart");
         </button>
       </div>
     </div>
-    <button
-      type="button"
-      class="hero-card hidden sm:grid"
-      :aria-label="`${headingLabel} ${displayName}`"
-      @click="onResume"
-    >
-      <img
-        v-if="showArtwork"
-        :src="thumbnailUrl"
-        :alt="displayName"
-        loading="lazy"
-        class="absolute inset-0 w-full h-full object-cover"
-        :class="{ 'opacity-0': showSpinner }"
-        @load="onThumbnailLoad"
-        @error="onThumbnailError"
-      />
-      <span
-        v-if="thumbnailErrored"
-        class="absolute inset-0 flex items-center justify-center"
-        aria-hidden="true"
+
+    <div v-if="canCycle" class="hero-cycler">
+      <button
+        type="button"
+        class="hero-cycle-btn"
+        aria-label="Previous video"
+        @click="showPrevious"
       >
-        <UIcon name="i-lucide-file-play" class="w-10 h-10 text-white/60" />
-      </span>
-      <span class="hero-play" aria-hidden="true">
-        <UIcon name="i-lucide-play" class="w-6 h-6 icon-solid" />
-      </span>
-    </button>
-    <div class="hero-keys hidden md:flex" aria-hidden="true">
-      <span><kbd>Space</kbd>Play or pause</span>
-      <span><kbd>F</kbd>Fullscreen</span>
-      <span><kbd>N</kbd>Next</span>
+        <UIcon name="i-lucide-chevron-left" class="h-4.5 w-4.5" />
+      </button>
+      <span class="hero-cycle-count">{{ cycleLabel }}</span>
+      <button type="button" class="hero-cycle-btn" aria-label="Next video" @click="showNext">
+        <UIcon name="i-lucide-chevron-right" class="h-4.5 w-4.5" />
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
 .video-hero {
-  background: radial-gradient(70% 90% at 85% 40%, rgba(0, 0, 0, 0.5), transparent 70%);
+  position: absolute;
+  inset: 0;
+  background: #111113;
+  color: #fff;
 }
-.hero-title {
-  font-size: clamp(24px, 3.4vw, 40px);
-  line-height: 1.1;
+
+.hero-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.875rem;
+  width: min(48%, 35rem);
+  padding: 2.5rem 2.75rem;
+  background: rgba(0, 0, 0, 0.58);
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+  backdrop-filter: blur(var(--frost-blur));
+}
+
+.hero-eyebrow {
   margin: 0;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  color: #d1d5db;
+}
+
+.hero-title {
   display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: clamp(1.5rem, 3vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: #fff;
   -webkit-line-clamp: 2;
   line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+.hero-meta {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #d1d5db;
+}
+
 .hero-btn {
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 10px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-weight: 600;
-  font-size: 14px;
-  cursor: pointer;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.125rem;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
   transition:
-    background-color 150ms ease,
-    filter 150ms ease;
+    background-color 150ms ease-out,
+    filter 150ms ease-out;
 }
-.hero-btn:focus-visible {
+
+.hero-btn:focus-visible,
+.hero-cycle-btn:focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
 }
+
 .hero-btn-primary {
   background: var(--ui-primary);
   color: #fff;
-  border-radius: var(--ui-radius);
+  font-weight: 600;
 }
+
 .hero-btn-primary:hover {
   filter: brightness(1.1);
 }
+
 .hero-btn-secondary {
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   color: #fff;
-  background: transparent;
+  font-weight: 500;
 }
+
 .hero-btn-secondary:hover {
   background: rgba(255, 255, 255, 0.1);
 }
-.hero-card {
-  position: relative;
-  flex: 0 0 min(44%, 520px);
-  aspect-ratio: 16 / 9;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
-  overflow: hidden;
-  place-items: center;
-  cursor: pointer;
-  background: #1a1a1e;
-  transition: transform 200ms ease-out;
-}
-.hero-card:hover {
-  transform: scale(1.015);
-}
-.hero-card:focus-visible {
-  outline: 2px solid var(--ui-primary);
-  outline-offset: 2px;
-}
-.hero-play {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: rgba(0, 0, 0, 0.45);
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: #fff;
-  position: relative;
-  z-index: 1;
-}
-.hero-keys {
+
+.hero-cycler {
   position: absolute;
-  left: 6%;
-  bottom: 16px;
-  gap: 16px;
-  color: #9aa1ae;
-  font-size: 12px;
+  right: 0.875rem;
+  bottom: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+  backdrop-filter: blur(var(--frost-blur));
 }
-.hero-keys kbd {
-  font-family: inherit;
-  font-size: 11px;
-  padding: 1px 6px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 5px;
-  margin-right: 6px;
-  color: #d1d5db;
+
+.hero-cycle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  color: #e5e7eb;
+  transition: background-color 120ms ease-out;
+}
+
+.hero-cycle-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.hero-cycle-count {
+  padding: 0 0.25rem;
+  font-size: 0.75rem;
+  color: #e5e7eb;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .hero-panel {
+    top: auto;
+    right: 0;
+    width: 100%;
+    padding: 1.25rem 1.25rem 3.75rem;
+    gap: 0.625rem;
+  }
 }
 </style>

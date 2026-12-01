@@ -1,37 +1,48 @@
 <script setup lang="ts">
+// oxlint-disable max-lines
 import { storeToRefs } from "pinia";
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
 
 import { fileApi } from "@/api/file";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import VideoAutoplayCard from "@/components/streaming/video/VideoAutoplayCard.vue";
+import VideoSeekBar from "@/components/streaming/video/VideoSeekBar.vue";
+import VideoSettingsMenu from "@/components/streaming/video/VideoSettingsMenu.vue";
 import { VIDEO_SHAKA_UI_CONFIG, usePlayerEngine } from "@/composables/usePlayerEngine";
-import { useTheme } from "@/composables/useTheme";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
-import PlayerSettings from "./PlayerSettings.vue";
-
-const { railOpen = false } = defineProps<{ railOpen?: boolean }>();
-
-const emit = defineEmits<{
-  toggleRail: [];
+const {
+  theatre = false,
+  canTheatre = true,
+  restartFileId = null,
+} = defineProps<{
+  theatre?: boolean;
+  canTheatre?: boolean;
+  // A file the page asked to play from the start, so its saved spot is skipped once.
+  restartFileId?: string | null;
 }>();
 
+const emit = defineEmits<{
+  toggleTheatre: [];
+  restartHandled: [];
+}>();
+
+const SEEK_STEP_SECONDS = 10;
+const CHROME_IDLE_MS = 2500;
+const RESUMED_TOAST_MS = 8000;
+
 const store = usePlayerStore();
-const { isDark } = useTheme();
 const {
   activeFile,
   hasNext,
-  hasPrevious,
-  repeatMode,
-  context,
-  orderBusy,
   isPlaying,
   currentTime,
   duration,
   videoAutoplay,
   autoplayCountdown,
   volume,
+  upNextItems,
 } = storeToRefs(store);
 
 const rootRef = ref<HTMLDivElement | null>(null);
@@ -47,50 +58,126 @@ const thumbnailUrl = computed(() => {
   );
 });
 
-const {
-  isBuffering,
-  loadError,
-  resumePrompt,
-  acceptResumePrompt,
-  dismissResumePrompt,
-  toggleShakaFullscreen,
-} = usePlayerEngine(videoRef, containerRef, {
-  getThumbnailUrl: () => thumbnailUrl.value,
-  mediaKind: "video",
-  fullscreenElementRef: rootRef,
-  shakaUiConfig: {
-    ...VIDEO_SHAKA_UI_CONFIG,
-    controlPanelElements: [],
-    overflowMenuButtons: [],
-  },
-});
+// Shaka stays as the gesture layer (click to play, double click for fullscreen); every
+// visible control and the keyboard belong to this skin and the page.
+const consumeRestart = (fileId: string) => {
+  if (restartFileId !== fileId) return false;
 
-const hasFile = computed(() => activeFile.value?.isVideo ?? false);
-const displayTitle = computed(() => activeFile.value?.title ?? activeFile.value?.fileName ?? null);
-const displayArtist = computed(() => activeFile.value?.artist ?? null);
-
-const overlayVisible = computed(
-  () => !isPlaying.value || resumePrompt.value !== null || autoplayCountdown.value !== null,
-);
-
-const handlePlayToggle = () => {
-  if (resumePrompt.value) {
-    acceptResumePrompt();
-    return;
-  }
-  store.togglePlay();
+  emit("restartHandled");
+  return true;
 };
 
-const progressPercent = computed(() => {
-  if (!duration.value) return 0;
-  return (currentTime.value / duration.value) * 100;
+const { isBuffering, loadError, autoResumedAt, toggleShakaFullscreen } = usePlayerEngine(
+  videoRef,
+  containerRef,
+  {
+    getThumbnailUrl: () => thumbnailUrl.value,
+    mediaKind: "video",
+    autoResume: true,
+    consumeRestart,
+    fullscreenElementRef: rootRef,
+    shakaUiConfig: {
+      ...VIDEO_SHAKA_UI_CONFIG,
+      addSeekBar: false,
+      bigButtons: [],
+      controlPanelElements: [],
+      enableKeyboardPlaybackControls: false,
+      overflowMenuButtons: [],
+      seekOnTaps: false,
+      showBufferingSpinner: false,
+    },
+  },
+);
+
+const hasFile = computed(() => activeFile.value?.isVideo ?? false);
+
+const nextFile = computed(() => upNextItems.value[0]?.file ?? null);
+
+const showBigPlay = computed(
+  () =>
+    hasFile.value &&
+    !isPlaying.value &&
+    !isBuffering.value &&
+    !loadError.value &&
+    autoplayCountdown.value === null,
+);
+
+// Seeking
+
+const bufferedEnd = ref(0);
+
+const syncBuffered = () => {
+  const element = videoRef.value;
+  if (!element) return;
+
+  const position = element.currentTime;
+  let end = 0;
+  for (let index = 0; index < element.buffered.length; index++) {
+    const startsBefore = element.buffered.start(index) <= position + 0.5;
+    const endsAfter = element.buffered.end(index) >= position;
+    if (startsBefore && endsAfter) end = element.buffered.end(index);
+  }
+
+  bufferedEnd.value = end;
+};
+
+const seekTo = (seconds: number) => {
+  const max = duration.value || 0;
+  store.seek(Math.min(max, Math.max(0, seconds)));
+};
+
+const seekBy = (delta: number) => {
+  seekTo(currentTime.value + delta);
+};
+
+const seekBack = () => seekBy(-SEEK_STEP_SECONDS);
+const seekForward = () => seekBy(SEEK_STEP_SECONDS);
+
+const showRemaining = ref(false);
+
+const timeLabel = computed(() => {
+  const total = formatPlaybackTime(duration.value);
+  if (showRemaining.value) {
+    return `-${formatPlaybackTime(duration.value - currentTime.value)} / ${total}`;
+  }
+  return `${formatPlaybackTime(currentTime.value)} / ${total}`;
 });
 
-const onProgressClick = (e: MouseEvent) => {
-  const bar = e.currentTarget as HTMLElement;
-  const rect = bar.getBoundingClientRect();
-  const frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-  store.seek(frac * (duration.value ?? 0));
+const toggleRemaining = () => {
+  showRemaining.value = !showRemaining.value;
+};
+
+// Resume: the engine starts at the saved spot on its own; the page reports it and offers the way back.
+
+const resumedAt = ref<number | null>(null);
+let resumedTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearResumed = () => {
+  if (resumedTimer !== null) clearTimeout(resumedTimer);
+  resumedTimer = null;
+  resumedAt.value = null;
+};
+
+watch(autoResumedAt, (position) => {
+  if (position === null) return;
+
+  clearResumed();
+  resumedAt.value = position;
+  resumedTimer = setTimeout(clearResumed, RESUMED_TOAST_MS);
+});
+
+watch(
+  () => activeFile.value?.fileId,
+  () => clearResumed(),
+);
+
+const startOver = () => {
+  seekTo(0);
+  clearResumed();
+};
+
+const handlePlayToggle = () => {
+  store.togglePlay();
 };
 
 // Fullscreen
@@ -98,23 +185,31 @@ const onProgressClick = (e: MouseEvent) => {
 const isFullscreen = ref(false);
 
 const toggleFullscreen = () => {
-  // Route through Shaka so the button, the F key, and double-tap all enter
+  // Route through Shaka so the button, the F key, and double click all enter
   // and exit the same fullscreen element. Shaka owns exit while it owns the
   // element; the root fallback only covers the not-yet-loaded edge.
   if (document.fullscreenElement) {
     if (!toggleShakaFullscreen()) {
-      document.exitFullscreen();
+      void document.exitFullscreen();
     }
     return;
   }
   if (!toggleShakaFullscreen()) {
-    rootRef.value?.requestFullscreen();
+    void rootRef.value?.requestFullscreen();
   }
 };
 
 const onFullscreenChange = () => {
-  isFullscreen.value = !!document.fullscreenElement;
+  isFullscreen.value = document.fullscreenElement !== null;
 };
+
+const showTheatreButton = computed(() => canTheatre && !isFullscreen.value);
+const theatreLabel = computed(() => {
+  if (theatre) return "Default view";
+  return "Theatre mode";
+});
+
+const onToggleTheatre = () => emit("toggleTheatre");
 
 // Volume
 
@@ -122,22 +217,16 @@ const premuteVolume = ref(1);
 const isMuted = computed(() => volume.value === 0);
 
 const toggleMute = () => {
-  if (!videoRef.value) return;
   if (isMuted.value) {
-    const restore = premuteVolume.value > 0 ? premuteVolume.value : 1;
-    videoRef.value.volume = restore;
-    store.setVolume(restore);
-  } else {
-    premuteVolume.value = volume.value;
-    videoRef.value.volume = 0;
-    store.setVolume(0);
+    store.setVolume(premuteVolume.value > 0 ? premuteVolume.value : 1);
+    return;
   }
+  premuteVolume.value = volume.value;
+  store.setVolume(0);
 };
 
-const onVolumeInput = (e: Event) => {
-  const v = Number((e.target as HTMLInputElement).value);
-  if (videoRef.value) videoRef.value.volume = v;
-  store.setVolume(v);
+const onVolumeInput = (event: Event) => {
+  store.setVolume(Number((event.target as HTMLInputElement).value));
 };
 
 const volumeIcon = computed(() => {
@@ -146,437 +235,380 @@ const volumeIcon = computed(() => {
   return "i-lucide-volume-2";
 });
 
-// Autoplay countdown ring
-
-const RING_CIRCUMFERENCE = 2 * Math.PI * 16;
-const AUTOPLAY_SECONDS = 5;
-
-const shuffleHint = computed(() => {
-  if (orderBusy.value) return "Starting shuffle…";
-  const label = context.value?.label ?? null;
-  if (!label) return "Shuffle (applies to the next thing you play)";
-  if (context.value?.shuffled) return `Disable shuffle for ${label}`;
-  return `Shuffle ${label}`;
+const muteLabel = computed(() => {
+  if (isMuted.value) return "Unmute";
+  return "Mute";
 });
 
-const countdownDashoffset = computed(() => {
-  if (autoplayCountdown.value === null) return RING_CIRCUMFERENCE;
-  const fraction = autoplayCountdown.value / AUTOPLAY_SECONDS;
-  return RING_CIRCUMFERENCE * (1 - fraction);
+const playLabel = computed(() => {
+  if (isPlaying.value) return "Pause";
+  return "Play";
 });
 
-const onToggleRail = () => emit("toggleRail");
+// Settings menu
 
-// Compact overflow menu (narrow screens): secondary toggles collapse into a
-// pull-up menu so the strip fits 320px viewports.
+const settingsOpen = ref(false);
+const settingsBtnRef = ref<HTMLButtonElement | null>(null);
+const settingsMenuRef = ref<HTMLDivElement | null>(null);
 
-const showMore = ref(false);
-const moreBtnRef = ref<HTMLButtonElement | null>(null);
-const moreMenuRef = ref<HTMLDivElement | null>(null);
-
-const closeMore = () => {
-  showMore.value = false;
+const toggleSettings = () => {
+  settingsOpen.value = !settingsOpen.value;
 };
 
-// Compact volume popup (narrow screens): the horizontal slider does not fit,
-// so the icon alone stays visible and opens a vertical slider on tap.
-
-const showVolPop = ref(false);
-const volPopBtnRef = ref<HTMLButtonElement | null>(null);
-const volPopRef = ref<HTMLDivElement | null>(null);
-
-const closeVolPop = () => {
-  showVolPop.value = false;
+const closeSettings = () => {
+  settingsOpen.value = false;
 };
 
-const toggleVolPop = () => {
-  showVolPop.value = !showVolPop.value;
-  if (showVolPop.value) closeMore();
+const onDocumentPointerDown = (event: PointerEvent) => {
+  if (!settingsOpen.value) return;
+
+  const target = event.target as Node;
+  const inMenu = settingsMenuRef.value?.contains(target) ?? false;
+  const onButton = settingsBtnRef.value?.contains(target) ?? false;
+  if (!inMenu && !onButton) closeSettings();
 };
 
-const toggleMore = () => {
-  showMore.value = !showMore.value;
-  if (showMore.value) closeVolPop();
+const onDocumentKeydown = (event: KeyboardEvent) => {
+  if (event.key === "Escape") closeSettings();
 };
 
-const REPEAT_STATE_LABELS: Record<string, string> = { off: "Off", all: "All", one: "One" };
+watch(
+  () => store.transientEpoch,
+  () => closeSettings(),
+);
 
-const shuffleState = computed(() => {
-  if (context.value?.shuffled) return "On";
-  return "Off";
-});
+// Controls hide while playing once the pointer rests; a tap toggles them on touch screens.
 
-const repeatState = computed(() => REPEAT_STATE_LABELS[repeatMode.value] ?? repeatMode.value);
+const pointerActive = ref(false);
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
-const autoplayState = computed(() => {
-  if (videoAutoplay.value) return "On";
-  return "Off";
-});
-
-const railState = computed(() => {
-  if (railOpen) return "Shown";
-  return "Hidden";
-});
-
-const moreShuffle = () => {
-  store.toggleShuffle();
-  closeMore();
+const clearIdleTimer = () => {
+  if (idleTimer !== null) clearTimeout(idleTimer);
+  idleTimer = null;
 };
 
-const moreRepeat = () => {
-  store.toggleLoop();
-  closeMore();
+const wakeChrome = () => {
+  pointerActive.value = true;
+  clearIdleTimer();
+  idleTimer = setTimeout(() => {
+    pointerActive.value = false;
+  }, CHROME_IDLE_MS);
 };
 
-const moreAutoplay = () => {
-  store.toggleVideoAutoplay();
-  closeMore();
+const chromeShown = computed(
+  () =>
+    !isPlaying.value ||
+    pointerActive.value ||
+    settingsOpen.value ||
+    autoplayCountdown.value !== null,
+);
+
+const onStagePointerMove = (event: PointerEvent) => {
+  if (event.pointerType === "touch") return;
+  wakeChrome();
 };
 
-const moreRail = () => {
-  onToggleRail();
-  closeMore();
+const onStagePointerLeave = () => {
+  clearIdleTimer();
+  pointerActive.value = false;
 };
 
-const onMoreDocClick = (e: MouseEvent) => {
-  if (!showMore.value && !showVolPop.value) return;
-  const target = e.target as Node;
-  const inMore = moreMenuRef.value?.contains(target) || moreBtnRef.value?.contains(target);
-  const inVol = volPopRef.value?.contains(target) || volPopBtnRef.value?.contains(target);
-  if (!inMore) closeMore();
-  if (!inVol) closeVolPop();
+const onStagePointerDown = (event: PointerEvent) => {
+  if (event.pointerType !== "touch") {
+    wakeChrome();
+    return;
+  }
+
+  const onControl = (event.target as HTMLElement).closest(".vps-interactive") !== null;
+  if (onControl || !chromeShown.value) {
+    wakeChrome();
+    return;
+  }
+
+  clearIdleTimer();
+  pointerActive.value = false;
 };
 
-const onMoreKeydown = (e: KeyboardEvent) => {
-  if (e.key !== "Escape") return;
-  closeMore();
-  closeVolPop();
-};
+const stageClass = computed(() => ({
+  "vps-theatre": theatre,
+  "vps-chrome-hidden": hasFile.value && !chromeShown.value,
+}));
 
 // Lifecycle
 
+let observedVideo: HTMLVideoElement | null = null;
+
 onMounted(() => {
   document.addEventListener("fullscreenchange", onFullscreenChange);
-  document.addEventListener("click", onMoreDocClick, { capture: true });
-  document.addEventListener("keydown", onMoreKeydown);
+  document.addEventListener("pointerdown", onDocumentPointerDown, { capture: true });
+  document.addEventListener("keydown", onDocumentKeydown);
+
+  observedVideo = videoRef.value;
+  observedVideo?.addEventListener("progress", syncBuffered);
+  observedVideo?.addEventListener("timeupdate", syncBuffered);
+});
+
+// The template ref is already cleared by the time onUnmounted runs.
+onBeforeUnmount(() => {
+  observedVideo?.removeEventListener("progress", syncBuffered);
+  observedVideo?.removeEventListener("timeupdate", syncBuffered);
+  observedVideo = null;
 });
 
 onUnmounted(() => {
   document.removeEventListener("fullscreenchange", onFullscreenChange);
-  document.removeEventListener("click", onMoreDocClick, { capture: true });
-  document.removeEventListener("keydown", onMoreKeydown);
+  document.removeEventListener("pointerdown", onDocumentPointerDown, { capture: true });
+  document.removeEventListener("keydown", onDocumentKeydown);
+  clearIdleTimer();
+  clearResumed();
 });
 
-defineExpose({ toggleFullscreen });
+defineExpose({ toggleFullscreen, toggleMute, seekBy });
 </script>
 
 <template>
-  <div
-    ref="rootRef"
-    class="vps-root border border-gray-200/70 dark:border-gray-700/70"
-    :class="isDark ? 'vps-dark' : 'vps-light'"
-  >
-    <!-- Stage -->
-    <div class="vps-stage">
-      <!-- No-file placeholder -->
-      <Transition name="vps-fade">
-        <div v-if="!hasFile" class="vps-placeholder">
-          <UIcon name="i-lucide-circle-play" class="w-16 h-16" style="opacity: 0.3" />
-          <p>Select a video below to begin</p>
-        </div>
-      </Transition>
-
-      <!-- Buffering spinner -->
-      <Transition name="vps-fade">
-        <div v-if="isBuffering && hasFile" class="vps-spinner-wrap">
-          <div class="vps-spinner" />
-        </div>
-      </Transition>
-
-      <!-- Error -->
-      <Transition name="vps-fade">
-        <div v-if="loadError" class="vps-error">
-          <UIcon name="i-lucide-circle-alert" class="w-10 h-10" style="color: #f87171" />
-          <p>{{ loadError }}</p>
-        </div>
-      </Transition>
-
+  <div ref="rootRef" class="vps-root border border-gray-200/70 dark:border-gray-700/70">
+    <div
+      class="vps-stage"
+      :class="stageClass"
+      @pointermove="onStagePointerMove"
+      @pointerleave="onStagePointerLeave"
+      @pointerdown="onStagePointerDown"
+    >
       <!-- Automatic setup attributes would race with usePlayerEngine's manual attachment. -->
       <div ref="containerRef" class="vps-shaka-container">
         <video ref="videoRef" class="vps-video" playsinline disablepictureinpicture />
       </div>
 
-      <!-- Hover overlay: title gradient + floating dock -->
-      <div v-if="hasFile" class="vps-overlay" :class="{ 'vps-overlay-show': overlayVisible }">
-        <div class="vps-top">
-          <p class="vps-top-title">{{ displayTitle }}</p>
-          <p v-if="displayArtist" class="vps-top-meta">{{ displayArtist }}</p>
+      <Transition name="vps-fade">
+        <div v-if="!hasFile" class="vps-placeholder">
+          <UIcon name="i-lucide-circle-play" class="h-14 w-14" />
+          <p>Pick a video to start watching</p>
         </div>
-        <div class="vps-dock">
-          <div class="vps-seekrow">
-            <span class="vps-time">{{ formatPlaybackTime(currentTime) }}</span>
-            <div class="vps-seek" @click="onProgressClick">
-              <div class="vps-seek-track">
-                <div class="vps-seek-played" :style="{ width: `${progressPercent}%` }" />
+      </Transition>
+
+      <Transition name="vps-fade">
+        <div v-if="isBuffering && hasFile && !loadError" class="vps-center-layer">
+          <BlockSpinner :size="40" class="text-white" />
+        </div>
+      </Transition>
+
+      <Transition name="vps-fade">
+        <button
+          v-if="showBigPlay"
+          type="button"
+          class="vps-bigplay vps-interactive"
+          aria-label="Play"
+          @click="store.play()"
+        >
+          <UIcon name="i-lucide-play" class="h-8 w-8 icon-solid" />
+        </button>
+      </Transition>
+
+      <div v-if="hasFile && !loadError" class="vps-touch-cluster">
+        <button
+          type="button"
+          class="vps-btn vps-btn-touch vps-interactive"
+          aria-label="Back 10 seconds"
+          @click="seekBack"
+        >
+          <UIcon name="i-lucide-rotate-ccw" class="h-6 w-6" />
+        </button>
+        <button
+          type="button"
+          class="vps-btn vps-btn-touch vps-btn-touch-main vps-interactive"
+          :aria-label="playLabel"
+          @click="handlePlayToggle"
+        >
+          <UIcon v-if="isPlaying" name="i-lucide-pause" class="h-7 w-7 icon-solid" />
+          <UIcon v-else name="i-lucide-play" class="h-7 w-7 icon-solid" />
+        </button>
+        <button
+          type="button"
+          class="vps-btn vps-btn-touch vps-interactive"
+          aria-label="Forward 10 seconds"
+          @click="seekForward"
+        >
+          <UIcon name="i-lucide-rotate-cw" class="h-6 w-6" />
+        </button>
+      </div>
+
+      <Transition name="vps-fade">
+        <div v-if="loadError" class="vps-error vps-interactive">
+          <UIcon name="i-lucide-circle-alert" class="h-9 w-9 text-red-300" />
+          <h3 class="vps-error-title">This video could not be played</h3>
+          <p class="vps-error-text">{{ loadError }}</p>
+          <div class="vps-error-actions">
+            <button v-if="hasNext" type="button" class="vps-pill-primary" @click="store.next()">
+              Play next video
+            </button>
+            <RouterLink to="/streaming/jobs" class="vps-pill-secondary">
+              Open conversions
+            </RouterLink>
+          </div>
+        </div>
+      </Transition>
+
+      <Transition name="vps-slide-up">
+        <div v-if="resumedAt !== null && hasFile" class="vps-toast vps-interactive">
+          <p>Resumed at {{ formatPlaybackTime(resumedAt) }}</p>
+          <button type="button" class="vps-pill-secondary" @click="startOver">Start over</button>
+        </div>
+      </Transition>
+
+      <Transition name="vps-slide-up">
+        <VideoAutoplayCard
+          v-if="autoplayCountdown !== null"
+          class="vps-autoplay vps-interactive"
+          :seconds="autoplayCountdown"
+          :file="nextFile"
+          @cancel="store.cancelAutoplay()"
+          @play-now="store.next()"
+        />
+      </Transition>
+
+      <Transition name="vps-fade">
+        <div v-if="settingsOpen" ref="settingsMenuRef" class="vps-menu vps-interactive">
+          <VideoSettingsMenu />
+        </div>
+      </Transition>
+
+      <div v-if="hasFile" class="vps-chrome vps-interactive">
+        <VideoSeekBar
+          :current-time="currentTime"
+          :duration="duration"
+          :buffered-end="bufferedEnd"
+          @seek="seekTo"
+        />
+
+        <div class="vps-bar">
+          <div class="vps-cluster">
+            <button
+              type="button"
+              class="vps-btn vps-wide-only"
+              :title="playLabel"
+              :aria-label="playLabel"
+              @click="handlePlayToggle"
+            >
+              <UIcon v-if="isPlaying" name="i-lucide-pause" class="h-6 w-6 icon-solid" />
+              <UIcon v-else name="i-lucide-play" class="h-6 w-6 icon-solid" />
+            </button>
+            <button
+              type="button"
+              class="vps-btn vps-wide-only"
+              title="Back 10 seconds"
+              aria-label="Back 10 seconds"
+              @click="seekBack"
+            >
+              <UIcon name="i-lucide-rotate-ccw" class="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              class="vps-btn vps-wide-only"
+              title="Forward 10 seconds"
+              aria-label="Forward 10 seconds"
+              @click="seekForward"
+            >
+              <UIcon name="i-lucide-rotate-cw" class="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              class="vps-btn"
+              :disabled="!hasNext"
+              title="Next video"
+              aria-label="Next video"
+              @click="store.next()"
+            >
+              <UIcon name="i-lucide-skip-forward" class="h-5 w-5 icon-solid" />
+            </button>
+
+            <div class="vps-volume">
+              <button
+                type="button"
+                class="vps-btn"
+                :title="muteLabel"
+                :aria-label="muteLabel"
+                @click="toggleMute"
+              >
+                <UIcon :name="volumeIcon" class="h-5 w-5" />
+              </button>
+              <div class="vps-volume-slider">
+                <div class="vps-volume-track">
+                  <span class="vps-volume-fill" :style="{ width: `${volume * 100}%` }" />
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.02"
+                  :value="volume"
+                  class="vps-volume-input"
+                  aria-label="Volume"
+                  @input="onVolumeInput"
+                />
               </div>
-              <div class="vps-seek-thumb" :style="{ left: `${progressPercent}%` }" />
             </div>
-            <span class="vps-time vps-time-right">{{ formatPlaybackTime(duration) }}</span>
+
+            <button
+              type="button"
+              class="vps-time"
+              title="Switch between elapsed and remaining time"
+              @click="toggleRemaining"
+            >
+              {{ timeLabel }}
+            </button>
           </div>
 
-          <div class="vps-row">
-            <div class="vps-group vps-left">
-              <button class="vps-btn" :title="isMuted ? 'Unmute' : 'Mute'" @click="toggleMute">
-                <UIcon :name="volumeIcon" class="w-5 h-5" />
-              </button>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.02"
-                :value="volume"
-                :style="{ '--vps-vol': `${volume * 100}%` }"
-                class="vps-volume-slider"
-                title="Volume"
-                aria-label="Volume"
-                @input="onVolumeInput"
-              />
-            </div>
-
-            <div class="vps-group vps-mid">
-              <div class="vps-vol-compact">
-                <button
-                  ref="volPopBtnRef"
-                  type="button"
-                  class="vps-btn"
-                  title="Volume"
-                  aria-label="Volume"
-                  :aria-expanded="showVolPop"
-                  @click="toggleVolPop"
-                >
-                  <UIcon :name="volumeIcon" class="w-5 h-5" />
-                </button>
-                <Transition name="vps-fade">
-                  <div v-if="showVolPop" ref="volPopRef" class="vps-vol-pop">
-                    <input
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.02"
-                      :value="volume"
-                      :style="{ '--vps-vol': `${volume * 100}%` }"
-                      class="vps-volume-vertical"
-                      title="Volume"
-                      aria-label="Volume"
-                      aria-orientation="vertical"
-                      @input="onVolumeInput"
-                    />
-                  </div>
-                </Transition>
-              </div>
-              <button
-                class="vps-btn vps-collapse"
-                :class="context?.shuffled ? 'vps-btn-active' : ''"
-                :disabled="orderBusy"
-                :title="shuffleHint"
-                aria-label="Shuffle"
-                @click="store.toggleShuffle()"
-              >
-                <BlockSpinner v-if="orderBusy" :size="20" />
-                <UIcon v-else name="i-lucide-shuffle" class="w-5 h-5" />
-              </button>
-              <button
-                class="vps-btn"
-                :disabled="!hasPrevious"
-                title="Previous"
-                aria-label="Previous"
-                @click="store.previous()"
-              >
-                <UIcon name="i-lucide-skip-back" class="w-5 h-5 icon-solid" />
-              </button>
-              <button
-                class="vps-btn vps-btn-play"
-                :title="isPlaying ? 'Pause' : 'Play'"
-                :aria-label="isPlaying ? 'Pause' : 'Play'"
-                @click="handlePlayToggle"
-              >
-                <UIcon
-                  :name="isPlaying ? 'i-lucide-pause' : 'i-lucide-play'"
-                  class="w-6 h-6 icon-solid"
-                />
-              </button>
-              <button
-                class="vps-btn"
-                :disabled="!hasNext"
-                title="Next"
-                aria-label="Next"
-                @click="store.next()"
-              >
-                <UIcon name="i-lucide-skip-forward" class="w-5 h-5 icon-solid" />
-              </button>
-              <button
-                class="vps-btn vps-collapse"
-                :class="repeatMode !== 'off' ? 'vps-btn-active' : ''"
-                title="Repeat"
-                aria-label="Repeat"
-                @click="store.toggleLoop()"
-              >
-                <UIcon
-                  :name="repeatMode === 'one' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
-                  class="w-5 h-5"
-                />
-              </button>
-            </div>
-
-            <div class="vps-group vps-right">
-              <button
-                class="vps-btn vps-collapse"
-                :class="videoAutoplay ? 'vps-btn-active' : ''"
-                title="Autoplay"
-                aria-label="Autoplay"
-                :aria-pressed="videoAutoplay"
-                @click="store.toggleVideoAutoplay()"
-              >
-                <UIcon name="i-lucide-list-video" class="w-5 h-5" />
-              </button>
-              <PlayerSettings />
-              <button
-                class="vps-btn vps-collapse"
-                :class="railOpen ? 'vps-btn-active' : ''"
-                title="Up next"
-                aria-label="Up next"
-                :aria-pressed="railOpen"
-                @click="onToggleRail"
-              >
-                <UIcon name="i-lucide-list" class="w-5 h-5" />
-              </button>
-              <button
-                class="vps-btn"
-                :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
-                :aria-label="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
-                @click="toggleFullscreen"
-              >
-                <UIcon
-                  :name="isFullscreen ? 'i-lucide-minimize' : 'i-lucide-maximize'"
-                  class="w-5 h-5"
-                />
-              </button>
-              <div class="vps-more-wrap">
-                <button
-                  ref="moreBtnRef"
-                  type="button"
-                  class="vps-btn"
-                  title="More controls"
-                  aria-label="More controls"
-                  aria-haspopup="menu"
-                  :aria-expanded="showMore"
-                  @click="toggleMore"
-                >
-                  <UIcon name="i-lucide-ellipsis" class="w-5 h-5" />
-                </button>
-                <Transition name="vps-fade">
-                  <div
-                    v-if="showMore"
-                    ref="moreMenuRef"
-                    class="vps-more"
-                    role="menu"
-                    aria-label="More controls"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="vps-more-row"
-                      :class="context?.shuffled ? 'vps-more-row-active' : ''"
-                      :disabled="orderBusy"
-                      @click="moreShuffle"
-                    >
-                      <BlockSpinner v-if="orderBusy" :size="20" class="shrink-0" />
-                      <UIcon v-else name="i-lucide-shuffle" class="w-5 h-5 shrink-0" />
-                      <span class="flex-1 text-left">Shuffle</span>
-                      <span class="vps-more-state">{{ shuffleState }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="vps-more-row"
-                      :class="repeatMode !== 'off' ? 'vps-more-row-active' : ''"
-                      @click="moreRepeat"
-                    >
-                      <UIcon
-                        :name="repeatMode === 'one' ? 'i-lucide-repeat-1' : 'i-lucide-repeat'"
-                        class="w-5 h-5 shrink-0"
-                      />
-                      <span class="flex-1 text-left">Repeat</span>
-                      <span class="vps-more-state">{{ repeatState }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="vps-more-row"
-                      :class="videoAutoplay ? 'vps-more-row-active' : ''"
-                      @click="moreAutoplay"
-                    >
-                      <UIcon name="i-lucide-list-video" class="w-5 h-5 shrink-0" />
-                      <span class="flex-1 text-left">Autoplay</span>
-                      <span class="vps-more-state">{{ autoplayState }}</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="vps-more-row"
-                      :class="railOpen ? 'vps-more-row-active' : ''"
-                      @click="moreRail"
-                    >
-                      <UIcon name="i-lucide-list" class="w-5 h-5 shrink-0" />
-                      <span class="flex-1 text-left">Up next</span>
-                      <span class="vps-more-state">{{ railState }}</span>
-                    </button>
-                  </div>
-                </Transition>
-              </div>
-            </div>
+          <div class="vps-cluster">
+            <button
+              type="button"
+              class="vps-autoplay-toggle"
+              :class="{ 'vps-autoplay-on': videoAutoplay }"
+              title="Play the next video when this one ends"
+              aria-label="Autoplay"
+              :aria-pressed="videoAutoplay"
+              @click="store.toggleVideoAutoplay()"
+            >
+              <span class="vps-autoplay-label">Autoplay</span>
+              <span class="vps-switch" aria-hidden="true" />
+            </button>
+            <button
+              ref="settingsBtnRef"
+              type="button"
+              class="vps-btn"
+              :class="{ 'vps-btn-on': settingsOpen }"
+              title="Quality, speed and repeat"
+              aria-label="Playback settings"
+              :aria-expanded="settingsOpen"
+              @click="toggleSettings"
+            >
+              <UIcon name="i-lucide-settings-2" class="h-5 w-5" />
+            </button>
+            <button
+              v-if="showTheatreButton"
+              type="button"
+              class="vps-btn"
+              :class="{ 'vps-btn-on': theatre }"
+              :title="theatreLabel"
+              :aria-label="theatreLabel"
+              :aria-pressed="theatre"
+              @click="onToggleTheatre"
+            >
+              <UIcon name="i-lucide-rectangle-horizontal" class="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              class="vps-btn"
+              :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+              :aria-label="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+              @click="toggleFullscreen"
+            >
+              <UIcon v-if="isFullscreen" name="i-lucide-minimize" class="h-5 w-5" />
+              <UIcon v-else name="i-lucide-maximize" class="h-5 w-5" />
+            </button>
           </div>
         </div>
       </div>
-
-      <!-- Resume prompt -->
-      <Transition name="vps-fade">
-        <div v-if="resumePrompt" class="vps-resume-prompt">
-          <p class="vps-resume-label">
-            Resume from {{ formatPlaybackTime(resumePrompt.positionSeconds) }}?
-          </p>
-          <div class="vps-resume-actions">
-            <button class="vps-resume-btn vps-resume-btn-primary" @click="acceptResumePrompt">
-              Resume
-            </button>
-            <button class="vps-resume-btn vps-resume-btn-secondary" @click="dismissResumePrompt">
-              Start over
-            </button>
-          </div>
-        </div>
-      </Transition>
-
-      <!-- Autoplay countdown banner -->
-      <Transition name="vps-slide-up">
-        <div v-if="autoplayCountdown !== null" class="vps-autoplay-banner">
-          <div class="vps-autoplay-ring">
-            <svg viewBox="0 0 40 40" width="40" height="40">
-              <circle cx="20" cy="20" r="16" class="vps-ring-track" />
-              <circle
-                cx="20"
-                cy="20"
-                r="16"
-                class="vps-ring-progress"
-                :style="{ strokeDashoffset: countdownDashoffset }"
-              />
-            </svg>
-            <span class="vps-autoplay-count">{{ autoplayCountdown }}</span>
-          </div>
-          <span class="vps-autoplay-label">Up next in {{ autoplayCountdown }}s</span>
-          <button class="vps-autoplay-cancel" @click="store.cancelAutoplay()">Cancel</button>
-          <button class="vps-autoplay-now" @click="store.next()">Play now</button>
-        </div>
-      </Transition>
     </div>
   </div>
 </template>
@@ -584,279 +616,305 @@ defineExpose({ toggleFullscreen });
 <style>
 @import "shaka-player/dist/controls.css";
 
-/* Root */
 .vps-root {
   position: relative;
   width: 100%;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--ui-radius);
+  border-radius: 0.75rem;
   overflow: hidden;
   background: #000;
 }
 
 .vps-root:fullscreen {
-  border-radius: 0;
-  border: none;
-  display: block;
   width: 100%;
   height: 100%;
+  border: none;
+  border-radius: 0;
+}
+
+.vps-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 70vh;
+  min-height: 15rem;
+  overflow: hidden;
   background: #000;
+  color: #fff;
+  container-type: inline-size;
+}
+
+.vps-stage.vps-theatre {
+  max-height: 78vh;
 }
 
 .vps-root:fullscreen .vps-stage {
   position: absolute;
   inset: 0;
-  width: 100%;
   height: 100%;
   max-height: none;
   min-height: 0;
   aspect-ratio: auto;
 }
 
-/* Stage */
-.vps-stage {
-  position: relative;
-  width: 100%;
-  height: min(56.25vw, 62vh);
-  min-height: 20rem;
-  background: radial-gradient(
-    120% 100% at 50% 0%,
-    color-mix(in srgb, var(--ui-primary, #6366f1) 32%, #000000) 0%,
-    #000000 78%
-  );
-  overflow: hidden;
-  color: #fff;
+.vps-stage.vps-chrome-hidden {
+  cursor: none;
 }
 
-/* Shaka container */
+/* Shaka container: its wrappers must fill the stage so the video has a box to scale into. */
 .vps-shaka-container {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
-/*
- * Force Shaka's wrapper divs to fill their container so the video element
- * always has a real bounding box to scale into.
- */
 .vps-shaka-container .shaka-video-container {
   width: 100% !important;
   height: 100% !important;
   background: transparent !important;
 }
 
-.vps-video {
-  width: 100%;
-  height: 100%;
-  display: block;
-  object-fit: contain;
-}
-
-/* Shaka UI overrides */
 .vps-shaka-container .shaka-controls-container {
   z-index: 10 !important;
 }
 
-.vps-shaka-container .shaka-bottom-controls {
+.vps-shaka-container .shaka-bottom-controls,
+.vps-shaka-container .shaka-spinner-container {
   display: none !important;
 }
 
-.vps-shaka-container .shaka-play-button {
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  -webkit-backdrop-filter: blur(var(--frost-blur));
-  backdrop-filter: blur(var(--frost-blur));
-  transition:
-    background 150ms ease,
-    transform 150ms ease;
+.vps-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.vps-shaka-container .shaka-play-button:hover {
-  background: rgba(255, 255, 255, 0.28);
-  transform: scale(1.05);
-}
-
-.vps-shaka-container .shaka-overflow-menu,
-.vps-shaka-container .shaka-settings-menu {
-  position: absolute !important;
-}
-
-/* Hover overlay */
-.vps-overlay {
+/* Center layers */
+.vps-placeholder,
+.vps-center-layer {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  opacity: 0;
-  transition: opacity 200ms ease-out;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   pointer-events: none;
+}
+
+.vps-placeholder {
+  background: #0a0a0a;
+  color: #9ca3af;
+  font-size: 0.875rem;
+}
+
+.vps-bigplay {
+  position: absolute;
+  left: 50%;
+  top: 46%;
   z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.75rem;
+  height: 4.75rem;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  transform: translate(-50%, -50%);
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+  backdrop-filter: blur(var(--frost-blur));
+  transition: background-color 150ms ease-out;
 }
 
-.vps-stage:hover .vps-overlay,
-.vps-stage:focus-within .vps-overlay,
-.vps-overlay-show {
-  opacity: 1;
+.vps-bigplay:hover {
+  background: rgba(0, 0, 0, 0.66);
 }
 
-@media (hover: none) {
-  .vps-overlay {
-    opacity: 1;
-  }
+.vps-touch-cluster {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  z-index: 12;
+  display: none;
+  align-items: center;
+  gap: 1.75rem;
+  transform: translate(-50%, -50%);
+  transition: opacity 200ms ease-out;
 }
 
-.vps-top {
-  padding: 1rem 1.25rem 2.5rem;
-  background: linear-gradient(rgba(0, 0, 0, 0.65), transparent);
+/* Error */
+.vps-error {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0 2rem;
+  text-align: center;
+  background: #111113;
 }
 
-.vps-top-title {
+.vps-error-title {
+  margin: 0;
   font-size: 1rem;
   font-weight: 600;
   color: #fff;
+}
+
+.vps-error-text {
+  max-width: 28rem;
   margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #d4d4d8;
+}
+
+.vps-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.vps-pill-primary,
+.vps-pill-secondary {
+  display: inline-flex;
+  align-items: center;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
   white-space: nowrap;
+  transition:
+    background-color 120ms ease-out,
+    filter 120ms ease-out;
 }
 
-.vps-top-meta {
-  font-size: 0.75rem;
-  color: #c4c9d2;
-  margin: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.vps-pill-primary {
+  background: var(--ui-primary);
+  color: #fff;
+  font-weight: 600;
 }
 
-/* Floating dock */
-.vps-dock {
-  pointer-events: auto;
-  max-width: 720px;
-  width: calc(100% - 2rem);
-  margin: 0 auto 1rem;
-  padding: 0.625rem 1rem 0.5rem;
-  border-radius: 1rem;
-  background: rgba(16, 16, 20, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+.vps-pill-primary:hover {
+  filter: brightness(1.1);
 }
 
-/* Seek row */
-.vps-seekrow {
+.vps-pill-secondary {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  font-weight: 500;
+}
+
+.vps-pill-secondary:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+/* Floating cards above the control bar */
+.vps-toast {
+  position: absolute;
+  left: 0.875rem;
+  bottom: 5.25rem;
+  z-index: 13;
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.875rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #18181b;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
 }
 
-.vps-time {
-  font-size: 0.75rem;
-  color: #c4c9d2;
+.vps-toast p {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #e4e4e7;
   font-variant-numeric: tabular-nums;
-  min-width: 2.375rem;
-  flex-shrink: 0;
 }
 
-.vps-time-right {
-  text-align: right;
+.vps-autoplay {
+  position: absolute;
+  right: 0.875rem;
+  bottom: 5.25rem;
+  z-index: 13;
 }
 
-.vps-seek {
-  position: relative;
-  flex: 1;
-  height: 1.25rem;
+.vps-menu {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  bottom: 5.25rem;
+  z-index: 15;
   display: flex;
-  align-items: center;
-  cursor: pointer;
-  min-width: 0;
-}
-
-.vps-seek-track {
-  position: relative;
-  width: 100%;
-  height: 4px;
-  border-radius: 2px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.25);
-  transition: height 100ms ease;
-}
-
-.vps-seek:hover .vps-seek-track {
-  height: 6px;
-}
-
-.vps-seek-played {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: 100%;
-  background: var(--ui-primary, #6366f1);
-  border-radius: 2px;
-}
-
-.vps-seek-thumb {
-  position: absolute;
-  top: 50%;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  transform: translate(-50%, -50%);
-  opacity: 0;
-  transition: opacity 120ms ease;
+  align-items: flex-end;
   pointer-events: none;
 }
 
-.vps-seek:hover .vps-seek-thumb {
-  opacity: 1;
+.vps-menu > * {
+  pointer-events: auto;
 }
 
-/* Control row: three zones */
-.vps-row {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+/* Control bar */
+.vps-chrome {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 12;
+  padding: 0.125rem 0.5rem 0.25rem;
+  background: rgba(0, 0, 0, 0.6);
+  -webkit-backdrop-filter: blur(var(--frost-blur));
+  backdrop-filter: blur(var(--frost-blur));
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms ease-out;
+}
+
+.vps-chrome-hidden:not(:has(:focus-visible)) .vps-chrome {
+  opacity: 0;
+  transform: translateY(0.375rem);
+  pointer-events: none;
+}
+
+.vps-bar {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.vps-group {
+.vps-cluster {
   display: flex;
   align-items: center;
   gap: 0.125rem;
   min-width: 0;
 }
 
-.vps-mid {
-  justify-content: center;
-}
-
-.vps-right {
-  justify-content: flex-end;
-}
-
-/* Buttons */
 .vps-btn {
-  display: flex;
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 0.5rem;
-  flex-shrink: 0;
-  color: #c4c9d2;
+  color: #d1d5db;
   transition:
-    color 120ms ease,
-    background 120ms ease;
+    color 120ms ease-out,
+    background-color 120ms ease-out;
 }
 
 .vps-btn:hover:not(:disabled) {
-  color: #fff;
   background: rgba(255, 255, 255, 0.1);
+  color: #fff;
 }
 
 .vps-btn:disabled {
@@ -864,520 +922,221 @@ defineExpose({ toggleFullscreen });
   cursor: not-allowed;
 }
 
-.vps-btn-play {
+.vps-btn-on,
+.vps-btn-on:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.vps-btn-touch {
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: var(--ui-primary, #6366f1);
   color: #fff;
-  margin: 0 0.375rem;
 }
 
-.vps-btn-play:hover:not(:disabled) {
-  background: var(--ui-primary, #6366f1);
-  color: #fff;
-  filter: brightness(1.1);
+.vps-btn-touch-main {
+  width: 4rem;
+  height: 4rem;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(0, 0, 0, 0.45);
 }
 
-.vps-btn-active {
-  color: var(--ui-primary, #6366f1) !important;
+.vps-time {
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  color: #e5e7eb;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-/* Volume slider */
-.vps-volume-slider {
-  --vps-vol: 100%;
-  width: 80px;
-  height: 4px;
-  border-radius: 2px;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  outline: none;
-  flex-shrink: 0;
-  background: linear-gradient(
-    to right,
-    var(--ui-primary, #6366f1) 0%,
-    var(--ui-primary, #6366f1) var(--vps-vol),
-    rgba(255, 255, 255, 0.25) var(--vps-vol)
-  );
+.vps-time:hover {
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.vps-volume-slider::-webkit-slider-thumb {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.vps-volume-slider:hover::-webkit-slider-thumb {
-  opacity: 1;
-}
-
-.vps-volume-slider::-moz-range-thumb {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  border: none;
-  opacity: 0;
-  transition: opacity 120ms ease;
-}
-
-.vps-volume-slider:hover::-moz-range-thumb {
-  opacity: 1;
-}
-
-/* Light theme: frosted light strip instead of the dark glass.
-   The top title bar intentionally stays dark in both modes. */
-.vps-light .vps-dock {
-  background: rgba(255, 255, 255, 0.88);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-}
-
-.vps-light .vps-time {
-  color: #4b5563;
-}
-
-.vps-light .vps-seek-track {
-  background: rgba(0, 0, 0, 0.15);
-}
-
-.vps-light .vps-btn {
-  color: rgba(0, 0, 0, 0.55);
-}
-
-.vps-light .vps-btn:hover:not(:disabled) {
-  color: #000;
-  background: rgba(0, 0, 0, 0.06);
-}
-
-.vps-light .vps-volume-slider {
-  background: linear-gradient(
-    to right,
-    var(--ui-primary, #6366f1) 0%,
-    var(--ui-primary, #6366f1) var(--vps-vol),
-    rgba(0, 0, 0, 0.15) var(--vps-vol)
-  );
-}
-
-.vps-light .vps-volume-slider::-webkit-slider-thumb {
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
-
-.vps-light .vps-volume-slider::-moz-range-thumb {
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-}
-
-/* Compact volume popup */
-.vps-vol-compact {
-  display: none;
-  position: relative;
+/* Volume: the slider slides out from the mute button */
+.vps-volume {
+  display: flex;
   align-items: center;
 }
 
-.vps-vol-pop {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(100% + 10px);
-  padding: 12px 8px;
-  border-radius: 12px;
-  background: rgba(20, 20, 24, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
-  z-index: 30;
+.vps-volume-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 0;
+  height: 1.375rem;
+  overflow: hidden;
+  opacity: 0;
+  transition:
+    width 150ms ease-out,
+    opacity 150ms ease-out,
+    margin 150ms ease-out;
 }
 
-.vps-light .vps-vol-pop {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+.vps-volume:hover .vps-volume-slider,
+.vps-volume:focus-within .vps-volume-slider {
+  width: 5.25rem;
+  margin: 0 0.625rem 0 0.125rem;
+  overflow: visible;
+  opacity: 1;
 }
 
-.vps-volume-vertical {
-  --vps-vol: 100%;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 28px;
-  height: 120px;
-  background: transparent;
-  cursor: pointer;
-  appearance: none;
-  -webkit-appearance: none;
-  outline: none;
-}
-
-.vps-volume-vertical::-webkit-slider-runnable-track {
-  width: 4px;
-  border-radius: 2px;
-  background: linear-gradient(
-    to top,
-    var(--ui-primary, #6366f1) 0%,
-    var(--ui-primary, #6366f1) var(--vps-vol),
-    rgba(255, 255, 255, 0.25) var(--vps-vol)
-  );
-}
-
-.vps-volume-vertical::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-}
-
-.vps-volume-vertical::-moz-range-track {
-  width: 4px;
+.vps-volume-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.25);
 }
 
-.vps-volume-vertical::-moz-range-progress {
-  width: 4px;
+.vps-volume-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
   border-radius: 2px;
-  background: var(--ui-primary, #6366f1);
-}
-
-.vps-volume-vertical::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
-  cursor: pointer;
-  border: none;
 }
 
-.vps-light .vps-volume-vertical::-webkit-slider-runnable-track {
-  background: linear-gradient(
-    to top,
-    var(--ui-primary, #6366f1) 0%,
-    var(--ui-primary, #6366f1) var(--vps-vol),
-    rgba(0, 0, 0, 0.15) var(--vps-vol)
-  );
-}
-
-.vps-light .vps-volume-vertical::-moz-range-track {
-  background: rgba(0, 0, 0, 0.15);
-}
-
-/* Overlay prompts */
-.vps-placeholder,
-.vps-spinner-wrap,
-.vps-error,
-.vps-resume-prompt {
+.vps-volume-input {
   position: absolute;
   inset: 0;
-  display: flex;
-  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Autoplay switch */
+.vps-autoplay-toggle {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-  z-index: 5;
-  pointer-events: none;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.8125rem;
+  color: #d1d5db;
 }
 
-.vps-placeholder {
-  color: rgba(255, 255, 255, 0.3);
-  font-size: 0.875rem;
-  background: #0a0a0a;
+.vps-autoplay-toggle:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
 }
 
-.vps-error {
-  background: rgba(0, 0, 0, 0.7);
-  color: #fca5a5;
-  font-size: 0.875rem;
+.vps-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 1.875rem;
+  height: 1.125rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: background-color 150ms ease-out;
 }
 
-.vps-spinner {
-  width: 3rem;
-  height: 3rem;
+.vps-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 0.875rem;
+  height: 0.875rem;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.15);
-  border-top-color: #fff;
-  animation: vps-spin 0.8s linear infinite;
+  background: #fff;
+  transition: transform 150ms ease-out;
 }
 
-@keyframes vps-spin {
-  to {
-    transform: rotate(360deg);
+.vps-autoplay-on .vps-switch {
+  background: var(--ui-primary);
+}
+
+.vps-autoplay-on .vps-switch::after {
+  transform: translateX(0.75rem);
+}
+
+.vps-root button:focus-visible,
+.vps-root a:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+
+/* Narrow stages: transport moves to the middle, the bar keeps time and toggles */
+@container (max-width: 559px) {
+  .vps-wide-only,
+  .vps-volume-slider,
+  .vps-autoplay-label,
+  .vps-bigplay {
+    display: none;
+  }
+
+  .vps-touch-cluster {
+    display: flex;
+  }
+
+  .vps-chrome-hidden .vps-touch-cluster {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .vps-toast,
+  .vps-autoplay {
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 4.5rem;
+  }
+
+  .vps-autoplay {
+    left: auto;
   }
 }
 
-/* Resume prompt */
-.vps-resume-prompt {
-  background: rgba(0, 0, 0, 0.55);
-  -webkit-backdrop-filter: blur(var(--frost-blur));
-  backdrop-filter: blur(var(--frost-blur));
-  pointer-events: auto;
-  z-index: 14;
-}
-
-.vps-resume-label {
-  font-size: 0.9375rem;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.9);
-}
-
-.vps-resume-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-.vps-resume-btn {
-  padding: 0.4rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition:
-    background 120ms ease,
-    color 120ms ease;
-  cursor: pointer;
-}
-
-.vps-resume-btn-primary {
-  background: var(--ui-primary, #6366f1);
-  color: #fff;
-}
-
-.vps-resume-btn-primary:hover {
-  background: color-mix(in srgb, var(--ui-primary, #6366f1) 85%, #fff);
-}
-
-.vps-resume-btn-secondary {
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.vps-resume-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.2);
-  color: #fff;
-}
-
-/* Autoplay countdown banner */
-.vps-autoplay-banner {
-  position: absolute;
-  bottom: 6rem;
-  right: 0.75rem;
-  z-index: 13;
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
-  border-radius: 0.625rem;
-  background: rgba(0, 0, 0, 0.7);
-  -webkit-backdrop-filter: blur(var(--frost-blur));
-  backdrop-filter: blur(var(--frost-blur));
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  pointer-events: auto;
-}
-
-.vps-autoplay-ring {
-  position: relative;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex-shrink: 0;
-}
-
-.vps-autoplay-ring svg {
-  transform: rotate(-90deg);
-}
-
-.vps-ring-track {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.15);
-  stroke-width: 3;
-}
-
-.vps-ring-progress {
-  fill: none;
-  stroke: var(--ui-primary, #6366f1);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dasharray: 100.53;
-  transition: stroke-dashoffset 950ms linear;
-}
-
-.vps-autoplay-count {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #fff;
-}
-
-.vps-autoplay-label {
-  font-size: 0.8125rem;
-  color: rgba(255, 255, 255, 0.8);
-  white-space: nowrap;
-}
-
-.vps-autoplay-cancel,
-.vps-autoplay-now {
-  padding: 0.25rem 0.625rem;
-  border-radius: 0.375rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition:
-    background 120ms ease,
-    color 120ms ease;
-  white-space: nowrap;
-}
-
-.vps-autoplay-cancel {
-  background: rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.7);
-}
-.vps-autoplay-cancel:hover {
-  background: rgba(255, 255, 255, 0.18);
-  color: #fff;
-}
-
-.vps-autoplay-now {
-  background: var(--ui-primary, #6366f1);
-  color: #fff;
-}
-.vps-autoplay-now:hover {
-  background: color-mix(in srgb, var(--ui-primary, #6366f1) 85%, #fff);
-}
-
 /* Transitions */
-.vps-fade-enter-active,
-.vps-fade-leave-active {
-  transition: opacity 200ms ease;
+.vps-fade-enter-active {
+  transition: opacity 200ms ease-out;
 }
+
+.vps-fade-leave-active {
+  transition: opacity 150ms ease-in;
+}
+
 .vps-fade-enter-from,
 .vps-fade-leave-to {
   opacity: 0;
 }
 
-.vps-slide-up-enter-active,
+.vps-slide-up-enter-active {
+  transition:
+    opacity 200ms ease-out,
+    transform 200ms ease-out;
+}
+
 .vps-slide-up-leave-active {
   transition:
-    opacity 200ms ease,
-    transform 200ms ease;
+    opacity 150ms ease-in,
+    transform 150ms ease-in;
 }
+
 .vps-slide-up-enter-from,
 .vps-slide-up-leave-to {
   opacity: 0;
   transform: translateY(0.5rem);
 }
 
-/* Compact overflow menu */
-.vps-more-wrap {
-  display: none;
-  position: relative;
-  align-items: center;
-}
-
-.vps-more {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  min-width: 220px;
-  padding: 6px;
-  border-radius: 12px;
-  background: rgba(20, 20, 24, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
-  z-index: 30;
-}
-
-.vps-more-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #e4e4e7;
-  cursor: pointer;
-  transition: background-color 120ms ease;
-}
-
-.vps-more-row:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.vps-more-row:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.vps-more-row-active {
-  color: var(--ui-primary, #6366f1);
-}
-
-.vps-more-state {
-  font-size: 12px;
-  font-weight: 400;
-  color: #a1a1aa;
-  font-variant-numeric: tabular-nums;
-}
-
-.vps-more-row-active .vps-more-state {
-  color: var(--ui-primary, #6366f1);
-}
-
-.vps-light .vps-more {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
-}
-
-.vps-light .vps-more-row {
-  color: #27272a;
-}
-
-.vps-light .vps-more-row:hover:not(:disabled) {
-  background: rgba(0, 0, 0, 0.05);
-}
-
-.vps-light .vps-more-state {
-  color: #71717a;
-}
-
-@media (max-width: 760px) {
-  .vps-left {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .vps-chrome,
+  .vps-slide-up-enter-active,
+  .vps-slide-up-leave-active {
+    transition: opacity 150ms ease-out;
   }
-  .vps-vol-compact {
-    display: flex;
-  }
-  .vps-row {
-    grid-template-columns: 1fr auto;
-  }
-  .vps-dock {
-    width: calc(100% - 1rem);
-    margin-bottom: 0.5rem;
-  }
-}
 
-@media (max-width: 560px) {
-  .vps-collapse {
-    display: none;
-  }
-  .vps-more-wrap {
-    display: flex;
+  .vps-slide-up-enter-from,
+  .vps-slide-up-leave-to,
+  .vps-chrome-hidden:not(:has(:focus-visible)) .vps-chrome {
+    transform: none;
   }
 }
 </style>
