@@ -11,6 +11,10 @@ export interface NoteInsertActions {
   embed: () => void;
   // Links what the player has open, at its current time.
   timestamp: () => void;
+  // Picks files to upload into the notes uploads folder and embed.
+  upload: () => void;
+  // The same, into a folder picked first.
+  uploadTo: () => void;
 }
 
 /**
@@ -111,4 +115,10 @@ export const noteInsertLinks = (
     label: timestampLabel === null ? "Link to what's playing" : `Link at ${timestampLabel}`,
     onSelect: actions.timestamp,
   },
+];
+
+/** The Insert menu's uploads: new files from this device, embedded where the caret is. */
+export const noteInsertUploads = (actions: NoteInsertActions): DropdownMenuItem[] => [
+  { icon: "i-lucide-upload", label: "Upload file…", onSelect: actions.upload },
+  { icon: "i-lucide-folder-up", label: "Upload to…", onSelect: actions.uploadTo },
 ];

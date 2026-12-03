@@ -145,6 +145,11 @@ const isDragging = computed(() => dragCounter.value > 0);
 
 // computed
 
+// Declared before the computed values, since the activity report below reads them during setup
+// and files dropped onto the explorer arrive before the modal mounts.
+const isPipeline = (stage: UploadStage): boolean =>
+  (PIPELINE_STAGES as readonly UploadStage[]).includes(stage);
+
 const isUploading = computed(() => uploads.value.some((u) => isPipeline(u.stage)));
 
 const allComplete = computed(
@@ -218,9 +223,6 @@ useReportUploadActivity(
 // helpers
 
 const canEncrypt = (file: File): boolean => file.size <= ENCRYPTION_MAX_FILE_SIZE;
-
-const isPipeline = (stage: UploadStage): boolean =>
-  (PIPELINE_STAGES as readonly UploadStage[]).includes(stage);
 
 const updateProgress = (state: FileUploadState, stagePercent: number) => {
   const range = STAGE_RANGES[state.stage];

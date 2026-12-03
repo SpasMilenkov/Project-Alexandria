@@ -18,6 +18,13 @@ export type NoteUploadOutcome =
   | { file: File; fileId: string; ok: true }
   | { error: unknown; file: File; ok: false };
 
+/** What "Upload to…" hands back: the files and the folder picked for them. */
+export interface NoteUploadToChoice {
+  // Null is Home, the root of the files.
+  folderId: string | null;
+  files: File[];
+}
+
 export interface NoteUploadOptions {
   /** Called with a file's overall progress, 0 to 100, from hashing to saving. */
   onProgress?: (file: File, percent: number) => void;
