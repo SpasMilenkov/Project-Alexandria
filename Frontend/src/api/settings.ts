@@ -32,6 +32,11 @@ export interface BehaviorSettings {
   autoPlaylistMinTracks: number;
 }
 
+export interface NotesSettings {
+  /** Where note editor uploads go; null means the default, "Notes/Attachments". */
+  attachmentsFolderId: string | null;
+}
+
 // Backend `ToastLevel` is a numeric enum (All=0, ErrorsOnly=1, Silent=2) serialized without a
 // JsonStringEnumConverter, so it travels as a number in both directions.
 const TOAST_LEVEL_TO_VALUE: Record<ToastLevel, number> = {
@@ -80,6 +85,11 @@ export const settingsApi = {
     const result = await api.get("/settings/behavior");
     return mapBehaviorFromServer(result);
   },
+
+  getNotes: (): Promise<NotesSettings> => api.get<NotesSettings>("/settings/notes"),
+
+  updateNotes: (payload: NotesSettings): Promise<NotesSettings> =>
+    api.put<NotesSettings>("/settings/notes", payload),
 
   updateAppearance: (payload: AppearanceSettings): Promise<AppearanceSettings> =>
     api.put<AppearanceSettings>("/settings/appearance", payload),

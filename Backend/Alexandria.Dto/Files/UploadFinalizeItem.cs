@@ -1,7 +1,11 @@
+using Alexandria.Data.Models.Enumerators;
+
 namespace Alexandria.Dto.Files;
 
 public sealed record UploadFinalizeItem
 {
+    public NameTakenAction IfNameTaken { get; init; } = NameTakenAction.NewVersion;
+
     public required Guid UploadId { get; init; }
     public required Guid? DirectoryId { get; init; }
     public required string FileName { get; init; }

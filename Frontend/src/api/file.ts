@@ -1,4 +1,4 @@
-import type { DocumentTextStatus, TextPreviewTruncation } from "@/enums";
+import type { DocumentTextStatus, NameTakenAction, TextPreviewTruncation } from "@/enums";
 import type { GenerateSignedUrlSchema, UpdateFileMetadataSchema } from "@/schemas/file";
 import type { FileSearchQuery } from "@/schemas/search";
 import type { PaginationParams } from "@/types/pagination-params";
@@ -172,6 +172,8 @@ export interface FinalizeFileUploadRequest {
   uploadId: string;
   directoryId?: string | null;
   fileName: string;
+  /** Leaving it out makes the upload the next version of a file that already has the name. */
+  ifNameTaken?: NameTakenAction;
   isEncrypted: boolean;
   encryptionIv?: string | null;
   encryptionSalt?: string | null;
@@ -194,6 +196,8 @@ export interface FinalizeFileUploadBatchResult {
   uploadId: string;
   success: boolean;
   error: string | null;
+  /** Null on failure, and when the upload had already finished before this request. */
+  fileId: string | null;
 }
 
 export interface FinalizeFileUploadBatchResponse {

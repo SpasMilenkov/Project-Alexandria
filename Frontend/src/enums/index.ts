@@ -42,6 +42,7 @@ import { LogSource } from "./log-source";
 import { LoginFailureReason } from "./login-failure-reason";
 import { LyricsProvider } from "./lyrics-provider";
 import { LyricsStatus } from "./lyrics-status";
+import { NameTakenAction } from "./name-taken-action";
 import { OnboardingStep } from "./OnboardingStep";
 import { OperationType } from "./operation-type";
 import { OperationalEventCode } from "./operational-event-code";
@@ -94,6 +95,7 @@ export {
   LinkTargetState,
   LyricsProvider,
   LyricsStatus,
+  NameTakenAction,
   OperationalEventCode,
   OperationalEventSeverity,
   OperationalEventStatus,

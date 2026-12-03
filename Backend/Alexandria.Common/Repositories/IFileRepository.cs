@@ -27,6 +27,20 @@ public interface IFileRepository : IRepository<File>
     /// </summary>
     Task<File?> GetForUpdateAsync(Guid fileId, Guid ownerId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Holds the owner's folder (null for the root) until the surrounding transaction ends, so
+    /// uploads choosing a free name there go one at a time. Call it inside a transaction.
+    /// </summary>
+    Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Names of the owner's files directly in the folder that start with <paramref name="prefix"/>,
+    /// ignoring case. Trashed files count, because an upload with a trashed file's name adds a
+    /// version to it.
+    /// </summary>
+    Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
+        CancellationToken ct = default);
+
     Task<File> UpdateAsync(File file, CancellationToken ct = default);
 
     /// <summary>

@@ -368,6 +368,58 @@ public class UploadBatchServiceTests
         results.Select(r => r.UploadId).Should().Equal(items.Select(i => i.UploadId));
     }
 
+    [Fact]
+    public async Task FinalizeAsync_success_returns_the_saved_file_id()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sut = CreateSut();
+        var item = Item("photo.jpg");
+        var fileId = Guid.NewGuid();
+
+        _storage.CommitUploadAsync(Arg.Any<VerifiedUpload>(), item, Arg.Any<CancellationToken>())
+            .Returns(new UploadResult("photo.jpg", 5, fileId, "image/jpeg", Guid.NewGuid(), false, false));
+
+        var results = await sut.FinalizeAsync([item], _userId, ct);
+
+        results[0].FileId.Should().Be(fileId);
+    }
+
+    [Fact]
+    public async Task FinalizeAsync_failed_or_already_finished_items_have_no_file_id()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sut = CreateSut();
+        var failing = Item("a");
+        var finished = Item("b");
+
+        _uploads.GetFinishedIdsAsync(
+                Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>())
+            .Returns(new HashSet<Guid> { finished.UploadId });
+        _storage.VerifyUploadAsync(failing.UploadId, _userId, null, Arg.Any<CancellationToken>())
+            .ThrowsAsync(new UploadVerificationException("Hash mismatch"));
+
+        var results = await sut.FinalizeAsync([failing, finished], _userId, ct);
+
+        results.Select(r => r.Success).Should().Equal(false, true);
+        results.Select(r => r.FileId).Should().AllSatisfy(id => id.Should().BeNull());
+    }
+
+    [Fact]
+    public async Task FinalizeAsync_dispatches_the_name_the_file_was_saved_under()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sut = CreateSut();
+        var item = Item("photo.jpg");
+
+        _storage.CommitUploadAsync(Arg.Any<VerifiedUpload>(), item, Arg.Any<CancellationToken>())
+            .Returns(new UploadResult("photo 2.jpg", 5, Guid.NewGuid(), "image/jpeg", Guid.NewGuid(), false, false));
+
+        await sut.FinalizeAsync([item], _userId, ct);
+
+        await _dispatcher.Received(1).DispatchAsync(
+            Arg.Is<FileFinalizedEvent>(e => e.FileName == "photo 2.jpg"), Arg.Any<CancellationToken>());
+    }
+
     private sealed class ConcurrencyPeaks
     {
         public int ActiveVerifies;
