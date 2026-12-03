@@ -1,16 +1,17 @@
+using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Alexandria.Services.Storage.Notes;
 
 /// <summary>
-/// The opening words of a note for its row on the Notes page: the text after the title, with
-/// frontmatter, code blocks and line markers (headings, quotes, bullets, task boxes) left out.
-/// Links stay as written, whole, so the page shows them by name.
+/// The opening words of a note for its card on the Notes page: the text after the title, one
+/// line per block, with frontmatter, code blocks, embeds and line markers (headings, quotes,
+/// bullets, task boxes) left out. Links stay as written, whole, so the page shows them by name.
 /// </summary>
 internal static partial class NoteExcerpts
 {
-    // About two lines of a list row; the page clamps whatever it is given to two.
+    // About four lines of a card; the page clamps whatever it is given to four.
     public const int MaxLength = 220;
 
     // How much of the stored text is read for it; plenty for 220 characters after a title.
@@ -39,7 +40,10 @@ internal static partial class NoteExcerpts
 
             if (inFence || line.Length == 0 || Rule().IsMatch(line)) continue;
 
-            var body = BlockPrefix().Replace(line, "").Trim();
+            // The editor writes a kept blank line as "&nbsp;", which decodes to a space and is
+            // trimmed away. Embeds are pictures and files, not words to read.
+            var decoded = WebUtility.HtmlDecode(EmbedToken().Replace(line, ""));
+            var body = BlockPrefix().Replace(decoded.Trim(), "").Trim();
 
             if (body.Length == 0) continue;
 
@@ -60,7 +64,8 @@ internal static partial class NoteExcerpts
 
         if (parts.Count == 0) return null;
 
-        return Cut(string.Join(' ', parts));
+        // Each block keeps its own line, so a heading doesn't run into the paragraph under it.
+        return Cut(string.Join('\n', parts));
     }
 
     private static IEnumerable<string> BodyLines(string text)
@@ -101,7 +106,7 @@ internal static partial class NoteExcerpts
 
         if (cut == MaxLength)
         {
-            var space = text.LastIndexOf(' ', cut - 1);
+            var space = text.LastIndexOfAny([' ', '\n'], cut - 1);
 
             if (space > MaxLength / 2) cut = space;
         }
@@ -126,4 +131,7 @@ internal static partial class NoteExcerpts
 
     [GeneratedRegex(@"!?\[(?:\\.|[^\\\[\]\n])*\]\(alexandria://[^\s()<>]+\)|<alexandria://[^\s<>]+>")]
     private static partial Regex LinkToken();
+
+    [GeneratedRegex(@"!\[(?:\\.|[^\\\[\]\n])*\]\(alexandria://[^\s()<>]+\)")]
+    private static partial Regex EmbedToken();
 }
