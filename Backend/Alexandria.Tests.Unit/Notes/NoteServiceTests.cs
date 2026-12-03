@@ -4,6 +4,7 @@ using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Notes;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
+using Alexandria.Common.Settings.Values;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
@@ -29,6 +30,7 @@ public class NoteServiceTests
     private readonly IDirectoryService _directoryService = Substitute.For<IDirectoryService>();
     private readonly IContentStorageService _contentStorage = Substitute.For<IContentStorageService>();
     private readonly INoteLinkIndexService _linkIndex = Substitute.For<INoteLinkIndexService>();
+    private readonly IUserSettingsService _settings = Substitute.For<IUserSettingsService>();
 
     private readonly List<Directory> _addedDirectories = [];
 
@@ -40,6 +42,8 @@ public class NoteServiceTests
         _directories.AddAsync(Arg.Do<Directory>(_addedDirectories.Add), Arg.Any<CancellationToken>())
             .Returns(call => call.Arg<Directory>());
 
+        _settings.GetNotesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new NotesSettingsValue());
+
         _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
             .Returns([]);
 
@@ -49,7 +53,8 @@ public class NoteServiceTests
     }
 
     private NoteService CreateSut() =>
-        new(_unitOfWork, _directoryService, _contentStorage, _linkIndex, Substitute.For<ILogger<NoteService>>());
+        new(_unitOfWork, _directoryService, _contentStorage, _linkIndex, _settings,
+            Substitute.For<ILogger<NoteService>>());
 
     private static FileContentSaveResult Created(string fileName, Guid? directoryId) => new()
     {
@@ -350,5 +355,119 @@ public class NoteServiceTests
                 new NoteSummaryDto { FileId = read, Excerpt = "Book flights", MentionCount = 0 },
             ],
             options => options.WithStrictOrdering());
+    }
+
+    private void GivenChosenAttachmentsFolder(Guid? folderId, bool usable)
+    {
+        _settings.GetNotesAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(new NotesSettingsValue { AttachmentsFolderId = folderId });
+        _directories.ExistsAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(usable);
+    }
+
+    private void GivenNotesSubfolders(params Directory[] subfolders)
+    {
+        _directories.FindAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(subfolders);
+    }
+
+    private Task<DirectorySummaryDto> EnsureAttachmentsFolder() =>
+        CreateSut().EnsureAttachmentsFolderAsync(_userId, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task EnsureAttachmentsFolder_chosenFolderStillUsable_isUsedAsIs()
+    {
+        var chosen = Guid.NewGuid();
+        GivenChosenAttachmentsFolder(chosen, usable: true);
+
+        await EnsureAttachmentsFolder();
+
+        await _directoryService.Received(1).GetDirectoryDtoByIdAsync(chosen, _userId, Arg.Any<CancellationToken>());
+        await _settings.DidNotReceive().SetNotesAsync(Arg.Any<Guid>(), Arg.Any<NotesSettingsValue>(),
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+        _addedDirectories.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task EnsureAttachmentsFolder_chosenFolderTrashed_adoptsALiveAttachmentsFolderInNotes()
+    {
+        var notes = GivenNotesFolder();
+        var attachments = new Directory
+        {
+            Id = Guid.NewGuid(),
+            Name = NoteService.AttachmentsFolderName,
+            OwnerId = _userId,
+            ParentId = notes.Id,
+        };
+        GivenChosenAttachmentsFolder(Guid.NewGuid(), usable: false);
+        GivenNotesSubfolders(attachments);
+
+        await EnsureAttachmentsFolder();
+
+        _addedDirectories.Should().BeEmpty();
+        await _settings.Received(1).SetNotesAsync(_userId,
+            Arg.Is<NotesSettingsValue>(v => v.AttachmentsFolderId == attachments.Id), _userId,
+            Arg.Any<CancellationToken>());
+        await _directoryService.Received(1).GetDirectoryDtoByIdAsync(attachments.Id, _userId,
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureAttachmentsFolder_noneYet_createsItInsideNotesAndRemembersIt()
+    {
+        var notes = GivenNotesFolder();
+        GivenChosenAttachmentsFolder(null, usable: false);
+        GivenNotesSubfolders();
+
+        await EnsureAttachmentsFolder();
+
+        var created = _addedDirectories.Should().ContainSingle().Subject;
+        created.Name.Should().Be(NoteService.AttachmentsFolderName);
+        created.ParentId.Should().Be(notes.Id);
+        created.SystemKind.Should().BeNull();
+        await _settings.Received(1).SetNotesAsync(_userId,
+            Arg.Is<NotesSettingsValue>(v => v.AttachmentsFolderId == created.Id), _userId,
+            Arg.Any<CancellationToken>());
+        await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task EnsureAttachmentsFolder_nameHeldByATrashedFolder_createsTheNextName()
+    {
+        var notes = GivenNotesFolder();
+        var trashed = new Directory
+        {
+            Id = Guid.NewGuid(),
+            Name = NoteService.AttachmentsFolderName,
+            OwnerId = _userId,
+            ParentId = notes.Id,
+            DeletedAt = DateTime.UtcNow,
+        };
+        GivenChosenAttachmentsFolder(null, usable: false);
+        GivenNotesSubfolders(trashed);
+
+        await EnsureAttachmentsFolder();
+
+        _addedDirectories.Should().ContainSingle().Which.Name.Should().Be("Attachments 2");
+    }
+
+    [Fact]
+    public async Task EnsureAttachmentsFolder_anotherRequestWins_usesItsFolder()
+    {
+        GivenNotesFolder();
+        GivenNotesSubfolders();
+
+        var winner = Guid.NewGuid();
+        _settings.GetNotesAsync(_userId, Arg.Any<CancellationToken>())
+            .Returns(new NotesSettingsValue(), new NotesSettingsValue { AttachmentsFolderId = winner });
+        _directories.ExistsAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(true);
+        _unitOfWork.SaveChangesAsync(Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("duplicate key value"));
+
+        await EnsureAttachmentsFolder();
+
+        await _unitOfWork.Received().RollbackAsync(Arg.Any<CancellationToken>());
+        await _directoryService.Received(1).GetDirectoryDtoByIdAsync(winner, _userId, Arg.Any<CancellationToken>());
     }
 }

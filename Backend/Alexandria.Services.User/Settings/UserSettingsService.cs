@@ -6,6 +6,7 @@ using Alexandria.Common.Settings;
 using Alexandria.Common.Settings.Keys;
 using Alexandria.Common.Settings.Values;
 using Alexandria.Data.Models;
+using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 
 namespace Alexandria.Services.User.Settings;
 
@@ -17,6 +18,9 @@ public class UserSettingsService(
 
     public Task<BehaviorSettingsValue> GetBehaviorAsync(Guid userId, CancellationToken ct = default)
         => GetAsync<BehaviorSettingsValue>(userId, UserSettingKeys.Behavior, ct);
+
+    public Task<NotesSettingsValue> GetNotesAsync(Guid userId, CancellationToken ct = default)
+        => GetAsync<NotesSettingsValue>(userId, UserSettingKeys.Notes, ct);
 
     public async Task<UserSettingsSnapshot> GetAllAsync(Guid userId, CancellationToken ct = default)
     {
@@ -44,10 +48,25 @@ public class UserSettingsService(
         await UpsertAsync(userId, UserSettingKeys.Behavior, value, updatedBy, ct);
     }
 
+    public async Task SetNotesAsync(Guid userId, NotesSettingsValue value, Guid updatedBy,
+        CancellationToken ct = default)
+    {
+        if (value.AttachmentsFolderId is { } folderId)
+        {
+            var usable = await unitOfWork.Directories.ExistsAsync(
+                d => d.Id == folderId && d.OwnerId == userId && d.DeletedAt == null, ct);
+
+            if (!usable) throw new DirectoryNotFoundException(folderId);
+        }
+
+        await UpsertAsync(userId, UserSettingKeys.Notes, value, updatedBy, ct);
+    }
+
     public async Task ResetAsync(Guid userId, Guid updatedBy, CancellationToken ct = default)
     {
         await SetAppearanceAsync(userId, new AppearanceSettingsValue(), updatedBy, ct);
         await SetBehaviorAsync(userId, new BehaviorSettingsValue(), updatedBy, ct);
+        await SetNotesAsync(userId, new NotesSettingsValue(), updatedBy, ct);
     }
 
 

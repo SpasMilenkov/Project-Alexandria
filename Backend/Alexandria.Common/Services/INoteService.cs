@@ -20,6 +20,14 @@ public interface INoteService
     Task<DirectorySummaryDto> EnsureNotesFolderAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
+    /// Returns the folder files uploaded from the note editor go to: the one in the notes
+    /// settings while it is the owner's and not in the trash. Otherwise a live "Attachments"
+    /// folder inside Notes is adopted, or one is created, and the settings are pointed at it so a
+    /// rename or move keeps it in use.
+    /// </summary>
+    Task<DirectorySummaryDto> EnsureAttachmentsFolderAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// Creates a note named after <paramref name="title"/> ("Untitled" when blank), in
     /// <paramref name="directoryId"/> or the Notes folder itself. Taken names get a number. The
     /// note starts with <paramref name="content"/>, or empty.

@@ -1,5 +1,6 @@
 using System.Text;
 using Alexandria.Common.Validation;
+using Alexandria.Services.Storage.Content;
 
 namespace Alexandria.Services.Storage.Notes;
 
@@ -55,15 +56,8 @@ internal static class NoteNames
     /// exported vault can land on a case-insensitive file system.
     /// </summary>
     public static string FirstFreeName(string cleanTitle, IReadOnlySet<string> takenNames,
-        string extension = Extension)
-    {
-        var candidate = cleanTitle + extension;
-
-        for (var counter = 2; Contains(takenNames, candidate); counter++)
-            candidate = $"{cleanTitle} {counter}{extension}";
-
-        return candidate;
-    }
+        string extension = Extension) =>
+        FileNameCounter.FirstFree(cleanTitle, extension, takenNames);
 
     /// <summary>
     /// "Untitled.md", "Untitled 2.md" and so on: the names "New note" hands out, which the note's
@@ -89,7 +83,4 @@ internal static class NoteNames
 
         return extension.Length == 0 ? Extension : extension;
     }
-
-    private static bool Contains(IReadOnlySet<string> takenNames, string candidate) =>
-        takenNames.Any(name => string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase));
 }

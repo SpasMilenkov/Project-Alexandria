@@ -17,6 +17,14 @@ public sealed partial class NoteService
     private static partial void LogNotesFolderRaced(ILogger logger, Exception ex, Guid userId);
 
     [LoggerMessage(Level = LogLevel.Information,
+        Message = "Note uploads for user {UserId} now go to folder {DirectoryId} (adopted an existing folder: {Adopted}).")]
+    private static partial void LogAttachmentsFolderChosen(ILogger logger, Guid directoryId, bool adopted, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Another request set up the note uploads folder for user {UserId} first; using that one.")]
+    private static partial void LogAttachmentsFolderRaced(ILogger logger, Exception ex, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information,
         Message = "Created note {FileId} in folder {DirectoryId} for user {UserId}.")]
     private static partial void LogNoteCreated(ILogger logger, Guid fileId, Guid directoryId, Guid userId);
 
