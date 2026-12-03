@@ -1,6 +1,11 @@
 import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
-import { type AppearanceSettings, type BehaviorSettings, settingsApi } from "@/api/settings";
+import {
+  type AppearanceSettings,
+  type BehaviorSettings,
+  type NotesSettings,
+  settingsApi,
+} from "@/api/settings";
 import { SETTINGS_QUERY_KEYS } from "@/queries/settings";
 import { useAuthStore } from "@/stores/auth";
 import { useSettingsStore } from "@/stores/settings";
@@ -64,6 +69,27 @@ export const updateBehavior = defineMutation(() => {
     onError(_err: Error, _vars: BehaviorSettings, ctx: Partial<OwnerContext>): void {
       if (isSameOwner(ctx)) {
         queryCache.invalidateQueries({ key: SETTINGS_QUERY_KEYS.behavior() });
+      }
+    },
+  });
+});
+
+// The server refuses a folder that isn't the user's or is in the trash (404).
+export const updateNotesSettings = defineMutation(() => {
+  const queryCache = useQueryCache();
+  const { capture, isSameOwner } = useOwnerGuard();
+
+  return useMutation({
+    mutation: (data: NotesSettings): Promise<NotesSettings> => settingsApi.updateNotes(data),
+    onMutate: capture,
+    onSuccess(data: NotesSettings, _vars: NotesSettings, ctx: OwnerContext): void {
+      if (isSameOwner(ctx)) {
+        queryCache.setQueryData(SETTINGS_QUERY_KEYS.notes(), data);
+      }
+    },
+    onError(_err: Error, _vars: NotesSettings, ctx: Partial<OwnerContext>): void {
+      if (isSameOwner(ctx)) {
+        queryCache.invalidateQueries({ key: SETTINGS_QUERY_KEYS.notes() });
       }
     },
   });
