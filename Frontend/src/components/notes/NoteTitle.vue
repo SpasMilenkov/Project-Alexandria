@@ -83,10 +83,13 @@ const commit = async () => {
       @blur="commit"
     />
 
+    <!-- The negative margins line the hover fill up with the text, so the heading is narrower than
+         the button by their width; capping the button at the heading's width would cut every name
+         short by that much. -->
     <UTooltip v-else text="Rename">
       <button
         type="button"
-        class="group -mx-1.5 flex max-w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors duration-150 hover:bg-gray-500/10 focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none"
+        class="group -mx-1.5 flex max-w-[calc(100%+0.75rem)] min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left transition-colors duration-150 hover:bg-gray-500/10 focus-visible:outline-2 focus-visible:outline-primary motion-reduce:transition-none"
         :aria-label="`Rename ${shownTitle}`"
         @click="beginEdit"
       >

@@ -9,8 +9,9 @@ import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import NotesListPage from "@/components/notes/hub/NotesListPage.vue";
 import NotesSubfolders from "@/components/notes/hub/NotesSubfolders.vue";
 import { useCreateNote } from "@/composables/useCreateNote";
-import { type NotesPageLoaded, notesTrail } from "@/features/notes/notes-page";
+import { FILE_COUNT_PAGE, type NotesPageLoaded, notesTrail } from "@/features/notes/notes-page";
 import { directoryPath } from "@/queries/directories";
+import { subFiles } from "@/queries/files";
 import { getNotesFolder } from "@/queries/notes";
 import { formatCount } from "@/utils/count";
 
@@ -107,8 +108,31 @@ const EMPTY_FOLDER = {
   title: "No notes here yet",
 };
 
+// A folder with no notes can still hold other files, such as the pictures notes embed; saying
+// it is empty would suggest they are gone.
+const { data: folderFiles, isPlaceholderData: isFileCountStale } = useQuery(() => ({
+  ...subFiles({ id: selectedId.value, params: FILE_COUNT_PAGE }),
+  enabled: isEmpty.value && !isSearching.value && selectedId.value !== "",
+}));
+
+const otherFileCount = computed(() => {
+  if (isFileCountStale.value) return 0;
+
+  return folderFiles.value?.totalCount ?? 0;
+});
+
+const explorerRoute = computed(() => ({ name: "dashboard", params: { dirId: selectedId.value } }));
+
 const emptyState = computed(() => {
   if (isSearching.value) return EMPTY_SEARCH;
+
+  if (otherFileCount.value > 0) {
+    return {
+      icon: "i-lucide-files",
+      text: `This folder holds ${formatCount(otherFileCount.value, "file")}, but no notes.`,
+      title: "No notes here",
+    };
+  }
 
   return EMPTY_FOLDER;
 });
@@ -237,16 +261,25 @@ const emptyState = computed(() => {
 
           <p class="text-sm text-gray-600 dark:text-gray-400">{{ emptyState.text }}</p>
 
-          <UButton
-            v-if="!isSearching"
-            icon="i-lucide-notebook-pen"
-            label="New note"
-            color="neutral"
-            variant="outline"
-            class="mt-2"
-            :loading="isCreating"
-            @click="createAndOpen"
-          />
+          <div v-if="!isSearching" class="mt-2 flex flex-wrap justify-center gap-2">
+            <UButton
+              v-if="otherFileCount > 0"
+              icon="i-lucide-folder-open"
+              label="Open in Files"
+              color="neutral"
+              variant="outline"
+              :to="explorerRoute"
+            />
+
+            <UButton
+              icon="i-lucide-notebook-pen"
+              label="New note"
+              color="neutral"
+              variant="outline"
+              :loading="isCreating"
+              @click="createAndOpen"
+            />
+          </div>
         </div>
 
         <div v-if="lastPage?.hasNext" class="flex justify-center pt-1">

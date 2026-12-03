@@ -5,7 +5,9 @@ import { computed } from "vue";
 import FileTagList from "@/components/dashboard/tags/FileTagList.vue";
 import FileTagPicker from "@/components/dashboard/tags/FileTagPicker.vue";
 import NoteBacklinksList from "@/components/notes/NoteBacklinksList.vue";
+import NoteFilesList from "@/components/notes/NoteFilesList.vue";
 import NoteLinksList from "@/components/notes/NoteLinksList.vue";
+import { useNoteConnections } from "@/composables/useNoteConnections";
 import { LinkTargetKind } from "@/enums/link-target-kind";
 import { readingMinutes } from "@/features/notes/stats";
 import { directoryPath } from "@/queries/directories";
@@ -25,6 +27,8 @@ const { fileId, directoryId, versionNumber, sizeBytes, editedAt, wordCount, mark
   }>();
 
 const emit = defineEmits<{ collapse: [] }>();
+
+const { files, isSettling, links } = useNoteConnections(() => markdown);
 
 // Deep folders show their last two levels, which is usually enough to tell them apart.
 const VISIBLE_FOLDER_LEVELS = 2;
@@ -88,7 +92,9 @@ const lengthLabel = computed(() => {
       <NoteBacklinksList :target="{ id: fileId, kind: LinkTargetKind.File }" />
     </section>
 
-    <NoteLinksList :markdown="markdown" />
+    <NoteLinksList :links="links" :is-settling="isSettling" />
+
+    <NoteFilesList :files="files" :is-settling="isSettling" />
 
     <section aria-label="Tags" class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2 pl-2">
