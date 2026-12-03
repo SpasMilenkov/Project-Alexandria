@@ -2,7 +2,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import { TAB_ICON_MATCH_ACCENT, useSettingsStore } from "@/stores/settings";
 
-export type SettingsSectionId = "appearance" | "behavior" | "auto-tagging" | "auto-playlists";
+export type SettingsSectionId =
+  | "appearance"
+  | "behavior"
+  | "notes"
+  | "auto-tagging"
+  | "auto-playlists";
 
 export interface SettingsSearchEntry {
   section: SettingsSectionId;
@@ -17,6 +22,7 @@ const setSectionOpen: Record<SettingsSectionId, (open: boolean) => void> = {
   "auto-playlists": (open) => useSettingsStore().setAutoPlaylistsSectionOpen(open),
   "auto-tagging": (open) => useSettingsStore().setAutoTaggingSectionOpen(open),
   behavior: (open) => useSettingsStore().setBehaviorSectionOpen(open),
+  notes: (open) => useSettingsStore().setNotesSectionOpen(open),
 };
 
 const flashSection = (id: string) => {
@@ -185,6 +191,13 @@ const buildSearchIndex = (
     section: "auto-tagging",
     title: "Allow automatic metadata overwrite",
     value: () => (settingsStore.allowAutomaticMetadataOverwrite ? "On" : "Off"),
+  },
+  {
+    desc: "Where files added from the note editor are saved",
+    keywords: "notes attachments uploads paste drop folder",
+    section: "notes",
+    title: "Uploads folder",
+    value: () => "",
   },
   {
     desc: "When tag and genre playlists get created",
