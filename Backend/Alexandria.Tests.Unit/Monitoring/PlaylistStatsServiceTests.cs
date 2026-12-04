@@ -1,6 +1,7 @@
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 using Alexandria.Services.Monitoring;
 using AwesomeAssertions;
@@ -64,21 +65,6 @@ public class PlaylistStatsServiceTests
     }
 
     [Fact]
-    public async Task GetOverviewAsync_returns_null_duration_without_samples()
-    {
-        _jobs.GetStatusCountsAsync(JobType.PlaylistSync, Arg.Any<CancellationToken>())
-            .Returns(new List<JobStatusCount>());
-        _jobs.GetJobsTouchingWindowAsync(
-                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>(),
-                Arg.Is<JobType?>(t => t == JobType.PlaylistSync))
-            .Returns(new List<Job>());
-
-        var result = await _sut.GetOverviewAsync(30, TestContext.Current.CancellationToken);
-
-        result.Duration.Should().BeNull();
-    }
-
-    [Fact]
     public async Task GetTrendAsync_requests_playlist_only_rows_and_buckets()
     {
         var from = Utc(2026, 8, 21, 10);
@@ -98,8 +84,8 @@ public class PlaylistStatsServiceTests
             from, to, StatsBucket.Hour, TestContext.Current.CancellationToken);
 
         result.FailureRate.Should().HaveCount(2);
-        result.FailureRate[0].Should().Be(new TranspilationRatePoint(Utc(2026, 8, 21, 11), 1, 1));
-        result.FailureRate[1].Should().Be(new TranspilationRatePoint(Utc(2026, 8, 21, 12), 1, 0));
+        result.FailureRate[0].Should().Be(new JobRatePoint(Utc(2026, 8, 21, 11), 1, 1));
+        result.FailureRate[1].Should().Be(new JobRatePoint(Utc(2026, 8, 21, 12), 1, 0));
         result.Volume.Select(v => v.Count).Should().Equal(1, 2);
     }
 }

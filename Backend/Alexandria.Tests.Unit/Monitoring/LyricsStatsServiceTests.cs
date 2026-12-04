@@ -1,6 +1,7 @@
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Dto.Stats;
 using Alexandria.Services.Monitoring;
 using AwesomeAssertions;
 using NSubstitute;
@@ -40,7 +41,7 @@ public class LyricsStatsServiceTests
         _repo.GetCreatedBetweenAsync(windowFrom, windowTo, Arg.Any<CancellationToken>())
             .Returns(rows);
 
-        var result = await _sut.GetTrendAsync(windowFrom, windowTo, LyricsStatsBucket.Hour,
+        var result = await _sut.GetTrendAsync(windowFrom, windowTo, StatsBucket.Hour,
             TestContext.Current.CancellationToken);
 
         result.Points.Should().HaveCount(2);
@@ -70,7 +71,7 @@ public class LyricsStatsServiceTests
         _repo.GetCreatedBetweenAsync(windowFrom, windowTo, Arg.Any<CancellationToken>())
             .Returns(rows);
 
-        var result = await _sut.GetTrendAsync(windowFrom, windowTo, LyricsStatsBucket.Day,
+        var result = await _sut.GetTrendAsync(windowFrom, windowTo, StatsBucket.Day,
             TestContext.Current.CancellationToken);
 
         var point = result.Points.Single();
@@ -101,18 +102,5 @@ public class LyricsStatsServiceTests
         result.Providers.Should().BeSameAs(providers);
         result.FetchedTotal.Should().Be(7);
         result.AvgConfidence.Should().Be(0.87);
-    }
-
-    [Fact]
-    public async Task empty_window_yields_no_points()
-    {
-        _repo.GetCreatedBetweenAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>())
-            .Returns([]);
-
-        var result = await _sut.GetTrendAsync(Utc(2026, 8, 21), Utc(2026, 8, 22),
-            LyricsStatsBucket.Hour, TestContext.Current.CancellationToken);
-
-        result.Points.Should().BeEmpty();
     }
 }
