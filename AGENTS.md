@@ -45,6 +45,7 @@ Frontend (from `Frontend/`):
 pnpm install            # first time only
 pnpm type-check         # vue-tsc
 pnpm lint               # oxlint
+pnpm fmt                # oxfmt, always run once your changes are done
 pnpm build-only         # production bundle (vite)
 pnpm test:unit          # vitest
 pnpm test:e2e           # playwright (read skills/verification-baseline.md first)
@@ -53,7 +54,7 @@ pnpm test:e2e           # playwright (read skills/verification-baseline.md first
 - Backend gates: **build 0 errors** and a **green unit suite**.
 - Frontend gates: `type-check` clean on touched files, successful `build-only`, and `pnpm lint`
   with **zero new findings in touched files** (new files completely clean). Pre-existing
-  findings on untouched lines stay untouched.
+  findings on untouched lines stay untouched. Run `pnpm fmt` when your changes are done.
 - Some checks fail on a known baseline. Before calling a failure new or old, compare test
   identities and causes against `skills/verification-baseline.md`. Never weaken a test or an
   authorization check to get green.

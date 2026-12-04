@@ -15,6 +15,13 @@ Frontend conventions for Project Alexandria. `skills/ui-skill.md` governs everyt
 | `Frontend/src/__tests__/<feature>` | Unit specs grouped like `features/`; `stores/` mirrors `src/stores` |
 | `Frontend/src/components/dashboard/admin/monitoring` | Shared monitoring components (calendar, strip, feed) |
 
+## Finishing a change
+
+- When your frontend changes are done, run `pnpm fmt` (oxfmt) from `Frontend/` before the
+  other gates and before reporting back. The tree is kept fully formatted, so the command only
+  rewrites files you touched; if it changes anything else, stop and flag it instead of keeping
+  those edits.
+
 ## Structure & data layer
 
 - Domain modules: `src/api/<domain>.ts` (typed interfaces + one exported object of
