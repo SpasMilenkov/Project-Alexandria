@@ -19,7 +19,6 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     /// <summary>The version and file behind a transcode, in one projected query. No tracking.</summary>
     Task<TrackFileRef?> GetTrackFileAsync(Guid transpilationJobId, CancellationToken ct = default);
 
-    Task<TranspilationJob?> GetByVersionId(Guid versionId, CancellationToken ct = default);
     Task<TranspilationJob?> GetByVersionId(Guid versionId, Guid userId, CancellationToken ct = default);
 
     Task<PaginatedResult<TranspilationJobWithDetailsDto>> GetWithDetailsAsync(TranspilationJobQuery query,
@@ -31,13 +30,6 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     /// Uses a non-tracked, projected query — safe to call in hot paths.
     /// </summary>
     Task<TranspilationJob?> GetActiveJobForVersionAsync(Guid versionId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns the transpilation job with the given identifier, eagerly loading its representations.
-    /// </summary>
-    Task<TranspilationJob?> GetWithRepresentationsAsync(Guid jobId, CancellationToken ct = default);
-
-    Task<PaginatedResult<TranspilationJob>> FindJobsAsync(TranspilationJobQuery query, CancellationToken ct = default);
 
     /// <summary>
     /// Updates transpilation-specific fields only (rungs, segment prefix). Status, progress,

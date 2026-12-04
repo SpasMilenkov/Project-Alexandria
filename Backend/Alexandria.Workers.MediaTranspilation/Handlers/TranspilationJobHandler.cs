@@ -9,7 +9,6 @@ using Directory = System.IO.Directory;
 namespace Alexandria.Workers.MediaTranspilation.Handlers;
 
 public partial class TranspilationJobHandler(
-    ITranspilationJobService jobService,
     IStreamingRepresentationService representationService,
     IContentStorageService storage,
     IVideoTranspilationService videoTranspilation,

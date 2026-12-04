@@ -99,74 +99,10 @@ public partial class TranspilationJobService(
         return transpilation.ToDto();
     }
 
-    /// <inheritdoc/>
-    public async Task<TranspilationJobDto> GetByIdAsync(
-        Guid jobId, // TranspilationJob.Id
-        CancellationToken ct = default)
-    {
-        var job = await unitOfWork.TranspilationJobs.GetWithRepresentationsAsync(jobId, ct)
-                  ?? throw new TranspilationJobNotFoundException(jobId);
-
-        return job.ToDto();
-    }
-
     public async Task<PaginatedResult<TranspilationJobWithDetailsDto>> GetWithDetailsAsync(TranspilationJobQuery query,
         CancellationToken ct = default)
     {
         return await unitOfWork.TranspilationJobs.GetWithDetailsAsync(query, ct);
-    }
-
-    /// <inheritdoc/>
-    public async Task<TranspilationJobDto> GetByVersionId(
-        Guid versionId,
-        CancellationToken ct = default)
-    {
-        var job = await unitOfWork.TranspilationJobs.GetByVersionId(versionId, ct)
-                  ?? throw new TranspilationJobNotFoundException(versionId);
-
-        return job.ToDto();
-    }
-
-    /// <inheritdoc/>
-    public async Task<PaginatedResult<TranspilationJobDto>> FindJobsAsync(TranspilationJobQuery query,
-        CancellationToken ct = default)
-    {
-        var result = await unitOfWork.TranspilationJobs.FindJobsAsync(query, ct);
-
-        return new PaginatedResult<TranspilationJobDto>
-        {
-            Items = result.Items.Select(j => j.ToDto()).ToList(),
-            TotalCount = result.TotalCount,
-            CurrentPage = result.CurrentPage,
-            PageSize = result.PageSize,
-            TotalPages = result.TotalPages
-        };
-    }
-
-    /// <inheritdoc/>
-    // Called by the worker/handler. jobId here is Job.Id.
-    public async Task UpdateStatusAsync(
-        Guid jobId,
-        JobStatus status,
-        int? progress = null,
-        string? errorDetail = null,
-        string? segmentPrefix = null,
-        AudioRung[]? audioRungs = null,
-        VideoRung[]? videoRungs = null,
-        CancellationToken ct = default)
-    {
-        var transpilation = await unitOfWork.TranspilationJobs.GetByJobIdAsync(jobId, ct)
-                            ?? throw new TranspilationJobNotFoundException(jobId);
-
-        await unitOfWork.Jobs.UpdateStatusAsync(jobId, status, progress, errorDetail, ct);
-
-        if (segmentPrefix is not null || audioRungs is not null || videoRungs is not null)
-        {
-            await unitOfWork.TranspilationJobs.UpdateDetailsAsync(
-                transpilation.Id, segmentPrefix, audioRungs, videoRungs, ct);
-        }
-
-        LogJobStatusUpdated(logger, jobId, status);
     }
 
     /// <inheritdoc/>
@@ -210,61 +146,6 @@ public partial class TranspilationJobService(
 
         await unitOfWork.Jobs.UpdateStatusAsync(transpilation.JobId, targetStatus, ct: ct);
         LogJobStatusUpdated(logger, jobId, targetStatus);
-    }
-
-    /// <inheritdoc/>
-    public async Task UpdateStatusAsync(Guid jobId, Guid userId, JobStatus status,
-        CancellationToken ct = default)
-    {
-        if (status == JobStatus.Queued)
-            EnsureTranspilationAvailable();
-
-        var transpilation = await unitOfWork.TranspilationJobs.FirstOrDefaultAsync(
-                                j => j.Id == jobId && j.UserId == userId, ct)
-                            ?? throw new TranspilationJobNotFoundException(jobId);
-
-        await unitOfWork.Jobs.UpdateStatusAsync(transpilation.JobId, status, ct: ct);
-
-        LogJobStatusUpdated(logger, jobId, status);
-    }
-
-    /// <inheritdoc/>
-    public async Task<IEnumerable<TranspilationJobDto>> GetStalledJobsAsync(
-        TimeSpan threshold,
-        CancellationToken ct = default)
-    {
-        var stalledJobs = await unitOfWork.Jobs.GetStalledJobsAsync(threshold, JobType.Transpilation, ct);
-        var transpilationStalledJobs = stalledJobs.Where(j => j.Type == JobType.Transpilation).ToList();
-
-        var result = new List<TranspilationJobDto>(transpilationStalledJobs.Count);
-        foreach (var job in transpilationStalledJobs)
-        {
-            var transpilation = await unitOfWork.TranspilationJobs.GetByJobIdAsync(job.Id, ct);
-            if (transpilation is null) continue; // shouldn't happen, but don't fail the whole sweep over one row
-
-            transpilation.Job = job; // already have it in hand, skip a redundant lookup
-            result.Add(transpilation.ToDto());
-        }
-
-        LogStalledJobsFound(logger, result.Count, threshold);
-
-        return result;
-    }
-
-    /// <inheritdoc/>
-    // Called by the worker/handler. jobId here is Job.Id.
-    public async Task<bool> TryClaimJobAsync(
-        Guid jobId,
-        CancellationToken ct = default)
-    {
-        var claimed = await unitOfWork.Jobs.TryClaimJobAsync(jobId, ct);
-
-        if (claimed)
-            LogJobClaimed(logger, jobId);
-        else
-            LogJobClaimSkipped(logger, jobId);
-
-        return claimed;
     }
 
     private Task RequeueAsync(

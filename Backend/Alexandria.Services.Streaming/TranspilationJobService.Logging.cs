@@ -15,19 +15,6 @@ public partial class TranspilationJobService
     private static partial void LogJobStatusUpdated(
         ILogger logger, Guid jobId, JobStatus status);
 
-    [LoggerMessage(5002, LogLevel.Debug,
-        "Stalled job query returned {Count} job(s) exceeding threshold {Threshold}")]
-    private static partial void LogStalledJobsFound(
-        ILogger logger, int count, TimeSpan threshold);
-
-    [LoggerMessage(5003, LogLevel.Information,
-        "Transpilation job {JobId} successfully claimed for processing")]
-    private static partial void LogJobClaimed(ILogger logger, Guid jobId);
-
-    [LoggerMessage(5004, LogLevel.Debug,
-        "Transpilation job {JobId} was already claimed by another worker — skipping")]
-    private static partial void LogJobClaimSkipped(ILogger logger, Guid jobId);
-
     [LoggerMessage(5005, LogLevel.Information,
         "Transpilation job {JobId} requeued")]
     private static partial void LogJobRequeued(
