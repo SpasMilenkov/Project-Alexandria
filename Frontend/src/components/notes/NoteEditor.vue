@@ -12,13 +12,21 @@ import NoteEmbed from "@/components/notes/NoteEmbed.vue";
 import NoteLinkChip from "@/components/notes/NoteLinkChip.vue";
 import NoteLinkPopover from "@/components/notes/NoteLinkPopover.vue";
 import NoteLinkMenu from "@/components/notes/NoteLinkMenu.vue";
+import NoteUploadToModal from "@/components/notes/NoteUploadToModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
+import { useLazyModal } from "@/composables/useLazyOverlay";
+import { useNoteUploads } from "@/composables/useNoteUploads";
 import { LinkTargetKind } from "@/enums/link-target-kind";
+import { clipboardFiles } from "@/features/notes/clipboard-files";
 import { startSuffix } from "@/features/notes/deep-links";
 import { NoteEmbedNode } from "@/features/notes/embed-node";
+import { insertBlocksAt } from "@/features/notes/insert-blocks";
 import { NoteLinkNode, noteLinkContent } from "@/features/notes/link-node";
 import { pastedLinkRef } from "@/features/notes/links";
+import { releaseLocalPreviews } from "@/features/notes/local-previews";
+import type { NoteUploadToChoice } from "@/features/notes/note-uploads";
 import { type NoteHeading, headingAtLine, lineAtOffset } from "@/features/notes/outline";
+import { renamePastedFile } from "@/features/notes/pasted-file-name";
 import { survivesRoundTrip } from "@/features/notes/round-trip";
 import {
   NOTE_INSERT_BLOCKS,
@@ -26,9 +34,13 @@ import {
   NOTE_TOOLBAR_ITEMS,
   type NoteInsertActions,
   noteInsertLinks,
+  noteInsertUploads,
 } from "@/features/notes/toolbar";
 import { NoteTypedText } from "@/features/notes/typed-text";
+import { NoteUploadPlaceholders } from "@/features/notes/upload-placeholders";
+import { ensureAttachmentsFolder } from "@/mutations/notes";
 import { usePlayerStore } from "@/stores/stream-player";
+import { pluralize } from "@/utils/count";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
 
@@ -99,6 +111,7 @@ const EXTENSIONS = [
   NoteLinkNode.extend({ addNodeView: () => VueNodeViewRenderer(NoteLinkChip) }),
   NoteEmbedNode.extend({ addNodeView: () => VueNodeViewRenderer(NoteEmbed) }),
   NoteTypedText,
+  NoteUploadPlaceholders,
 ];
 
 const inCode = (instance: Editor) => instance.isActive("code") || instance.isActive("codeBlock");
@@ -145,10 +158,75 @@ const insertTimestamp = () => {
     .run();
 };
 
+const sourceArea = useTemplateRef<{ textareaRef: HTMLTextAreaElement | null }>("source");
+
+// Uploads that finish while the markdown source is showing go in at its caret, or at the end
+// when it has none.
+const insertSourceBlocks = (blocks: string[]) => {
+  const element = sourceArea.value?.textareaRef ?? null;
+  const caret = element?.selectionStart ?? draft.value.length;
+  const inserted = insertBlocksAt(draft.value, caret, blocks);
+
+  draft.value = inserted.text;
+
+  void nextTick().then(() => element?.setSelectionRange(inserted.caret, inserted.caret));
+};
+
+const uploads = useNoteUploads({ insertMarkdown: insertSourceBlocks, richEditor });
+const uploadStatus = computed(() => {
+  const count = uploads.fileCount.value;
+
+  return `Uploading ${count} ${pluralize(count, "file")}… ${uploads.progress.value}%`;
+});
+
+// A clipboard picture has no name of its own, so it gets one saying when it was pasted.
+const uploadPasted = (files: File[]) => {
+  const now = new Date();
+
+  void uploads.upload(files.map((file) => renamePastedFile(file, now)));
+};
+
+const fileInput = useTemplateRef<HTMLInputElement>("fileInput");
+
+const onFilesChosen = (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const files = [...(input.files ?? [])];
+
+  input.value = "";
+  void uploads.upload(files);
+};
+
+const uploadToModal = useLazyModal<Record<string, unknown>, NoteUploadToChoice | false>(
+  NoteUploadToModal,
+);
+
+const { mutateAsync: resolveUploadsFolder } = ensureAttachmentsFolder();
+
+// The picker starts at the uploads folder. Without it, it starts at Home, which still works.
+const uploadTo = async () => {
+  let start: { initialId: string; initialName: string } | Record<string, never> = {};
+
+  try {
+    const folder = await resolveUploadsFolder();
+
+    start = { initialId: folder.id, initialName: folder.name };
+  } catch (error) {
+    logger.warn("The note uploads folder could not be read; the picker starts at Home", error);
+  }
+
+  // The caret is read now, since the modal takes focus from the editor.
+  const at = richEditor.value?.state.selection.from;
+  const choice = await uploadToModal.open(start).result;
+
+  if (choice) void uploads.upload(choice.files, { at, folderId: choice.folderId });
+};
+
 const INSERT_ACTIONS: NoteInsertActions = {
   embed: () => typeTrigger("![["),
   link: () => typeTrigger("[["),
   timestamp: insertTimestamp,
+  upload: () => fileInput.value?.click(),
+  uploadTo: () => void uploadTo(),
 };
 
 // Whole seconds, so the menu re-renders once a second while something plays, not on every tick.
@@ -159,6 +237,7 @@ const timestampLabel = computed(() => {
 });
 
 const insertLinks = computed(() => noteInsertLinks(INSERT_ACTIONS, timestampLabel.value));
+const INSERT_UPLOADS = noteInsertUploads(INSERT_ACTIONS);
 
 type ToolbarCheck = (item: EditorToolbarItem) => boolean;
 type ToolbarRun = (event: MouseEvent, item: EditorToolbarItem) => void;
@@ -170,6 +249,7 @@ const insertMenu = (
   onClick: ToolbarRun,
 ): DropdownMenuItem[][] => [
   insertLinks.value,
+  INSERT_UPLOADS,
   NOTE_INSERT_BLOCKS.map((item) => ({
     ...item,
     active: isActive(item),
@@ -192,23 +272,77 @@ const TOOLBAR_UI = {
   separator: "my-1.5 bg-gray-200/70 nth-last-2:hidden dark:bg-gray-700/70",
 };
 
-// Pasting a link to something in the library, or the address of its page here, makes a chip.
-// Everything else, other sites included, pastes as usual.
+// Pasted files upload and become embeds. Pasting a link to something in the library, or the
+// address of its page here, makes a chip. Everything else, other sites included, pastes as usual.
 const handlePaste = (_view: unknown, event: ClipboardEvent): boolean => {
   const instance = richEditor.value;
+
+  if (!instance || inCode(instance)) return false;
+
+  const files = clipboardFiles(event.clipboardData);
+
+  if (files.length > 0) {
+    uploadPasted(files);
+    return true;
+  }
+
   const link = pastedLinkRef(
     event.clipboardData?.getData("text/plain") ?? "",
     window.location.origin,
   );
 
-  if (!instance || !link || inCode(instance)) return false;
+  if (!link) return false;
 
   instance.chain().focus().insertContent(noteLinkContent(link)).run();
 
   return true;
 };
 
-const EDITOR_PROPS = { handlePaste };
+// Files dropped from the desktop land where they were dropped. Text and nodes dragged within the
+// note move as usual.
+const handleDrop = (_view: unknown, event: DragEvent, _slice: unknown, moved: boolean): boolean => {
+  const instance = richEditor.value;
+  const files = [...(event.dataTransfer?.files ?? [])];
+
+  if (moved || !instance || !instance.isEditable || files.length === 0) return false;
+
+  // Handled either way, or the browser would open the file in place of the app.
+  event.preventDefault();
+
+  const spot = instance.view.posAtCoords({ left: event.clientX, top: event.clientY });
+  const at = spot?.pos ?? instance.state.selection.from;
+
+  if (instance.state.doc.resolve(at).parent.type.spec.code) {
+    filesToast.info("Files can't go inside code", "Drop them outside the code block instead.");
+    return true;
+  }
+
+  void uploads.upload(files, { at });
+
+  return true;
+};
+
+const EDITOR_PROPS = { handleDrop, handlePaste };
+
+// The markdown source takes pasted and dropped files too; their embeds go in at the caret once
+// the upload finishes.
+const onSourcePaste = (event: ClipboardEvent) => {
+  const files = clipboardFiles(event.clipboardData);
+
+  if (files.length === 0) return;
+
+  event.preventDefault();
+  uploadPasted(files);
+};
+
+const onSourceDrop = (event: DragEvent) => {
+  const files = [...(event.dataTransfer?.files ?? [])];
+
+  if (files.length === 0) return;
+
+  event.preventDefault();
+  void uploads.upload(files);
+};
 
 // The rich editor is handed the text once, when it mounts, and never again: writing the model
 // back would make it serialize a second time just to compare. It mounts again on every switch
@@ -340,6 +474,9 @@ useEventListener(sheet, "scroll", scheduleScrollReport, { passive: true });
 
 onBeforeUnmount(() => {
   if (frame !== 0) cancelAnimationFrame(frame);
+
+  // Embeds of pictures uploaded here show the server's preview from now on.
+  releaseLocalPreviews();
 });
 
 // Markdown source follows the cursor, because the textarea has no heading elements to measure.
@@ -366,7 +503,10 @@ watch([mode, richEditor, () => headings], async () => {
   scheduleScrollReport();
 });
 
-defineExpose({ rewroteFormatting, scrollToHeading, syncDraft });
+// The page asks before leaving while this is set, since leaving cancels the uploads.
+const { isUploading } = uploads;
+
+defineExpose({ isUploading, rewroteFormatting, scrollToHeading, syncDraft });
 </script>
 
 <template>
@@ -452,20 +592,37 @@ defineExpose({ rewroteFormatting, scrollToHeading, syncDraft });
       <NoteLinkPopover v-if="richEditor" :editor="richEditor" />
     </template>
 
-    <UTextarea
-      v-else
-      v-model="draft"
-      autoresize
-      :rows="24"
-      variant="none"
-      aria-label="Markdown source"
-      class="w-full"
-      :class="column"
-      :ui="{ base: 'min-h-[60vh] px-4 py-6 font-mono text-sm leading-6 sm:px-8' }"
-      @click="trackCaret"
-      @keyup="trackCaret"
-      @focus="trackCaret"
-      @select="trackCaret"
-    />
+    <template v-else>
+      <UTextarea
+        ref="source"
+        v-model="draft"
+        autoresize
+        :rows="24"
+        variant="none"
+        aria-label="Markdown source"
+        class="w-full"
+        :class="column"
+        :ui="{ base: 'min-h-[60vh] px-4 py-6 font-mono text-sm leading-6 sm:px-8' }"
+        @click="trackCaret"
+        @keyup="trackCaret"
+        @focus="trackCaret"
+        @select="trackCaret"
+        @paste="onSourcePaste"
+        @drop="onSourceDrop"
+      />
+
+      <!-- Rich text shows a card per upload in the note; the source has only this line. -->
+      <p
+        v-if="isUploading"
+        role="status"
+        class="flex items-center gap-2 px-4 pb-4 text-xs text-gray-600 sm:px-8 dark:text-gray-400"
+        :class="column"
+      >
+        <UIcon name="i-lucide-upload" class="size-3.5 shrink-0" aria-hidden="true" />
+        <span class="tabular-nums">{{ uploadStatus }}</span>
+      </p>
+    </template>
+
+    <input ref="fileInput" type="file" multiple class="hidden" @change="onFilesChosen" />
   </div>
 </template>

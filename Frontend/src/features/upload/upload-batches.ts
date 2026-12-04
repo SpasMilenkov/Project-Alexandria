@@ -52,7 +52,7 @@ const initBatcher = createMicroBatcher<InitializeFileUploadRequest, InitializeFi
 });
 
 // Two in flight so verifying one large file doesn't hold up the small files behind it.
-const finalizeBatcher = createMicroBatcher<FinalizeFileUploadRequest, true>({
+const finalizeBatcher = createMicroBatcher<FinalizeFileUploadRequest, string | null>({
   lingerMs: LINGER_MS,
   maxInFlight: 2,
   maxItems: MAX_BATCH_ITEMS,
@@ -62,8 +62,9 @@ const finalizeBatcher = createMicroBatcher<FinalizeFileUploadRequest, true>({
   send: async (items) => {
     const { results } = await fileApi.finalizeUploadBatch(items);
 
-    return results.map(({ error, success }) => {
-      if (success) return true;
+    return results.map(({ error, fileId, success }) => {
+      // The batcher reads a missing result as a lost file, so an absent ID must become null.
+      if (success) return fileId ?? null;
 
       return new UploadItemError(error ?? "The upload could not be saved");
     });
@@ -166,11 +167,15 @@ export const sendUpload = async ({
   return renewed.uploadId;
 };
 
+/**
+ * Saves the uploaded bytes as a file and resolves with its ID. The ID is null when a retried
+ * request finds the upload already saved by the attempt that seemed to fail.
+ */
 export const finalizeUpload = (
   request: FinalizeFileUploadRequest,
   size: number,
   signal: AbortSignal,
-): Promise<true> => finalizeBatcher.submit(request, { signal, weight: size });
+): Promise<string | null> => finalizeBatcher.submit(request, { signal, weight: size });
 
 export const runUploadWindow = <T>(
   items: readonly T[],

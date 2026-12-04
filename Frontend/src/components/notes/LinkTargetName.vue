@@ -4,6 +4,7 @@ import { computed } from "vue";
 
 import type { NoteLinkRef } from "@/features/notes/links";
 
+import { SNIPPET_LINK_CLASS } from "@/features/notes/backlinks";
 import { linkKindNoun, linkTargetName } from "@/features/notes/link-targets";
 import { getLinkTarget } from "@/queries/links";
 
@@ -25,5 +26,5 @@ const name = computed(() => {
 </script>
 
 <template>
-  <span class="font-medium text-gray-900 dark:text-gray-100">{{ name }}</span>
+  <span :class="SNIPPET_LINK_CLASS">{{ name }}</span>
 </template>

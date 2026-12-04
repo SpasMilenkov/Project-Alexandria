@@ -3,10 +3,12 @@ using Alexandria.Common.Exceptions.Directories;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Notes;
 using Alexandria.Common.Services;
+using Alexandria.Common.Settings.Values;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Notes;
+using Alexandria.Services.Storage.Content;
 using Microsoft.Extensions.Logging;
 using Directory = Alexandria.Data.Models.Directory;
 using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
@@ -18,10 +20,12 @@ public sealed partial class NoteService(
     IDirectoryService directoryService,
     IContentStorageService contentStorage,
     INoteLinkIndexService linkIndex,
+    IUserSettingsService settings,
     ILogger<NoteService> logger)
     : INoteService
 {
     public const string NotesFolderName = "Notes";
+    public const string AttachmentsFolderName = "Attachments";
 
     // Names are re-read between attempts, so this only runs out when several creates in the same
     // folder keep colliding.
@@ -41,6 +45,95 @@ public sealed partial class NoteService(
         var folderId = await EnsureNotesFolderIdAsync(userId, ct);
 
         return await directoryService.GetDirectoryDtoByIdAsync(folderId, userId, ct);
+    }
+
+    public async Task<DirectorySummaryDto> EnsureAttachmentsFolderAsync(Guid userId, CancellationToken ct = default)
+    {
+        var folderId = await EnsureAttachmentsFolderIdAsync(userId, ct);
+
+        return await directoryService.GetDirectoryDtoByIdAsync(folderId, userId, ct);
+    }
+
+    private async Task<Guid> EnsureAttachmentsFolderIdAsync(Guid userId, CancellationToken ct)
+    {
+        var chosen = await FindChosenAttachmentsFolderAsync(userId, ct);
+
+        if (chosen is not null) return chosen.Value;
+
+        var notesFolderId = await EnsureNotesFolderIdAsync(userId, ct);
+
+        try
+        {
+            return await AdoptOrCreateAttachmentsFolderAsync(notesFolderId, userId, ct);
+        }
+        catch (Exception ex)
+        {
+            // Two first uploads at once: the folder name index lets one through, and that request
+            // saved the settings in the same transaction, so they now name its folder.
+            await unitOfWork.RollbackAsync(CancellationToken.None);
+
+            var winner = await FindChosenAttachmentsFolderAsync(userId, ct);
+
+            if (winner is null) throw;
+
+            LogAttachmentsFolderRaced(logger, ex, userId);
+
+            return winner.Value;
+        }
+    }
+
+    private async Task<Guid?> FindChosenAttachmentsFolderAsync(Guid userId, CancellationToken ct)
+    {
+        var current = await settings.GetNotesAsync(userId, ct);
+
+        if (current.AttachmentsFolderId is not { } folderId) return null;
+
+        var usable = await unitOfWork.Directories.ExistsAsync(
+            d => d.Id == folderId && d.OwnerId == userId && d.DeletedAt == null, ct);
+
+        return usable ? folderId : null;
+    }
+
+    private async Task<Guid> AdoptOrCreateAttachmentsFolderAsync(Guid notesFolderId, Guid userId,
+        CancellationToken ct)
+    {
+        // Trashed folders keep their names, since the name index covers them too.
+        var siblings = await unitOfWork.Directories.FindAsync(
+            d => d.ParentId == notesFolderId && d.OwnerId == userId, ct);
+
+        var existing = siblings.FirstOrDefault(d => d.Name == AttachmentsFolderName && d.DeletedAt == null);
+
+        // The caller rolls back on failure.
+        await unitOfWork.BeginTransactionAsync(ct);
+
+        var folderId = existing?.Id ?? await CreateAttachmentsFolderAsync(notesFolderId, siblings, userId, ct);
+
+        await settings.SetNotesAsync(userId, new NotesSettingsValue { AttachmentsFolderId = folderId }, userId, ct);
+        await unitOfWork.CommitAsync(ct);
+
+        LogAttachmentsFolderChosen(logger, folderId, existing is not null, userId);
+
+        return folderId;
+    }
+
+    private async Task<Guid> CreateAttachmentsFolderAsync(Guid notesFolderId, IEnumerable<Directory> siblings,
+        Guid userId, CancellationToken ct)
+    {
+        var taken = siblings.Select(d => d.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var folder = new Directory
+        {
+            Id = Guid.NewGuid(),
+            Name = FileNameCounter.FirstFree(AttachmentsFolderName, string.Empty, taken),
+            OwnerId = userId,
+            ParentId = notesFolderId,
+            CreatedAt = DateTime.UtcNow,
+        };
+
+        await unitOfWork.Directories.AddAsync(folder, ct);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return folder.Id;
     }
 
     public async Task<FileContentSaveResult> CreateNoteAsync(Guid userId, Guid? directoryId, string? title,

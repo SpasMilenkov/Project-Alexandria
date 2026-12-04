@@ -17,6 +17,12 @@ internal sealed class FinalizeFileUploadBatchResult
     public Guid UploadId { get; set; }
     public bool Success { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>
+    /// The file the upload was saved to. Null on failure, and when the upload had already
+    /// finished before this request.
+    /// </summary>
+    public Guid? FileId { get; set; }
 }
 
 internal sealed class FinalizeFileUploadBatchResponse
@@ -104,7 +110,8 @@ sealed class FinalizeFileUploadBatchEndpoint(IUploadBatchService uploadBatches)
                 {
                     UploadId = finalized[i].UploadId,
                     Success = finalized[i].Success,
-                    Error = finalized[i].Error
+                    Error = finalized[i].Error,
+                    FileId = finalized[i].FileId
                 };
             }
         }
@@ -117,6 +124,7 @@ sealed class FinalizeFileUploadBatchEndpoint(IUploadBatchService uploadBatches)
         UploadId = item.UploadId,
         DirectoryId = item.DirectoryId,
         FileName = item.FileName,
+        IfNameTaken = item.IfNameTaken,
         IsEncrypted = item.IsEncrypted,
         EncryptionIv = item.EncryptionIv,
         EncryptionSalt = item.EncryptionSalt,

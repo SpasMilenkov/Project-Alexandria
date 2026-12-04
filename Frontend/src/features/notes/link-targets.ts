@@ -37,6 +37,48 @@ export const linkKindNoun = (kind: LinkTargetKind): string => KIND_NOUNS[kind];
 const isNoteFile = (target: LinkTargetDto): boolean =>
   target.kind === LinkTargetKind.File && isMarkdownMimeType(target.mimeType);
 
+/** A link from a note, with its target once looked up. */
+export interface ResolvingLink<L> {
+  link: L & { kind: LinkTargetKind };
+  target: LinkTargetDto | undefined;
+  // The lookup has answered, with a target or an error.
+  isSettled: boolean;
+}
+
+export interface NoteConnections<L> {
+  // Notes, folders, tags, playlists, and anything that can't be told apart any more.
+  links: L[];
+  // Files that aren't notes: pictures, documents, media.
+  files: L[];
+  // A file link is still being looked up, so it isn't known yet which list it belongs in.
+  isSettling: boolean;
+}
+
+/**
+ * Splits a note's links into the files it uses and everything else. Notes are files too, but they
+ * read as part of the writing, so they stay with the links. A file that is gone has no type to
+ * judge by and stays there as well, shown as unavailable.
+ */
+export const splitNoteConnections = <L>(items: readonly ResolvingLink<L>[]): NoteConnections<L> => {
+  const links: L[] = [];
+  const files: L[] = [];
+  let isSettling = false;
+
+  for (const { isSettled, link, target } of items) {
+    const isFile = link.kind === LinkTargetKind.File;
+
+    if (isFile && !isSettled) isSettling = true;
+
+    if (isFile && target?.mimeType && !isNoteFile(target)) {
+      files.push(link);
+    } else {
+      links.push(link);
+    }
+  }
+
+  return { files, isSettling, links };
+};
+
 export const linkTargetIcon = (kind: LinkTargetKind, target: LinkTargetDto | undefined): string => {
   if (target?.state === LinkTargetState.Unavailable) return "i-lucide-link-2-off";
   if (kind === LinkTargetKind.File && target?.name) return getFileIcon(target.name);

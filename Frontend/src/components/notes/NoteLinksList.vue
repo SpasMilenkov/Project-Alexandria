@@ -1,14 +1,11 @@
 <script setup lang="ts">
-import { computed } from "vue";
-
+import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import NoteLinkRow from "@/components/notes/NoteLinkRow.vue";
-import { extractNoteLinks, linkKey } from "@/features/notes/links";
+import { type NoteLinkRef, linkKey } from "@/features/notes/links";
 
-// The draft, already trailing typing, so links show up as they are written rather than after
-// the next save.
-const { markdown } = defineProps<{ markdown: string }>();
-
-const links = computed(() => extractNoteLinks(markdown));
+// Notes, folders, tags and playlists the note links to; files it uses are listed apart. Waits
+// while file links are looked up, so a file never shows here and then jumps to the files.
+const { links, isSettling } = defineProps<{ links: NoteLinkRef[]; isSettling: boolean }>();
 </script>
 
 <template>
@@ -20,12 +17,16 @@ const links = computed(() => extractNoteLinks(markdown));
       Links
     </h3>
 
-    <ul v-if="links.length > 0" class="flex flex-col gap-1.5 px-2 text-sm">
+    <div v-if="isSettling" class="flex h-6 items-center px-2 text-gray-500">
+      <BlockSpinner :size="14" aria-label="Loading links" />
+    </div>
+
+    <ul v-else-if="links.length > 0" class="flex flex-col gap-1.5 px-2 text-sm">
       <NoteLinkRow v-for="link in links" :key="linkKey(link)" :link="link" />
     </ul>
 
     <p v-else class="px-2 text-sm text-gray-600 dark:text-gray-400">
-      No links yet. Type [[ to link a note, file, folder, tag or playlist.
+      No links yet. Type [[ to link a note, folder, tag or playlist.
     </p>
   </section>
 </template>

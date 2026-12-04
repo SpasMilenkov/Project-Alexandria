@@ -646,6 +646,7 @@ public partial class ContentStorageService(
         int? iterationCount,
         bool isEncrypted = false,
         Guid? directoryId = null,
+        NameTakenAction ifNameTaken = NameTakenAction.NewVersion,
         CancellationToken ct = default)
     {
         VerifiedUpload? verified = null;
@@ -661,6 +662,7 @@ public partial class ContentStorageService(
                     UploadId = uploadId,
                     DirectoryId = directoryId,
                     FileName = objectName,
+                    IfNameTaken = ifNameTaken,
                     IsEncrypted = isEncrypted,
                     EncryptionIv = encryptionIv,
                     EncryptionSalt = encryptionSalt,
@@ -767,7 +769,8 @@ public partial class ContentStorageService(
     /// second upload of a name becomes its next version. A <paramref name="target"/> addresses the
     /// file by id instead, refuses a stale parent version and keeps the parent's MIME type.
     /// <paramref name="requireNewFile"/> refuses to add a version to a file that already has the
-    /// name, for creates that must never land on someone's existing file.
+    /// name, for creates that must never land on someone's existing file. An item that asks to
+    /// keep both is saved under the first free name instead.
     /// </summary>
     private async Task<UploadResult> CommitVersionAsync(
         VerifiedUpload verified,
@@ -792,6 +795,9 @@ public partial class ContentStorageService(
 
         try
         {
+            if (target is null && item.IfNameTaken == NameTakenAction.KeepBoth)
+                objectName = await ClaimFreeNameAsync(objectName, directoryId, uploadedBy, ct);
+
             var upload = await unitOfWork.Uploads
                              .FirstOrDefaultAsync(u => u.Id == uploadId &&
                                                        u.UserId == uploadedBy &&
@@ -966,6 +972,34 @@ public partial class ContentStorageService(
         LogUploadFinalized(logger, result.FileId, computedSize);
 
         return result;
+    }
+
+    // Room for a " 999" counter when a name at the length limit is taken.
+    private const int CounterRoom = 4;
+
+    /// <summary>
+    /// The upload's own name when it is free in the folder, otherwise the first counted-up one.
+    /// The folder lock lasts until the commit, so two uploads can't both claim the same free name.
+    /// </summary>
+    private async Task<string> ClaimFreeNameAsync(string fileName, Guid? directoryId, Guid ownerId,
+        CancellationToken ct)
+    {
+        await unitOfWork.Files.LockFolderNamesAsync(directoryId, ownerId, ct);
+
+        var (stem, extension) = FileNameCounter.Split(fileName);
+        var taken = await unitOfWork.Files.GetNamesStartingWithAsync(directoryId, ownerId, stem, ct);
+
+        if (!taken.Contains(fileName)) return fileName;
+
+        var room = ValidationConstants.StringLengths.MediumString - extension.Length - CounterRoom;
+
+        if (room > 0 && stem.Length > room)
+        {
+            stem = stem[..room].TrimEnd();
+            taken = await unitOfWork.Files.GetNamesStartingWithAsync(directoryId, ownerId, stem, ct);
+        }
+
+        return FileNameCounter.FirstFree(stem, extension, taken);
     }
 
     // Encrypted payloads are ciphertext and are never sniffed. Upload.MimeType keeps the declared

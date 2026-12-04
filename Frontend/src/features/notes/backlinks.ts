@@ -14,6 +14,13 @@ export type SnippetPart =
 const LINK_TOKEN =
   /!?\[(?<label>(?:\\[\s\S]|[^\\[\]\n])*)\]\((?<href>alexandria:\/\/[^\s()<>]+)\)|<(?<auto>alexandria:\/\/[^\s<>]+)>/gu;
 
+/**
+ * How a link's name reads inside quoted note text: in the text's own colour, marked by a dotted
+ * underline, so a line full of links doesn't turn into patches of bright text.
+ */
+export const SNIPPET_LINK_CLASS =
+  "underline decoration-gray-400 decoration-dotted underline-offset-2 dark:decoration-gray-500";
+
 // Emphasis and code markers carry no meaning in a one-line preview.
 const INLINE_MARKERS = /\*\*|__|~~|`/gu;
 

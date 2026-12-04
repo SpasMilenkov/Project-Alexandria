@@ -228,6 +228,7 @@ const DEFAULT_UI_STATE = {
   isAutoTaggingSectionOpen: true,
   isAutoPlaylistsSectionOpen: true,
   isBehaviorSectionOpen: true,
+  isNotesSectionOpen: true,
   isSystemTagsVisible: false,
   isMediaSectionOpen: true,
   isAdminSectionOpen: true,
@@ -266,6 +267,7 @@ export const useSettingsStore = defineStore(
     const isBehaviorSectionOpen = ref(DEFAULT_UI_STATE.isBehaviorSectionOpen);
     const isAutoTaggingSectionOpen = ref(DEFAULT_UI_STATE.isAutoTaggingSectionOpen);
     const isAutoPlaylistsSectionOpen = ref(DEFAULT_UI_STATE.isAutoPlaylistsSectionOpen);
+    const isNotesSectionOpen = ref(DEFAULT_UI_STATE.isNotesSectionOpen);
     const isSystemTagsVisible = ref(DEFAULT_UI_STATE.isSystemTagsVisible);
     const isMediaSectionOpen = ref(DEFAULT_UI_STATE.isMediaSectionOpen);
     const isAdminSectionOpen = ref(DEFAULT_UI_STATE.isAdminSectionOpen);
@@ -446,6 +448,9 @@ export const useSettingsStore = defineStore(
     const setAutoPlaylistsSectionOpen = (v: boolean) => {
       isAutoPlaylistsSectionOpen.value = v;
     };
+    const setNotesSectionOpen = (v: boolean) => {
+      isNotesSectionOpen.value = v;
+    };
     const setSystemTagsVisible = (v: boolean) => {
       isSystemTagsVisible.value = v;
     };
@@ -613,6 +618,7 @@ export const useSettingsStore = defineStore(
       isBehaviorSectionOpen.value = DEFAULT_UI_STATE.isBehaviorSectionOpen;
       isAutoTaggingSectionOpen.value = DEFAULT_UI_STATE.isAutoTaggingSectionOpen;
       isAutoPlaylistsSectionOpen.value = DEFAULT_UI_STATE.isAutoPlaylistsSectionOpen;
+      isNotesSectionOpen.value = DEFAULT_UI_STATE.isNotesSectionOpen;
       isSystemTagsVisible.value = DEFAULT_UI_STATE.isSystemTagsVisible;
       isMediaSectionOpen.value = DEFAULT_UI_STATE.isMediaSectionOpen;
       isAdminSectionOpen.value = DEFAULT_UI_STATE.isAdminSectionOpen;
@@ -660,6 +666,7 @@ export const useSettingsStore = defineStore(
       isAppearanceSectionOpen,
       isAutoTaggingSectionOpen,
       isAutoPlaylistsSectionOpen,
+      isNotesSectionOpen,
       isBehaviorSectionOpen,
       isSystemTagsVisible,
       isMediaSectionOpen,
@@ -680,6 +687,7 @@ export const useSettingsStore = defineStore(
       setAutoPlaylistMinTracks,
       setAppearanceSectionOpen,
       setAutoPlaylistsSectionOpen,
+      setNotesSectionOpen,
       setAutoTaggingSectionOpen,
       setBackgroundColor,
       setBackgroundImage,
@@ -734,6 +742,7 @@ export const useSettingsStore = defineStore(
         "isAppearanceSectionOpen",
         "isBehaviorSectionOpen",
         "isAutoTaggingSectionOpen",
+        "isNotesSectionOpen",
         "isSystemTagsVisible",
         "isMediaSectionOpen",
         "isAdminSectionOpen",

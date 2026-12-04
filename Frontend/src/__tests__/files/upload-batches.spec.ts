@@ -261,6 +261,28 @@ describe("finalizeUpload", () => {
     expect((bad as PromiseRejectedResult).reason.message).toBe("The file failed verification.");
   });
 
+  it("resolves with the saved file's ID, or null when the server gave none", async () => {
+    const { api, finalizeUpload } = await loadBatches();
+
+    vi.spyOn(api, "finalizeUploadBatch").mockResolvedValue({
+      results: [
+        { error: null, fileId: "file-1", success: true, uploadId: "new" },
+        { error: null, fileId: null, success: true, uploadId: "replayed" },
+      ],
+    });
+
+    const { signal } = new AbortController();
+
+    const ids = Promise.all([
+      finalizeUpload(finalizeItem("new"), 1, signal),
+      finalizeUpload(finalizeItem("replayed"), 1, signal),
+    ]);
+
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(await ids).toEqual(["file-1", null]);
+  });
+
   it("splits finalize batches by total bytes", async () => {
     const { api, finalizeUpload } = await loadBatches();
     const gib = 1024 ** 3;

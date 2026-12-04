@@ -1,6 +1,7 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Config;
 using Alexandria.Common.Services;
+using Alexandria.Data.Models.Enumerators;
 using FastEndpoints;
 using Microsoft.Extensions.Options;
 
@@ -11,6 +12,10 @@ internal sealed class FinalizeFileUploadRequest
     public Guid UploadId { get; set; }
     public Guid? DirectoryId { get; set; }
     public required string FileName { get; set; }
+
+    /// <summary>Defaults to a new version of the file that already has the name.</summary>
+    public NameTakenAction IfNameTaken { get; set; } = NameTakenAction.NewVersion;
+
     public bool IsEncrypted { get; set; }
     public byte[]? EncryptionIv { get; set; }
     public byte[]? EncryptionSalt { get; set; }
@@ -44,7 +49,7 @@ sealed class FinalizeFileUploadEndpoint(
             integrityTag: req.IntegrityTag,
             encryptionHint: req.EncryptionHint,
             iterationCount: req.IterationCount,
-            isEncrypted: req.IsEncrypted, directoryId: req.DirectoryId, ct: ct);
+            isEncrypted: req.IsEncrypted, directoryId: req.DirectoryId, ifNameTaken: req.IfNameTaken, ct: ct);
         //TODO: gotta make it job specific, encrypted files are eligible for backup
         if (!req.IsEncrypted)
         {
@@ -57,7 +62,7 @@ sealed class FinalizeFileUploadEndpoint(
                 result.VersionId,
                 req.DirectoryId,
                 result.MimeType,
-                req.FileName,
+                result.ObjectName,
                 userId,
                 result.IsNewVersion), ct);
         }

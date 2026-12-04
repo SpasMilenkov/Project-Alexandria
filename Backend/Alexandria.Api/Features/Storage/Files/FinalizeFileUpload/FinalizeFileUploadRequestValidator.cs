@@ -10,6 +10,7 @@ internal class FinalizeFileUploadRequestValidator : Validator<FinalizeFileUpload
     {
         RuleFor(x => x.UploadId).NotEmpty().WithMessage("Upload ID cannot be empty");
         RuleFor(x => x.FileName).NotEmpty().WithMessage("File name cannot be empty");
+        RuleFor(x => x.IfNameTaken).IsInEnum().WithMessage("Unknown choice for a taken file name");
 
         RuleFor(x => x.EncryptionIv)
             .NotEmpty().NotNull()

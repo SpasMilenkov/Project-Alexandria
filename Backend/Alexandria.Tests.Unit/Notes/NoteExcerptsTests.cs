@@ -12,7 +12,7 @@ public class NoteExcerptsTests
     {
         const string text = "# Trip plan\n\n## Flights\n- Book by Friday\n> Hotel next";
 
-        NoteExcerpts.From(text, "Trip plan.md").Should().Be("Flights Book by Friday Hotel next");
+        NoteExcerpts.From(text, "Trip plan.md").Should().Be("Flights\nBook by Friday\nHotel next");
     }
 
     [Fact]
@@ -24,7 +24,31 @@ public class NoteExcerptsTests
     [Fact]
     public void From_firstLineThatIsNotTheTitle_isKept()
     {
-        NoteExcerpts.From("milk, eggs\nbread", "Groceries.md").Should().Be("milk, eggs bread");
+        NoteExcerpts.From("milk, eggs\nbread", "Groceries.md").Should().Be("milk, eggs\nbread");
+    }
+
+    [Fact]
+    public void From_keptBlankLines_leaveNoEntities()
+    {
+        const string text = "# Title\n\nfirst\n\n&nbsp;\n\n&nbsp; second &amp; third";
+
+        NoteExcerpts.From(text, "Title.md").Should().Be("first\nsecond & third");
+    }
+
+    [Fact]
+    public void From_embeds_areLeftOutButLinksStay()
+    {
+        var embed = $"![](alexandria://file/{Id})";
+        var link = $"[the plan](alexandria://file/{Id})";
+        var text = $"# Title\n{embed}{embed}\nSee {link} {embed}";
+
+        NoteExcerpts.From(text, "Title.md").Should().Be($"See {link}");
+    }
+
+    [Fact]
+    public void From_onlyEmbeds_hasNoExcerpt()
+    {
+        NoteExcerpts.From($"# Photos\n![](alexandria://file/{Id})", "Photos.md").Should().BeNull();
     }
 
     [Fact]

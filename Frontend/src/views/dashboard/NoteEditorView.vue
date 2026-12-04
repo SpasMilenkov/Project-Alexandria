@@ -63,6 +63,7 @@ const copied = ref(false);
 const mode = ref<NoteEditorMode>("rich");
 
 const noteEditor = useTemplateRef<{
+  isUploading: boolean;
   rewroteFormatting: boolean;
   scrollToHeading: (index: number) => void;
   syncDraft: () => void;
@@ -395,9 +396,27 @@ const conflictNotice = computed(() => {
   };
 });
 
+// Leaving closes the editor, which cancels its uploads, and their embeds would never arrive.
+const confirmCancelUploads = async (): Promise<boolean> => {
+  if (!noteEditor.value?.isUploading) return true;
+
+  const instance = leaveModal.open({
+    cancelLabel: "Stay",
+    confirmIcon: "i-lucide-log-out",
+    confirmLabel: "Leave and cancel",
+    dangerMode: true,
+    description: "Files are still uploading to this note. Leaving cancels them.",
+    title: "Cancel the uploads?",
+  });
+
+  return (await instance.result) === true;
+};
+
 // Leaving makes a version first, so the guard only asks when the latest text isn't on the
 // server at all. A draft that got there is safe: the idle sweep makes it a version later.
 const confirmLeave = async (): Promise<boolean> => {
+  if (!(await confirmCancelUploads())) return false;
+
   syncDraft();
 
   if (!isDirty.value && !isSaving.value && !canCheckpoint.value) return true;
@@ -429,7 +448,7 @@ onBeforeRouteUpdate((to, from) => {
 useEventListener(window, "beforeunload", (event) => {
   syncDraft();
 
-  if (!isDirty.value && !isSaving.value) return;
+  if (!isDirty.value && !isSaving.value && !noteEditor.value?.isUploading) return;
 
   event.preventDefault();
 });
@@ -470,7 +489,9 @@ const copyMarkdown = async () => {
     <header
       class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200/70 px-4 py-3 frosted-glass glass-surface-strong md:px-5 dark:border-gray-700/70"
     >
-      <div class="flex min-w-0 items-center gap-2.5">
+      <!-- The name takes the free width and never less than 16rem; below that the controls wrap
+           under it instead of squeezing it down to a letter. -->
+      <div class="flex min-w-0 grow basis-64 items-center gap-2.5">
         <UButton
           v-if="!isZen"
           icon="i-lucide-arrow-left"

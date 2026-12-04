@@ -9,22 +9,31 @@ import AutoPlaylistsSection from "@/components/dashboard/settings/AutoPlaylistsS
 import AutoTaggingSection from "@/components/dashboard/settings/AutoTaggingSection.vue";
 import BehaviorSection from "@/components/dashboard/settings/BehaviorSection.vue";
 import ExplorerPreview from "@/components/dashboard/settings/ExplorerPreview.vue";
+import NotesSection from "@/components/dashboard/settings/NotesSection.vue";
 import SettingsNav, { type SettingsNavItem } from "@/components/dashboard/settings/SettingsNav.vue";
 import { useBackgroundImageSync } from "@/composables/useBackgroundImageSync";
 import { useSettingsSearch } from "@/composables/useSettingsSearch";
+import { useNotesUploadsFolder } from "@/composables/useNotesUploadsFolder";
 import { useSettingsSync } from "@/composables/useSettingsSync";
+import { updateNotesSettings } from "@/mutations/settings";
 import { useSettingsStore } from "@/stores/settings";
 import { logger } from "@/utils/logger";
 
 const settingsStore = useSettingsStore();
 const { deleteBackgroundImage } = useBackgroundImageSync();
 const { isSavingAppearance, isSavingBehavior } = useSettingsSync();
+
+// Kept on the server rather than in the store, so it is read and reset on its own.
+const { isDefault: isUploadsFolderDefault } = useNotesUploadsFolder();
+const { mutateAsync: saveNotesSettings, asyncStatus: notesSaveStatus } = updateNotesSettings();
 const route = useRoute();
 const router = useRouter();
 
 const autoTaggingEnabled = import.meta.env.VITE_AUTOTAGGING_ENABLED === "true";
 
-const isSaving = computed(() => isSavingAppearance.value || isSavingBehavior.value);
+const isSaving = computed(
+  () => isSavingAppearance.value || isSavingBehavior.value || notesSaveStatus.value === "loading",
+);
 
 const saveStatusLabel = computed(() => {
   if (isSaving.value) return "Saving...";
@@ -36,6 +45,7 @@ const allOpen = computed(
   () =>
     settingsStore.isAppearanceSectionOpen &&
     settingsStore.isBehaviorSectionOpen &&
+    settingsStore.isNotesSectionOpen &&
     settingsStore.isAutoTaggingSectionOpen &&
     settingsStore.isAutoPlaylistsSectionOpen,
 );
@@ -44,6 +54,7 @@ const toggleAll = () => {
   const next = !allOpen.value;
   settingsStore.setAppearanceSectionOpen(next);
   settingsStore.setBehaviorSectionOpen(next);
+  settingsStore.setNotesSectionOpen(next);
   settingsStore.setAutoTaggingSectionOpen(next);
   settingsStore.setAutoPlaylistsSectionOpen(next);
 };
@@ -57,10 +68,18 @@ const handleResetAll = async () => {
     }
   }
 
+  if (!isUploadsFolderDefault.value) {
+    try {
+      await saveNotesSettings({ attachmentsFolderId: null });
+    } catch (err) {
+      logger.error(err);
+    }
+  }
+
   settingsStore.resetSettings();
 };
 
-const SECTION_IDS = ["appearance", "behavior", "auto-tagging", "auto-playlists"] as const;
+const SECTION_IDS = ["appearance", "behavior", "notes", "auto-tagging", "auto-playlists"] as const;
 
 type SectionId = (typeof SECTION_IDS)[number];
 
@@ -107,6 +126,7 @@ const setSectionOpen: Record<SectionId, (open: boolean) => void> = {
   "auto-playlists": (open) => settingsStore.setAutoPlaylistsSectionOpen(open),
   "auto-tagging": (open) => settingsStore.setAutoTaggingSectionOpen(open),
   behavior: (open) => settingsStore.setBehaviorSectionOpen(open),
+  notes: (open) => settingsStore.setNotesSectionOpen(open),
 };
 
 // The active section is the last one whose top has passed a line 30% down the scroller,
@@ -200,6 +220,7 @@ watch(
   () => [
     settingsStore.isAppearanceSectionOpen,
     settingsStore.isBehaviorSectionOpen,
+    settingsStore.isNotesSectionOpen,
     settingsStore.isAutoTaggingSectionOpen,
     settingsStore.isAutoPlaylistsSectionOpen,
   ],
@@ -239,6 +260,12 @@ const sectionMetaList: SectionMeta[] = [
     title: "Behavior",
   },
   {
+    icon: "i-lucide-notebook-pen",
+    id: "notes",
+    sub: "Where note uploads go",
+    title: "Notes",
+  },
+  {
     icon: "i-lucide-tags",
     id: "auto-tagging",
     sub: "Rules for re-running tags",
@@ -254,7 +281,7 @@ const sectionMetaList: SectionMeta[] = [
 
 const mobileGroups = computed(() => [
   { ids: ["appearance"] as SectionId[], label: "Personalize" },
-  { ids: ["behavior"] as SectionId[], label: "Workflow" },
+  { ids: ["behavior", "notes"] as SectionId[], label: "Workflow" },
   {
     ids: (autoTaggingEnabled
       ? ["auto-tagging", "auto-playlists"]
@@ -272,6 +299,9 @@ const isModified = (id: SectionId): boolean => {
   }
   if (id === "behavior") {
     return settingsStore.isBehaviorModified;
+  }
+  if (id === "notes") {
+    return !isUploadsFolderDefault.value;
   }
   if (id === "auto-tagging") {
     return settingsStore.isAutoTaggingModified;
@@ -573,6 +603,13 @@ const {
               class="scroll-mt-3"
             >
               <BehaviorSection />
+            </section>
+            <section
+              v-show="!isMobile || mobileDetail === 'notes'"
+              id="notes"
+              class="scroll-mt-3"
+            >
+              <NotesSection />
             </section>
             <section
               v-if="autoTaggingEnabled"

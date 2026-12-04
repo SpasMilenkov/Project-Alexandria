@@ -96,6 +96,10 @@ export const notesApi = {
   getSummaries: async (fileIds: string[]): Promise<NoteSummaryDto[]> =>
     (await api.post<{ summaries: NoteSummaryDto[] }>("/notes/summaries", { fileIds })).summaries,
 
+  // The folder note uploads go to. Creates it, and the Notes folder, when neither exists yet.
+  ensureAttachmentsFolder: (): Promise<DirectorySummaryDto> =>
+    api.post<DirectorySummaryDto>("/notes/attachments-folder"),
+
   // Keeps a newer draft written elsewhere; the server answers 204 either way.
   discardDraft: (fileId: string, revision: string): Promise<void> =>
     api.delete<void>(`/files/${fileId}/draft`, { params: { revision } }),

@@ -165,6 +165,36 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         return file;
     }
 
+    public async Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default)
+    {
+        // An advisory lock rather than a row lock, because the root folder has no row to lock.
+        var key = $"file-names:{ownerId}:{directoryId}";
+
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
+    }
+
+    public async Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
+        CancellationToken ct = default)
+    {
+        var names = await BuildNamesStartingWithQuery(context, directoryId, ownerId, prefix).ToListAsync(ct);
+
+        return names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    internal static IQueryable<string> BuildNamesStartingWithQuery(AlexandriaDbContext context, Guid? directoryId,
+        Guid ownerId, string prefix)
+    {
+        // EF escapes the prefix's "%" and "_" itself and sends it as a parameter.
+        var lowered = prefix.ToLowerInvariant();
+
+        return context.Files
+            .Where(f => f.DirectoryId == directoryId &&
+                        f.OwnerId == ownerId &&
+                        f.Name.ToLower().StartsWith(lowered))
+            .Select(f => f.Name);
+    }
+
     public async Task<bool> IsPromotedAsync(Guid fileId, CancellationToken ct = default)
     {
         return await _files.Where(f => f.Id == fileId)

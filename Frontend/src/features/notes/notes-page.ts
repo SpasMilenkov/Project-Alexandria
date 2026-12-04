@@ -41,6 +41,14 @@ export const FOLDER_PAGE: PaginationParams = {
   sortDirection: SortDirection.Asc,
 };
 
+// Only the total is read, so a folder's other files are counted without listing them.
+export const FILE_COUNT_PAGE: PaginationParams = {
+  page: 1,
+  pageSize: 1,
+  SortBy: SortBy.Name,
+  sortDirection: SortDirection.Asc,
+};
+
 const MARKDOWN = "text/markdown";
 
 /**

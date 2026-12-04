@@ -4,7 +4,12 @@ import type { LinkTargetDto } from "@/api/links";
 
 import { LinkTargetKind } from "@/enums/link-target-kind";
 import { LinkTargetState } from "@/enums/link-target-state";
-import { linkDestination, linkStateLabel, linkTargetName } from "@/features/notes/link-targets";
+import {
+  linkDestination,
+  linkStateLabel,
+  linkTargetName,
+  splitNoteConnections,
+} from "@/features/notes/link-targets";
 
 const ID = "3f2a9c1e-7b4d-4e8a-9c2f-1a2b3c4d5e6f";
 
@@ -111,5 +116,48 @@ describe("linkStateLabel", () => {
     expect(linkStateLabel(target({ state: LinkTargetState.Trashed }))).toBe("In trash");
     expect(linkStateLabel(target({ state: LinkTargetState.Unavailable }))).toBe("Unavailable");
     expect(linkStateLabel(undefined)).toBeNull();
+  });
+});
+
+describe("splitNoteConnections", () => {
+  const link = (name: string, kind = LinkTargetKind.File) => ({ id: name, kind, name });
+
+  it("lists files that aren't notes apart from the links", () => {
+    const split = splitNoteConnections([
+      { isSettled: true, link: link("photo"), target: target({ mimeType: "image/png" }) },
+      { isSettled: true, link: link("note"), target: target({ mimeType: "text/markdown" }) },
+      { isSettled: true, link: link("folder", LinkTargetKind.Folder), target: undefined },
+    ]);
+
+    expect(split.files.map((item) => item.name)).toEqual(["photo"]);
+    expect(split.links.map((item) => item.name)).toEqual(["note", "folder"]);
+    expect(split.isSettling).toBe(false);
+  });
+
+  it("keeps a file that is gone with the links", () => {
+    const split = splitNoteConnections([
+      { isSettled: true, link: link("gone"), target: undefined },
+      {
+        isSettled: true,
+        link: link("unavailable"),
+        target: target({ mimeType: null, state: LinkTargetState.Unavailable }),
+      },
+    ]);
+
+    expect(split.files).toEqual([]);
+    expect(split.links.map((item) => item.name)).toEqual(["gone", "unavailable"]);
+  });
+
+  it("is settling while a file link is still looked up, but not for other kinds", () => {
+    expect(
+      splitNoteConnections([{ isSettled: false, link: link("photo"), target: undefined }])
+        .isSettling,
+    ).toBe(true);
+
+    expect(
+      splitNoteConnections([
+        { isSettled: false, link: link("tag", LinkTargetKind.Tag), target: undefined },
+      ]).isSettling,
+    ).toBe(false);
   });
 });

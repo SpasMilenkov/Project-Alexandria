@@ -8,10 +8,12 @@ import {
   type SaveNoteDraftRequest,
   notesApi,
 } from "@/api/notes";
+import type { NotesSettings } from "@/api/settings";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
 import { LINK_QUERY_KEYS } from "@/queries/links";
 import { NOTES_QUERY_KEYS } from "@/queries/notes";
+import { SETTINGS_QUERY_KEYS } from "@/queries/settings";
 
 // A new version changes the file's size and dates in every list that shows it, and the subtree
 // sizes of the folders above it. Searches can match the new text.
@@ -88,6 +90,26 @@ export const discardNoteDraft = defineMutation(() =>
       notesApi.discardDraft(fileId, revision),
   }),
 );
+
+// Asked once per upload rather than cached, so a folder trashed in another tab is never used.
+// The stored choice only moves when the server adopted or created a folder, which is also the
+// only time folder lists change.
+export const ensureAttachmentsFolder = defineMutation(() => {
+  const queryCache = useQueryCache();
+
+  return useMutation({
+    mutation: () => notesApi.ensureAttachmentsFolder(),
+    onSuccess(folder) {
+      const stored = queryCache.getQueryData<NotesSettings>(SETTINGS_QUERY_KEYS.notes());
+
+      if (stored?.attachmentsFolderId === folder.id) return;
+
+      queryCache.setQueryData(SETTINGS_QUERY_KEYS.notes(), { attachmentsFolderId: folder.id });
+      queryCache.invalidateQueries({ key: NOTES_QUERY_KEYS.folder() });
+      queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
+    },
+  });
+});
 
 export const createNote = defineMutation(() => {
   const queryCache = useQueryCache();

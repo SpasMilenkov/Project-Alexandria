@@ -35,7 +35,7 @@ public sealed partial class UploadBatchService(
         for (var i = 0; i < items.Count; i++)
         {
             if (finishedIds.Contains(items[i].UploadId))
-                results[i] = new UploadFinalizeResult(items[i].UploadId, true, null);
+                results[i] = new UploadFinalizeResult(items[i].UploadId, Success: true, Error: null, FileId: null);
             else
                 pending.Add(i);
         }
@@ -108,7 +108,7 @@ public sealed partial class UploadBatchService(
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
                 LogItemFailed(logger, ex, item.UploadId);
-                results[i] = new UploadFinalizeResult(item.UploadId, false, ToClientError(ex));
+                results[i] = new UploadFinalizeResult(item.UploadId, Success: false, ToClientError(ex), FileId: null);
             }
         });
     }
@@ -190,7 +190,7 @@ public sealed partial class UploadBatchService(
                 var committed = await storage.CommitUploadAsync(upload, item, ct);
                 await DispatchAsync(scope.ServiceProvider, item, upload, committed, ct);
 
-                return new UploadFinalizeResult(item.UploadId, true, null);
+                return new UploadFinalizeResult(item.UploadId, Success: true, Error: null, committed.FileId);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -200,7 +200,7 @@ public sealed partial class UploadBatchService(
                 {
                     await storage.AbandonUploadAsync(upload.UploadId, upload.TempObjectKey, CancellationToken.None);
 
-                    return new UploadFinalizeResult(item.UploadId, false, ToClientError(ex));
+                    return new UploadFinalizeResult(item.UploadId, Success: false, ToClientError(ex), FileId: null);
                 }
             }
         }
@@ -226,7 +226,7 @@ public sealed partial class UploadBatchService(
                 committed.VersionId,
                 item.DirectoryId,
                 committed.MimeType,
-                item.FileName,
+                committed.ObjectName,
                 upload.UploadedBy,
                 committed.IsNewVersion), ct);
         }

@@ -18,9 +18,10 @@ const savedTitle = computed(() => {
 </script>
 
 <template>
-  <!-- Announced politely, so a screen reader hears "Saved" without losing its place. -->
+  <!-- Announced politely, so a screen reader hears "Saved" without losing its place. The width
+       fits the everyday states, so cycling through them while typing doesn't move the header. -->
   <span
-    class="flex min-h-8 items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400"
+    class="flex min-h-8 min-w-36 items-center justify-end gap-1.5 text-sm text-gray-600 dark:text-gray-400"
     aria-live="polite"
   >
     <template v-if="state === 'saving'">
