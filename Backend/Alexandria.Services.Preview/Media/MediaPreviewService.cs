@@ -21,7 +21,6 @@ public partial class MediaPreviewService(ILogger<MediaPreviewService> logger) : 
     private static readonly TimeSpan WaveformTimeout = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan VideoClipTimeout = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan AudioClipTimeout = TimeSpan.FromMinutes(5);
-    private static readonly TimeSpan OptimizationTimeout = TimeSpan.FromMinutes(2);
 
     /// <inheritdoc/>
     public async Task<MediaPreviewResult?> GeneratePreviewAsync(
@@ -130,8 +129,6 @@ public partial class MediaPreviewService(ILogger<MediaPreviewService> logger) : 
 
         var previewDuration = Math.Min(PreviewDurationSeconds, metadata.Duration);
         await GenerateVideoClipAsync(inputPath, previewPath, previewDuration, ct);
-
-        await OptimizeForStreamingAsync(previewPath, ct);
 
         return new MediaPreviewResult
         {
@@ -330,32 +327,5 @@ public partial class MediaPreviewService(ILogger<MediaPreviewService> logger) : 
             throw new FfmpegException(inputPath, "audio clip", outputPath);
 
         LogAudioClipGenerated(logger, outputPath);
-    }
-
-    private async Task OptimizeForStreamingAsync(string videoPath, CancellationToken ct)
-    {
-        if (videoPath.Contains("_preview.mp4"))
-        {
-            LogOptimizationSkipped(logger, videoPath);
-            return;
-        }
-
-        LogOptimizationStarting(logger, videoPath);
-
-        var tempPath = $"{videoPath}.temp.mp4";
-
-        var result = await ExternalProcess.RunAsync(
-            "ffmpeg",
-            $"-i \"{videoPath}\" -c copy -movflags +faststart \"{tempPath}\"",
-            OptimizationTimeout,
-            logger,
-            ct);
-
-        if (result.ExitCode == 0 && File.Exists(tempPath))
-        {
-            File.Delete(videoPath);
-            File.Move(tempPath, videoPath);
-            LogOptimizationCompleted(logger, videoPath);
-        }
     }
 }
