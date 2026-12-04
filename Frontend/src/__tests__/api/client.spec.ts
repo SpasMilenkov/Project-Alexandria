@@ -151,10 +151,10 @@ describe("request URLs", () => {
     ["an array of objects", [{ nested: true }]],
     ["a nested array", [["a"]]],
   ])("rejects %s without sending the request", async (_label, value) => {
-    const request = api.get("/files/search/tags", { params: { tagIds: value } });
+    const request = api.get("/thing", { params: { ids: value } });
 
     await expect(request).rejects.toThrow(TypeError);
-    await expect(request).rejects.toThrow('Query param "tagIds"');
+    await expect(request).rejects.toThrow('Query param "ids"');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

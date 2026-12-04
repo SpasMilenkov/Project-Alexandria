@@ -48,19 +48,3 @@ export const addTagsToFileSchema = z.object({
 });
 
 export type AddTagsToFileSchema = z.infer<typeof addTagsToFileSchema>;
-
-// Search Files by Tags Schema
-export const searchFilesByTagsSchema = z.object({
-  createdAfter: z.iso.datetime().optional().nullable(),
-  createdBefore: z.iso.datetime().optional().nullable(),
-  matchType: z.enum(["any", "all", "exact"]).default("any"),
-  maxFileSize: z.number().int().optional().nullable(),
-  mimeTypePrefix: z.string().optional().nullable(),
-  minFileSize: z.number().int().optional().nullable(),
-  page: z.number().int().min(0).default(0),
-  pageSize: z.number().int().min(1).max(100).default(20),
-  tagIds: z.array(z.uuid()).min(1, "At least one tag ID is required"),
-  userId: z.uuid().optional().nullable(),
-});
-
-export type SearchFilesByTagsSchema = z.infer<typeof searchFilesByTagsSchema>;

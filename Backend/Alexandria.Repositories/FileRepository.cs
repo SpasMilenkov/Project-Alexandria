@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Linq.Expressions;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
@@ -14,7 +13,6 @@ using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
-using Alexandria.Dto.Tags;
 using Alexandria.Repositories.Copying;
 using Alexandria.Repositories.Projections;
 using Alexandria.Repositories.Search;
@@ -33,69 +31,6 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         return await _files
             .Where(f => f.DeletedAt == null)
             .FirstOrDefaultAsync(f => f.Id == id, ct);
-    }
-
-    public async Task<PaginatedResult<FileResult>> FindFilesByTagsAsync(FileTagSearchQuery query, Guid userId,
-        CancellationToken ct = default)
-    {
-        var filesQuery = _files
-            .AsNoTracking()
-            .Where(f => f.OwnerId == userId && f.DeletedAt == null);
-
-        filesQuery = query.MatchType switch
-        {
-            TagMatchType.Any => filesQuery.Where(f =>
-                f.FileTags.Any(ft =>
-                    query.TagIds.Contains(ft.TagId) &&
-                    ft.Source != TagSource.Suppressed &&
-                    ft.Tag.DeletedAt == null)),
-
-            TagMatchType.All => filesQuery.WhereHasAllTags(query.TagIds),
-
-            TagMatchType.Exact => filesQuery.Where(f =>
-                f.FileTags.Count(ft => ft.Source != TagSource.Suppressed && ft.Tag.DeletedAt == null) ==
-                query.TagIds.Count &&
-                f.FileTags.Count(ft =>
-                    query.TagIds.Contains(ft.TagId) &&
-                    ft.Source != TagSource.Suppressed &&
-                    ft.Tag.DeletedAt == null) == query.TagIds.Count),
-
-            _ => throw new UnreachableException($"Unhandled match type: {query.MatchType}")
-        };
-
-        if (!string.IsNullOrWhiteSpace(query.MimeTypePrefix))
-            filesQuery = filesQuery.Where(f => f.MimeType.StartsWith(query.MimeTypePrefix));
-
-        if (query.MinFileSize.HasValue)
-            filesQuery = filesQuery.Where(f => f.CurrentVersion.Size >= query.MinFileSize.Value);
-
-        if (query.MaxFileSize.HasValue)
-            filesQuery = filesQuery.Where(f => f.CurrentVersion.Size <= query.MaxFileSize.Value);
-
-        if (query.CreatedAfter.HasValue)
-            filesQuery = filesQuery.Where(f => f.CreatedAt >= query.CreatedAfter.Value);
-
-        if (query.CreatedBefore.HasValue)
-            filesQuery = filesQuery.Where(f => f.CreatedAt <= query.CreatedBefore.Value);
-
-        var totalCount = await filesQuery.CountAsync(ct);
-
-        var files = await filesQuery
-            .OrderByDescending(f => f.CreatedAt)
-            .ThenBy(f => f.Id)
-            .Skip(query.CurrentPage * query.PageSize)
-            .Take(query.PageSize)
-            .Select(FileProjections.ToFileResult)
-            .ToListAsync(ct);
-
-        return new PaginatedResult<FileResult>
-        {
-            Items = files,
-            CurrentPage = query.CurrentPage,
-            PageSize = query.PageSize,
-            TotalCount = totalCount,
-            TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
-        };
     }
 
     public async Task<IReadOnlyList<AutoPlaylistGroupingRow>> GetAutoPlaylistGroupingRowsAsync(

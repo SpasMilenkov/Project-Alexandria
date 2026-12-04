@@ -59,11 +59,6 @@ public partial class FileTagService
     [LoggerMessage(2015, LogLevel.Error, "Error removing tag {TagId} from file {FileId}")]
     private static partial void LogRemoveTagFromFileFailed(ILogger logger, Exception ex, Guid tagId, Guid fileId);
 
-    // Find files by tags
-
-    [LoggerMessage(2016, LogLevel.Error, "Error finding files by tags")]
-    private static partial void LogFindFilesByTagsFailed(ILogger logger, Exception ex);
-
     // Find tags
 
     [LoggerMessage(2017, LogLevel.Error, "Error finding tags with criteria")]
