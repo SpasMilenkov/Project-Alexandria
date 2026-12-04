@@ -1,4 +1,5 @@
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Common.Services;
 
@@ -16,5 +17,5 @@ public interface ILyricsStatsService
     /// counts terminal rows only (Fetched + NoMatch + FetchFailed).
     /// </summary>
     Task<LyricsTrendResponse> GetTrendAsync(DateTime fromUtc, DateTime toUtc,
-        LyricsStatsBucket bucket, CancellationToken ct);
+        StatsBucket bucket, CancellationToken ct);
 }

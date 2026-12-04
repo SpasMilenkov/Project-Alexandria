@@ -1,4 +1,5 @@
 using Alexandria.Common.Services;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 using FastEndpoints;
 using FluentValidation;

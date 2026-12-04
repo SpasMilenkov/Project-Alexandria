@@ -2,6 +2,7 @@ using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Services.Monitoring;
 
@@ -29,12 +30,12 @@ public class LyricsStatsService(ITrackLyricsRepository lyricsRepository) : ILyri
     }
 
     public async Task<LyricsTrendResponse> GetTrendAsync(DateTime fromUtc, DateTime toUtc,
-        LyricsStatsBucket bucket, CancellationToken ct)
+        StatsBucket bucket, CancellationToken ct)
     {
         var rows = await lyricsRepository.GetCreatedBetweenAsync(fromUtc, toUtc, ct);
 
         var points = rows
-            .GroupBy(l => BucketStart(l.CreatedAt, bucket))
+            .GroupBy(l => StatsMath.BucketStart(l.CreatedAt, bucket))
             .OrderBy(g => g.Key)
             .Select(g =>
             {
@@ -49,11 +50,4 @@ public class LyricsStatsService(ITrackLyricsRepository lyricsRepository) : ILyri
 
         return new LyricsTrendResponse(fromUtc, toUtc, bucket, points);
     }
-
-    private static DateTime BucketStart(DateTime timestamp, LyricsStatsBucket bucket) =>
-        bucket == LyricsStatsBucket.Day
-            ? new DateTime(timestamp.Year, timestamp.Month, timestamp.Day, 0, 0, 0,
-                DateTimeKind.Utc)
-            : new DateTime(timestamp.Year, timestamp.Month, timestamp.Day, timestamp.Hour, 0, 0,
-                DateTimeKind.Utc);
 }

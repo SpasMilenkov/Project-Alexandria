@@ -1,6 +1,7 @@
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.PreviewsStats;
+using Alexandria.Dto.Stats;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -16,7 +17,7 @@ internal sealed class GetPreviewJobTrendRequest
     public DateTime? To { get; set; }
 
     /// <summary>Bucketing granularity: <c>Hour</c> or <c>Day</c>.</summary>
-    public PreviewStatsBucket Bucket { get; set; } = PreviewStatsBucket.Hour;
+    public StatsBucket Bucket { get; set; } = StatsBucket.Hour;
 
     /// <summary>Optional job type filter. Only preview job types are accepted.</summary>
     public JobType? Type { get; set; }

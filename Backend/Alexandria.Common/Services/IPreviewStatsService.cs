@@ -1,5 +1,6 @@
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.PreviewsStats;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Common.Services;
 
@@ -12,7 +13,7 @@ public interface IPreviewStatsService
     /// Artifacts created per bucket over the given UTC window, split by kind.
     /// </summary>
     Task<PreviewVolumeResponse> GetVolumeAsync(DateTime fromUtc, DateTime toUtc,
-        PreviewStatsBucket bucket, CancellationToken ct);
+        StatsBucket bucket, CancellationToken ct);
 
     /// <summary>
     /// Job-based overview over discrete preview work items. When <paramref name="type"/>
@@ -26,5 +27,5 @@ public interface IPreviewStatsService
     /// </summary>
     Task<PreviewJobTrendResponse> GetJobTrendAsync(
         JobType? type, DateTime fromUtc, DateTime toUtc,
-        PreviewStatsBucket bucket, CancellationToken ct);
+        StatsBucket bucket, CancellationToken ct);
 }
