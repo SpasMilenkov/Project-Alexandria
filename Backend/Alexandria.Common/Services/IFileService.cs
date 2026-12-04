@@ -16,7 +16,6 @@ public interface IFileService
 
     Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
 
-    Task<File?> GetFileMetadataAsync(Guid fileId, CancellationToken ct = default);
     Task<string?> VersionBelongsToUserAsync(Guid versionId, Guid userId, CancellationToken ct = default);
 
     Task<FileResult> GetFileWithOwnershipByIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);
@@ -66,7 +65,6 @@ public interface IFileService
     Task<PaginatedResult<FileResult>> SearchFileAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default);
 
-    Task<int> GetFileCountAsync(string? mimeTypeFilter = null, CancellationToken ct = default);
     Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
     Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
     Task<long> GetFileSizePerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);

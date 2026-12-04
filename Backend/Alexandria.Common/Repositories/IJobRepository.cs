@@ -38,13 +38,6 @@ public interface IJobRepository : IRepository<Job>
     Task ClearErrorAsync(Guid jobId, CancellationToken ct = default);
 
     /// <summary>
-    /// Processing jobs whose last heartbeat (<c>UpdatedAt</c>, falling back to <c>StartedAt</c>)
-    /// is older than <paramref name="threshold"/>, optionally restricted to one type.
-    /// </summary>
-    Task<IReadOnlyList<Job>> GetStalledJobsAsync(TimeSpan threshold, JobType? type = null,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Marks Processing jobs of <paramref name="type"/> whose heartbeat is older than
     /// <paramref name="heartbeatBefore"/> as Failed, so retry and requeue paths can claim them again.
     /// </summary>

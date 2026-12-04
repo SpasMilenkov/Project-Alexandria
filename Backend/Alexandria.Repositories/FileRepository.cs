@@ -346,21 +346,6 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             .FirstOrDefaultAsync(predicate, ct);
     }
 
-    public async Task<FileMetadata?> GetUserFileMetadataAsync(Guid fileId, Guid userId, CancellationToken ct = default)
-    {
-        return await _files
-            .Where(f => f.Id == fileId && f.OwnerId == userId)
-            .Select(f => new FileMetadata
-            {
-                Id = f.Id,
-                MimeTYpe = f.MimeType,
-                FileName = f.Name,
-                ContentHash = f.CurrentVersion.ContentHash,
-                VersionId = f.CurrentVersion.Id
-            })
-            .FirstOrDefaultAsync(ct);
-    }
-
     public async Task<IEnumerable<File>> FindAsync(Expression<Func<File, bool>> predicate,
         CancellationToken ct = default)
     {

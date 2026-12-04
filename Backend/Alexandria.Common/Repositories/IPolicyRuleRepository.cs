@@ -1,5 +1,4 @@
 using Alexandria.Data.Models;
-using Alexandria.Dto.Policies;
 
 namespace Alexandria.Common.Repositories;
 
@@ -11,9 +10,6 @@ public interface IPolicyRuleRepository : IRepository<PolicyRule>
 
     /// <summary>Persists changes to an existing rule and returns the updated instance.</summary>
     Task<PolicyRule> UpdateAsync(PolicyRule rule, CancellationToken ct = default);
-
-    /// <summary>Returns all active rules for a given policy as DTOs ordered by priority ascending.</summary>
-    Task<IEnumerable<PolicyRuleDto>> GetByPolicyIdAsync(Guid policyId, CancellationToken ct = default);
 
     /// <summary>Returns a single rule entity by id, or null if not found or soft-deleted.</summary>
     Task<PolicyRule?> GetByIdAsync(Guid ruleId, CancellationToken ct = default);

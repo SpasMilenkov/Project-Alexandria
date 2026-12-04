@@ -130,19 +130,6 @@ public class JobRepository(AlexandriaDbContext context) : IJobRepository
             .Where(j => j.Id == jobId)
             .ExecuteUpdateAsync(s => s.SetProperty(j => j.ErrorDetail, j => null), ct);
 
-    public async Task<IReadOnlyList<Job>> GetStalledJobsAsync(
-        TimeSpan threshold, JobType? type = null, CancellationToken ct = default)
-    {
-        var cutoff = DateTime.UtcNow - threshold;
-        return await _jobs
-            .AsNoTracking()
-            .Where(j => j.DeletedAt == null
-                        && j.Status == JobStatus.Processing
-                        && (type == null || j.Type == type)
-                        && (j.UpdatedAt ?? j.StartedAt ?? j.CreatedAt) < cutoff)
-            .ToListAsync(ct);
-    }
-
     public async Task<int> FailStalledJobsAsync(
         JobType type, DateTime heartbeatBefore, string errorDetail, CancellationToken ct = default)
     {

@@ -88,9 +88,4 @@ public class UserSettingsRepository(AlexandriaDbContext context) : IUserSettings
     {
         return await _settings.FirstOrDefaultAsync(s => s.Key == key && s.UserId == userId && s.DeletedAt == null, ct);
     }
-
-    public async Task<IEnumerable<UserSettings>> GetByUserIdAsync(Guid userId, CancellationToken ct = default)
-    {
-        return await _settings.Where(s => s.UserId == userId && s.DeletedAt == null).ToListAsync(ct);
-    }
 }

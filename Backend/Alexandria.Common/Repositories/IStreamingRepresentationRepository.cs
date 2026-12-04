@@ -39,11 +39,6 @@ public interface IStreamingRepresentationRepository : IRepository<StreamingRepre
     Task MarkFailedAsync(Guid representationId, CancellationToken ct = default);
 
     /// <summary>
-    /// Bulk-transitions a set of representations to <see cref="RepresentationStatus.Processing"/>.
-    /// </summary>
-    Task MarkAllProcessingAsync(List<Guid> representationIds, CancellationToken ct = default);
-
-    /// <summary>
     /// Bulk-transitions a set of representations to <see cref="RepresentationStatus.Ready"/>
     /// and stamps <see cref="StreamingRepresentation.CompletedAt"/>.
     /// </summary>

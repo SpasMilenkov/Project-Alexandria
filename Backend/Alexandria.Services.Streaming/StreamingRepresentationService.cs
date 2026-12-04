@@ -16,24 +16,6 @@ public partial class StreamingRepresentationService(
     ILogger<StreamingRepresentationService> logger) : IStreamingRepresentationService
 {
     /// <inheritdoc/>
-    public async Task<StreamingRepresentationDto> CreateRepresentationAsync(
-        CreateStreamingRepresentationRequest request,
-        CancellationToken ct = default)
-    {
-        var jobExists = await uow.TranspilationJobs.ExistsAsync(j => j.Id == request.TranspilationId, ct);
-
-        if (!jobExists)
-            throw new TranspilationJobNotFoundException(request.TranspilationId);
-
-        var entity = request.ToEntity();
-        var created = await uow.StreamingRepresentations.AddAsync(entity, ct);
-
-        LogRepresentationCreated(logger, created.Id, request.TranspilationId, request.Codec);
-
-        return created.ToResponse();
-    }
-
-    /// <inheritdoc/>
     public async Task<IEnumerable<StreamingRepresentationDto>> CreateRepresentationsAsync(
         List<CreateStreamingRepresentationRequest> requests,
         CancellationToken ct = default)

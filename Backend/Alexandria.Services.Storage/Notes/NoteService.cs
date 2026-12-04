@@ -40,13 +40,6 @@ public sealed partial class NoteService(
         return await directoryService.GetDirectoryDtoByIdAsync(folder.Id, userId, ct);
     }
 
-    public async Task<DirectorySummaryDto> EnsureNotesFolderAsync(Guid userId, CancellationToken ct = default)
-    {
-        var folderId = await EnsureNotesFolderIdAsync(userId, ct);
-
-        return await directoryService.GetDirectoryDtoByIdAsync(folderId, userId, ct);
-    }
-
     public async Task<DirectorySummaryDto> EnsureAttachmentsFolderAsync(Guid userId, CancellationToken ct = default)
     {
         var folderId = await EnsureAttachmentsFolderIdAsync(userId, ct);
@@ -175,6 +168,8 @@ public sealed partial class NoteService(
         unitOfWork.Directories.FirstOrDefaultAsync(
             d => d.OwnerId == userId && d.SystemKind == DirectorySystemKind.Notes, ct);
 
+    // Creates the Notes folder at the root on first use. A root folder already named "Notes" is
+    // adopted instead of getting a "Notes 2" next to it.
     private async Task<Guid> EnsureNotesFolderIdAsync(Guid userId, CancellationToken ct)
     {
         var existing = await FindNotesFolderAsync(userId, ct);

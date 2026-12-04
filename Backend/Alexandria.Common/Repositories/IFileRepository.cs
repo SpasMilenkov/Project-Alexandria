@@ -75,8 +75,6 @@ public interface IFileRepository : IRepository<File>
     Task<(DownloadMetadata fileMetadata, byte[] fileHash)?> GetDownloadMetadataAsync(Guid fileId, Guid userId,
         CancellationToken ct = default);
 
-    Task<FileMetadata?> GetUserFileMetadataAsync(Guid fileId, Guid userId, CancellationToken ct = default);
-
     /// <summary>
     /// Unbounded fetch-once input for auto-playlist grouping: one row per live file
     /// owned by <paramref name="ownerId"/>, with descriptive metadata and every tag

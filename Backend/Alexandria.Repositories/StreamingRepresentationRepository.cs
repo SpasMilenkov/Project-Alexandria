@@ -145,14 +145,6 @@ public class StreamingRepresentationRepository(AlexandriaDbContext context)
                 .SetProperty(r => r.Status, RepresentationStatus.Failed)
                 .SetProperty(r => r.CompletedAt, DateTime.UtcNow), ct);
 
-    public async Task MarkAllProcessingAsync(
-        List<Guid> representationIds,
-        CancellationToken ct = default)
-        => await _representations
-            .Where(r => representationIds.Contains(r.Id))
-            .ExecuteUpdateAsync(s => s
-                .SetProperty(r => r.Status, RepresentationStatus.Processing), ct);
-
     public async Task MarkAllReadyAsync(
         List<Guid> representationIds,
         CancellationToken ct = default)

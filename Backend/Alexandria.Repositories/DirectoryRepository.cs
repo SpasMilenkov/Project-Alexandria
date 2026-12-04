@@ -284,41 +284,6 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         };
     }
 
-    public async Task<IEnumerable<File>> GetAllFilesInDirectoryAsync(Guid directoryId,
-        bool includeSubdirectories = false, CancellationToken ct = default)
-    {
-        if (!includeSubdirectories)
-        {
-            return await context.Files
-                .Where(f => f.DirectoryId == directoryId && f.DeletedAt == null)
-                .ToListAsync(ct);
-        }
-
-        var directoryIds = new List<Guid> { directoryId };
-        var subdirectories = await GetAllSubDirectoriesAsync(directoryId, ct);
-        directoryIds.AddRange(subdirectories.Select(d => d.Id));
-
-        return await context.Files
-            .Where(f => directoryIds.Contains(f.DirectoryId ?? Guid.Empty) && f.DeletedAt == null)
-            .ToListAsync(ct);
-    }
-
-    public async Task<IEnumerable<Directory>> GetUserDirectoriesAsync(Guid ownerId,
-        Guid? parentId = null,
-        CancellationToken ct = default)
-    {
-        return await context.Directories
-            .Where(d => d.OwnerId == ownerId && d.ParentId == parentId && d.DeletedAt == null)
-            .ToListAsync(cancellationToken: ct);
-    }
-
-    public Task<List<Directory>> GetSubDirectoriesAsync(Guid directoryId, CancellationToken ct = default)
-    {
-        return context.Directories
-            .Where(d => d.ParentId == directoryId && d.DeletedAt == null)
-            .ToListAsync(ct);
-    }
-
     public async Task<PaginatedResult<DirectorySummaryDto>> FindDirectoryAsync(Guid userId, DirectorySearchQuery query,
         CancellationToken ct = default)
     {
