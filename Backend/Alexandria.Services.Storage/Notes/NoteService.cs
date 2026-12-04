@@ -151,7 +151,7 @@ public sealed partial class NoteService(
 
         for (var attempt = 1; ; attempt++)
         {
-            var taken = await TakenNamesAsync(targetId, exceptFileId: null, userId, ct);
+            var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(targetId, userId, exceptFileId: null, ct);
             var name = NoteNames.FirstFreeName(cleanTitle, taken);
 
             try
@@ -358,7 +358,7 @@ public sealed partial class NoteService(
     {
         var cleanTitle = NoteNames.CleanTitle(title);
         var extension = NoteNames.ExtensionOf(file.Name);
-        var taken = await TakenNamesAsync(file.DirectoryId, file.Id, userId, ct);
+        var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(file.DirectoryId, userId, file.Id, ct);
 
         if (fromText) return NoteNames.FirstFreeName(cleanTitle, taken, extension);
 
@@ -367,15 +367,5 @@ public sealed partial class NoteService(
         if (taken.Contains(name)) throw new FileNameTakenException(name, file.DirectoryId);
 
         return name;
-    }
-
-    // Trashed files count, because an upload with a trashed file's name adds a version to it.
-    private async Task<HashSet<string>> TakenNamesAsync(Guid? directoryId, Guid? exceptFileId, Guid userId,
-        CancellationToken ct)
-    {
-        var files = await unitOfWork.Files.FindAsync(
-            f => f.DirectoryId == directoryId && f.OwnerId == userId && f.Id != exceptFileId, ct);
-
-        return files.Select(f => f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 }

@@ -41,6 +41,13 @@ public interface IFileRepository : IRepository<File>
     Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Names of the owner's live files directly in the folder, ignoring case, leaving out
+    /// <paramref name="exceptFileId"/> when given. Trashed files don't hold their names.
+    /// </summary>
+    Task<HashSet<string>> GetLiveNamesInFolderAsync(Guid? directoryId, Guid ownerId, Guid? exceptFileId,
+        CancellationToken ct = default);
+
     Task<File> UpdateAsync(File file, CancellationToken ct = default);
 
     /// <summary>
