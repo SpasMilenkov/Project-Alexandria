@@ -162,10 +162,12 @@ public partial class FileTagService(
             await unitOfWork.BeginTransactionAsync(ct);
 
             var now = DateTime.UtcNow;
+            var tagsById = (await unitOfWork.Tags.FindAsync(t => tagIds.Contains(t.Id), ct))
+                .ToDictionary(t => t.Id);
 
             foreach (var tagId in tagIds)
             {
-                var tag = await unitOfWork.Tags.GetByIdAsync(tagId, ct);
+                var tag = tagsById.GetValueOrDefault(tagId);
 
                 if (tag is not { DeletedAt: null })
                 {
