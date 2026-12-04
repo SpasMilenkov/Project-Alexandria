@@ -151,9 +151,7 @@ public class OperationalEventService(
 
         // An event overlaps the window when it started before "now" and was
         // still active at the window's first instant.
-        var events = (await unitOfWork.OperationalEvents.FindAsync(
-            e => e.CreatedAt < now && (e.ResolvedAt == null || e.ResolvedAt >= windowStartUtc), ct)).ToList();
-
+        var events = await unitOfWork.OperationalEvents.GetStatusIntervalsAsync(windowStartUtc, now, ct);
 
         var result = new List<DailyServiceStatus>();
 
@@ -170,8 +168,8 @@ public class OperationalEventService(
                 var dayEnd = dayStart.AddDays(1);
 
                 var overlapping = serviceEvents.Where(e =>
-                    e.CreatedAt < dayEnd &&
-                    (e.ResolvedAt == null || e.ResolvedAt > dayStart)).ToList();
+                    e.Start < dayEnd &&
+                    (e.End == null || e.End > dayStart)).ToList();
 
                 string status;
                 if (overlapping.Count == 0)

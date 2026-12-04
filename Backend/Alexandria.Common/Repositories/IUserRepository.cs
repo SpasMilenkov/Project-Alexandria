@@ -1,6 +1,7 @@
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.StorageStats;
 using Alexandria.Dto.Users;
 
 namespace Alexandria.Common.Repositories;
@@ -12,6 +13,9 @@ public interface IUserRepository : IRepository<ApplicationUser>
 
     /// <summary>Sum of designated quotas over live accounts, plus the account count.</summary>
     Task<(long TotalQuotaBytes, int UserCount)> GetTotalStorageQuotaAsync(CancellationToken ct = default);
+
+    /// <summary>Every live account with its user name and storage quota.</summary>
+    Task<IReadOnlyList<UserStorageQuotaRow>> GetStorageQuotasAsync(CancellationToken ct = default);
 
     /// <summary>Every live account except the system account, with its lockout end.</summary>
     Task<IReadOnlyList<AccountStateRow>> GetAccountStatesAsync(CancellationToken ct = default);
