@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
@@ -309,24 +308,12 @@ public class OperationalEventServiceTests
         result.Event.Should().BeNull();
     }
 
-    private static OperationalEvent Event(
+    private static ServiceStatusInterval Event(
         ServiceType service,
         OperationalEventSeverity severity,
         DateTime createdAt,
         DateTime? resolvedAt) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            ServiceType = service,
-            Code = OperationalEventCode.HealthcheckUnhealthy,
-            Severity = severity,
-            Status = resolvedAt is null
-                ? OperationalEventStatus.Active
-                : OperationalEventStatus.Resolved,
-            ResolvedAt = resolvedAt,
-            CreatedAt = createdAt,
-            CreatedBy = SystemConfig.SystemId
-        };
+        new(service, severity, createdAt, resolvedAt);
 
     [Fact]
     public async Task status_history_ongoing_failure_marks_subsequent_days_down()
@@ -338,8 +325,7 @@ public class OperationalEventServiceTests
         var createdAt = DateTime.SpecifyKind(
             today.AddDays(-2).ToDateTime(TimeOnly.Parse("08:00")), DateTimeKind.Utc);
         var evt = Event(ServiceType.Api, OperationalEventSeverity.Failure, createdAt, null);
-        _repo.FindAsync(Arg.Any<Expression<
-                Func<OperationalEvent, bool>>>(), Arg.Any<CancellationToken>())
+        _repo.GetStatusIntervalsAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns([evt]);
 
         var result = await _sut.GetPublicStatusHistoryAsync(4, TestContext.Current.CancellationToken);
@@ -365,8 +351,7 @@ public class OperationalEventServiceTests
         var resolvedAt = DateTime.SpecifyKind(
             yesterday.ToDateTime(TimeOnly.Parse("16:00")), DateTimeKind.Utc);
         var evt = Event(ServiceType.Lyrics, OperationalEventSeverity.Failure, failedAt, resolvedAt);
-        _repo.FindAsync(Arg.Any<Expression<
-                Func<OperationalEvent, bool>>>(), Arg.Any<CancellationToken>())
+        _repo.GetStatusIntervalsAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns([evt]);
 
         var result = await _sut.GetPublicStatusHistoryAsync(2, TestContext.Current.CancellationToken);
@@ -384,8 +369,7 @@ public class OperationalEventServiceTests
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var evt = Event(ServiceType.MediaPreviews, OperationalEventSeverity.PartialFailure,
             DateTime.UtcNow.AddHours(-6), null);
-        _repo.FindAsync(Arg.Any<Expression<
-                Func<OperationalEvent, bool>>>(), Arg.Any<CancellationToken>())
+        _repo.GetStatusIntervalsAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns([evt]);
 
         var result = await _sut.GetPublicStatusHistoryAsync(1, TestContext.Current.CancellationToken);
@@ -397,9 +381,8 @@ public class OperationalEventServiceTests
     [Fact]
     public async Task status_history_covers_every_service_in_order()
     {
-        _repo.FindAsync(Arg.Any<Expression<
-                Func<OperationalEvent, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(Array.Empty<OperationalEvent>());
+        _repo.GetStatusIntervalsAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns([]);
 
         var result = await _sut.GetPublicStatusHistoryAsync(7, TestContext.Current.CancellationToken);
 

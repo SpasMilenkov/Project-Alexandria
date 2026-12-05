@@ -1,7 +1,6 @@
-using System.Linq.Expressions;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
-using Alexandria.Data.Models;
+using Alexandria.Dto.StorageStats;
 using Alexandria.Services.Monitoring;
 using AwesomeAssertions;
 using NSubstitute;
@@ -39,15 +38,7 @@ public class AdminStorageStatsServiceTests
         _files.GetTotalTrashSizeAsync(ct).Returns(trash);
     }
 
-    private static ApplicationUser User(Guid id, string name, long quota)
-        => new()
-        {
-            Id = id,
-            Name = name,
-            UserName = name,
-            Email = $"{name}@example.com",
-            StorageQuota = quota
-        };
+    private static UserStorageQuotaRow User(Guid id, string name, long quota) => new(id, name, quota);
 
     [Fact]
     public async Task split_sums_across_owners()
@@ -76,8 +67,8 @@ public class AdminStorageStatsServiceTests
             new Dictionary<Guid, long> { [_user1] = 50L },
             new Dictionary<Guid, long>());
         var idle = Guid.NewGuid();
-        _users.FindAsync(Arg.Any<Expression<Func<ApplicationUser, bool>>>(), ct)
-            .Returns(new List<ApplicationUser>
+        _users.GetStorageQuotasAsync(ct)
+            .Returns(new List<UserStorageQuotaRow>
             {
                 User(_user1, "one", 10_000L),
                 User(_user2, "two", 20_000L),
@@ -103,8 +94,8 @@ public class AdminStorageStatsServiceTests
         var ct = TestContext.Current.CancellationToken;
         SeedSizes(new Dictionary<Guid, long>(), new Dictionary<Guid, long>(),
             new Dictionary<Guid, long>());
-        _users.FindAsync(Arg.Any<Expression<Func<ApplicationUser, bool>>>(), ct)
-            .Returns(new List<ApplicationUser> { User(_user1, "one", 10_000L) });
+        _users.GetStorageQuotasAsync(ct)
+            .Returns(new List<UserStorageQuotaRow> { User(_user1, "one", 10_000L) });
 
         var result = await _sut.GetUserRankingAsync(10, ct);
 

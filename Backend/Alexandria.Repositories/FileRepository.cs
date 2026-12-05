@@ -182,6 +182,21 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         return names.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
+    public async Task<HashSet<string>> GetLiveNamesInFolderAsync(Guid? directoryId, Guid ownerId,
+        Guid? exceptFileId, CancellationToken ct = default)
+    {
+        var names = await _files
+            .AsNoTracking()
+            .Where(f => f.DirectoryId == directoryId &&
+                        f.OwnerId == ownerId &&
+                        f.DeletedAt == null &&
+                        (exceptFileId == null || f.Id != exceptFileId))
+            .Select(f => f.Name)
+            .ToListAsync(ct);
+
+        return names.ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     internal static IQueryable<string> BuildNamesStartingWithQuery(AlexandriaDbContext context, Guid? directoryId,
         Guid ownerId, string prefix)
     {

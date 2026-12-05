@@ -29,6 +29,13 @@ sealed class GetLyricsTrendRequestValidator : Validator<GetLyricsTrendRequest>
             .GreaterThan(x => x.From)
             .When(x => x.From.HasValue && x.To.HasValue)
             .WithMessage("'To' must be after 'From'.");
+
+        // An open-ended To means now, so a far-off From alone can't ask for years of rows
+        RuleFor(x => x)
+            .Must(x => !x.From.HasValue
+                       || ((x.To ?? DateTime.UtcNow).ToUniversalTime() - x.From.Value.ToUniversalTime()).TotalDays
+                       <= 366)
+            .WithMessage("Range must not exceed 366 days.");
     }
 }
 

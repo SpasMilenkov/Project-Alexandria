@@ -25,13 +25,28 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             .FirstOrDefaultAsync(d => d.Id == id && d.DeletedAt == null, ct);
     }
 
-    public async Task<Directory?> GetDirectoryMetadataAsync(Guid id, Guid ownerId, CancellationToken ct = default)
+    public async Task<DirectorySummaryDto?> GetDirectorySummaryAsync(Guid id, Guid ownerId,
+        CancellationToken ct = default)
     {
         return await context.Directories
             .AsNoTracking()
-            .Include(d => d.Owner)
-            .FirstOrDefaultAsync(d =>
-                d.Id == id && d.OwnerId == ownerId && d.DeletedAt == null, ct);
+            .Where(d => d.Id == id && d.OwnerId == ownerId && d.DeletedAt == null)
+            .Select(d => new DirectorySummaryDto(
+                d.Id,
+                d.Name,
+                d.ParentId ?? Guid.Empty,
+                d.CreatedAt,
+                d.UpdatedAt ?? d.CreatedAt,
+                new UserDto
+                {
+                    Id = d.OwnerId,
+                    Email = d.Owner!.Email ?? string.Empty,
+                    Name = d.Owner!.Name
+                },
+                d.IsStarred,
+                DatabaseFunctions.DirectoryTreeSize(d.Id),
+                d.SystemKind))
+            .FirstOrDefaultAsync(ct);
     }
 
     public async Task<IReadOnlyList<LinkTargetDto>> GetLinkTargetsAsync(IReadOnlyCollection<Guid> directoryIds,
@@ -86,10 +101,6 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         CancellationToken ct = default)
     {
         return await context.Directories
-            .AsSplitQuery()
-            .Include(d => d.Parent)
-            .Include(d => d.Children)
-            .Include(d => d.Owner)
             .Where(predicate)
             .ToListAsync(ct);
     }

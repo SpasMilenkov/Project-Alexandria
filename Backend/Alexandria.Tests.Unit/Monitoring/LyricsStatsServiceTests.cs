@@ -1,5 +1,4 @@
 using Alexandria.Common.Repositories;
-using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.LyricsStats;
 using Alexandria.Services.Monitoring;
@@ -21,20 +20,7 @@ public class LyricsStatsServiceTests
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0) =>
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
-    private static TrackLyrics Row(
-        LyricsStatus status,
-        DateTime createdAt,
-        LyricsProvider provider = LyricsProvider.LrclibPublic,
-        decimal? confidence = null) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            TranspilationJobId = Guid.NewGuid(),
-            Status = status,
-            SourceProvider = provider,
-            CreatedAt = createdAt,
-            ConfidenceScore = confidence
-        };
+    private static LyricsAttemptRow Row(LyricsStatus status, DateTime createdAt) => new(createdAt, status);
 
     [Fact]
     public async Task hourly_buckets_truncate_to_the_hour_and_split_outcomes()
@@ -42,7 +28,7 @@ public class LyricsStatsServiceTests
         var windowFrom = Utc(2026, 8, 21, 10);
         var windowTo = Utc(2026, 8, 21, 12);
 
-        var rows = new List<TrackLyrics>
+        var rows = new List<LyricsAttemptRow>
         {
             Row(LyricsStatus.Fetched, Utc(2026, 8, 21, 10, 20)),
             Row(LyricsStatus.FetchFailed, Utc(2026, 8, 21, 10, 45)),
@@ -74,7 +60,7 @@ public class LyricsStatsServiceTests
         var windowTo = Utc(2026, 8, 22);
         var at = Utc(2026, 8, 21, 9);
 
-        var rows = new List<TrackLyrics>
+        var rows = new List<LyricsAttemptRow>
         {
             Row(LyricsStatus.Fetched, at),
             Row(LyricsStatus.NoMatch, at),

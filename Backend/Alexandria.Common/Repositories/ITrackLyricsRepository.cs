@@ -20,8 +20,8 @@ public interface ITrackLyricsRepository : IRepository<TrackLyrics>
     /// </summary>
     Task<double?> GetAvgConfidenceAsync(CancellationToken ct = default);
 
-    /// <summary>Rows created inside the window, no tracking — trend bucketing input.</summary>
-    Task<IReadOnlyList<TrackLyrics>> GetCreatedBetweenAsync(
+    /// <summary>Creation time and status of every lookup created inside the window, for trend bucketing.</summary>
+    Task<IReadOnlyList<LyricsAttemptRow>> GetCreatedBetweenAsync(
         DateTime from, DateTime to, CancellationToken ct = default);
 
     /// <summary>

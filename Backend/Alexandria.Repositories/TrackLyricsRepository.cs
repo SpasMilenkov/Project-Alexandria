@@ -115,13 +115,14 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
             .AverageAsync(ct);
     }
 
-    public async Task<IReadOnlyList<TrackLyrics>> GetCreatedBetweenAsync(
+    public async Task<IReadOnlyList<LyricsAttemptRow>> GetCreatedBetweenAsync(
         DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _lyrics
             .AsNoTracking()
             .WithoutCopies()
             .Where(l => l.CreatedAt >= from && l.CreatedAt < to)
+            .Select(l => new LyricsAttemptRow(l.CreatedAt, l.Status))
             .ToListAsync(ct);
     }
 }

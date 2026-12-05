@@ -28,10 +28,10 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         ValidateDirectoryName(name);
 
         // Check if directory with same name exists in same location
-        var existingDirectory = await unitOfWork.Directories.FirstOrDefaultAsync(
+        var nameTaken = await unitOfWork.Directories.ExistsAsync(
             d => d.Name == name && d.ParentId == parentId && d.OwnerId == ownerId && d.DeletedAt == null, ct);
 
-        if (existingDirectory != null)
+        if (nameTaken)
         {
             throw new DirectoryAlreadyExistsException(name, parentId);
         }
@@ -125,12 +125,8 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     public async Task<DirectorySummaryDto> GetDirectoryDtoByIdAsync(Guid id, Guid userId,
         CancellationToken ct = default)
     {
-        var dir = await unitOfWork.Directories.GetDirectoryMetadataAsync(id, userId, ct) ??
-                  throw new DirectoryNotFoundException(id);
-
-        var treeSizes = await unitOfWork.Directories.GetTreeSizesAsync([dir.Id], ct);
-
-        return dir.ToSummaryDto(treeSizes.GetValueOrDefault(dir.Id));
+        return await unitOfWork.Directories.GetDirectorySummaryAsync(id, userId, ct) ??
+               throw new DirectoryNotFoundException(id);
     }
 
     /// <inheritdoc/>
@@ -183,11 +179,11 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
             throw new SystemDirectoryProtectedException(directory.Id, kind, "renamed");
 
         // Check if another directory with same name exists in same location
-        var existingDirectory = await unitOfWork.Directories.FirstOrDefaultAsync(
+        var nameTaken = await unitOfWork.Directories.ExistsAsync(
             d => d.Name == name && d.ParentId == directory.ParentId &&
                  d.OwnerId == userId && d.Id != id && d.DeletedAt == null, ct);
 
-        if (existingDirectory != null)
+        if (nameTaken)
         {
             throw new DirectoryAlreadyExistsException(name, directory.ParentId);
         }

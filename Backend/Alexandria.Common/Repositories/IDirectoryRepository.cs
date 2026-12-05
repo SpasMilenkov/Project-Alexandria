@@ -9,7 +9,8 @@ namespace Alexandria.Common.Repositories;
 
 public interface IDirectoryRepository : IRepository<Directory>
 {
-    Task<Directory?> GetDirectoryMetadataAsync(Guid id, Guid ownerId, CancellationToken ct = default);
+    /// <summary>The owner's live folder as its summary, subtree size included, or null.</summary>
+    Task<DirectorySummaryDto?> GetDirectorySummaryAsync(Guid id, Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
     /// Link targets for the folders among <paramref name="directoryIds"/> that

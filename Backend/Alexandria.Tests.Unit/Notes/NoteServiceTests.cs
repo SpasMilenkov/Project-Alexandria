@@ -44,8 +44,7 @@ public class NoteServiceTests
 
         _settings.GetNotesAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new NotesSettingsValue());
 
-        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns([]);
+        GivenTakenNames();
 
         _contentStorage.CreateTextFileAsync(Arg.Any<string>(), Arg.Any<Guid?>(), Arg.Any<string>(), _userId,
                 Arg.Any<CancellationToken>())
@@ -177,11 +176,10 @@ public class NoteServiceTests
     }
 
     [Fact]
-    public async Task CreateNote_nameTakenIncludingTrash_picksTheNextNumber()
+    public async Task CreateNote_nameTakenIgnoringCase_picksTheNextNumber()
     {
         var notes = GivenNotesFolder();
-        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns([new File { Name = "untitled.md", MimeType = "text/markdown", DeletedAt = DateTime.UtcNow }]);
+        GivenTakenNames("untitled.md");
 
         var created = await CreateSut().CreateNoteAsync(_userId, null, null, null,
             TestContext.Current.CancellationToken);
@@ -191,12 +189,22 @@ public class NoteServiceTests
     }
 
     [Fact]
+    public async Task CreateNote_asksOnlyForLiveNamesInTheNotesFolder()
+    {
+        var notes = GivenNotesFolder();
+
+        await CreateSut().CreateNoteAsync(_userId, null, null, null, TestContext.Current.CancellationToken);
+
+        await _files.Received(1).GetLiveNamesInFolderAsync(notes.Id, _userId, null, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task CreateNote_nameTakenMeanwhile_retriesWithTheNextFreeName()
     {
         GivenNotesFolder();
-        var raced = new File { Name = "Untitled.md", MimeType = "text/markdown" };
-        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns([], [raced]);
+        _files.GetLiveNamesInFolderAsync(Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(TakenNames(), TakenNames("Untitled.md"));
         _contentStorage.CreateTextFileAsync("Untitled.md", Arg.Any<Guid?>(), Arg.Any<string>(), _userId,
                 Arg.Any<CancellationToken>())
             .ThrowsAsync(new FileNameTakenException("Untitled.md", null));
@@ -223,11 +231,15 @@ public class NoteServiceTests
         return note;
     }
 
-    private void GivenOtherFilesNamed(params string[] names)
+    private void GivenTakenNames(params string[] names)
     {
-        _files.FindAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(names.Select(name => new File { Name = name, MimeType = "text/markdown" }).ToList());
+        _files.GetLiveNamesInFolderAsync(Arg.Any<Guid?>(), Arg.Any<Guid>(), Arg.Any<Guid?>(),
+                Arg.Any<CancellationToken>())
+            .Returns(TakenNames(names));
     }
+
+    private static HashSet<string> TakenNames(params string[] names) =>
+        names.ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     [Fact]
     public async Task NameUntitledNote_untitledNote_takesItsFirstFinishedLine()
@@ -246,7 +258,7 @@ public class NoteServiceTests
     public async Task NameUntitledNote_nameTakenInTheFolder_numbersIt()
     {
         var note = GivenNote("Untitled.md");
-        GivenOtherFilesNamed("trip plans.md");
+        GivenTakenNames("trip plans.md");
 
         var name = await CreateSut().NameUntitledNoteAsync(note.Id, "Trip plans\nmore", _userId,
             TestContext.Current.CancellationToken);
@@ -309,7 +321,7 @@ public class NoteServiceTests
     public async Task Rename_nameUsedByAnotherFile_isRefusedRatherThanNumbered()
     {
         var note = GivenNote("Untitled.md");
-        GivenOtherFilesNamed("Ideas.md");
+        GivenTakenNames("Ideas.md");
 
         var act = () => CreateSut().RenameAsync(note.Id, "ideas", _userId, TestContext.Current.CancellationToken);
 

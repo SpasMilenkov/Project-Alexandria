@@ -27,6 +27,13 @@ public interface IOperationalEventRepository : IRepository<OperationalEvent>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Lists the lifetime and severity of every incident, of any severity, that started before
+    /// <paramref name="to"/> and was still open at <paramref name="from"/>.
+    /// </summary>
+    Task<List<ServiceStatusInterval>> GetStatusIntervalsAsync(DateTime from, DateTime to,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Lists the creation time, service and severity of every event created within <c>[from, to)</c>
     /// so the caller can bucket them by UTC day.
     /// </summary>

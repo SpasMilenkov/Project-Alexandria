@@ -66,6 +66,16 @@ public class OperationalEventRepository(AlexandriaDbContext context) : IOperatio
             .ToListAsync(ct);
     }
 
+    public async Task<List<ServiceStatusInterval>> GetStatusIntervalsAsync(DateTime from, DateTime to,
+        CancellationToken ct = default)
+    {
+        return await context.OperationalEvents
+            .AsNoTracking()
+            .Where(e => e.CreatedAt < to && (e.ResolvedAt == null || e.ResolvedAt >= from))
+            .Select(e => new ServiceStatusInterval(e.ServiceType, e.Severity, e.CreatedAt, e.ResolvedAt))
+            .ToListAsync(ct);
+    }
+
     public async Task<OperationalEvent?> GetActiveEventAsync(
         ServiceType serviceType, OperationalEventCode code, CancellationToken ct)
     {

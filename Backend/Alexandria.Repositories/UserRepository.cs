@@ -5,6 +5,7 @@ using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.StorageStats;
 using Alexandria.Dto.Users;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -96,6 +97,15 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
         var total = await live.SumAsync(u => (long?)u.StorageQuota, ct) ?? 0;
         var count = await live.CountAsync(ct);
         return (total, count);
+    }
+
+    public async Task<IReadOnlyList<UserStorageQuotaRow>> GetStorageQuotasAsync(CancellationToken ct = default)
+    {
+        return await context.Users
+            .AsNoTracking()
+            .Where(u => u.DeletedAt == null)
+            .Select(u => new UserStorageQuotaRow(u.Id, u.UserName, u.StorageQuota))
+            .ToListAsync(ct);
     }
 
     public async Task<IReadOnlyList<AccountStateRow>> GetAccountStatesAsync(CancellationToken ct = default)

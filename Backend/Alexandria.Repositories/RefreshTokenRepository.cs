@@ -196,20 +196,14 @@ public class RefreshTokenRepository(AlexandriaDbContext context) : IRefreshToken
 
     public async Task RevokeUserTokensAsync(Guid userId, CancellationToken ct = default)
     {
-        var userTokens = await _refreshTokens
-            .Where(rt => rt.UserId == userId && !rt.IsRevoked && rt.DeletedAt == null)
-            .ToListAsync(ct);
-
         var now = DateTime.UtcNow;
-        foreach (var token in userTokens)
-        {
-            token.IsRevoked = true;
-            token.RevokedAt = now;
-            token.UpdatedAt = now;
-        }
 
-        _refreshTokens.UpdateRange(userTokens);
-        await context.SaveChangesAsync(ct);
+        await _refreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked && rt.DeletedAt == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(rt => rt.IsRevoked, true)
+                .SetProperty(rt => rt.RevokedAt, now)
+                .SetProperty(rt => rt.UpdatedAt, now), ct);
     }
 
     public async Task<IReadOnlyList<AccountSessionRow>> GetAllActiveAsync(DateTime now, CancellationToken ct = default)

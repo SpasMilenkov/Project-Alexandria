@@ -29,7 +29,7 @@ public class AdminStorageStatsService(
         var files = await fileRepository.GetLiveSizeByOwnerAsync(ct);
         var previews = await previewRepository.GetSizeByOwnerAsync(ct);
         var transcoded = await representationRepository.GetSizeByOwnerAsync(ct);
-        var users = await userRepository.FindAsync(u => u.DeletedAt == null, ct);
+        var users = await userRepository.GetStorageQuotasAsync(ct);
 
         return users
             .Select(u => BuildRank(u.Id, u.UserName ?? "unknown", u.StorageQuota, files, previews,
