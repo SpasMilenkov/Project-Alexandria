@@ -870,7 +870,8 @@ public partial class ContentStorageService(
                     f =>
                         f.Name == objectName &&
                         f.DirectoryId == directoryId &&
-                        f.OwnerId == uploadedBy,
+                        f.OwnerId == uploadedBy &&
+                        f.DeletedAt == null,
                     ct);
             }
             else
