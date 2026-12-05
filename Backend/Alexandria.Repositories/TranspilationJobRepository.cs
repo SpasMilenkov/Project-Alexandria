@@ -7,6 +7,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Dto.Stats;
 using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
@@ -217,16 +218,16 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
                     .SetProperty(j => j.SegmentPrefix, j => segmentPrefix ?? j.SegmentPrefix),
                 ct);
 
-    public async Task<IReadOnlyList<TranspilationJob>> GetJobsTouchingWindowAsync(
+    public async Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(
         DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _jobs
             .AsNoTracking()
-            .Include(j => j.Job)
             .WithoutCopies()
             .Where(j => (j.CreatedAt >= from && j.CreatedAt < to)
                         || (j.Job.CompletedAt != null
                             && j.Job.CompletedAt >= from && j.Job.CompletedAt < to))
+            .Select(j => new JobTimingRow(j.Job.Status, j.CreatedAt, j.Job.StartedAt, j.Job.CompletedAt))
             .ToListAsync(ct);
     }
 

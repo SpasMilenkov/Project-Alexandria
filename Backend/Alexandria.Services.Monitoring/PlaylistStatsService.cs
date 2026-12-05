@@ -26,8 +26,7 @@ public class PlaylistStatsService(IJobRepository jobRepository) : IPlaylistStats
         var from = to.AddDays(-durationWindowDays);
 
         var statusCounts = await jobRepository.GetStatusCountsAsync(JobType.PlaylistSync, ct);
-        var window = await jobRepository.GetJobsTouchingWindowAsync(
-            from, to, ct, JobType.PlaylistSync);
+        var window = await jobRepository.GetTimingsTouchingWindowAsync([JobType.PlaylistSync], from, to, ct);
 
         return new PlaylistOverviewResponse(statusCounts, StatsMath.Duration(window, TerminalStatuses));
     }
@@ -35,11 +34,10 @@ public class PlaylistStatsService(IJobRepository jobRepository) : IPlaylistStats
     public async Task<PlaylistTrendResponse> GetTrendAsync(DateTime fromUtc, DateTime toUtc,
         StatsBucket bucket, CancellationToken ct)
     {
-        var runs = await jobRepository.GetJobsTouchingWindowAsync(
-            fromUtc, toUtc, ct, JobType.PlaylistSync);
+        var runs = await jobRepository.GetTimingsTouchingWindowAsync([JobType.PlaylistSync], fromUtc, toUtc, ct);
 
-        var failureRate = StatsMath.FailureRate(runs, TerminalStatuses, bucket);
-        var volume = StatsMath.Volume(runs.Select(j => j.CreatedAt), bucket);
+        var failureRate = StatsMath.FailureRate(runs, TerminalStatuses, fromUtc, toUtc, bucket);
+        var volume = StatsMath.Volume(runs.Select(j => j.CreatedAt), fromUtc, toUtc, bucket);
 
         return new PlaylistTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
     }

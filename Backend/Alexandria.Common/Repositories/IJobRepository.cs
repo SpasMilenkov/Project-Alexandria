@@ -2,6 +2,7 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Jobs;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 
 namespace Alexandria.Common.Repositories;
@@ -106,6 +107,10 @@ public interface IJobRepository : IRepository<Job>
     Task UpdateStatusForJobsAsync(
         IEnumerable<Guid> jobIds, JobStatus status, string? errorDetail = null, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Job>> GetJobsTouchingWindowAsync(DateTime from, DateTime to, CancellationToken ct,
-        JobType? type = null);
+    /// <summary>
+    /// Timings of the <paramref name="types"/> jobs created or completed inside [from, to), the
+    /// rows the admin volume, failure-rate and duration stats read. No tracking.
+    /// </summary>
+    Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(IReadOnlyCollection<JobType> types,
+        DateTime from, DateTime to, CancellationToken ct = default);
 }

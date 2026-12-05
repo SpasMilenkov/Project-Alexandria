@@ -5,7 +5,6 @@ using Alexandria.Dto.PreviewsStats;
 using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 using Alexandria.Services.Monitoring;
-using Alexandria.Tests.Common.Builders;
 using AwesomeAssertions;
 using NSubstitute;
 
@@ -21,6 +20,8 @@ public class PreviewStatsServiceTests
     {
         _sut = new PreviewStatsService(_repo, _jobRepo);
     }
+
+    private static readonly JobType[] PreviewTypes = [JobType.MediaPreview, JobType.DocumentPreview];
 
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0) =>
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
@@ -87,18 +88,19 @@ public class PreviewStatsServiceTests
         _jobRepo.GetStatusCountsAsync(JobType.DocumentPreview, Arg.Any<CancellationToken>())
             .Returns(new List<JobStatusCount> { new(JobStatus.Queued, 1), new(JobStatus.Ready, 1) });
         var start = Utc(2026, 8, 21, 9);
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
+        _jobRepo.GetTimingsTouchingWindowAsync(Arg.Any<IReadOnlyCollection<JobType>>(), Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Failed).WithType(JobType.DocumentPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(10)).Build()
+                new(JobStatus.Ready, start, start, start.AddMinutes(30)),
+                new(JobStatus.Failed, start, start, start.AddMinutes(10)),
             });
 
         var result = await _sut.GetJobOverviewAsync(null, 30, TestContext.Current.CancellationToken);
 
+        await _jobRepo.Received(1).GetTimingsTouchingWindowAsync(
+            Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(PreviewTypes)), Arg.Any<DateTime>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
         result.StatusCounts.Should().BeEquivalentTo(
             new List<JobStatusCount>
             {
@@ -117,15 +119,10 @@ public class PreviewStatsServiceTests
         _jobRepo.GetStatusCountsAsync(JobType.MediaPreview, Arg.Any<CancellationToken>())
             .Returns(new List<JobStatusCount> { new(JobStatus.Queued, 2) });
         var start = Utc(2026, 8, 21, 9);
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
-            {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.Transpilation)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build()
-            });
+        _jobRepo.GetTimingsTouchingWindowAsync(
+                Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(new[] { JobType.MediaPreview })),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow> { new(JobStatus.Ready, start, start, start.AddMinutes(30)) });
 
         var result = await _sut.GetJobOverviewAsync(
             JobType.MediaPreview, 30, TestContext.Current.CancellationToken);
@@ -138,20 +135,17 @@ public class PreviewStatsServiceTests
     }
 
     [Fact]
-    public async Task job_trend_without_a_type_counts_both_preview_types_and_nothing_else()
+    public async Task job_trend_without_a_type_asks_for_both_preview_types_only()
     {
         var at = Utc(2026, 8, 21, 11, 5);
         var done = Utc(2026, 8, 21, 11, 30);
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
+        _jobRepo.GetTimingsTouchingWindowAsync(
+                Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(PreviewTypes)),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithCreatedAt(at).WithStartedAt(at).WithCompletedAt(done).Build(),
-                new JobBuilder().WithStatus(JobStatus.Failed).WithType(JobType.DocumentPreview)
-                    .WithCreatedAt(at).WithStartedAt(at).WithCompletedAt(done).Build(),
-                new JobBuilder().WithStatus(JobStatus.Failed).WithType(JobType.Transpilation)
-                    .WithCreatedAt(at).WithStartedAt(at).WithCompletedAt(done).Build()
+                new(JobStatus.Ready, at, at, done),
+                new(JobStatus.Failed, at, at, done),
             });
 
         var result = await _sut.GetJobTrendAsync(null, Utc(2026, 8, 21, 10), Utc(2026, 8, 21, 13),

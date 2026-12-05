@@ -4,6 +4,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Common.Repositories;
 
@@ -43,11 +44,10 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns every job that was created inside the window or completed
-    /// inside it (either boundary may match) — the raw material for volume and
-    /// rate bucketing. No tracking.
+    /// Timings of the transcodes created or completed inside [from, to), copies left out, with
+    /// the transcode row's own creation time. No tracking.
     /// </summary>
-    Task<IReadOnlyList<TranspilationJob>> GetJobsTouchingWindowAsync(
+    Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(
         DateTime from, DateTime to, CancellationToken ct = default);
 
     /// <summary>

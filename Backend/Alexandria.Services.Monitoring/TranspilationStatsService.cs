@@ -29,7 +29,7 @@ public class TranspilationStatsService(
         var from = to.AddDays(-durationWindowDays);
 
         var statusCounts = await jobRepository.GetStatusCountsAsync(JobType.Transpilation, ct);
-        var window = await jobRepository.GetJobsTouchingWindowAsync(from, to, ct, JobType.Transpilation);
+        var window = await jobRepository.GetTimingsTouchingWindowAsync([JobType.Transpilation], from, to, ct);
 
         return new TranspilationOverviewResponse(statusCounts, StatsMath.Duration(window, TerminalStatuses));
     }
@@ -37,10 +37,10 @@ public class TranspilationStatsService(
     public async Task<TranspilationTrendResponse> GetTrendAsync(DateTime fromUtc, DateTime toUtc,
         StatsBucket bucket, CancellationToken ct)
     {
-        var transpilations = await transpilationRepository.GetJobsTouchingWindowAsync(fromUtc, toUtc, ct);
+        var transpilations = await transpilationRepository.GetTimingsTouchingWindowAsync(fromUtc, toUtc, ct);
 
-        var failureRate = StatsMath.FailureRate(transpilations.Select(t => t.Job), TerminalStatuses, bucket);
-        var volume = StatsMath.Volume(transpilations.Select(t => t.CreatedAt), bucket);
+        var failureRate = StatsMath.FailureRate(transpilations, TerminalStatuses, fromUtc, toUtc, bucket);
+        var volume = StatsMath.Volume(transpilations.Select(t => t.CreatedAt), fromUtc, toUtc, bucket);
 
         return new TranspilationTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
     }

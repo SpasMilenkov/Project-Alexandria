@@ -6,6 +6,7 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Jobs;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
@@ -362,14 +363,15 @@ public class JobRepository(AlexandriaDbContext context) : IJobRepository
                 .SetProperty(j => j.UpdatedAt, now), ct);
     }
 
-    public async Task<IReadOnlyList<Job>> GetJobsTouchingWindowAsync(DateTime from, DateTime to, CancellationToken ct,
-        JobType? type = null)
+    public async Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(IReadOnlyCollection<JobType> types,
+        DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _jobs
             .AsNoTracking()
-            .Where(j => (type == null || j.Type == type)
+            .Where(j => types.Contains(j.Type)
                         && ((j.CreatedAt >= from && j.CreatedAt < to)
                             || (j.CompletedAt != null && j.CompletedAt >= from && j.CompletedAt < to)))
+            .Select(j => new JobTimingRow(j.Status, j.CreatedAt, j.StartedAt, j.CompletedAt))
             .ToListAsync(ct);
     }
 }

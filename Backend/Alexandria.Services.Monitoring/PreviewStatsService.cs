@@ -55,9 +55,7 @@ public class PreviewStatsService(
         foreach (var jobType in types)
             counts.AddRange(await jobRepository.GetStatusCountsAsync(jobType, ct));
 
-        var window = (await jobRepository.GetJobsTouchingWindowAsync(from, to, ct))
-            .Where(j => types.Contains(j.Type))
-            .ToList();
+        var window = await jobRepository.GetTimingsTouchingWindowAsync(types, from, to, ct);
 
         counts = counts
             .GroupBy(c => c.Status)
@@ -72,12 +70,10 @@ public class PreviewStatsService(
         StatsBucket bucket, CancellationToken ct)
     {
         var types = type.HasValue ? [type.Value] : PreviewJobTypes;
-        var jobs = (await jobRepository.GetJobsTouchingWindowAsync(fromUtc, toUtc, ct))
-            .Where(j => types.Contains(j.Type))
-            .ToList();
+        var jobs = await jobRepository.GetTimingsTouchingWindowAsync(types, fromUtc, toUtc, ct);
 
-        var failureRate = StatsMath.FailureRate(jobs, TerminalStatuses, bucket);
-        var volume = StatsMath.Volume(jobs.Select(j => j.CreatedAt), bucket);
+        var failureRate = StatsMath.FailureRate(jobs, TerminalStatuses, fromUtc, toUtc, bucket);
+        var volume = StatsMath.Volume(jobs.Select(j => j.CreatedAt), fromUtc, toUtc, bucket);
 
         return new PreviewJobTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
     }

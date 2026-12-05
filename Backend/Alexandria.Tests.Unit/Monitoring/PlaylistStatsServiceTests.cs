@@ -1,5 +1,4 @@
 using Alexandria.Common.Repositories;
-using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
@@ -22,22 +21,15 @@ public class PlaylistStatsServiceTests
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0) =>
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
-    private static Job Run(
+    private static IReadOnlyCollection<JobType> PlaylistOnly =>
+        Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(new[] { JobType.PlaylistSync }));
+
+    private static JobTimingRow Run(
         JobStatus status,
-        JobType type,
         DateTime createdAt,
         DateTime? startedAt = null,
         DateTime? completedAt = null) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            Status = status,
-            Type = type,
-            UserId = Guid.NewGuid(),
-            CreatedAt = createdAt,
-            StartedAt = startedAt,
-            CompletedAt = completedAt,
-        };
+        new(status, createdAt, startedAt, completedAt);
 
     [Fact]
     public async Task GetOverviewAsync_returns_counts_and_duration_stats()
@@ -45,15 +37,12 @@ public class PlaylistStatsServiceTests
         var now = DateTime.UtcNow;
         _jobs.GetStatusCountsAsync(JobType.PlaylistSync, Arg.Any<CancellationToken>())
             .Returns(new List<JobStatusCount> { new(JobStatus.Ready, 4), new(JobStatus.Failed, 1) });
-        _jobs.GetJobsTouchingWindowAsync(
-                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>(),
-                Arg.Is<JobType?>(t => t == JobType.PlaylistSync))
-            .Returns(new List<Job>
+        _jobs.GetTimingsTouchingWindowAsync(PlaylistOnly, Arg.Any<DateTime>(), Arg.Any<DateTime>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                Run(JobStatus.Ready, JobType.PlaylistSync, now.AddDays(-1),
-                    now.AddDays(-1), now.AddDays(-1).AddMinutes(2)),
-                Run(JobStatus.Ready, JobType.PlaylistSync, now.AddDays(-1),
-                    now.AddDays(-1), now.AddDays(-1).AddMinutes(4)),
+                Run(JobStatus.Ready, now.AddDays(-1), now.AddDays(-1), now.AddDays(-1).AddMinutes(2)),
+                Run(JobStatus.Ready, now.AddDays(-1), now.AddDays(-1), now.AddDays(-1).AddMinutes(4)),
             });
 
         var result = await _sut.GetOverviewAsync(30, TestContext.Current.CancellationToken);
@@ -69,15 +58,12 @@ public class PlaylistStatsServiceTests
     {
         var from = Utc(2026, 8, 21, 10);
         var to = Utc(2026, 8, 21, 13);
-        _jobs.GetJobsTouchingWindowAsync(
-                from, to, Arg.Any<CancellationToken>(), Arg.Is<JobType?>(t => t == JobType.PlaylistSync))
-            .Returns(new List<Job>
+        _jobs.GetTimingsTouchingWindowAsync(PlaylistOnly, from, to, Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                Run(JobStatus.Ready, JobType.PlaylistSync, Utc(2026, 8, 21, 12, 5),
-                    Utc(2026, 8, 21, 12, 10), Utc(2026, 8, 21, 12, 37)),
-                Run(JobStatus.Failed, JobType.PlaylistSync, Utc(2026, 8, 21, 11),
-                    Utc(2026, 8, 21, 11), Utc(2026, 8, 21, 11, 30)),
-                Run(JobStatus.Queued, JobType.PlaylistSync, Utc(2026, 8, 21, 12, 52)),
+                Run(JobStatus.Ready, Utc(2026, 8, 21, 12, 5), Utc(2026, 8, 21, 12, 10), Utc(2026, 8, 21, 12, 37)),
+                Run(JobStatus.Failed, Utc(2026, 8, 21, 11), Utc(2026, 8, 21, 11), Utc(2026, 8, 21, 11, 30)),
+                Run(JobStatus.Queued, Utc(2026, 8, 21, 12, 52)),
             });
 
         var result = await _sut.GetTrendAsync(

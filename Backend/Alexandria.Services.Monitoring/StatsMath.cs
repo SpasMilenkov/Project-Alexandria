@@ -1,4 +1,3 @@
-using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Stats;
 
@@ -6,8 +5,9 @@ namespace Alexandria.Services.Monitoring;
 
 /// <summary>
 /// Bucketing, failure-rate and duration math for the admin stats. It runs in memory over rows the
-/// repositories have already narrowed to one job type and window, so each caller decides what
-/// counts as a terminal outcome.
+/// repositories narrowed to the job types and to jobs created or completed in the window, so each
+/// series keeps only the rows whose own timestamp is inside it, and each caller decides what counts
+/// as a terminal outcome.
 /// </summary>
 public static class StatsMath
 {
@@ -20,22 +20,27 @@ public static class StatsMath
             DateTimeKind.Utc);
     }
 
-    /// <summary>Finished jobs per bucket of their completion time, with how many of them failed.</summary>
-    public static List<JobRatePoint> FailureRate(IEnumerable<Job> jobs,
-        IReadOnlyCollection<JobStatus> terminalStatuses, StatsBucket bucket)
+    /// <summary>
+    /// Jobs that finished inside [fromUtc, toUtc), per bucket of their completion time, with how
+    /// many of them failed.
+    /// </summary>
+    public static List<JobRatePoint> FailureRate(IEnumerable<JobTimingRow> jobs,
+        IReadOnlyCollection<JobStatus> terminalStatuses, DateTime fromUtc, DateTime toUtc, StatsBucket bucket)
     {
         return jobs
-            .Where(j => terminalStatuses.Contains(j.Status) && j.CompletedAt != null)
+            .Where(j => terminalStatuses.Contains(j.Status) && j.CompletedAt >= fromUtc && j.CompletedAt < toUtc)
             .GroupBy(j => BucketStart(j.CompletedAt!.Value, bucket))
             .OrderBy(g => g.Key)
             .Select(g => new JobRatePoint(g.Key, g.Count(), g.Count(j => j.Status == JobStatus.Failed)))
             .ToList();
     }
 
-    /// <summary>How many items were created in each bucket.</summary>
-    public static List<JobVolumePoint> Volume(IEnumerable<DateTime> createdAt, StatsBucket bucket)
+    /// <summary>How many items were created in each bucket of [fromUtc, toUtc).</summary>
+    public static List<JobVolumePoint> Volume(IEnumerable<DateTime> createdAt, DateTime fromUtc, DateTime toUtc,
+        StatsBucket bucket)
     {
         return createdAt
+            .Where(at => at >= fromUtc && at < toUtc)
             .GroupBy(at => BucketStart(at, bucket))
             .OrderBy(g => g.Key)
             .Select(g => new JobVolumePoint(g.Key, g.Count()))
@@ -43,7 +48,8 @@ public static class StatsMath
     }
 
     /// <summary>Run times of the finished jobs, or null when none has both timestamps.</summary>
-    public static JobDurationStats? Duration(IEnumerable<Job> jobs, IReadOnlyCollection<JobStatus> terminalStatuses)
+    public static JobDurationStats? Duration(IEnumerable<JobTimingRow> jobs,
+        IReadOnlyCollection<JobStatus> terminalStatuses)
     {
         var durationsMinutes = jobs
             .Where(j => terminalStatuses.Contains(j.Status) && j.StartedAt != null && j.CompletedAt != null)
