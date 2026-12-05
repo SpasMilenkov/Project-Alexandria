@@ -1,6 +1,7 @@
 using Alexandria.Common.Audit;
 using Alexandria.Data.Audit;
 using Alexandria.Data.Context;
+using Alexandria.Infrastructure.Audit;
 using Alexandria.Data.Seeders;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
