@@ -1,4 +1,5 @@
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -47,6 +48,13 @@ public sealed partial class StreamHistoryService(
         CancellationToken ct = default)
     {
         LogStartingSession(request.FileId, userId);
+
+        // History pages show the file's title, artist and album, so only its owner may stream it.
+        // ExistsAsync already skips trashed files.
+        var ownsFile = await unitOfWork.Files.ExistsAsync(
+            f => f.Id == request.FileId && f.OwnerId == userId, ct);
+        if (!ownsFile)
+            throw new FileRecordNotFoundException(request.FileId);
 
         var history = await unitOfWork.StreamingHistories.GetByUserAndFileAsync(userId, request.FileId, ct);
 

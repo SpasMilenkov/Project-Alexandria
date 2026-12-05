@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Models;
@@ -7,6 +9,7 @@ using Alexandria.Services.Streaming;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
+using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Tests.Unit.Streaming;
 
@@ -18,6 +21,7 @@ public class StreamHistoryServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IStreamHistoryRepository _histories = Substitute.For<IStreamHistoryRepository>();
     private readonly IMediaMetadataRepository _metadata = Substitute.For<IMediaMetadataRepository>();
+    private readonly IFileRepository _files = Substitute.For<IFileRepository>();
     private readonly StreamHistory _history = new()
     {
         Id = Guid.NewGuid(), UserId = Owner, FileId = Guid.NewGuid(),
@@ -31,6 +35,8 @@ public class StreamHistoryServiceTests
         _session.StreamHistoryId = _history.Id;
         _unitOfWork.StreamingHistories.Returns(_histories);
         _unitOfWork.MediaMetadata.Returns(_metadata);
+        _unitOfWork.Files.Returns(_files);
+        _files.ExistsAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>()).Returns(true);
         _histories.GetSessionByIdAsync(_session.Id, Arg.Any<CancellationToken>()).Returns(_session);
         _histories.GetByIdAndUserIdAsync(_history.Id, Owner, Arg.Any<CancellationToken>()).Returns(_history);
         _histories.CloseSessionAsync(_session, Owner, Arg.Any<CancellationToken>()).Returns(_history);
@@ -173,5 +179,21 @@ public class StreamHistoryServiceTests
         await _histories.DidNotReceive().UpdateAsync(Arg.Any<StreamHistory>(), Arg.Any<CancellationToken>());
         _history.TotalListenedSeconds.Should().Be(1200);
         _history.QualifiedPlayCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task StartSessionAsync_file_not_owned_creates_nothing()
+    {
+        var sut = CreateSut(600);
+        var foreignFileId = Guid.NewGuid();
+        _files.ExistsAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>()).Returns(false);
+
+        var act = () => sut.StartSessionAsync(
+            new StartSessionRequest { FileId = foreignFileId, StartPositionSeconds = 0 },
+            Owner, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<FileRecordNotFoundException>();
+        await _histories.DidNotReceive().CreateAsync(Arg.Any<StreamHistory>(), Arg.Any<CancellationToken>());
+        await _histories.DidNotReceive().CreateSessionAsync(Arg.Any<StreamSession>(), Arg.Any<CancellationToken>());
     }
 }

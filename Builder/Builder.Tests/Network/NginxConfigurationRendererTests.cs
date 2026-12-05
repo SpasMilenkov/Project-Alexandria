@@ -166,10 +166,11 @@ public class NginxConfigurationRendererTests
         auth.Should().Contain("internal;");
         auth.Should().Contain("proxy_pass_request_body off;");
         auth.Should().Contain("proxy_set_header Cookie $http_cookie;");
-        auth.Should().Contain("proxy_set_header X-Original-URI $request_uri;");
 
         if (check == "stream")
         {
+            route.Should().Contain("set $stream_check_uri $uri;");
+            auth.Should().Contain("proxy_set_header X-Original-URI $stream_check_uri;");
             route.Should().Contain("proxy_set_header Range $http_range;");
             route.Should().Contain("proxy_set_header If-Range $http_if_range;");
             route.Should().Contain("proxy_pass_header Content-Range;");
@@ -178,6 +179,7 @@ public class NginxConfigurationRendererTests
         }
         else
         {
+            auth.Should().Contain("proxy_set_header X-Original-URI $request_uri;");
             route.Should().Contain("proxy_cache previews_cache;");
             route.Should().Contain("proxy_cache_lock on;");
             route.Should().Contain("add_header Cache-Control");

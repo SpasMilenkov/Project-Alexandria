@@ -22,9 +22,17 @@ internal sealed class StreamCheckEndpoint(IFileService fileService) : EndpointWi
             return;
         }
 
-        // uri format: /stream/{fileId}/...
-        var segments = uri.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length < 2 || !Guid.TryParse(segments[1], out var versionId))
+        // uri format: /stream/{versionId}/...
+        // nginx serves the normalised path, so a dot segment or an encoded character could make
+        // the checked version differ from the one Garage returns.
+        var path = uri.Split('?')[0];
+        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length < 2
+            || segments[0] != "stream"
+            || path.Contains('%')
+            || path.Contains('\\')
+            || segments.Any(s => s is "." or "..")
+            || !Guid.TryParse(segments[1], out var versionId))
         {
             await Send.UnauthorizedAsync(ct);
             return;
