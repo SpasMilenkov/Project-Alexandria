@@ -1,4 +1,5 @@
 using Alexandria.Common.Exceptions.Playlists;
+using Alexandria.Common.Exceptions.Transpilation;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -11,6 +12,7 @@ namespace Alexandria.Services.Streaming.Playlists;
 
 public sealed partial class PlaylistService(
     IPlaylistRepository playlistRepo,
+    ITranspilationJobRepository transpilationJobs,
     ILogger<PlaylistService> logger) : IPlaylistService
 {
     private readonly ILogger<PlaylistService> _logger = logger;
@@ -25,7 +27,11 @@ public sealed partial class PlaylistService(
     {
         LogCreatingPlaylist(name, userId);
 
-        var items = initialTranspilationJobIds
+        var jobIds = initialTranspilationJobIds.Distinct().ToArray();
+        if (!await OwnsAllJobsAsync(jobIds, userId, ct))
+            throw new TranspilationJobsNotFoundException(jobIds);
+
+        var items = jobIds
             .Select((jobId, index) => new PlaylistItem
             {
                 Id = Guid.NewGuid(),
@@ -169,6 +175,9 @@ public sealed partial class PlaylistService(
         if (!await playlistRepo.IsOwnerAsync(playlistId, userId, ct))
             throw new PlaylistAccessDeniedException(playlistId, userId);
 
+        if (!await OwnsAllJobsAsync([transpilationJobId], userId, ct))
+            throw new TranspilationJobNotFoundException(transpilationJobId);
+
         var item = new PlaylistItem
         {
             Id = Guid.NewGuid(),
@@ -184,5 +193,17 @@ public sealed partial class PlaylistService(
         LogItemAdded(result.Id, playlistId, userId);
 
         return result;
+    }
+
+    // Playlist details expose each job's file name, MIME type and segment prefix, so a job
+    // owned by someone else answers as not found instead of being linked in.
+    private async Task<bool> OwnsAllJobsAsync(Guid[] distinctJobIds, Guid userId, CancellationToken ct)
+    {
+        if (distinctJobIds.Length == 0)
+            return true;
+
+        var owned = await transpilationJobs.CountAsync(
+            j => distinctJobIds.Contains(j.Id) && j.UserId == userId && j.DeletedAt == null, ct);
+        return owned == distinctJobIds.Length;
     }
 }

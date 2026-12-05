@@ -18,8 +18,17 @@ internal sealed class CreatePlaylistRequest
 
 internal sealed class CreatePlaylistRequestValidator : Validator<CreatePlaylistRequest>
 {
+    // Every id becomes an ownership lookup and an inserted row, so this should be kept bounded.
+    public const int MaxInitialJobs = 500;
+
     public CreatePlaylistRequestValidator()
     {
+        RuleFor(x => x.InitialTranspilationJobIds)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(ids => ids.Length <= MaxInitialJobs)
+            .WithMessage($"A new playlist can start with at most {MaxInitialJobs} tracks.");
+
         RuleFor(x => x.Name)
             .NotEmpty()
             .MaximumLength(256);
