@@ -1,8 +1,10 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Services;
+using Alexandria.Data.Models;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using FastEndpoints;
+using FluentValidation;
 
 namespace Alexandria.Api.Features.Streaming.GetFileSessions;
 
@@ -11,6 +13,15 @@ internal sealed class GetFileSessionsRequest
     public Guid StreamHistoryId { get; init; }
     public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 25;
+}
+
+internal sealed class GetFileSessionsRequestValidator : Validator<GetFileSessionsRequest>
+{
+    public GetFileSessionsRequestValidator()
+    {
+        RuleFor(x => x.PageSize)
+            .InclusiveBetween(1, ValidationConstants.PaginationConstants.MaxPageSize);
+    }
 }
 
 internal sealed class GetFileSessionsEndpoint(IStreamHistoryService historyService)

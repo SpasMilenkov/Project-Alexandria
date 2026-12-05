@@ -1,5 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Services;
+using Alexandria.Data.Models;
 using Alexandria.Dto.Files;
 using FastEndpoints;
 using FluentValidation;
@@ -29,7 +30,9 @@ sealed internal class GetVersionForFileRequestValidator : Validator<GetVersionsF
 
         RuleFor(x => x.PageSize)
             .GreaterThanOrEqualTo(10)
-            .WithMessage("Page size cannot be less than 10");
+            .WithMessage("Page size cannot be less than 10")
+            .LessThanOrEqualTo(ValidationConstants.PaginationConstants.MaxPageSize)
+            .WithMessage($"Page size cannot be more than {ValidationConstants.PaginationConstants.MaxPageSize}");
     }
 }
 
