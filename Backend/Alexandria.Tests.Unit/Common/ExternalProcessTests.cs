@@ -45,6 +45,43 @@ public class ExternalProcessTests
     }
 
     [Fact]
+    public async Task RunAsync_argumentList_passesQuotesAndSpacesUnchanged()
+    {
+        RequireLinux();
+
+        const string argument = """pdf:writer_pdf_Export:{"PageRange":{"value":"1-5"}} with spaces""";
+
+        var result = await ExternalProcess.RunAsync(
+            "printf",
+            ["%s", argument],
+            "printf",
+            GenerousTimeout,
+            environment: null,
+            NullLogger.Instance,
+            TestContext.Current.CancellationToken);
+
+        result.StdOut.Should().Be(argument);
+    }
+
+    [Fact]
+    public async Task RunAsync_argumentListTimesOut_reportsTheDisplayName()
+    {
+        RequireLinux();
+
+        var act = () => ExternalProcess.RunAsync(
+            "sh",
+            ["-c", "sleep 30"],
+            "wrapped-tool",
+            TimeSpan.FromMilliseconds(200),
+            environment: null,
+            NullLogger.Instance,
+            TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<ExternalProcessTimeoutException>())
+            .Which.FileName.Should().Be("wrapped-tool");
+    }
+
+    [Fact]
     public async Task RunAsync_stderrLargerThanPipe_returnsExitCodeAndFinalLine()
     {
         RequireLinux();

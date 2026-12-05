@@ -11,13 +11,16 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="ClosedXML"/>
         <PackageReference Include="SharpCompress"/>
         <PackageReference Include="NetVips"/>
     </ItemGroup>
 
     <ItemGroup>
         <Folder Include="Media\Exceptions\"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="Documents\Scripts\spreadsheet_preview.py" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <ItemGroup>
