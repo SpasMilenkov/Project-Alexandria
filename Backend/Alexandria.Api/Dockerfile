@@ -26,12 +26,7 @@ RUN dotnet restore "Alexandria.Api/Alexandria.Api.csproj"
 COPY . .
 
 WORKDIR "/src/Alexandria.Api"
-RUN dotnet build "./Alexandria.Api.csproj" -c $BUILD_CONFIGURATION -o /app/build
-
-# PUBLISH STAGE
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Alexandria.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "./Alexandria.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # FINAL RUNTIME
 FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-alpine3.24-amd64@sha256:0eb381be9d708a3c190c4c3e16c5270529078653888578b84d6f479c2f9694f4 AS final
@@ -44,7 +39,7 @@ RUN apk add --no-cache icu-data-full icu-libs tzdata
 WORKDIR /app
 EXPOSE 8080
 
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Alexandria.Api.dll"]
