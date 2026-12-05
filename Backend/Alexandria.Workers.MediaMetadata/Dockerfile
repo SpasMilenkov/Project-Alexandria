@@ -35,17 +35,12 @@ RUN dotnet restore "Alexandria.Workers.MediaMetadata/Alexandria.Workers.MediaMet
 COPY . .
 
 WORKDIR "/src/Alexandria.Workers.MediaMetadata"
-RUN dotnet build "./Alexandria.Workers.MediaMetadata.csproj" -c $BUILD_CONFIGURATION -o /app/build
-
-# ===== PUBLISH STAGE =====
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Alexandria.Workers.MediaMetadata.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "./Alexandria.Workers.MediaMetadata.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # ===== FINAL RUNTIME =====
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 
 RUN groupadd --gid 1001 appgroup && useradd --uid 1001 --gid appgroup --no-create-home appuser
 RUN mkdir -p /tmp/worker-scratch && chown appuser:appgroup /tmp/worker-scratch

@@ -29,13 +29,9 @@ COPY ["Alexandria.Dto/Alexandria.Dto.csproj", "Alexandria.Dto/"]
 RUN dotnet restore "Alexandria.Workers.Lyrics/Alexandria.Workers.Lyrics.csproj"
 COPY . .
 WORKDIR "/src/Alexandria.Workers.Lyrics"
-RUN dotnet build "./Alexandria.Workers.Lyrics.csproj" -c $BUILD_CONFIGURATION -o /app/build
-
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish "./Alexandria.Workers.Lyrics.csproj" -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
+RUN dotnet publish "./Alexandria.Workers.Lyrics.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 FROM base AS final
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app/publish .
 ENTRYPOINT ["dotnet", "Alexandria.Workers.Lyrics.dll"]
