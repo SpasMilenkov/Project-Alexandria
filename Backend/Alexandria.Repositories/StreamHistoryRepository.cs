@@ -212,7 +212,7 @@ public class StreamHistoryRepository(AlexandriaDbContext context) : IStreamHisto
         var totalCount = await query.CountAsync(ct);
 
         var items = await query.Skip((page - 1) * pageSize)
-            .Take(page * pageSize)
+            .Take(pageSize)
             .ToListAsync(ct);
 
         return new PaginatedResult<StreamSessionDto>
