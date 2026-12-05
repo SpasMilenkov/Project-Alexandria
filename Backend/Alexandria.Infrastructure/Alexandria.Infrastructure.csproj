@@ -38,15 +38,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Reference Include="OpenTelemetry">
-            <HintPath>..\..\..\..\.nuget\packages\opentelemetry\1.17.0\lib\net10.0\OpenTelemetry.dll</HintPath>
-        </Reference>
-        <Reference Include="OpenTelemetry.Api">
-            <HintPath>..\..\..\..\.nuget\packages\opentelemetry.api\1.17.0\lib\net10.0\OpenTelemetry.Api.dll</HintPath>
-        </Reference>
-    </ItemGroup>
-
-    <ItemGroup>
         <InternalsVisibleTo Include="Alexandria.Tests.Unit"/>
     </ItemGroup>
 
