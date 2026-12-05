@@ -146,7 +146,7 @@ public interface IContentStorageService
         CancellationToken ct = default);
 
     /// <summary>Creates a new file holding <paramref name="text"/>; never adds to an existing file.</summary>
-    /// <exception cref="Exceptions.Files.FileNameTakenException">The name is used in the folder, trash included.</exception>
+    /// <exception cref="Exceptions.Files.FileNameTakenException">A live file in the folder has the name. Trashed files don't block it.</exception>
     Task<FileContentSaveResult> CreateTextFileAsync(
         string fileName,
         Guid? directoryId,
