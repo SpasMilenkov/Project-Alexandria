@@ -2,7 +2,7 @@ using System.Net;
 using System.Security.Claims;
 using Alexandria.Common.Audit;
 using Alexandria.Common.Config;
-using Alexandria.Data.Audit;
+using Alexandria.Infrastructure.Audit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Http;
 using NSubstitute;

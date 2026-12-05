@@ -1,6 +1,7 @@
 using Alexandria.Common.Audit;
 using Alexandria.Data.Audit;
 using Alexandria.Common.Auth;
+using Alexandria.Infrastructure.Audit;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Microsoft.AspNetCore.Identity;

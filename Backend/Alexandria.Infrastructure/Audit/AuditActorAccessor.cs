@@ -3,7 +3,7 @@ using Alexandria.Common.Audit;
 using Alexandria.Data.Models;
 using Microsoft.AspNetCore.Http;
 
-namespace Alexandria.Data.Audit;
+namespace Alexandria.Infrastructure.Audit;
 
 public sealed class AuditActorAccessor(IHttpContextAccessor httpContextAccessor, AuditContext auditContext)
     : IAuditActorAccessor
