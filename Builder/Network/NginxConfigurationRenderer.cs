@@ -243,7 +243,8 @@ public static class NginxConfigurationRenderer
                     proxy_pass http://api:8080/api/auth/stream-check;
                     proxy_pass_request_body off;
                     proxy_set_header Content-Length "";
-                    proxy_set_header X-Original-URI $request_uri;
+                    # the normalised path Garage is asked for, so the check sees the same version
+                    proxy_set_header X-Original-URI $stream_check_uri;
                     proxy_set_header Cookie $http_cookie;
                     proxy_set_header Host $http_host;
                     proxy_set_header X-Forwarded-Proto $scheme;
@@ -285,6 +286,8 @@ public static class NginxConfigurationRenderer
                 location /stream/ {
                     auth_request /api/auth/stream-check;
 
+                    # Captured before the rewrite and read by the check subrequest, where $uri is its own path
+                    set $stream_check_uri $uri;
                     rewrite ^/stream/(.*)$ /$1 break;
 
                     proxy_pass http://garage:3902;
