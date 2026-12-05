@@ -268,29 +268,6 @@ public partial class FileTagService(
         }
     }
 
-    public async Task<PaginatedResult<FileResult>> FindFilesByTagsAsync(FileTagSearchQuery query, Guid userId,
-        CancellationToken ct = default)
-    {
-        if (query.TagIds == null || !query.TagIds.Any())
-            throw new ArgumentException("At least one tag ID must be provided");
-
-        if (query.CurrentPage < 0)
-            throw new ArgumentException("Page number must be non-negative");
-
-        if (query.PageSize <= 0 || query.PageSize > 100)
-            throw new ArgumentException("Page size must be between 1 and 100");
-
-        try
-        {
-            return await unitOfWork.Files.FindFilesByTagsAsync(query, userId, ct);
-        }
-        catch (Exception ex)
-        {
-            LogFindFilesByTagsFailed(logger, ex);
-            throw;
-        }
-    }
-
     public async Task<ICollection<TagDto>> GetTagsForFileAsync(Guid userId, Guid fileId,
         CancellationToken ct = default)
     {

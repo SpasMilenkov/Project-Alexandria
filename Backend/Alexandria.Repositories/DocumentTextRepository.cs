@@ -25,9 +25,6 @@ public class DocumentTextRepository(AlexandriaDbContext context) : IDocumentText
     private const int MatchWindowLead = 300;
     private const int MatchWindowLength = 800;
 
-    public Task<DocumentText?> GetByContentObjectIdAsync(Guid contentObjectId, CancellationToken ct = default)
-        => LiveRows().AsNoTracking().FirstOrDefaultAsync(t => t.ContentObjectId == contentObjectId, ct);
-
     public async Task<IReadOnlyList<NoteTextRow>> GetLeadingTextAsync(IReadOnlyCollection<Guid> fileIds,
         Guid userId, int length, CancellationToken ct = default)
     {

@@ -1,15 +1,9 @@
-using Alexandria.Data.Models.Enumerators;
 using Microsoft.Extensions.Logging;
 
 namespace Alexandria.Services.Streaming;
 
 public partial class StreamingRepresentationService
 {
-    [LoggerMessage(2000, LogLevel.Information,
-        "Representation {RepresentationId} created for job {JobId} with codec {Codec}")]
-    private static partial void LogRepresentationCreated(
-        ILogger logger, Guid representationId, Guid jobId, StreamCodec codec);
-
     [LoggerMessage(2001, LogLevel.Information,
         "{Count} representations created for job {JobId}")]
     private static partial void LogRepresentationsCreated(

@@ -1,12 +1,7 @@
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Dto.LyricsStats;
-
-public enum LyricsStatsBucket
-{
-    Hour,
-    Day
-}
 
 public sealed record LyricsStatusCount(LyricsStatus Status, int Count);
 
@@ -29,7 +24,7 @@ public sealed record LyricsProviderBreakdownRow(
 public sealed record LyricsTrendResponse(
     DateTime From,
     DateTime To,
-    LyricsStatsBucket Bucket,
+    StatsBucket Bucket,
     IReadOnlyList<LyricsRatePoint> Points);
 
 public sealed record LyricsOverviewResponse(

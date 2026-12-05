@@ -8,14 +8,6 @@ namespace Alexandria.Common.Services;
 public interface IStreamingRepresentationService
 {
     /// <summary>
-    /// Creates a single streaming representation record for a given job.
-    /// Throws <see cref="TranspilationJobNotFoundException"/> when the job does not exist.
-    /// </summary>
-    Task<StreamingRepresentationDto> CreateRepresentationAsync(
-        CreateStreamingRepresentationRequest request,
-        CancellationToken ct = default);
-
-    /// <summary>
     /// Bulk-creates one representation per lane produced by the transpiler.
     /// All requests must carry the same <see cref="CreateStreamingRepresentationRequest.TranspilationId"/>.
     /// Throws <see cref="TranspilationJobNotFoundException"/> when the job does not exist.

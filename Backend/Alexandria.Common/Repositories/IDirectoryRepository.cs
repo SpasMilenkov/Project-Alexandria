@@ -25,14 +25,6 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task<Dictionary<Guid, long>> GetTreeSizesAsync(IReadOnlyCollection<Guid> directoryIds,
         CancellationToken ct = default);
 
-    Task<IEnumerable<File>> GetAllFilesInDirectoryAsync(Guid directoryId,
-        bool includeSubdirectories = false, CancellationToken ct = default);
-
-    Task<IEnumerable<Directory>> GetUserDirectoriesAsync(Guid ownerId, Guid? parentId = null,
-        CancellationToken ct = default);
-
-    Task<List<Directory>> GetSubDirectoriesAsync(Guid directoryId, CancellationToken ct = default);
-
     /// <summary>
     /// Full live subtree under <paramref name="directoryId"/> (breadth-first, not
     /// including the root itself). Used by scoped sweeps (e.g. policy backfill) that

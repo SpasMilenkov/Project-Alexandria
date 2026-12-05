@@ -1,5 +1,6 @@
 using Alexandria.Common.Services;
 using Alexandria.Dto.PreviewsStats;
+using Alexandria.Dto.Stats;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,7 @@ internal sealed class GetPreviewsVolumeRequest
     public DateTime? To { get; set; }
 
     /// <summary>Bucketing granularity: <c>Hour</c> or <c>Day</c>.</summary>
-    public PreviewStatsBucket Bucket { get; set; } = PreviewStatsBucket.Hour;
+    public StatsBucket Bucket { get; set; } = StatsBucket.Hour;
 }
 
 sealed class GetPreviewsVolumeRequestValidator : Validator<GetPreviewsVolumeRequest>

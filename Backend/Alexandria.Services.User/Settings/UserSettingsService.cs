@@ -22,18 +22,6 @@ public class UserSettingsService(
     public Task<NotesSettingsValue> GetNotesAsync(Guid userId, CancellationToken ct = default)
         => GetAsync<NotesSettingsValue>(userId, UserSettingKeys.Notes, ct);
 
-    public async Task<UserSettingsSnapshot> GetAllAsync(Guid userId, CancellationToken ct = default)
-    {
-        var appearanceTask = GetAppearanceAsync(userId, ct);
-        var behaviorTask = GetBehaviorAsync(userId, ct);
-        await Task.WhenAll(appearanceTask, behaviorTask);
-
-        return new UserSettingsSnapshot(
-            await appearanceTask,
-            await behaviorTask
-        );
-    }
-
     public async Task SetAppearanceAsync(Guid userId, AppearanceSettingsValue value, Guid updatedBy,
         CancellationToken ct = default)
     {

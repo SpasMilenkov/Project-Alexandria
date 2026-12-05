@@ -4,6 +4,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Common.Repositories;
 
@@ -19,7 +20,6 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     /// <summary>The version and file behind a transcode, in one projected query. No tracking.</summary>
     Task<TrackFileRef?> GetTrackFileAsync(Guid transpilationJobId, CancellationToken ct = default);
 
-    Task<TranspilationJob?> GetByVersionId(Guid versionId, CancellationToken ct = default);
     Task<TranspilationJob?> GetByVersionId(Guid versionId, Guid userId, CancellationToken ct = default);
 
     Task<PaginatedResult<TranspilationJobWithDetailsDto>> GetWithDetailsAsync(TranspilationJobQuery query,
@@ -33,13 +33,6 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
     Task<TranspilationJob?> GetActiveJobForVersionAsync(Guid versionId, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns the transpilation job with the given identifier, eagerly loading its representations.
-    /// </summary>
-    Task<TranspilationJob?> GetWithRepresentationsAsync(Guid jobId, CancellationToken ct = default);
-
-    Task<PaginatedResult<TranspilationJob>> FindJobsAsync(TranspilationJobQuery query, CancellationToken ct = default);
-
-    /// <summary>
     /// Updates transpilation-specific fields only (rungs, segment prefix). Status, progress,
     /// retry count, and error detail live on the related Job row — see IJobRepository.
     /// </summary>
@@ -51,11 +44,10 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns every job that was created inside the window or completed
-    /// inside it (either boundary may match) — the raw material for volume and
-    /// rate bucketing. No tracking.
+    /// Timings of the transcodes created or completed inside [from, to), copies left out, with
+    /// the transcode row's own creation time. No tracking.
     /// </summary>
-    Task<IReadOnlyList<TranspilationJob>> GetJobsTouchingWindowAsync(
+    Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(
         DateTime from, DateTime to, CancellationToken ct = default);
 
     /// <summary>

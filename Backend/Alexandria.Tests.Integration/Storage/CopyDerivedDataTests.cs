@@ -161,8 +161,9 @@ public class CopyDerivedDataTests(DatabaseFixture fixture) : IAsyncLifetime
         var statusCounts = await new JobRepository(read).GetStatusCountsAsync(JobType.Transpilation, Ct);
         statusCounts.Should().ContainSingle().Which.Should().Be(new JobStatusCount(JobStatus.Ready, 1));
 
-        (await new TranspilationJobRepository(read).GetJobsTouchingWindowAsync(from, to, Ct))
-            .Should().ContainSingle().Which.Id.Should().Be(seed.JobId);
+        // The copy finishes without ever starting, so a start time marks the original
+        (await new TranspilationJobRepository(read).GetTimingsTouchingWindowAsync(from, to, Ct))
+            .Should().ContainSingle().Which.StartedAt.Should().NotBeNull();
 
         var lyrics = new TrackLyricsRepository(read);
         (await lyrics.GetStatusCountsAsync(Ct)).Sum(c => c.Count).Should().Be(1);

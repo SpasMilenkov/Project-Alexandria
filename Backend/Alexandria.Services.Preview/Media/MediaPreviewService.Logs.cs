@@ -113,18 +113,4 @@ public partial class MediaPreviewService
     [LoggerMessage(4063, LogLevel.Error,
         "ffmpeg audio clip failed for '{InputPath}': {Error}")]
     private static partial void LogAudioClipFailed(ILogger logger, string inputPath, string error);
-
-    // Streaming optimization
-
-    [LoggerMessage(4070, LogLevel.Debug,
-        "Optimizing '{VideoPath}' for streaming")]
-    private static partial void LogOptimizationStarting(ILogger logger, string videoPath);
-
-    [LoggerMessage(4071, LogLevel.Debug,
-        "'{VideoPath}' already contains faststart flag, skipping optimization")]
-    private static partial void LogOptimizationSkipped(ILogger logger, string videoPath);
-
-    [LoggerMessage(4072, LogLevel.Debug,
-        "Streaming optimization completed for '{VideoPath}'")]
-    private static partial void LogOptimizationCompleted(ILogger logger, string videoPath);
 }

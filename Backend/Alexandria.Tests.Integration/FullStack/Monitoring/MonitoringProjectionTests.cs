@@ -6,6 +6,7 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Data.Models.Enumerators.Monitoring;
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.Status;
 using Alexandria.Dto.StorageStats;
 using Alexandria.Tests.Common.Builders;
@@ -63,7 +64,7 @@ public class MonitoringProjectionTests(AlexandriaFixture fixture) : FullStackTes
         var now = DateTime.UtcNow;
 
         var trend = (await admin.GetFromJsonAsync<LyricsTrendResponse>(
-            TrendUrl(now.AddDays(-1), now.AddHours(1), LyricsStatsBucket.Hour), Ct))!;
+            TrendUrl(now.AddDays(-1), now.AddHours(1), StatsBucket.Hour), Ct))!;
 
         trend.Points.Sum(p => p.Total).Should().Be(3);
         trend.Points.Sum(p => p.Fetched).Should().Be(1);
@@ -76,10 +77,10 @@ public class MonitoringProjectionTests(AlexandriaFixture fixture) : FullStackTes
         using var admin = Factory.CreateAuthenticatedClient(UserId, "Admin");
         var now = DateTime.UtcNow;
 
-        var tooLong = await admin.GetAsync(TrendUrl(now.AddDays(-400), now, LyricsStatsBucket.Day), Ct);
+        var tooLong = await admin.GetAsync(TrendUrl(now.AddDays(-400), now, StatsBucket.Day), Ct);
         var openEnded = await admin.GetAsync(
             $"/api/admin/lyrics/trend?from={Uri.EscapeDataString(now.AddDays(-400).ToString("O"))}", Ct);
-        var aYear = await admin.GetAsync(TrendUrl(now.AddDays(-365), now, LyricsStatsBucket.Day), Ct);
+        var aYear = await admin.GetAsync(TrendUrl(now.AddDays(-365), now, StatsBucket.Day), Ct);
 
         tooLong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         openEnded.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -137,7 +138,7 @@ public class MonitoringProjectionTests(AlexandriaFixture fixture) : FullStackTes
         };
     }
 
-    private static string TrendUrl(DateTime from, DateTime to, LyricsStatsBucket bucket) =>
+    private static string TrendUrl(DateTime from, DateTime to, StatsBucket bucket) =>
         $"/api/admin/lyrics/trend?from={Uri.EscapeDataString(from.ToString("O"))}" +
         $"&to={Uri.EscapeDataString(to.ToString("O"))}&bucket={(int)bucket}";
 

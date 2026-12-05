@@ -1,5 +1,6 @@
 using Alexandria.Common.Services;
 using Alexandria.Dto.LyricsStats;
+using Alexandria.Dto.Stats;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;
@@ -15,7 +16,7 @@ internal sealed class GetLyricsTrendRequest
     public DateTime? To { get; set; }
 
     /// <summary>Bucketing granularity: <c>Hour</c> or <c>Day</c>.</summary>
-    public LyricsStatsBucket Bucket { get; set; } = LyricsStatsBucket.Hour;
+    public StatsBucket Bucket { get; set; } = StatsBucket.Hour;
 }
 
 sealed class GetLyricsTrendRequestValidator : Validator<GetLyricsTrendRequest>

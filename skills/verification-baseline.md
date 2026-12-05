@@ -48,12 +48,15 @@ in place when you did not re-run that check.
     and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-11-30 (3076
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-05 (3114
   tests). Any failure is a regression.
-- Backend `dotnet test Backend/Alexandria.Tests.Integration`, observed 2026-11-30: 426 of 447
-  pass. The 21 failures, by cause:
-  - 13 S3/Garage container errors ("SSL connection could not be established", "Invalid payload
+- Backend `dotnet test Backend/Alexandria.Tests.Integration`, observed 2026-12-05: 433 of 457
+  pass. The 24 failures, by cause:
+  - 12 S3/Garage container errors ("SSL connection could not be established", "Invalid payload
     signature"): all 9 `FinalizeFileUploadTests` and 3 `ContentLifecycleRegressionTests`.
+  - `IncludeChainComparisonTests` (3, since 2026-12-05): a throwaway comparison test whose
+    `Record` helper writes to a hard-coded scratchpad path from one agent session, so every
+    other run fails with `DirectoryNotFoundException`. Not a behaviour failure.
   - `ContentLifecycleRegressionTests.migration_merges_duplicate_hashes_onto_promoted_survivor`:
     column `AvatarId` of `AspNetUsers` missing in that test's schema.
   - `RestoreDirectoriesTests` (2): the endpoint returns -1, the raw SQL row count of the CTE.

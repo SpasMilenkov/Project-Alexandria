@@ -2,6 +2,7 @@ using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Jobs;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 
 namespace Alexandria.Common.Repositories;
@@ -36,13 +37,6 @@ public interface IJobRepository : IRepository<Job>
     Task UpdateProgressAsync(Guid jobId, int percent, CancellationToken ct = default);
 
     Task ClearErrorAsync(Guid jobId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Processing jobs whose last heartbeat (<c>UpdatedAt</c>, falling back to <c>StartedAt</c>)
-    /// is older than <paramref name="threshold"/>, optionally restricted to one type.
-    /// </summary>
-    Task<IReadOnlyList<Job>> GetStalledJobsAsync(TimeSpan threshold, JobType? type = null,
-        CancellationToken ct = default);
 
     /// <summary>
     /// Marks Processing jobs of <paramref name="type"/> whose heartbeat is older than
@@ -113,6 +107,10 @@ public interface IJobRepository : IRepository<Job>
     Task UpdateStatusForJobsAsync(
         IEnumerable<Guid> jobIds, JobStatus status, string? errorDetail = null, CancellationToken ct = default);
 
-    Task<IReadOnlyList<Job>> GetJobsTouchingWindowAsync(DateTime from, DateTime to, CancellationToken ct,
-        JobType? type = null);
+    /// <summary>
+    /// Timings of the <paramref name="types"/> jobs created or completed inside [from, to), the
+    /// rows the admin volume, failure-rate and duration stats read. No tracking.
+    /// </summary>
+    Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(IReadOnlyCollection<JobType> types,
+        DateTime from, DateTime to, CancellationToken ct = default);
 }

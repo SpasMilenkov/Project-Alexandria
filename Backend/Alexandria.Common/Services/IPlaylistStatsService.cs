@@ -1,5 +1,5 @@
 using Alexandria.Dto.PlaylistStats;
-using Alexandria.Dto.TranspilationStats;
+using Alexandria.Dto.Stats;
 
 namespace Alexandria.Common.Services;
 

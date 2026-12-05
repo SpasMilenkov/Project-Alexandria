@@ -246,14 +246,6 @@ public interface IDirectoryService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Returns whether a non-deleted directory with the specified ID exists.
-    /// </summary>
-    /// <param name="id">The directory ID to check.</param>
-    /// <param name="ct">Token for cooperative cancellation.</param>
-    /// <returns><c>true</c> if the directory exists and has not been soft-deleted; otherwise <c>false</c>.</returns>
-    Task<bool> DirectoryExistsAsync(Guid id, CancellationToken ct = default);
-
-    /// <summary>
     /// Returns whether a non-deleted directory with the specified ID exists and is owned by the given user.
     /// </summary>
     /// <param name="id">The directory ID to check.</param>
@@ -264,16 +256,6 @@ public interface IDirectoryService
     /// otherwise <c>false</c>.
     /// </returns>
     Task<bool> DirectoryExistsWithOwnershipAsync(Guid id, Guid ownerId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Returns whether the specified user has access to the given directory.
-    /// Currently, access is determined solely by ownership.
-    /// </summary>
-    /// <param name="directoryId">The ID of the directory to check.</param>
-    /// <param name="userId">The ID of the user to check access for.</param>
-    /// <param name="ct">Token for cooperative cancellation.</param>
-    /// <returns><c>true</c> if the directory exists and is owned by <paramref name="userId"/>; otherwise <c>false</c>.</returns>
-    Task<bool> HasAccessToDirectoryAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
 
     /// <summary>
     /// Creates a full recursive copy of a directory tree, including all descendant directories

@@ -7,6 +7,7 @@ using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Lyrics;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Dto.Stats;
 using Alexandria.Repositories.Copying;
 using Microsoft.EntityFrameworkCore;
 
@@ -94,13 +95,6 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
         CancellationToken ct = default)
         => await _jobs.AnyAsync(predicate, ct);
 
-    public async Task<TranspilationJob?> GetByVersionId(
-        Guid versionId,
-        CancellationToken ct = default)
-        => await _jobs
-            .Include(j => j.Job)
-            .FirstOrDefaultAsync(j => j.VersionId == versionId, ct);
-
     public async Task<TranspilationJob?> GetByVersionId(Guid versionId, Guid userId, CancellationToken ct = default)
         => await _jobs
             .Include(j => j.Job)
@@ -171,45 +165,9 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
                 j.VersionId == versionId &&
                 (j.Job.Status == JobStatus.Queued || j.Job.Status == JobStatus.Processing), ct);
 
-    public async Task<TranspilationJob?> GetWithRepresentationsAsync(
-        Guid jobId,
-        CancellationToken ct = default)
-        => await _jobs
-            .Include(j => j.Job)
-            .Include(j => j.Representations)
-            .FirstOrDefaultAsync(j => j.Id == jobId, ct);
-
-    public async Task<PaginatedResult<TranspilationJob>> FindJobsAsync(
-        TranspilationJobQuery query,
-        CancellationToken ct = default)
-    {
-        var q = ApplyFilters(query);
-
-        var totalCount = await q.CountAsync(ct);
-
-        var items = await q
-            .AsNoTracking()
-            .OrderByDescending(j => j.CreatedAt)
-            .Skip((query.CurrentPage - 1) * query.PageSize)
-            .Take(query.PageSize)
-            .Include(j => j.Job)
-            .Include(j => j.Representations)
-            .ToListAsync(ct);
-
-        return new PaginatedResult<TranspilationJob>
-        {
-            Items = items,
-            TotalCount = totalCount,
-            CurrentPage = query.CurrentPage,
-            PageSize = query.PageSize,
-            TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
-        };
-    }
-
-    // Shared filtering for GetWithDetailsAsync / FindJobsAsync. Status/RetryCount/CompletedAt
-    // live on the related Job row, so these predicates go through j.Job - EF translates that
-    // into a join for report/listing queries, which is a legitimate use here since the result
-    // is a merged DTO, not a hot-path status check.
+    // Status/RetryCount/CompletedAt live on the related Job row, so these predicates go through
+    // j.Job. EF translates that into a join, which is fine for a listing query that returns a
+    // merged DTO rather than a hot-path status check.
     private IQueryable<TranspilationJob> ApplyFilters(TranspilationJobQuery query)
     {
         var q = _jobs.AsQueryable();
@@ -260,16 +218,16 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
                     .SetProperty(j => j.SegmentPrefix, j => segmentPrefix ?? j.SegmentPrefix),
                 ct);
 
-    public async Task<IReadOnlyList<TranspilationJob>> GetJobsTouchingWindowAsync(
+    public async Task<IReadOnlyList<JobTimingRow>> GetTimingsTouchingWindowAsync(
         DateTime from, DateTime to, CancellationToken ct = default)
     {
         return await _jobs
             .AsNoTracking()
-            .Include(j => j.Job)
             .WithoutCopies()
             .Where(j => (j.CreatedAt >= from && j.CreatedAt < to)
                         || (j.Job.CompletedAt != null
                             && j.Job.CompletedAt >= from && j.Job.CompletedAt < to))
+            .Select(j => new JobTimingRow(j.Job.Status, j.CreatedAt, j.Job.StartedAt, j.Job.CompletedAt))
             .ToListAsync(ct);
     }
 

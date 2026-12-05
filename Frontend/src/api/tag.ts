@@ -1,7 +1,6 @@
 import type {
   AddTagsToFileSchema,
   CreateTagSchema,
-  SearchFilesByTagsSchema,
   SearchTagsSchema,
   UpdateTagSchema,
 } from "@/schemas/tag";
@@ -149,10 +148,4 @@ export const tagApi = {
   removeTagFromFile: async (fileId: string, tagId: string): Promise<void> => {
     await api.delete(`/files/${fileId}/tags/${tagId}`);
   },
-
-  // Search files by tags
-  searchFilesByTags: (query: SearchFilesByTagsSchema): Promise<PaginatedResponse<TagDto>> =>
-    api.get<PaginatedResponse<TagDto>>("/files/search/tags", {
-      params: query,
-    }),
 };

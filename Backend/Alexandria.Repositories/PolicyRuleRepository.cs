@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
-using Alexandria.Dto.Policies;
 using Microsoft.EntityFrameworkCore;
 
 namespace Alexandria.Repositories;
@@ -123,15 +122,5 @@ public sealed class PolicyRuleRepository(AlexandriaDbContext context)
         return await _rules
             .Where(r => r.DeletedAt == null)
             .AnyAsync(predicate, ct);
-    }
-
-    public async Task<IEnumerable<PolicyRuleDto>> GetByPolicyIdAsync(Guid policyId, CancellationToken ct = default)
-    {
-        var entities = await _rules
-            .Where(r => r.PolicyId == policyId && r.DeletedAt == null)
-            .OrderBy(r => r.Priority)
-            .ToListAsync(ct);
-
-        return entities.Select(PolicyRuleDto.FromEntity);
     }
 }

@@ -1,4 +1,3 @@
-using Alexandria.Common.Settings;
 using Alexandria.Common.Settings.Values;
 
 namespace Alexandria.Common.Services;
@@ -18,6 +17,5 @@ public interface IUserSettingsService
     /// </summary>
     Task SetNotesAsync(Guid userId, NotesSettingsValue value, Guid updatedBy, CancellationToken ct = default);
 
-    Task<UserSettingsSnapshot> GetAllAsync(Guid userId, CancellationToken ct = default);
     Task ResetAsync(Guid userId, Guid updatedBy, CancellationToken ct = default);
 }

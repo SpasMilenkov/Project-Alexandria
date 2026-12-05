@@ -74,7 +74,7 @@ public class TranspilationCapabilityTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task UpdateStatusAsync_requeue_disabled_rejects_both_overloads_without_resetting_job(bool withRungs)
+    public async Task UpdateStatusAsync_requeue_disabled_rejects_with_or_without_rungs_and_keeps_job(bool withRungs)
     {
         var job = new TranspilationJob
         {
@@ -90,7 +90,7 @@ public class TranspilationCapabilityTests
                 [AudioRung.Kbps96], [], TestContext.Current.CancellationToken);
         else
             act = () => sut.UpdateStatusAsync(job.Id, _userId, JobStatus.Queued,
-                TestContext.Current.CancellationToken);
+                ct: TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<CapabilityUnavailableException>();
 
@@ -148,18 +148,5 @@ public class TranspilationCapabilityTests
             Arg.Any<CancellationToken>()).Returns(job);
 
         return job;
-    }
-
-    [Fact]
-    public async Task GetByIdAsync_disabled_still_reads_existing_representation_job()
-    {
-        var job = new TranspilationJob { Id = Guid.NewGuid(), Job = new Job { Status = JobStatus.Ready } };
-        _transpilations.GetWithRepresentationsAsync(job.Id, Arg.Any<CancellationToken>()).Returns(job);
-
-        var result = await CreateSut(false).GetByIdAsync(job.Id, TestContext.Current.CancellationToken);
-
-        result.Status.Should().Be(JobStatus.Ready);
-        await _outbox.DidNotReceiveWithAnyArgs()
-            .EnqueueJobAsync(default!, default, TestContext.Current.CancellationToken);
     }
 }

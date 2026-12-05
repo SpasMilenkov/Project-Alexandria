@@ -335,24 +335,10 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     }
 
     /// <inheritdoc/>
-    public async Task<bool> DirectoryExistsAsync(Guid id, CancellationToken ct = default)
-    {
-        return await unitOfWork.Directories.ExistsAsync(d => d.Id == id && d.DeletedAt == null, ct);
-    }
-
-    /// <inheritdoc/>
     public async Task<bool> DirectoryExistsWithOwnershipAsync(Guid id, Guid ownerId, CancellationToken ct = default)
     {
         return await unitOfWork.Directories.ExistsAsync(d => d.Id == id && d.DeletedAt == null && d.OwnerId == ownerId,
             ct);
-    }
-
-    /// <inheritdoc/>
-    public async Task<bool> HasAccessToDirectoryAsync(Guid directoryId, Guid userId,
-        CancellationToken ct = default)
-    {
-        var directory = await unitOfWork.Directories.GetByIdAsync(directoryId, ct);
-        return directory != null && directory.OwnerId == userId;
     }
 
     /// <inheritdoc/>

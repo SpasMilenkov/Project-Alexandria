@@ -1,6 +1,6 @@
 using Alexandria.Common.Services;
 using Alexandria.Dto.PlaylistStats;
-using Alexandria.Dto.TranspilationStats;
+using Alexandria.Dto.Stats;
 using FastEndpoints;
 using FluentValidation;
 using Microsoft.AspNetCore.Mvc;

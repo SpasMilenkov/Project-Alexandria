@@ -14,12 +14,6 @@ public interface INoteService
     Task<DirectorySummaryDto?> GetNotesFolderAsync(Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns the owner's Notes folder, creating it at the root on first use. A root folder
-    /// already named "Notes" is adopted instead of getting a "Notes 2" next to it.
-    /// </summary>
-    Task<DirectorySummaryDto> EnsureNotesFolderAsync(Guid userId, CancellationToken ct = default);
-
-    /// <summary>
     /// Returns the folder files uploaded from the note editor go to: the one in the notes
     /// settings while it is the owner's and not in the trash. Otherwise a live "Attachments"
     /// folder inside Notes is adopted, or one is created, and the settings are pointed at it so a

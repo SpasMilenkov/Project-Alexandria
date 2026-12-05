@@ -71,7 +71,6 @@ public class TranscodeSharedSegmentsTests : IDisposable
             .ReturnsForAnyArgs(Enumerable.Empty<StreamingRepresentationDto>());
 
         return new TranspilationJobHandler(
-            Substitute.For<ITranspilationJobService>(),
             representations,
             _storage,
             Substitute.For<IVideoTranspilationService>(),

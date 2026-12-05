@@ -7,8 +7,6 @@ namespace Alexandria.Common.Repositories;
 
 public interface IDocumentTextRepository : IRepository<DocumentText>
 {
-    Task<DocumentText?> GetByContentObjectIdAsync(Guid contentObjectId, CancellationToken ct = default);
-
     /// <summary>
     /// The first <paramref name="length"/> characters of the extracted text of the owner's live,
     /// unencrypted files among <paramref name="fileIds"/>, read from their current versions. Files

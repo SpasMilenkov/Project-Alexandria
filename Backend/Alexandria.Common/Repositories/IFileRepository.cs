@@ -4,7 +4,6 @@ using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
-using Alexandria.Dto.Tags;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Common.Repositories;
@@ -74,11 +73,6 @@ public interface IFileRepository : IRepository<File>
         CancellationToken ct = default);
 
     Task<(DownloadMetadata fileMetadata, byte[] fileHash)?> GetDownloadMetadataAsync(Guid fileId, Guid userId,
-        CancellationToken ct = default);
-
-    Task<FileMetadata?> GetUserFileMetadataAsync(Guid fileId, Guid userId, CancellationToken ct = default);
-
-    Task<PaginatedResult<FileResult>> FindFilesByTagsAsync(FileTagSearchQuery query, Guid userId,
         CancellationToken ct = default);
 
     /// <summary>

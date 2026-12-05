@@ -1,6 +1,6 @@
 import { defineQueryOptions } from "@pinia/colada";
 
-import type { SearchFilesByTagsSchema, SearchTagsSchema } from "@/schemas/tag";
+import type { SearchTagsSchema } from "@/schemas/tag";
 import type { PaginationParams } from "@/types/pagination-params";
 
 import { tagApi } from "@/api/tag";
@@ -27,11 +27,6 @@ export const TAGS_QUERY_KEYS = {
   ],
   getTagsForFile: (fileId: string) => [...TAGS_QUERY_KEYS.root, "tags-for-file", fileId],
   root: ["tags"] as const,
-  searchFileByTags: (filters: SearchFilesByTagsSchema) => [
-    ...TAGS_QUERY_KEYS.root,
-    "file-by-tags",
-    normalizeFilters(filters),
-  ],
   searchTag: (filters: SearchTagsSchema) => [
     ...TAGS_QUERY_KEYS.root,
     "search",
@@ -61,9 +56,4 @@ export const getTagsForFile = defineQueryOptions((fileId: string) => ({
   key: TAGS_QUERY_KEYS.getTagsForFile(fileId),
   query: () => tagApi.getTagsForFile(fileId),
   staleTime: 60000,
-}));
-
-export const searchFileByTags = defineQueryOptions((filters: SearchFilesByTagsSchema) => ({
-  key: TAGS_QUERY_KEYS.searchFileByTags(filters),
-  query: () => tagApi.searchFilesByTags(filters),
 }));

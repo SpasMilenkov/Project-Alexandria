@@ -1,3 +1,4 @@
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 
 namespace Alexandria.Common.Services;

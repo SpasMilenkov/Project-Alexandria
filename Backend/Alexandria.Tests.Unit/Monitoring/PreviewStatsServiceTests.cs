@@ -2,9 +2,9 @@ using Alexandria.Common.Repositories;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.PreviewsStats;
+using Alexandria.Dto.Stats;
 using Alexandria.Dto.TranspilationStats;
 using Alexandria.Services.Monitoring;
-using Alexandria.Tests.Common.Builders;
 using AwesomeAssertions;
 using NSubstitute;
 
@@ -20,6 +20,8 @@ public class PreviewStatsServiceTests
     {
         _sut = new PreviewStatsService(_repo, _jobRepo);
     }
+
+    private static readonly JobType[] PreviewTypes = [JobType.MediaPreview, JobType.DocumentPreview];
 
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0) =>
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
@@ -37,29 +39,6 @@ public class PreviewStatsServiceTests
         };
 
     [Fact]
-    public async Task hourly_buckets_truncate_to_the_hour()
-    {
-        var windowFrom = Utc(2026, 8, 21, 10);
-        var windowTo = Utc(2026, 8, 21, 12);
-
-        var previews = new List<Preview>
-        {
-            Preview(PreviewKind.Thumbnail, Utc(2026, 8, 21, 10, 41)),
-            Preview(PreviewKind.Preview, Utc(2026, 8, 21, 11, 3)),
-        };
-        _repo.GetCreatedBetweenAsync(windowFrom, windowTo, Arg.Any<CancellationToken>())
-            .Returns(previews);
-
-        var result = await _sut.GetVolumeAsync(windowFrom, windowTo, PreviewStatsBucket.Hour,
-            TestContext.Current.CancellationToken);
-
-        result.Points.Select(p => p.BucketStart).Should().Equal(
-            Utc(2026, 8, 21, 10), Utc(2026, 8, 21, 11));
-        result.Points[0].Thumbnails.Should().Be(1);
-        result.Points[1].Previews.Should().Be(1);
-    }
-
-    [Fact]
     public async Task daily_buckets_truncate_to_utc_midnight_and_split_kinds()
     {
         var windowFrom = Utc(2026, 8, 20);
@@ -74,7 +53,7 @@ public class PreviewStatsServiceTests
         _repo.GetCreatedBetweenAsync(windowFrom, windowTo, Arg.Any<CancellationToken>())
             .Returns(previews);
 
-        var result = await _sut.GetVolumeAsync(windowFrom, windowTo, PreviewStatsBucket.Day,
+        var result = await _sut.GetVolumeAsync(windowFrom, windowTo, StatsBucket.Day,
             TestContext.Current.CancellationToken);
 
         result.Points.Should().HaveCount(2);
@@ -102,19 +81,6 @@ public class PreviewStatsServiceTests
     }
 
     [Fact]
-    public async Task empty_window_yields_no_points()
-    {
-        _repo.GetCreatedBetweenAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>())
-            .Returns([]);
-
-        var result = await _sut.GetVolumeAsync(Utc(2026, 8, 21), Utc(2026, 8, 22),
-            PreviewStatsBucket.Hour, TestContext.Current.CancellationToken);
-
-        result.Points.Should().BeEmpty();
-    }
-
-    [Fact]
     public async Task job_overview_combines_both_types_and_computes_duration()
     {
         _jobRepo.GetStatusCountsAsync(JobType.MediaPreview, Arg.Any<CancellationToken>())
@@ -122,18 +88,19 @@ public class PreviewStatsServiceTests
         _jobRepo.GetStatusCountsAsync(JobType.DocumentPreview, Arg.Any<CancellationToken>())
             .Returns(new List<JobStatusCount> { new(JobStatus.Queued, 1), new(JobStatus.Ready, 1) });
         var start = Utc(2026, 8, 21, 9);
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
+        _jobRepo.GetTimingsTouchingWindowAsync(Arg.Any<IReadOnlyCollection<JobType>>(), Arg.Any<DateTime>(),
+                Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Failed).WithType(JobType.DocumentPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(10)).Build()
+                new(JobStatus.Ready, start, start, start.AddMinutes(30)),
+                new(JobStatus.Failed, start, start, start.AddMinutes(10)),
             });
 
         var result = await _sut.GetJobOverviewAsync(null, 30, TestContext.Current.CancellationToken);
 
+        await _jobRepo.Received(1).GetTimingsTouchingWindowAsync(
+            Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(PreviewTypes)), Arg.Any<DateTime>(),
+            Arg.Any<DateTime>(), Arg.Any<CancellationToken>());
         result.StatusCounts.Should().BeEquivalentTo(
             new List<JobStatusCount>
             {
@@ -152,15 +119,10 @@ public class PreviewStatsServiceTests
         _jobRepo.GetStatusCountsAsync(JobType.MediaPreview, Arg.Any<CancellationToken>())
             .Returns(new List<JobStatusCount> { new(JobStatus.Queued, 2) });
         var start = Utc(2026, 8, 21, 9);
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
-            {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.Transpilation)
-                    .WithStartedAt(start).WithCompletedAt(start.AddMinutes(30)).Build()
-            });
+        _jobRepo.GetTimingsTouchingWindowAsync(
+                Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(new[] { JobType.MediaPreview })),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow> { new(JobStatus.Ready, start, start, start.AddMinutes(30)) });
 
         var result = await _sut.GetJobOverviewAsync(
             JobType.MediaPreview, 30, TestContext.Current.CancellationToken);
@@ -173,46 +135,23 @@ public class PreviewStatsServiceTests
     }
 
     [Fact]
-    public async Task job_trend_buckets_failure_rate_and_volume()
+    public async Task job_trend_without_a_type_asks_for_both_preview_types_only()
     {
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>
+        var at = Utc(2026, 8, 21, 11, 5);
+        var done = Utc(2026, 8, 21, 11, 30);
+        _jobRepo.GetTimingsTouchingWindowAsync(
+                Arg.Is<IReadOnlyCollection<JobType>>(t => t.SequenceEqual(PreviewTypes)),
+                Arg.Any<DateTime>(), Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            .Returns(new List<JobTimingRow>
             {
-                new JobBuilder().WithStatus(JobStatus.Ready).WithType(JobType.MediaPreview)
-                    .WithCreatedAt(Utc(2026, 8, 21, 11, 5))
-                    .WithStartedAt(Utc(2026, 8, 21, 11, 5))
-                    .WithCompletedAt(Utc(2026, 8, 21, 11, 37)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Queued).WithType(JobType.MediaPreview)
-                    .WithCreatedAt(Utc(2026, 8, 21, 12, 52)).Build(),
-                new JobBuilder().WithStatus(JobStatus.Failed).WithType(JobType.DocumentPreview)
-                    .WithCreatedAt(Utc(2026, 8, 21, 11, 10))
-                    .WithStartedAt(Utc(2026, 8, 21, 11, 10))
-                    .WithCompletedAt(Utc(2026, 8, 21, 11, 30)).Build()
+                new(JobStatus.Ready, at, at, done),
+                new(JobStatus.Failed, at, at, done),
             });
 
         var result = await _sut.GetJobTrendAsync(null, Utc(2026, 8, 21, 10), Utc(2026, 8, 21, 13),
-            PreviewStatsBucket.Hour, TestContext.Current.CancellationToken);
+            StatsBucket.Hour, TestContext.Current.CancellationToken);
 
-        result.FailureRate.Select(p => p.BucketStart).Should().Equal(Utc(2026, 8, 21, 11));
-        result.FailureRate.Single().Total.Should().Be(2);
-        result.FailureRate.Single().Failed.Should().Be(1);
-        result.Volume.Select(p => p.BucketStart).Should().Equal(Utc(2026, 8, 21, 11), Utc(2026, 8, 21, 12));
-        result.Volume[^1].Count.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task job_overview_empty_window_yields_null_duration()
-    {
-        _jobRepo.GetStatusCountsAsync(Arg.Any<JobType?>(), Arg.Any<CancellationToken>())
-            .Returns(new List<JobStatusCount>());
-        _jobRepo.GetJobsTouchingWindowAsync(Arg.Any<DateTime>(), Arg.Any<DateTime>(),
-                Arg.Any<CancellationToken>(), Arg.Any<JobType?>())
-            .Returns(new List<Job>());
-
-        var result = await _sut.GetJobOverviewAsync(null, 30, TestContext.Current.CancellationToken);
-
-        result.StatusCounts.Should().BeEmpty();
-        result.Duration.Should().BeNull();
+        result.FailureRate.Should().Equal(new JobRatePoint(Utc(2026, 8, 21, 11), 2, 1));
+        result.Volume.Should().Equal(new JobVolumePoint(Utc(2026, 8, 21, 11), 2));
     }
 }

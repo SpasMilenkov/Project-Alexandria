@@ -142,9 +142,6 @@ public class FileService(
         }
     }
 
-    public async Task<File?> GetFileMetadataAsync(Guid fileId, CancellationToken ct = default) =>
-        await unitOfWork.Files.GetByIdAsync(fileId, ct);
-
     public async Task<string?> VersionBelongsToUserAsync(Guid versionId, Guid userId, CancellationToken ct = default) =>
         await unitOfWork.Files.VersionBelongsToUserAsync(versionId, userId, ct);
 
@@ -465,13 +462,6 @@ public class FileService(
         CancellationToken ct = default)
     {
         return await unitOfWork.Files.FindFilesAsync(query, userId, ct);
-    }
-
-    public async Task<int> GetFileCountAsync(string? mimeTypeFilter = null, CancellationToken ct = default)
-    {
-        if (string.IsNullOrEmpty(mimeTypeFilter)) return await unitOfWork.Files.CountAsync(null, ct);
-
-        return await unitOfWork.Files.CountAsync(f => f.MimeType == mimeTypeFilter, ct);
     }
 
     public async Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default)
