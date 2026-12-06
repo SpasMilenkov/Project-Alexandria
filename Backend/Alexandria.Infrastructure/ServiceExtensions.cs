@@ -57,6 +57,7 @@ public static class ServiceExtensions
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IArchivePreviewService, ArchivePreviewService>();
         services.AddScoped<ITextPreviewService, TextPreviewService>();
+        services.AddSingleton<InlinePreviewCache>();
         services.AddScoped<IPreviewRepository, PreviewRepository>();
         services.AddScoped<IPreviewJobRepository, PreviewJobRepository>();
         services.AddScoped<IPreviewService, PreviewService>();

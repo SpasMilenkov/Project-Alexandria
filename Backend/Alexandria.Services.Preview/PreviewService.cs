@@ -19,6 +19,7 @@ public class PreviewService(
     ITextPreviewService textPreviewService,
     IArchivePreviewService archivePreviewService,
     IMemoryCache memoryCache,
+    InlinePreviewCache inlinePreviews,
     IOptions<ProcessingCapabilities>? capabilities = null) : IPreviewService
 {
     private readonly ProcessingCapabilities _capabilities = capabilities?.Value ?? new();
@@ -257,27 +258,9 @@ public class PreviewService(
                 return null;
 
             case FileCategory.Archive:
-            {
-                await using var seekableArchiveStream =
-                    await storageService.DownloadSeekableFile(versionId, fileData.OwnerId, ct);
-
-                var archivePreview = await archivePreviewService.GenerateArchivePreviewAsync(
-                    seekableArchiveStream, fileData.Name, ct);
-
-                return new PreviewResultDto(null, null, archivePreview.data);
-            }
-
             case FileCategory.Text:
-            {
-                // The download stream is not seekable, so the size has to come from the version row.
-                var version = await unitOfWork.FileVersions.GetByIdAsync(versionId, ct);
+                return await GetInlinePreviewAsync(versionId, fileData.OwnerId, fileData.Name, category, ct);
 
-                await using var fileStream = await storageService.DownloadFile(versionId, fileData.OwnerId, ct);
-                var textPreview = await textPreviewService.GenerateHighlightedPreviewAsync(
-                    fileStream, fileData.Name, version?.Size, ct: ct);
-
-                return new PreviewResultDto(null, textPreview);
-            }
             case FileCategory.Audio:
             case FileCategory.Video:
                 if (TryStartJob(versionId))
@@ -288,6 +271,44 @@ public class PreviewService(
             default:
                 return new PreviewResultDto(null, null);
         }
+    }
+
+    // Archive and text previews are built here rather than by a worker, so a cached result saves
+    // the download and the parse on every later open.
+    private async Task<PreviewResultDto> GetInlinePreviewAsync(
+        Guid versionId, Guid ownerId, string fileName, FileCategory category, CancellationToken ct)
+    {
+        if (inlinePreviews.TryGet(versionId, fileName, out var cached))
+            return cached;
+
+        var preview = category == FileCategory.Archive
+            ? await BuildArchivePreviewAsync(versionId, ownerId, fileName, ct)
+            : await BuildTextPreviewAsync(versionId, ownerId, fileName, ct);
+
+        inlinePreviews.Set(versionId, fileName, preview);
+        return preview;
+    }
+
+    private async Task<PreviewResultDto> BuildArchivePreviewAsync(
+        Guid versionId, Guid ownerId, string fileName, CancellationToken ct)
+    {
+        await using var archiveStream = await storageService.DownloadSeekableFile(versionId, ownerId, ct);
+        var archivePreview = await archivePreviewService.GenerateArchivePreviewAsync(archiveStream, fileName, ct);
+
+        return new PreviewResultDto(null, null, archivePreview.data);
+    }
+
+    private async Task<PreviewResultDto> BuildTextPreviewAsync(
+        Guid versionId, Guid ownerId, string fileName, CancellationToken ct)
+    {
+        // The download stream is not seekable, so the size has to come from the version row.
+        var version = await unitOfWork.FileVersions.GetByIdAsync(versionId, ct);
+
+        await using var fileStream = await storageService.DownloadFile(versionId, ownerId, ct);
+        var textPreview = await textPreviewService.GenerateHighlightedPreviewAsync(
+            fileStream, fileName, version?.Size, ct: ct);
+
+        return new PreviewResultDto(null, textPreview);
     }
 
     /// <inheritdoc/>
@@ -338,14 +359,8 @@ public class PreviewService(
                         $"media.{subType}", JobType.MediaPreview, ct);
                 break;
 
+            // Archive listings and text previews are built when a preview opens; nothing is stored ahead.
             case FileCategory.Archive:
-            {
-                await using var seekableArchiveStream =
-                    await storageService.DownloadSeekableFile(versionId, fileData.OwnerId, ct);
-                await archivePreviewService.GenerateArchivePreviewAsync(seekableArchiveStream, fileData.Name, ct);
-                break;
-            }
-
             case FileCategory.Text:
             case FileCategory.Unknown:
                 break;
