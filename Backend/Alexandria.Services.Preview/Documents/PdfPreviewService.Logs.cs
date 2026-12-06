@@ -11,7 +11,7 @@ public partial class PdfPreviewService
     private static partial void LogGeneratingPreview(ILogger logger, string inputPath, string fileCategory);
 
     [LoggerMessage(3002, LogLevel.Warning,
-        "Specialized preview failed for '{InputPath}', falling back to full PDF conversion")]
+        "Ghostscript could not trim '{InputPath}', falling back to LibreOffice")]
     private static partial void LogPreviewFallback(ILogger logger, Exception ex, string inputPath);
 
     [LoggerMessage(3003, LogLevel.Debug,
@@ -32,6 +32,10 @@ public partial class PdfPreviewService
         "LibreOffice exited with code {ExitCode} for '{InputPath}': {Error}")]
     private static partial void LogLibreOfficeFailed(ILogger logger, int exitCode, string inputPath, string error);
 
+    [LoggerMessage(3014, LogLevel.Warning,
+        "Spreadsheet layout failed for '{InputPath}', exporting with the sheet's own layout: {Error}")]
+    private static partial void LogSpreadsheetLayoutFailed(ILogger logger, string inputPath, string error);
+
     // Ghostscript
 
     [LoggerMessage(3020, LogLevel.Debug,
@@ -45,20 +49,6 @@ public partial class PdfPreviewService
     [LoggerMessage(3023, LogLevel.Error,
         "Ghostscript exited with code {ExitCode} for '{InputPath}': {Error}")]
     private static partial void LogGhostscriptFailed(ILogger logger, int exitCode, string inputPath, string error);
-
-    // Excel temp file
-
-    [LoggerMessage(3030, LogLevel.Debug,
-        "Trimmed Excel workbook to {RowCount} rows, saved temp file: '{TempPath}'")]
-    private static partial void LogExcelTrimmed(ILogger logger, int rowCount, string tempPath);
-
-    [LoggerMessage(3031, LogLevel.Debug,
-        "Deleted temporary Excel file: '{TempPath}'")]
-    private static partial void LogExcelTempDeleted(ILogger logger, string tempPath);
-
-    [LoggerMessage(3032, LogLevel.Warning,
-        "Failed to delete temporary Excel file: '{TempPath}'")]
-    private static partial void LogExcelTempDeleteFailed(ILogger logger, Exception ex, string tempPath);
 
     // Thumbnail
     [LoggerMessage(3040, LogLevel.Debug,

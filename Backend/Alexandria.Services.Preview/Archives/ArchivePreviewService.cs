@@ -6,6 +6,12 @@ namespace Alexandria.Services.Preview.Archives;
 
 public class ArchivePreviewService : IArchivePreviewService
 {
+    private const int MaxFiles = 200;
+
+    // Directories are skipped but still read, so they count toward this cap too; otherwise an
+    // archive of nothing but directories is read to its end.
+    private const int MaxScannedEntries = 1_000;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -16,35 +22,41 @@ public class ArchivePreviewService : IArchivePreviewService
         string fileName,
         CancellationToken ct = default)
     {
-        try
+        await using var archive = await ArchiveFactory.OpenAsyncArchive(archiveStream, cancellationToken: ct);
+
+        var entries = new List<object>();
+        var scanned = 0;
+        var truncated = false;
+
+        await foreach (var entry in archive.EntriesAsync.WithCancellation(ct))
         {
-            var archive = await ArchiveFactory.OpenAsyncArchive(archiveStream, cancellationToken: ct);
-
-            var entries = await archive.EntriesAsync
-                .Where(e => !e.IsDirectory)
-                .Take(200) // limit to first 200 files to prevent large output
-                .Select(e => new
-                {
-                    e.Key,
-                    SizeKB = e.Size / 1024,
-                    Modified = e.LastModifiedTime
-                })
-                .ToListAsync(ct);
-
-            var previewData = new
+            if (scanned == MaxScannedEntries || entries.Count == MaxFiles)
             {
-                FileCount = entries.Count,
-                FileName = fileName,
-                Entries = entries
-            };
+                truncated = true;
+                break;
+            }
 
-            var json = JsonSerializer.Serialize(previewData, JsonOptions);
-            return (json, "application/json");
+            scanned++;
+            if (entry.IsDirectory)
+                continue;
+
+            entries.Add(new
+            {
+                entry.Key,
+                SizeKB = entry.Size / 1024,
+                Modified = entry.LastModifiedTime
+            });
         }
-        catch (Exception ex)
+
+        var previewData = new
         {
-            Console.WriteLine("Could not generate archive preview", ex);
-            throw;
-        }
+            FileCount = entries.Count,
+            FileName = fileName,
+            Truncated = truncated,
+            Entries = entries
+        };
+
+        var json = JsonSerializer.Serialize(previewData, JsonOptions);
+        return (json, "application/json");
     }
 }

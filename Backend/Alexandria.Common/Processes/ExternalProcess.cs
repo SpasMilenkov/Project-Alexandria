@@ -45,7 +45,33 @@ public static partial class ExternalProcess
         IReadOnlyDictionary<string, string>? environment,
         ILogger logger,
         CancellationToken ct) =>
-        RunCoreAsync(fileName, arguments, timeout, environment, onStdOutLine: null, logger, ct);
+        RunCoreAsync(StartInfo(fileName, arguments), fileName, timeout, environment, onStdOutLine: null, logger, ct);
+
+    /// <summary>
+    /// Runs the tool to completion with each argument passed to it as-is, so values that hold
+    /// quotes or spaces need no escaping.
+    /// </summary>
+    /// <param name="displayName">
+    /// The name logs and exceptions use for the tool, so a wrapper such as <c>choom</c> can be
+    /// reported as the tool it runs.
+    /// </param>
+    /// <inheritdoc cref="RunAsync(string, string, TimeSpan, IReadOnlyDictionary{string, string}?, ILogger, CancellationToken)"/>
+    public static Task<ExternalProcessResult> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string displayName,
+        TimeSpan timeout,
+        IReadOnlyDictionary<string, string>? environment,
+        ILogger logger,
+        CancellationToken ct)
+    {
+        var startInfo = StartInfo(fileName, arguments: string.Empty);
+
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+
+        return RunCoreAsync(startInfo, displayName, timeout, environment, onStdOutLine: null, logger, ct);
+    }
 
     /// <summary>
     /// Runs the tool to completion while handing each line it writes to standard output to
@@ -61,11 +87,22 @@ public static partial class ExternalProcess
         Action<string> onStdOutLine,
         ILogger logger,
         CancellationToken ct) =>
-        RunCoreAsync(fileName, arguments, timeout, environment: null, onStdOutLine, logger, ct);
+        RunCoreAsync(StartInfo(fileName, arguments), fileName, timeout, environment: null, onStdOutLine, logger, ct);
+
+    private static ProcessStartInfo StartInfo(string fileName, string arguments) => new()
+    {
+        FileName = fileName,
+        Arguments = arguments,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true,
+        RedirectStandardError = true,
+        UseShellExecute = false,
+        CreateNoWindow = true
+    };
 
     private static async Task<ExternalProcessResult> RunCoreAsync(
+        ProcessStartInfo startInfo,
         string fileName,
-        string arguments,
         TimeSpan timeout,
         IReadOnlyDictionary<string, string>? environment,
         Action<string>? onStdOutLine,
@@ -76,23 +113,14 @@ public static partial class ExternalProcess
         // running with nobody waiting for it.
         ct.ThrowIfCancellationRequested();
 
-        using var process = new Process();
-        process.StartInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            Arguments = arguments,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-
         if (environment is not null)
         {
             foreach (var (name, value) in environment)
-                process.StartInfo.Environment[name] = value;
+                startInfo.Environment[name] = value;
         }
+
+        using var process = new Process();
+        process.StartInfo = startInfo;
 
         process.Start();
 

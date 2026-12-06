@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using Alexandria.Common.Processes;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Services.Preview.Documents;
@@ -20,6 +22,21 @@ public class PreviewSubprocessTests
         (Environment.GetEnvironmentVariable("PATH") ?? "")
         .Split(Path.PathSeparator)
         .Any(dir => File.Exists(Path.Combine(dir, binary)));
+
+    private static async Task<bool> PythonHasUnoAsync()
+    {
+        if (!OnPath("python3"))
+            return false;
+
+        var result = await ExternalProcess.RunAsync(
+            "python3",
+            "-I -c \"import uno\"",
+            HangLimit,
+            NullLogger.Instance,
+            TestContext.Current.CancellationToken);
+
+        return result.ExitCode == 0;
+    }
 
     private static async Task RunToolAsync(string fileName, string arguments)
     {
@@ -220,6 +237,54 @@ public class PreviewSubprocessTests
                 .WaitAsync(HangLimit, TestContext.Current.CancellationToken);
 
             new FileInfo(result.PreviewPath).Length.Should().BeGreaterThan(0);
+            new FileInfo(result.ThumbnailPath).Length.Should().BeGreaterThan(0);
+            File.Exists(inputPath).Should().BeTrue("the LibreOffice fallback still needs the source");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task PdfGeneratePreviewAsync_wideSpreadsheet_exportsLandscapePagesWithinLimit()
+    {
+        Assert.SkipUnless(
+            OnPath("soffice") && OnPath("libreoffice") && OnPath("choom") && OnPath("pdfinfo")
+            && (OnPath("pdftocairo") || OnPath("gs")) && await PythonHasUnoAsync(),
+            "LibreOffice, choom, poppler, Ghostscript or Python's uno module is not installed.");
+
+        var directory = Directory.CreateTempSubdirectory("preview-subprocess-test-").FullName;
+        var inputPath = Path.Combine(directory, "wide.csv");
+
+        try
+        {
+            var rows = Enumerable.Range(1, 400)
+                .Select(row => string.Join(',', Enumerable.Range(1, 40).Select(column => $"Value {row}-{column}")));
+            await File.WriteAllLinesAsync(inputPath, rows, TestContext.Current.CancellationToken);
+
+            var sut = new PdfPreviewService(NullLogger<PdfPreviewService>.Instance);
+
+            var result = await sut
+                .GeneratePreviewAsync(inputPath, FileCategory.Spreadsheet, TestContext.Current.CancellationToken)
+                .WaitAsync(TimeSpan.FromMinutes(3), TestContext.Current.CancellationToken);
+
+            var info = await ExternalProcess.RunAsync(
+                "pdfinfo",
+                [result.PreviewPath],
+                "pdfinfo",
+                HangLimit,
+                environment: null,
+                NullLogger.Instance,
+                TestContext.Current.CancellationToken);
+
+            // The paper size follows the machine's locale, so only the orientation is checked.
+            var size = Regex.Match(info.StdOut, @"Page size:\s+([\d.]+) x ([\d.]+)");
+            var width = double.Parse(size.Groups[1].Value, CultureInfo.InvariantCulture);
+            var height = double.Parse(size.Groups[2].Value, CultureInfo.InvariantCulture);
+
+            info.StdOut.Should().MatchRegex($@"Pages:\s+{PdfPreviewService.PreviewPageLimit}\n");
+            width.Should().BeGreaterThan(height);
             new FileInfo(result.ThumbnailPath).Length.Should().BeGreaterThan(0);
         }
         finally

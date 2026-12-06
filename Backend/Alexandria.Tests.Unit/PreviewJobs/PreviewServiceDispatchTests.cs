@@ -53,7 +53,7 @@ public class PreviewServiceDispatchTests
         var cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = 100 });
         _sut = new PreviewService(
             _storage, _artifacts, _outbox, _broker, _unitOfWork,
-            _textPreview, _archivePreview, cache, Options.Create(_capabilities));
+            _textPreview, _archivePreview, cache, new InlinePreviewCache(), Options.Create(_capabilities));
     }
 
     [Theory]
@@ -446,5 +446,83 @@ public class PreviewServiceDispatchTests
         result!.PreviewUrl.Should().BeNull();
         result.TextPreview.Should().BeNull();
         result.ArchivePreview.Should().Be(archiveJson);
+    }
+
+    private void StoredArchive(string name)
+    {
+        _files.VersionBelongsToUserAsync(_versionId, _userId, Arg.Any<CancellationToken>())
+            .Returns("hash");
+        _versions.IsEncryptedAsync(_versionId, Arg.Any<CancellationToken>()).Returns(false);
+        _versions.IsPromotedAsync(_versionId, Arg.Any<CancellationToken>()).Returns(true);
+        _artifacts.GetCachedPreview(_versionId, Arg.Any<PreviewKind>(), Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        _files.FirstOrDefaultAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(_ => new FileBuilder().WithMimeType("application/zip").WithName(name).WithOwner(_userId).Build());
+        _storage.CategorizeFile("application/zip").Returns(FileCategory.Archive);
+        _storage.DownloadSeekableFile(_versionId, _userId, Arg.Any<CancellationToken>())
+            .Returns(_ => new MemoryStream([1, 2, 3]));
+        _archivePreview.GenerateArchivePreviewAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns(call => ($"{{\"FileName\":\"{call.ArgAt<string>(1)}\"}}", "application/json"));
+    }
+
+    [Fact]
+    public async Task getPreviewUrl_archiveOpenedTwice_readsTheArchiveOnce()
+    {
+        StoredArchive("a.zip");
+        var ct = TestContext.Current.CancellationToken;
+
+        var first = await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+        var second = await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+
+        second.Should().Be(first);
+        await _storage.Received(1).DownloadSeekableFile(_versionId, _userId, Arg.Any<CancellationToken>());
+        await _archivePreview.Received(1)
+            .GenerateArchivePreviewAsync(Arg.Any<Stream>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task getPreviewUrl_archiveRenamed_listsItAgainUnderTheNewName()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        StoredArchive("a.zip");
+        await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+
+        StoredArchive("b.zip");
+        var renamed = await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+
+        renamed!.ArchivePreview.Should().Contain("b.zip");
+    }
+
+    [Fact]
+    public async Task getPreviewUrl_textOpenedTwice_downloadsOnce()
+    {
+        _files.VersionBelongsToUserAsync(_versionId, _userId, Arg.Any<CancellationToken>())
+            .Returns("hash");
+        _versions.IsEncryptedAsync(_versionId, Arg.Any<CancellationToken>()).Returns(false);
+        _versions.IsPromotedAsync(_versionId, Arg.Any<CancellationToken>()).Returns(true);
+        _artifacts.GetCachedPreview(_versionId, PreviewKind.Preview, Arg.Any<CancellationToken>())
+            .Returns((string?)null);
+        _files.FirstOrDefaultAsync(Arg.Any<Expression<Func<File, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(StoredFile("text/plain"));
+        _storage.CategorizeFile("text/plain").Returns(FileCategory.Text);
+        _storage.DownloadFile(_versionId, _userId, Arg.Any<CancellationToken>())
+            .Returns(_ => new MemoryStream(Encoding.UTF8.GetBytes("hello\n")));
+        var ct = TestContext.Current.CancellationToken;
+
+        await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+        await _sut.GetPreviewUrlAsync(_versionId, _userId, ct);
+
+        await _storage.Received(1).DownloadFile(_versionId, _userId, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task generatePreview_archive_doesNotDownloadIt()
+    {
+        StoredArchive("a.zip");
+
+        await _sut.GeneratePreviewAsync(_versionId, _userId, ct: TestContext.Current.CancellationToken);
+
+        await _storage.DidNotReceiveWithAnyArgs().DownloadSeekableFile(default, default, default);
+        await _archivePreview.DidNotReceiveWithAnyArgs().GenerateArchivePreviewAsync(default!, default!, default);
     }
 }
