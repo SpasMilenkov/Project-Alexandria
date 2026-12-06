@@ -152,6 +152,16 @@ public class OfficeOpenXmlTextReaderTests
     }
 
     [Fact]
+    public void Presentation_slideNumberPastAnInt_isSkippedInsteadOfFailingTheRead()
+    {
+        using var package = PackageBuilder.Build(
+            ("ppt/slides/slide1.xml", Slide("<a:p><a:r><a:t>first</a:t></a:r></a:p>")),
+            ("ppt/slides/slide99999999999.xml", Slide("<a:p><a:r><a:t>bogus</a:t></a:r></a:p>")));
+
+        ReadPresentation(package).Should().Be("first");
+    }
+
+    [Fact]
     public void Presentation_skipsSlideNumberFields()
     {
         using var package = PackageBuilder.Build(("ppt/slides/slide1.xml", Slide("""

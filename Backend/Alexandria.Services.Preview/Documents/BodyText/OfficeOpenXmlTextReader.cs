@@ -340,9 +340,11 @@ internal static partial class OfficeOpenXmlTextReader
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex WordSecondaryPart();
 
-    [GeneratedRegex(@"^ppt/slides/slide(\d+)\.xml$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    // At most nine digits, so the number always fits the int it is sorted by; a longer one is
+    // no real part and is skipped.
+    [GeneratedRegex(@"^ppt/slides/slide(\d{1,9})\.xml$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SlidePart();
 
-    [GeneratedRegex(@"^xl/worksheets/sheet(\d+)\.xml$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^xl/worksheets/sheet(\d{1,9})\.xml$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SheetPart();
 }
