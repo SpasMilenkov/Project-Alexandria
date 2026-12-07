@@ -96,10 +96,6 @@ Local IP tip: `ip route get 1 | awk '{print $7; exit}'`
 
 `GRAFANA_USER` (default `admin`) + `GRAFANA_PASSWORD` (`openssl rand -base64 16`) for the monitoring dashboards.
 
-### Encryption
-
-`PBKDF2_ITERATION_COUNT` (default 800000) — iterations used when deriving file encryption keys client-side. Higher = slower unlock, stronger brute-force resistance.
-
 ### Feature Flags
 
 | Variable | Default | Effect |

@@ -90,8 +90,6 @@ public static class EnvGenerator
             // The reviewed endpoint supplies browser origins before any artifacts are written.
             ["CORS_ALLOWED_ORIGINS__0"] = string.Empty,
 
-            // Frontend / feature switches derived from the wizard selection
-            ["PBKDF2_ITERATION_COUNT"] = "800000",
             // Required unconditionally: the postgres container seeds its
             // exporter login whether or not monitoring is enabled
             ["POSTGRES_EXPORTER_PASSWORD"] = credentials.GetValueOrDefault("POSTGRES_EXPORTER_PASSWORD", string.Empty),
@@ -177,7 +175,7 @@ public static class EnvGenerator
         AppendSection(builder, "Garage S3 storage", values, written, "GARAGE_");
         AppendSection(builder, "Application secrets", values, written, "JWT_", "CSRF_");
         AppendSection(builder, "CORS", values, written, "CORS_");
-        AppendSection(builder, "Frontend and feature switches", values, written, "PBKDF2_", "STREAMING_", "LYRICS_", "AUTOTAGGING_");
+        AppendSection(builder, "Frontend and feature switches", values, written, "STREAMING_", "LYRICS_", "AUTOTAGGING_");
         AppendSection(builder, "Monitoring", values, written, "GRAFANA_", "POSTGRES_EXPORTER_");
         AppendSection(builder, "Resource limits (recomputed for this machine on every setup run)", values, written, ResourceBudget.EnvironmentPrefix);
         AppendSection(builder, "Additional settings", values, written, string.Empty);

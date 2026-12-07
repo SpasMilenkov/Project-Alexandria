@@ -54,7 +54,7 @@ fallback in the adaptive music player was added; its existing ready-representati
 | Garage RPC/admin/metrics | Protected Garage TOML; init/API provider; Prometheus mounted token file |
 | S3 keys | Garage init handoff → verified protected .env → deleted handoff; generation-only persistence receipt prevents normal re-export; separate application, preview and transpilation identities |
 | JWT/CSRF | Protected generated/preserved values; API authentication options |
-| Frontend build | Explicit nonsecret Vite arguments: /api, PBKDF2 800000, player enabled, chosen tagging policy |
+| Frontend build | Explicit nonsecret Vite arguments: /api, player enabled, chosen tagging policy |
 | API worker health | Six explicit names/URLs; installed-set enabled flags for document, media, transpilation, lyrics, coordinator and playlist. Essential /health/ready excludes optional workers; enabled failures remain in full health/status |
 | Grafana | Preserved admin credentials and HTTPS /monitoring/ root; anonymous signup disabled; bundled dashboard JSON and datasource provisioning |
 | Exporter | Preserved POSTGRES_EXPORTER_PASSWORD; Postgres init user and monitoring exporter DATA_SOURCE_* |
