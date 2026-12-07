@@ -1,4 +1,5 @@
 using Alexandria.Data.Models;
+using Alexandria.Data.Models.Enumerators;
 using FastEndpoints;
 using FluentValidation;
 
@@ -34,9 +35,21 @@ internal class FinalizeFileUploadRequestValidator : Validator<FinalizeFileUpload
             .MaximumLength(ValidationConstants.StringLengths.ShortString)
             .When(x => x.IsEncrypted);
 
+        RuleFor(x => x.KdfVersion)
+            .Equal(KeyDerivation.Argon2id)
+            .WithMessage("Encrypted files must use Argon2id key derivation")
+            .When(x => x.IsEncrypted);
+
         RuleFor(x => x.IterationCount)
-            .NotEmpty().NotNull()
-            .Must(count => count >= 800_000)
+            .NotNull()
+            .InclusiveBetween(ValidationConstants.EncryptionConstants.MinKdfIterations,
+                ValidationConstants.EncryptionConstants.MaxKdfIterations)
+            .When(x => x.IsEncrypted);
+
+        RuleFor(x => x.KdfMemoryKiB)
+            .NotNull()
+            .InclusiveBetween(ValidationConstants.EncryptionConstants.MinKdfMemoryKiB,
+                ValidationConstants.EncryptionConstants.MaxKdfMemoryKiB)
             .When(x => x.IsEncrypted);
     }
 }

@@ -91,7 +91,8 @@ public class FakeContentStorageService : IContentStorageService
 
     public Task<UploadResult> FinalizeFileUpload(string objectName, Guid uploadId, Guid uploadedBy,
         byte[]? encryptionIv, byte[]? encryptionSalt,
-        byte[]? integrityTag, string? encryptionHint, int? iterationCount, bool isEncrypted = false,
+        byte[]? integrityTag, string? encryptionHint, KeyDerivation? kdfVersion, int? iterationCount,
+        int? kdfMemoryKiB, bool isEncrypted = false,
         Guid? directoryId = null, NameTakenAction ifNameTaken = NameTakenAction.NewVersion,
         CancellationToken ct = default)
     {

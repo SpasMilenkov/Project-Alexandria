@@ -149,7 +149,7 @@ public class FinalizeReviveTests
         _contentObjects.HashExistsAsync(Arg.Is<byte[]>(h => h.SequenceEqual(hash)), Arg.Any<CancellationToken>())
             .Returns(contentObject);
 
-        await _sut.FinalizeFileUpload("revived.bin", upload.Id, _userId, null, null, null, null, null, ct: ct);
+        await _sut.FinalizeFileUpload("revived.bin", upload.Id, _userId, null, null, null, null, null, null, null, ct: ct);
 
         // No second row: the orphan was revived in place.
         await _contentObjects.DidNotReceive().AddAsync(
@@ -184,7 +184,7 @@ public class FinalizeReviveTests
         _contentObjects.HashExistsAsync(Arg.Is<byte[]>(h => h.SequenceEqual(hash)), Arg.Any<CancellationToken>())
             .Returns(contentObject);
 
-        await _sut.FinalizeFileUpload("revived.bin", upload.Id, _userId, null, null, null, null, null, ct: ct);
+        await _sut.FinalizeFileUpload("revived.bin", upload.Id, _userId, null, null, null, null, null, null, null, ct: ct);
 
         // Attempts reset so the scanner picks the row back up.
         contentObject.PromotionAttempts.Should().Be(0);

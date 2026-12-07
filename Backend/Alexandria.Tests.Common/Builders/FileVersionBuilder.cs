@@ -1,4 +1,5 @@
 using Alexandria.Data.Models;
+using Alexandria.Data.Models.Enumerators;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Tests.Common.Builders;
@@ -15,8 +16,9 @@ public class FileVersionBuilder
     private byte[]? _encryptionSalt = null;
     private byte[]? _integrityTag = null;
     private string? _encryptionHint = null;
-    private short? _kdfVersion = null;
+    private KeyDerivation? _kdfVersion = null;
     private int? _iterationCount = null;
+    private int? _kdfMemoryKiB = null;
     private DateTime _createdAt = DateTime.UtcNow;
     private DateTime? _updatedAt = null;
     private DateTime? _deletedAt = null;
@@ -108,7 +110,7 @@ public class FileVersionBuilder
         return this;
     }
 
-    public FileVersionBuilder WithKdfVersion(short? kdfVersion)
+    public FileVersionBuilder WithKdfVersion(KeyDerivation? kdfVersion)
     {
         _kdfVersion = kdfVersion;
         return this;
@@ -117,6 +119,12 @@ public class FileVersionBuilder
     public FileVersionBuilder WithIterationCount(int? iterationCount)
     {
         _iterationCount = iterationCount;
+        return this;
+    }
+
+    public FileVersionBuilder WithKdfMemoryKiB(int? kdfMemoryKiB)
+    {
+        _kdfMemoryKiB = kdfMemoryKiB;
         return this;
     }
 
@@ -170,6 +178,7 @@ public class FileVersionBuilder
         EncryptionHint = _encryptionHint,
         KdfVersion = _kdfVersion,
         IterationCount = _iterationCount,
+        KdfMemoryKiB = _kdfMemoryKiB,
         CreatedAt = _createdAt,
         CreatedBy = _createdBy,
         UpdatedAt = _updatedAt,

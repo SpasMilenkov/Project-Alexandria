@@ -116,7 +116,7 @@ public class KeepBothUploadTests
     }
 
     private Task<UploadResult> Finalize(Guid uploadId, string fileName, NameTakenAction ifNameTaken) =>
-        _sut.FinalizeFileUpload(fileName, uploadId, _userId, null, null, null, null, null,
+        _sut.FinalizeFileUpload(fileName, uploadId, _userId, null, null, null, null, null, null, null,
             directoryId: _folderId, ifNameTaken: ifNameTaken, ct: TestContext.Current.CancellationToken);
 
     [Fact]

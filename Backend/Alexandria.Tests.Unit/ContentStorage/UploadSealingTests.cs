@@ -235,7 +235,7 @@ public class UploadSealingTests
         _upload.Size = 1024;
 
         var act = () => _sut.FinalizeFileUpload(
-            "file.bin", _upload.Id, _userId, null, null, null, null, null, ct: ct);
+            "file.bin", _upload.Id, _userId, null, null, null, null, null, null, null, ct: ct);
 
         await act.Should().ThrowAsync<UploadVerificationException>();
     }

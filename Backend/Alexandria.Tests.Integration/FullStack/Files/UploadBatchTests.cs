@@ -295,7 +295,9 @@ public class UploadBatchTests(AlexandriaFixture fixture) : FullStackTestBase(fix
         item.EncryptionSalt = salt;
         item.IntegrityTag = tag;
         item.EncryptionHint = "hint";
-        item.IterationCount = 800_000;
+        item.KdfVersion = KeyDerivation.Argon2id;
+        item.IterationCount = 3;
+        item.KdfMemoryKiB = 65_536;
 
         var results = await FinalizeAsync(Auth, item);
 
@@ -311,7 +313,9 @@ public class UploadBatchTests(AlexandriaFixture fixture) : FullStackTestBase(fix
         version.EncryptionSalt.Should().Equal(salt);
         version.IntegrityTag.Should().Equal(tag);
         version.EncryptionHint.Should().Be("hint");
-        version.IterationCount.Should().Be(800_000);
+        version.KdfVersion.Should().Be(KeyDerivation.Argon2id);
+        version.IterationCount.Should().Be(3);
+        version.KdfMemoryKiB.Should().Be(65_536);
     }
 
     [Fact]

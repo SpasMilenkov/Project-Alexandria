@@ -21,7 +21,9 @@ internal sealed class FinalizeFileUploadRequest
     public byte[]? EncryptionSalt { get; set; }
     public byte[]? IntegrityTag { get; set; }
     public string? EncryptionHint { get; set; }
+    public KeyDerivation? KdfVersion { get; set; }
     public int? IterationCount { get; set; }
+    public int? KdfMemoryKiB { get; set; }
 }
 
 sealed class FinalizeFileUploadEndpoint(
@@ -48,7 +50,9 @@ sealed class FinalizeFileUploadEndpoint(
             encryptionSalt: req.EncryptionSalt,
             integrityTag: req.IntegrityTag,
             encryptionHint: req.EncryptionHint,
+            kdfVersion: req.KdfVersion,
             iterationCount: req.IterationCount,
+            kdfMemoryKiB: req.KdfMemoryKiB,
             isEncrypted: req.IsEncrypted, directoryId: req.DirectoryId, ifNameTaken: req.IfNameTaken, ct: ct);
         //TODO: gotta make it job specific, encrypted files are eligible for backup
         if (!req.IsEncrypted)

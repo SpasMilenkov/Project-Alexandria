@@ -1092,6 +1092,9 @@ namespace Alexandria.Data.Migrations
                     b.Property<int?>("IterationCount")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("KdfMemoryKiB")
+                        .HasColumnType("integer");
+
                     b.Property<short?>("KdfVersion")
                         .HasColumnType("smallint");
 
@@ -1126,6 +1129,8 @@ namespace Alexandria.Data.Migrations
 
                     b.ToTable("FileVersions", null, t =>
                         {
+                            t.HasCheckConstraint("CK_FileEntry_Argon2id_Parameters", "\"KdfVersion\" IS DISTINCT FROM 2 OR (\"IterationCount\" IS NOT NULL AND \"KdfMemoryKiB\" IS NOT NULL)");
+
                             t.HasCheckConstraint("CK_FileEntry_EncryptionFields_Consistency", "(\"IsEncrypted\" = false AND \"EncryptionIv\" IS NULL AND \"EncryptionSalt\" IS NULL AND \"IntegrityTag\" IS NULL)\n              OR\n              (\"IsEncrypted\" = true AND \"EncryptionIv\" IS NOT NULL AND \"EncryptionSalt\" IS NOT NULL AND \"IntegrityTag\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_FileEntry_EncryptionIv_Length", "\"EncryptionIv\" IS NULL OR octet_length(\"EncryptionIv\") = 12");
