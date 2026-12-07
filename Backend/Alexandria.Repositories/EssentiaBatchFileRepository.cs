@@ -107,8 +107,10 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
 
         if (succeeded.Count == 0) return [];
 
+        // Only analysis sets a confidence, so a row with one was synced even if the tag now counts
+        // as the file's own or the user removed it
         var autoTagged = await context.FileTags
-            .Where(ft => ft.Source == TagSource.Auto
+            .Where(ft => (ft.Source == TagSource.Auto || ft.Confidence != null)
                          && (ft.Tag.Facet == TagFacet.Genre || ft.Tag.Facet == TagFacet.Mood)
                          && succeeded.Contains(ft.FileId))
             .Select(ft => ft.FileId)

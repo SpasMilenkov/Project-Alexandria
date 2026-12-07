@@ -80,13 +80,13 @@ public interface IFileTagService
     /// <summary>
     /// Applies derived auto-tag candidates to a file (system operation, no user context).
     /// Precedence per (file, tag) row: <c>User</c>/<c>Suppressed</c> are never touched;
-    /// a missing row is inserted as <c>Auto</c>; an <c>Auto</c> row is updated only when the
-    /// candidate confidence is higher (or when <paramref name="allowAutoTagRegression"/>);
-    /// <c>FileName</c>/<c>FileMetadata</c> rows matching a candidate are promoted to
-    /// <c>Auto</c>. Then, facet-scoped prune: for each facet that produced candidates, any
-    /// remaining <c>Auto</c> row of that facet not in the candidate set is removed (a run
-    /// with zero candidates prunes nothing; other facets and all non-<c>Auto</c> sources are
-    /// untouched).
+    /// <c>FileMetadata</c> keeps its source and only records the model's confidence, or loses it
+    /// when the model no longer agrees; a missing row is inserted as <c>Auto</c>; an <c>Auto</c>
+    /// row is updated only when the candidate confidence is higher (or when
+    /// <paramref name="allowAutoTagRegression"/>); <c>FileName</c> rows matching a candidate are
+    /// promoted to <c>Auto</c>. Then, facet-scoped prune: for each facet that produced candidates,
+    /// any remaining <c>Auto</c> row of that facet not in the candidate set is removed (a run
+    /// with zero candidates prunes nothing, and other facets and sources are never removed).
     /// </summary>
     /// <exception cref="InvalidOperationException">If file not found</exception>
     Task ApplyAutoTagsAsync(Guid fileId,
