@@ -85,7 +85,8 @@ image uploads and encrypted file round trips, escaped S3 keys/query signatures, 
 asset rejection, and Grafana login/assets/live websocket connections through a custom port.
 It starts the complete monitoring stack, checks all three provisioned dashboards and authenticated
 datasource queries for eight healthy scrapes and real API logs through the HTTPS proxy.
-The encrypted payload follows the frontend's AES-GCM/PBKDF2 protocol; hashing uses the
+The encrypted payload follows the frontend's AES-GCM protocol with Argon2id parameters, using a
+random key in place of the browser's derived one; hashing uses the
 already compiled API's Blake3 runtime without adding Builder package dependencies.
 
 The fixture uses a synthetic public IP in URLs and certificate SANs. Only its private HTTP

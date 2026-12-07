@@ -46,7 +46,7 @@ export const usePasswordStrength = (
     return feedback.warning ?? feedback.suggestions[0] ?? null;
   });
 
-  // The same attacker the score bands assume: a stolen copy of a slow PBKDF2 hash.
+  // The same attacker the score bands assume: a stolen copy of a slow password hash.
   const crackTime = computed(
     () => result.value?.crackTimes.offlineSlowHashingXPerSecond.display ?? null,
   );

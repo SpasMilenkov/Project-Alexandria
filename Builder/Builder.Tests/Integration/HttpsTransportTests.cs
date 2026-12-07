@@ -193,14 +193,17 @@ public sealed class HttpsTransportTests
 
     private async Task VerifyEncryptedFileRoundTrip(CachedHttpsFixture fixture, HttpClient client)
     {
-        const string password = "synthetic file password";
-        const int iterations = 800_000;
+        // The server never sees the password or key, so a random key stands in for the browser's
+        // Argon2id output; what this checks is that bytes and key parameters survive the trip.
+        const int argon2id = 2;
+        const int iterations = 3;
+        const int memoryKiB = 65_536;
         var plaintext = Encoding.UTF8.GetBytes("Encrypted HTTPS fixture: résumé +% #?& / 日本語\n");
         var salt = RandomNumberGenerator.GetBytes(16);
         var iv = RandomNumberGenerator.GetBytes(12);
         var tag = new byte[16];
         var ciphertext = new byte[plaintext.Length];
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
+        var key = RandomNumberGenerator.GetBytes(32);
 
         using (var aes = new AesGcm(key, tag.Length)) aes.Encrypt(iv, plaintext, ciphertext, tag);
 
@@ -230,7 +233,9 @@ public sealed class HttpsTransportTests
             encryptionSalt = salt,
             integrityTag = tag,
             encryptionHint = "synthetic fixture",
+            kdfVersion = argon2id,
             iterationCount = iterations,
+            kdfMemoryKiB = memoryKiB,
         }, JsonOptions, _ct);
         RequireStatus(finalized, HttpStatusCode.OK, "encrypted file finalization");
 
@@ -247,8 +252,11 @@ public sealed class HttpsTransportTests
         var details = download.RootElement;
         var downloadUrl = details.GetProperty("presignedUrl").GetString()!;
         AssertPublicUrl(fixture, downloadUrl, "alexandria-temp", "alexandria-files");
-        CachedHttpsFixture.Require(details.GetProperty("isEncrypted").GetBoolean() && details.GetProperty("iterationCount").GetInt32() == iterations,
-            "Download metadata must retain encryption and PBKDF2 parameters.");
+        CachedHttpsFixture.Require(details.GetProperty("isEncrypted").GetBoolean() &&
+                                   details.GetProperty("kdfVersion").GetInt32() == argon2id &&
+                                   details.GetProperty("iterationCount").GetInt32() == iterations &&
+                                   details.GetProperty("kdfMemoryKiB").GetInt32() == memoryKiB,
+            "Download metadata must retain encryption and Argon2id parameters.");
 
         using var downloaded = await client.GetAsync(downloadUrl, _ct);
         RequireStatus(downloaded, HttpStatusCode.OK, "API-presigned encrypted download");
@@ -256,12 +264,12 @@ public sealed class HttpsTransportTests
         var returnedIv = details.GetProperty("encryptionIv").GetBytesFromBase64();
         var returnedSalt = details.GetProperty("encryptionSalt").GetBytesFromBase64();
         var returnedTag = details.GetProperty("integrityTag").GetBytesFromBase64();
-        var returnedKey = Rfc2898DeriveBytes.Pbkdf2(password, returnedSalt, details.GetProperty("iterationCount").GetInt32(), HashAlgorithmName.SHA256, 32);
+        CachedHttpsFixture.Require(returnedSalt.AsSpan().SequenceEqual(salt), "Download metadata must return the Argon2id salt unchanged.");
         var decrypted = new byte[returnedCiphertext.Length];
 
-        using (var aes = new AesGcm(returnedKey, returnedTag.Length)) aes.Decrypt(returnedIv, returnedCiphertext, returnedTag, decrypted);
+        using (var aes = new AesGcm(key, returnedTag.Length)) aes.Decrypt(returnedIv, returnedCiphertext, returnedTag, decrypted);
 
-        CachedHttpsFixture.Require(plaintext.AsSpan().SequenceEqual(decrypted), "Encrypted file bytes must round-trip using the frontend's AES-GCM and PBKDF2 protocol.");
+        CachedHttpsFixture.Require(plaintext.AsSpan().SequenceEqual(decrypted), "Encrypted file bytes must round-trip using the frontend's AES-GCM protocol.");
     }
 
     private async Task VerifyEscapedS3Keys(CachedHttpsFixture fixture, HttpClient client)

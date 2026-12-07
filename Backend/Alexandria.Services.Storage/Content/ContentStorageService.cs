@@ -134,7 +134,9 @@ public partial class ContentStorageService(
         byte[]? encryptionSalt,
         byte[]? integrityTag,
         string? encryptionHint,
+        KeyDerivation? kdfVersion,
         int? iterationCount,
+        int? kdfMemoryKiB,
         CancellationToken ct)
     {
         LogCreatingFileRecord(logger, fileName);
@@ -164,8 +166,9 @@ public partial class ContentStorageService(
             EncryptionSalt = encryptionSalt,
             IntegrityTag = integrityTag,
             EncryptionHint = encryptionHint,
+            KdfVersion = kdfVersion,
             IterationCount = iterationCount,
-            KdfVersion = 1,
+            KdfMemoryKiB = kdfMemoryKiB,
         };
 
         await unitOfWork.FileVersions.AddAsync(fileVersion, ct);
@@ -643,7 +646,9 @@ public partial class ContentStorageService(
         byte[]? encryptionSalt,
         byte[]? integrityTag,
         string? encryptionHint,
+        KeyDerivation? kdfVersion,
         int? iterationCount,
+        int? kdfMemoryKiB,
         bool isEncrypted = false,
         Guid? directoryId = null,
         NameTakenAction ifNameTaken = NameTakenAction.NewVersion,
@@ -668,7 +673,9 @@ public partial class ContentStorageService(
                     EncryptionSalt = encryptionSalt,
                     IntegrityTag = integrityTag,
                     EncryptionHint = encryptionHint,
-                    IterationCount = iterationCount
+                    KdfVersion = kdfVersion,
+                    IterationCount = iterationCount,
+                    KdfMemoryKiB = kdfMemoryKiB
                 },
                 ct);
         }
@@ -896,7 +903,9 @@ public partial class ContentStorageService(
                     encryptionSalt: item.EncryptionSalt,
                     isEncrypted: isEncrypted,
                     integrityTag: item.IntegrityTag,
+                    kdfVersion: item.KdfVersion,
                     iterationCount: item.IterationCount,
+                    kdfMemoryKiB: item.KdfMemoryKiB,
                     contentObjectId: contentObject.Id,
                     ct: ct);
 
@@ -930,8 +939,9 @@ public partial class ContentStorageService(
                         EncryptionSalt = item.EncryptionSalt,
                         IntegrityTag = item.IntegrityTag,
                         EncryptionHint = item.EncryptionHint,
+                        KdfVersion = item.KdfVersion,
                         IterationCount = item.IterationCount,
-                        KdfVersion = 1,
+                        KdfMemoryKiB = item.KdfMemoryKiB,
                     },
                     ct);
 
@@ -1231,7 +1241,9 @@ public partial class ContentStorageService(
             EncryptionSalt = downloadMetadata.EncryptionSalt,
             IntegrityTag = downloadMetadata.IntegrityTag,
             IsEncrypted = downloadMetadata.IsEncrypted,
-            IterationCount = downloadMetadata.IterationCount
+            KdfVersion = downloadMetadata.KdfVersion,
+            IterationCount = downloadMetadata.IterationCount,
+            KdfMemoryKiB = downloadMetadata.KdfMemoryKiB
         };
     }
 
@@ -1252,7 +1264,9 @@ public partial class ContentStorageService(
             EncryptionSalt = downloadInfo.EncryptionSalt,
             IntegrityTag = downloadInfo.IntegrityTag,
             IsEncrypted = downloadInfo.IsEncrypted,
-            IterationCount = downloadInfo.IterationCount
+            KdfVersion = downloadInfo.KdfVersion,
+            IterationCount = downloadInfo.IterationCount,
+            KdfMemoryKiB = downloadInfo.KdfMemoryKiB
         };
 
         return new VersionDownload(info, fileId, versionNumber);
@@ -1296,7 +1310,9 @@ public partial class ContentStorageService(
                     Iv = entry.EncryptionIv is null ? null : Convert.ToBase64String(entry.EncryptionIv),
                     Salt = entry.EncryptionSalt is null ? null : Convert.ToBase64String(entry.EncryptionSalt),
                     Tag = entry.IntegrityTag is null ? null : Convert.ToBase64String(entry.IntegrityTag),
-                    entry.IterationCount
+                    entry.KdfVersion,
+                    entry.IterationCount,
+                    entry.KdfMemoryKiB
                 });
             }
 

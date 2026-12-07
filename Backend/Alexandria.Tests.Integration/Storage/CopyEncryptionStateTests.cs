@@ -1,4 +1,5 @@
 using Alexandria.Data.Models;
+using Alexandria.Data.Models.Enumerators;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -85,8 +86,9 @@ public class CopyEncryptionStateTests(DatabaseFixture fixture) : IAsyncLifetime
         copy.EncryptionSalt.Should().Equal(Salt);
         copy.IntegrityTag.Should().Equal(Tag);
         copy.EncryptionHint.Should().Be("hint");
-        copy.KdfVersion.Should().Be(1);
-        copy.IterationCount.Should().Be(600_000);
+        copy.KdfVersion.Should().Be(KeyDerivation.Argon2id);
+        copy.IterationCount.Should().Be(3);
+        copy.KdfMemoryKiB.Should().Be(65_536);
     }
 
     private async Task<FileVersion> GetCurrentVersionInAsync(Guid directoryId)
@@ -124,8 +126,9 @@ public class CopyEncryptionStateTests(DatabaseFixture fixture) : IAsyncLifetime
             .WithEncryptionSalt(Salt)
             .WithIntegrityTag(Tag)
             .WithEncryptionHint("hint")
-            .WithKdfVersion(1)
-            .WithIterationCount(600_000)
+            .WithKdfVersion(KeyDerivation.Argon2id)
+            .WithIterationCount(3)
+            .WithKdfMemoryKiB(65_536)
             .Build();
         var file = new FileBuilder()
             .WithOwner(_userId)

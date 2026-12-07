@@ -56,9 +56,9 @@ export const personalPasswordWords = (...values: (string | null | undefined)[]) 
 };
 
 // The library's own thresholds aim at online guessing and call 10^8 guesses "Good", which put
-// "StrongPassword123!" one step from the top. Both account hashes and the encryption key use
-// slow PBKDF2, where an attacker with a stolen copy manages about 10^4 guesses a second, so the
-// bands below mean: minutes, about a day, months, decades.
+// "StrongPassword123!" one step from the top. Account hashes use slow PBKDF2 and the encryption
+// key slow Argon2id; against either, an attacker with a stolen copy manages about 10^4 guesses a
+// second at most, so the bands below mean: minutes, about a day, months, decades.
 const SCORE_THRESHOLDS = { 0: 1e6, 1: 1e9, 2: 1e11, 3: 1e13 };
 
 // Unchanged library defaults; the option only accepts both halves together.

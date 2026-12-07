@@ -79,7 +79,9 @@ public class UploadBatchServiceTests
         EncryptionSalt = null,
         IntegrityTag = null,
         EncryptionHint = null,
-        IterationCount = null
+        KdfVersion = null,
+        IterationCount = null,
+        KdfMemoryKiB = null
     };
 
     [Fact]

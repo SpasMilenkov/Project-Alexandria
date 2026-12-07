@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Alexandria.Data.Models.Enumerators;
 
 namespace Alexandria.Data.Models;
 
@@ -26,17 +27,20 @@ public class FileVersion : IBase
     public string? EncryptionHint { get; set; }
 
     /// <summary>
-    /// Key derivation function version. 1 = PBKDF2-SHA256.
-    /// Stored to allow future KDF migration without re-encrypting blobs.
-    /// Null when IsClientEncrypted is false.
+    /// The function that derived the file key from its password. Null when the version is not
+    /// encrypted.
     /// </summary>
-    public short? KdfVersion { get; set; }
+    public KeyDerivation? KdfVersion { get; set; }
 
     /// <summary>
-    /// The number of iterations used when deryving the key with PBKDF2
-    /// Used to for future reencryption if security requirements rise
+    /// Passes of the key derivation function (Argon2id's time cost).
     /// </summary>
     public int? IterationCount { get; set; }
+
+    /// <summary>
+    /// Memory the key derivation function used, in KiB (Argon2id's memory cost).
+    /// </summary>
+    public int? KdfMemoryKiB { get; set; }
 
     // Lifecycle
     public DateTime CreatedAt { get; set; }

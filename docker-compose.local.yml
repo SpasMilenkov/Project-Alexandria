@@ -379,7 +379,6 @@ services:
       # Vite bakes these in at build time; runtime environment never reaches the bundle.
       args:
         VITE_API_BASE_URL: /api
-        VITE_PBKDF2_ITERATIONS: ${PBKDF2_ITERATION_COUNT:-800000}
         VITE_STREAMING_ENABLED: ${STREAMING_ENABLED:-false}
         VITE_AUTOTAGGING_ENABLED: ${AUTOTAGGING_ENABLED:-false}
         VITE_LYRICS_ENABLED: ${LYRICS_ENABLED:-false}

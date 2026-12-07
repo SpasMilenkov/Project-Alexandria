@@ -14,5 +14,7 @@ public sealed record UploadFinalizeItem
     public required byte[]? EncryptionSalt { get; init; }
     public required byte[]? IntegrityTag { get; init; }
     public required string? EncryptionHint { get; init; }
+    public required KeyDerivation? KdfVersion { get; init; }
     public required int? IterationCount { get; init; }
+    public required int? KdfMemoryKiB { get; init; }
 }

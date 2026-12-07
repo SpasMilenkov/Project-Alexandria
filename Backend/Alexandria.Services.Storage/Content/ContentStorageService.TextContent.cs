@@ -203,7 +203,9 @@ public partial class ContentStorageService
         EncryptionSalt = null,
         IntegrityTag = null,
         EncryptionHint = null,
+        KdfVersion = null,
         IterationCount = null,
+        KdfMemoryKiB = null,
     };
 
     private static FileContentSaveResult ToSaveResult(

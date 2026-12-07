@@ -1,8 +1,9 @@
 import { API_BASE_URL } from "@/api/client";
-import { fileApi } from "@/api/file";
+import { type DownloadInfo, fileApi } from "@/api/file";
 import FileDecryptionModal from "@/components/dashboard/file-system/Modals/FileDecryptionModal.vue";
 import { decryptFile } from "@/composables/useDecrypt";
 import { useLazyModal } from "@/composables/useLazyOverlay";
+import { KeyDerivation } from "@/enums/key-derivation";
 import { logger } from "@/utils/logger";
 
 /**
@@ -52,22 +53,22 @@ export const useFileDownload = () => {
 
   // Core encrypted download flow
 
-  const handleEncryptedDownload = async (info: {
-    presignedUrl: string;
-    fileName: string;
-    mimeType: string;
-    encryptionIv: string | null;
-    encryptionSalt: string | null;
-    integrityTag: string | null;
-    encryptionHint: string | null;
-    iterationCount?: number | null;
-  }): Promise<void> => {
+  const handleEncryptedDownload = async (info: DownloadInfo): Promise<void> => {
     if (!info.encryptionIv || !info.encryptionSalt || !info.integrityTag) {
       throw new Error("File is marked encrypted but is missing encryption metadata.");
     }
 
+    // Checked before the fetch so a file no password can open does not download in full first.
+    if (
+      info.kdfVersion !== KeyDerivation.Argon2id ||
+      info.iterationCount === null ||
+      info.kdfMemoryKiB === null
+    ) {
+      throw new Error("This file was encrypted with a retired method and can no longer be opened.");
+    }
+
     // Pre-fetch the raw bytes once so that every subsequent password attempt
-    // only pays the cost of PBKDF2 + AES-GCM, not another network round-trip.
+    // only pays the cost of Argon2id + AES-GCM, not another network round-trip.
     const response = await fetch(info.presignedUrl);
     if (!response.ok) {
       throw new Error(`Failed to fetch file from storage (${response.status})`);
@@ -82,21 +83,25 @@ export const useFileDownload = () => {
       fileName,
       mimeType,
       encryptionHint,
+      kdfVersion,
       iterationCount,
+      kdfMemoryKiB,
     } = info;
 
     const instance = decryptionModal.open({
       hint: encryptionHint ?? null,
       onAttempt: async (password: string): Promise<void> => {
         // rawBytes is never transferred to the worker, so it survives retries.
-        const plaintext = await decryptFile(
-          rawBytes,
+        const plaintext = await decryptFile({
+          authTag: integrityTag,
+          ciphertext: rawBytes,
+          iterations: iterationCount,
+          iv: encryptionIv,
+          kdfVersion,
+          memoryKiB: kdfMemoryKiB,
           password,
-          encryptionIv,
-          encryptionSalt,
-          integrityTag,
-          iterationCount ?? null,
-        );
+          salt: encryptionSalt,
+        });
 
         const blob = new Blob([plaintext], { type: mimeType });
         triggerBlobDownload(blob, fileName);

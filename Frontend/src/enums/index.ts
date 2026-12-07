@@ -35,6 +35,7 @@ import {
 } from "./home-widget";
 import { JobStatus } from "./job-status";
 import { JobType } from "./job-type";
+import { KeyDerivation } from "./key-derivation";
 import { LibraryFolderKind } from "./library-folder-kind";
 import { LinkTargetKind } from "./link-target-kind";
 import { LinkTargetState } from "./link-target-state";
@@ -90,6 +91,7 @@ export {
   OnboardingStep,
   JobStatus,
   JobType,
+  KeyDerivation,
   LibraryFolderKind,
   LinkTargetKind,
   LinkTargetState,

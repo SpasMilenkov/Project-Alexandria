@@ -18,6 +18,16 @@ public static class ValidationConstants
         public const long MaxFileSize = long.MaxValue;
     }
 
+    // Argon2id bounds for client-side encryption. The floor is OWASP's minimum (19 MiB, 2 passes),
+    // which the light preset uses; the ceiling keeps a file openable on a phone.
+    public static class EncryptionConstants
+    {
+        public const int MinKdfIterations = 2;
+        public const int MaxKdfIterations = 10;
+        public const int MinKdfMemoryKiB = 19 * 1024;
+        public const int MaxKdfMemoryKiB = 256 * 1024;
+    }
+
     public static class PaginationConstants
     {
         public const int MaxPageSize = 100;

@@ -33,7 +33,7 @@ sequenceDiagram
 
 ## Phase Detail
 
-**1. Client-side encryption.** Before any network call, a Web Worker derives an AES-256 key from the user's password (PBKDF2, iteration count from server config) and encrypts the file. Only ciphertext leaves the browser; IV, salt, integrity tag, and optional hint are stored as `FileVersion` metadata.
+**1. Client-side encryption.** Before any network call, a Web Worker derives an AES-256 key from the user's password (Argon2id, cost from the preset picked in the upload dialog) and encrypts the file. Only ciphertext leaves the browser; IV, salt, integrity tag, Argon2id passes and memory, and optional hint are stored as `FileVersion` metadata.
 
 **2. Initiate.** `POST …/init-upload/batch` (`InitiateFileUploads`) takes up to 100 items, runs one quota check against their total size, creates an `Upload` row (`InProgress`) for each, and returns a presigned PUT targeting `incoming/{key}` in `alexandria-temp`. Batch URLs live for 2 minutes. If one has expired by the time a PUT slot frees up, the client requests a new one once. An invalid item or an unusable directory fails only its own items.
 

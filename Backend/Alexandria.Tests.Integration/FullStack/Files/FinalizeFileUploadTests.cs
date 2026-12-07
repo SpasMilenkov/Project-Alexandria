@@ -7,6 +7,7 @@ using System.Text;
 using Alexandria.Api.Features.Storage.Files.FinalizeFileUpload;
 using Alexandria.Api.Features.Storage.Files.InitiateFileUpload;
 using Alexandria.Data.Context;
+using Alexandria.Data.Models.Enumerators;
 using Alexandria.Tests.Common.Fixtures;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
@@ -252,7 +253,9 @@ public class FinalizeFileUploadTests(AlexandriaFixture fixture) : FullStackTestB
             EncryptionSalt = isEncrypted ? new byte[16] : null,
             IntegrityTag = isEncrypted ? new byte[16] : null,
             EncryptionHint = isEncrypted ? "test" : null,
-            IterationCount = isEncrypted ? 600_000 : null
+            KdfVersion = isEncrypted ? KeyDerivation.Argon2id : null,
+            IterationCount = isEncrypted ? 3 : null,
+            KdfMemoryKiB = isEncrypted ? 65_536 : null
         };
 
         var finalizeResponse = await Auth.PostAsJsonAsync(FinalizeRoute, finalizeRequest, cancellationToken: ct);

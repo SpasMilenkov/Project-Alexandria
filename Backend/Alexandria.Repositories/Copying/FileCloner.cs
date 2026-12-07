@@ -44,6 +44,7 @@ internal static class FileCloner
                     f.CurrentVersion.EncryptionHint,
                     f.CurrentVersion.KdfVersion,
                     f.CurrentVersion.IterationCount,
+                    f.CurrentVersion.KdfMemoryKiB,
                 },
             })
             .ToDictionaryAsync(f => f.Id, ct);
@@ -95,6 +96,7 @@ internal static class FileCloner
                 EncryptionHint = original.Version.EncryptionHint,
                 KdfVersion = original.Version.KdfVersion,
                 IterationCount = original.Version.IterationCount,
+                KdfMemoryKiB = original.Version.KdfMemoryKiB,
             });
         }
 

@@ -130,6 +130,8 @@ sealed class FinalizeFileUploadBatchEndpoint(IUploadBatchService uploadBatches)
         EncryptionSalt = item.EncryptionSalt,
         IntegrityTag = item.IntegrityTag,
         EncryptionHint = item.EncryptionHint,
-        IterationCount = item.IterationCount
+        KdfVersion = item.KdfVersion,
+        IterationCount = item.IterationCount,
+        KdfMemoryKiB = item.KdfMemoryKiB
     };
 }

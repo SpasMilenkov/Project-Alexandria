@@ -54,7 +54,9 @@ erDiagram
         byte[] EncryptionIv
         byte[] EncryptionSalt
         string EncryptionHint
+        short KdfVersion
         int IterationCount
+        int KdfMemoryKiB
     }
 ```
 
@@ -64,7 +66,7 @@ erDiagram
 
 ### Encryption Metadata
 
-`FileVersion` stores only what decryption needs: IV, PBKDF2 salt, integrity tag, an optional user-facing hint, and the iteration count used. The actual key is derived client-side from the user's password in a Web Worker — see [Frontend Internals](/development/frontend-internals/).
+`FileVersion` stores only what decryption needs: IV, Argon2id salt, integrity tag, an optional user-facing hint, and the key derivation used (`KdfVersion`, with Argon2id's passes in `IterationCount` and its memory in `KdfMemoryKiB`). A check constraint requires both cost columns whenever `KdfVersion` is Argon2id. The actual key is derived client-side from the user's password in a Web Worker — see [Frontend Internals](/development/frontend-internals/).
 
 ## Tags Model
 
