@@ -6,6 +6,7 @@ using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Previews;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Previews;
 using Amazon.S3;
 using AwesomeAssertions;
@@ -33,6 +34,7 @@ public class GetMyPreviewsTests
             Substitute.For<ILogger<PreviewArtifactService>>(),
             new AuditContext(),
             Substitute.For<IUserSettingsService>(),
+            Substitute.For<IEmbeddedGenreTagService>(),
             Substitute.For<IOutbox>());
     }
 

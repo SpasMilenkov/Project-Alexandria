@@ -57,7 +57,7 @@ public static class FeatureCatalog
         Id = "autotagging",
         EnvironmentFlag = "AUTOTAGGING_ENABLED",
         Label = "Automatic tagging",
-        Description = "Analyzes uploads with your chosen audio model. Descriptive media metadata is collected even when analysis is off.",
+        Description = "Tags music with the genre saved in each file. Add an audio model to also recognize genre and mood from the sound.",
         Cost = "No extra resources on its own.",
         DefaultEnabled = true,
     };

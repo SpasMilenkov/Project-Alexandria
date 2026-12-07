@@ -33,6 +33,7 @@ public static class PreviewExtensions
 
         services.Configure<CaptureMetadataSweepConfig>(configuration.GetSection("CaptureMetadataSweep"));
         services.AddHostedService<CaptureMetadataSweepWorker>();
+        services.AddHostedService<EmbeddedGenreBackfillWorker>();
 
         services.AddHostedService(sp => new JobFailureThresholdChecker(
             sp.GetRequiredService<IJobOutcomeTracker>(),

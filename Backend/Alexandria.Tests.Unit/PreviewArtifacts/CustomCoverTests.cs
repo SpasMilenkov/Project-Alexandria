@@ -9,6 +9,7 @@ using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Previews;
 using Alexandria.Tests.Common.Builders;
 using Amazon.S3;
@@ -69,6 +70,7 @@ public class CustomCoverTests
             Substitute.For<ILogger<PreviewArtifactService>>(),
             new AuditContext(),
             Substitute.For<IUserSettingsService>(),
+            Substitute.For<IEmbeddedGenreTagService>(),
             Substitute.For<IOutbox>());
 
         GivenVersion();

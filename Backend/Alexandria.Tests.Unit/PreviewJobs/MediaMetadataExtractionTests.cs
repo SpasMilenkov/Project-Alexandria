@@ -54,6 +54,44 @@ public class MediaMetadataExtractionTests
     }
 
     [Theory]
+    [InlineData("""{ "codec_type": "audio", "tags": { "TITLE": "Song", "GENRE": "Techno" } }""", "Song", "Techno")]
+    [InlineData("""
+        { "codec_type": "video", "disposition": { "attached_pic": 1 } },
+        { "codec_type": "audio", "tags": { "title": "Song", "genre": "Techno" } }
+        """, "Song", "Techno")]
+    [InlineData("""
+        { "codec_type": "video" },
+        { "codec_type": "audio", "tags": { "title": "Commentary" } }
+        """, null, null)]
+    public void MapMetadata_tagsOnTheAudioStream_areUsedForAudioFilesOnly(
+        string streams, string? title, string? genre)
+    {
+        var probeData = JsonSerializer.Deserialize<FFprobeOutput>(
+            $$"""{ "streams": [{{streams}}], "format": { "format_name": "ogg" } }""")!;
+
+        var metadata = MediaPreviewService.MapMetadata(probeData);
+
+        metadata.Title.Should().Be(title);
+        metadata.Genre.Should().Be(genre);
+    }
+
+    [Fact]
+    public void MapMetadata_fileTags_winOverStreamTags()
+    {
+        var probeData = JsonSerializer.Deserialize<FFprobeOutput>("""
+            {
+                "streams": [{ "codec_type": "audio", "tags": { "title": "Stream", "genre": "Techno" } }],
+                "format": { "tags": { "TITLE": "File" } }
+            }
+            """)!;
+
+        var metadata = MediaPreviewService.MapMetadata(probeData);
+
+        metadata.Title.Should().Be("File");
+        metadata.Genre.Should().Be("Techno");
+    }
+
+    [Theory]
     [InlineData("null")]
     [InlineData("{}")]
     public void MapMetadata_noTags_leavesDescriptiveFieldsEmpty(string tags)

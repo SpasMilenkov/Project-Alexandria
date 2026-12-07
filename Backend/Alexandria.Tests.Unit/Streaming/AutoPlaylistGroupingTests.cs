@@ -257,15 +257,15 @@ public class AutoPlaylistGroupingTests
     }
 
     [Fact]
-    public void GroupGenreFallback_onlyFilesWithoutActiveTags()
+    public void GroupGenreFallback_only_an_active_genre_tag_takes_a_file_out()
     {
         var rows = new[]
         {
-            Row(FileA, genre: "Rock"),
-            Row(FileB, genre: "Rock", tags: ActiveTag(TagOne)),
+            Row(FileA, genre: "Rock", tags: ActiveTag(TagOne)),
+            Row(FileB, genre: "Rock", tags: ActiveTag(TagOne, TagFacet.Genre)),
             Row(FileC, genre: "Rock", tags:
             [
-                new GroupingTagRef(TagTwo, TagSource.Suppressed, null, false, null, null),
+                new GroupingTagRef(TagTwo, TagSource.Suppressed, TagFacet.Genre, false, null, null),
             ]),
         };
 
@@ -275,6 +275,32 @@ public class AutoPlaylistGroupingTests
         group.Key.Should().Be("rock");
         group.DisplayName.Should().Be("Rock");
         group.FileIds.Should().BeEquivalentTo([FileA, FileC]);
+    }
+
+    [Fact]
+    public void GroupGenreFallback_embedded_subgenre_keeps_its_own_playlist()
+    {
+        var electronic = new GroupingTagRef(TagOne, TagSource.FileMetadata, TagFacet.Genre, false, null, null);
+        var techno = new GroupingTagRef(TagTwo, TagSource.FileMetadata, TagFacet.Genre, false, TagOne, "Electronic");
+        var rows = new[]
+        {
+            Row(FileA, genre: "Techno", tags: [electronic, techno]),
+            Row(FileB, genre: "Electronic", tags: electronic),
+        };
+
+        var groups = AutoPlaylistGrouping.GroupGenreFallback(rows);
+
+        var group = groups.Should().ContainSingle().Subject;
+        group.DisplayName.Should().Be("Techno");
+        group.FileIds.Should().BeEquivalentTo([FileA]);
+    }
+
+    [Fact]
+    public void GroupGenreFallback_skips_placeholder_genres()
+    {
+        var rows = new[] { Row(FileA, genre: "Music"), Row(FileB, genre: " unknown ") };
+
+        AutoPlaylistGrouping.GroupGenreFallback(rows).Should().BeEmpty();
     }
 
     [Fact]
@@ -315,7 +341,7 @@ public class AutoPlaylistGroupingTests
         result.Artists.Should().ContainSingle().Subject.FileIds.Should().Contain(FileA);
         result.Albums.Should().ContainSingle().Subject.FileIds.Should().Contain(FileA);
         result.Tags.Should().ContainSingle().Subject.FileIds.Should().Contain(FileA);
-        result.GenreFallback.Should().BeEmpty();
+        result.GenreFallback.Should().ContainSingle().Subject.FileIds.Should().Contain(FileA);
     }
 
     [Fact]

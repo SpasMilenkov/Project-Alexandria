@@ -13,9 +13,9 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     /// <summary>
     /// Auto-tag sweep backstop: distinct, non-deleted file IDs whose newest enrichment
     /// outcome was a success (<c>JobStatus.Ready</c>) but which have no
-    /// <c>Auto</c>-source <c>FileTag</c> at all. Covers files whose enrichment committed
+    /// <c>FileTag</c> that analysis wrote or scored. Covers files whose enrichment committed
     /// but whose tag sync was lost (worker crash between commit and enqueue). A file that
-    /// has any <c>Auto</c> tag is assumed already synced — partial facet coverage is
+    /// has any such tag is assumed already synced — partial facet coverage is
     /// legitimate (e.g. a facet the model couldn't tag), so it is not re-queued.
     /// </summary>
     Task<IEnumerable<Guid>> GetAutoTagBackstopCandidatesAsync(CancellationToken ct = default);

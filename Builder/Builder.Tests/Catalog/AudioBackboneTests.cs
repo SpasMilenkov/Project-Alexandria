@@ -118,4 +118,18 @@ public sealed class AudioBackboneTests
         compose.Should().Contain("VITE_LYRICS_ENABLED: \"${LYRICS_ENABLED:?LYRICS_ENABLED is required}\"");
         compose.Should().Contain("VITE_AUTOTAGGING_ENABLED: \"${AUDIO_ANALYSIS_ENABLED:?AUDIO_ANALYSIS_ENABLED is required}\"");
     }
+
+    [Fact]
+    public void MediaWorker_followsTheTaggingToggleWithoutAModel()
+    {
+        var features = FeatureSelection.FromDefaults();
+        features.SetAudioBackbone("off");
+        var compose = new ConfigurationService(new TemplateService("Local"))
+            .GenerateDockerCompose(new InstallationConfig { Features = features, Ports = new() { ["HTTPS_PORT"] = 8443 } });
+
+        var mediaWorker = compose[compose.IndexOf("\n  media-worker:", StringComparison.Ordinal)..];
+        mediaWorker = mediaWorker[..mediaWorker.IndexOf("healthcheck:", StringComparison.Ordinal)];
+
+        mediaWorker.Should().Contain("Features__Autotagging: \"${AUTOTAGGING_ENABLED:-false}\"");
+    }
 }

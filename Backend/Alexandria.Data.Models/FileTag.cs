@@ -11,7 +11,7 @@ public class FileTag
     public Tag Tag { get; set; } = null!;
 
     public required TagSource Source { get; set; }
-    public double? Confidence { get; set; } // null for User/Embedded, populated for Auto
+    public double? Confidence { get; set; } // set by audio analysis, also on FileMetadata rows it agrees with
 
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }

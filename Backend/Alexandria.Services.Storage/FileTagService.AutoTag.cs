@@ -52,6 +52,13 @@ public partial class FileTagService
                         // User decision wins; an Auto row would also be re-created later.
                         continue;
 
+                    case TagSource.FileMetadata:
+                        // The file's own genre outranks the model. As an Auto row it would be
+                        // pruned once the model changes its mind. The confidence records that the
+                        // model agreed, which also tells the sweep this file is done.
+                        existing.Confidence = candidate.Confidence;
+                        continue;
+
                     case TagSource.Auto:
                         if (allowAutoTagRegression
                             || existing.Confidence is null
@@ -64,7 +71,7 @@ public partial class FileTagService
 
                         continue;
                     default:
-                        // FileName/FileMetadata matched a taxonomy candidate → promote.
+                        // FileName matched a taxonomy candidate → promote.
                         existing.Source = TagSource.Auto;
                         existing.Confidence = candidate.Confidence;
                         existing.UpdatedAt = now;
@@ -79,13 +86,20 @@ public partial class FileTagService
             foreach (var facet in candidateFacets)
             {
                 var stale = file.FileTags!
-                    .Where(ft => ft.Source == TagSource.Auto
+                    .Where(ft => ft.Source is TagSource.Auto or TagSource.FileMetadata
                                  && ft.Tag?.Facet == facet
                                  && !candidateIds.Contains(ft.TagId))
                     .ToList();
 
                 foreach (var row in stale)
                 {
+                    if (row.Source == TagSource.FileMetadata)
+                    {
+                        // Still the file's own genre, but the model no longer agrees
+                        row.Confidence = null;
+                        continue;
+                    }
+
                     file.FileTags!.Remove(row);
                     pruned++;
                 }

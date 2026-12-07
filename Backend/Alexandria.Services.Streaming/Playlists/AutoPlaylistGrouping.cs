@@ -20,6 +20,12 @@ internal static partial class AutoPlaylistGrouping
 {
     private static readonly char[] ArtistListSeparators = [',', '、', ';'];
 
+    // Values taggers and download tools write when they don't know the genre
+    private static readonly HashSet<string> PlaceholderGenres = new(StringComparer.Ordinal)
+    {
+        "music", "other", "unknown", "unknown genre", "undefined", "misc",
+    };
+
     [GeneratedRegex(@"\s+(?:feat\.?|ft\.?|featuring)\s+", RegexOptions.IgnoreCase)]
     private static partial Regex FeaturedArtistSeparator();
 
@@ -185,10 +191,10 @@ internal static partial class AutoPlaylistGrouping
 
         foreach (var row in rows)
         {
-            if (row.Tags.Any(IsActive))
+            if (IsCoveredByGenreTags(row))
                 continue;
             var key = Normalize(row.Genre);
-            if (key is null)
+            if (key is null || PlaceholderGenres.Contains(key))
                 continue;
             if (!displayByKey.ContainsKey(key))
                 displayByKey[key] = row.Genre!.Trim();
@@ -205,6 +211,17 @@ internal static partial class AutoPlaylistGrouping
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new GenreFallbackGroup(g.Key, displayByKey[g.Key], g.Value))
             .ToList();
+    }
+
+    // Genre tags only get a playlist for their parent genre. A subgenre that came from the file's
+    // own metadata therefore keeps its text playlist as well, or "Techno" would be lost in "Electronic".
+    private static bool IsCoveredByGenreTags(AutoPlaylistGroupingRow row)
+    {
+        var genreTags = row.Tags.Where(tag => IsActive(tag) && tag.Facet == TagFacet.Genre).ToList();
+        if (genreTags.Count == 0)
+            return false;
+
+        return !genreTags.Any(tag => tag.Source == TagSource.FileMetadata && tag.ParentTagId.HasValue);
     }
 
     public static IReadOnlyList<ParentGenreGroup> GroupParentGenres(

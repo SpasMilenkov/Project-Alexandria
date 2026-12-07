@@ -50,7 +50,7 @@ public static class FeaturesScreen
             var backboneHeader = new List<IRenderable>
             {
                 Views.Heading("Which audio analysis model?",
-                    "Automatic tagging reads genre and mood from your music with one of these models."),
+                    "These models recognize genre and mood from the sound. Without one, tags come only from the genre saved in each file."),
             };
 
             if (features.HasLegacyDualAudioSelection)
@@ -76,7 +76,7 @@ public static class FeaturesScreen
                 {
                     "effnet" => "About 23 MB of models and 2 GB of worker memory. The lighter choice.",
                     "maest" => "About 353 MB of models and 2 GB of worker memory. Slower, with finer genre labels.",
-                    _ => "No analysis worker or models are installed. Descriptive media metadata remains available.",
+                    _ => "No analysis worker or models are installed. A good fit if your music is already tagged.",
                 }));
 
             if (shell.TakeEscape()) continue;

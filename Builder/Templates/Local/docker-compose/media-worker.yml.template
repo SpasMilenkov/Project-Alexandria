@@ -36,6 +36,7 @@
       RabbitMQ__Password: ${MEDIA_WORKER_RABBITMQ_PASSWORD:?MEDIA_WORKER_RABBITMQ_PASSWORD is required}
       S3Storage__PublicEndpoint: ${GARAGE_S3_PUBLIC_ENDPOINT:?GARAGE_S3_PUBLIC_ENDPOINT is required}
       Features__MediaPreviews: "${MEDIA_PROCESSING_ENABLED:-false}"
+      Features__Autotagging: "${AUTOTAGGING_ENABLED:-false}"
       ASPNETCORE_URLS: http://+:8080
       TMPDIR: /tmp/worker-scratch
       RabbitMQ__Consumer__QueueName: media-queue

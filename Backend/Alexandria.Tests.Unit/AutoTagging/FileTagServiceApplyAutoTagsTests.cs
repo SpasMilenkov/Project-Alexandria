@@ -124,7 +124,7 @@ public class FileTagServiceApplyAutoTagsTests
     }
 
     [Fact]
-    public async Task Apply_filemetadata_row_matching_candidate_is_promoted_to_auto()
+    public async Task Apply_filemetadata_row_matching_candidate_stays_the_files_own()
     {
         var file = CreateFile([(NuMetalId, TagSource.FileMetadata, TagFacet.Genre, null)]);
         var service = CreateService(file);
@@ -133,8 +133,22 @@ public class FileTagServiceApplyAutoTagsTests
             allowAutoTagRegression: false);
 
         var ft = file.FileTags.Single();
-        ft.Source.Should().Be(TagSource.Auto);
+        ft.Source.Should().Be(TagSource.FileMetadata);
         ft.Confidence.Should().Be(0.9);
+    }
+
+    [Fact]
+    public async Task Apply_filemetadata_row_the_model_dropped_stays_without_confidence()
+    {
+        var file = CreateFile([(RockId, TagSource.FileMetadata, TagFacet.Genre, 0.9)]);
+        var service = CreateService(file);
+
+        await service.ApplyAutoTagsAsync(file.Id, [Cand(NuMetalId, 0.8, TagFacet.Genre)],
+            allowAutoTagRegression: false, TestContext.Current.CancellationToken);
+
+        var ft = file.FileTags.Single(t => t.TagId == RockId);
+        ft.Source.Should().Be(TagSource.FileMetadata);
+        ft.Confidence.Should().BeNull();
     }
 
     // ---- Prune-to-candidate-set ----

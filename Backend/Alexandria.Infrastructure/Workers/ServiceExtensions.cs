@@ -6,6 +6,7 @@ using Alexandria.Data;
 using Alexandria.Repositories;
 using Alexandria.Services.Monitoring;
 using Alexandria.Services.Storage;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Content;
 using Alexandria.Services.Storage.Directories;
 using Alexandria.Services.Storage.Policies;
@@ -63,6 +64,7 @@ public static class ServiceExtensions
         services.AddScoped<IEssentiaBatchFileRepository, EssentiaBatchFileRepository>();
         services.AddScoped<IFileEnrichmentRepository, FileEnrichmentRepository>();
         services.AddScoped<IFileTagService, FileTagService>();
+        services.AddScoped<IEmbeddedGenreTagService, EmbeddedGenreTagService>();
         services.AddScoped<IUserSettingsService, UserSettingsService>();
         services.AddScoped<IOperationalEventRepository, OperationalEventRepository>();
         services.AddScoped<IJobRepository, JobRepository>();

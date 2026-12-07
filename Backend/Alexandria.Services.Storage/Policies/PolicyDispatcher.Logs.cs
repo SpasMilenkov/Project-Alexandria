@@ -25,4 +25,8 @@ public sealed partial class PolicyDispatcher
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped rule {RuleId} for file {FileId}: {Reason}")]
     private static partial void LogRuleDispatchSkipped(ILogger logger, Guid ruleId, Guid fileId, string reason);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Could not queue reading the audio metadata of file {FileId}. Its genre tags wait until it is opened.")]
+    private static partial void LogAudioMetadataQueueFailed(ILogger logger, Exception ex, Guid fileId);
 }

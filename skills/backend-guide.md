@@ -1,7 +1,6 @@
 # Backend guide
 
-Backend conventions for Project Alexandria. `AGENTS.md` keeps the short list of rules that
-bite most often; this file holds the full detail.
+Backend conventions for Project Alexandria, including the rules that bite most often.
 
 ## Project map
 
@@ -75,7 +74,7 @@ for dependency direction. Workers also host HTTP health endpoints.
   constructor when the frontend reads the error key (shuffle's `RequestId`/`AnchorFileId`);
   otherwise the message lands under `GeneralErrors`. Messages of non-404 categories reach the
   user, so write them for people. Anything else, `InvalidOperationException` included, is
-  logged and answered with a generic 500. Checks the endpoint can make itself (a validator, a
+  logged and answered with a generic 500. Never invent a custom error shape. Checks the endpoint can make itself (a validator, a
   missing multipart section) still use `AddError(...)` + `Send.ErrorsAsync(statusCode, ct)`.
   The frontend reads some statuses: 409 on directory delete opens the "delete anyway" prompt,
   429 on a share download means its limit is used up, and 401 triggers a token refresh, so

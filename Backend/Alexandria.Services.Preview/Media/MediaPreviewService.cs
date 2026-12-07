@@ -85,11 +85,20 @@ public partial class MediaPreviewService(ILogger<MediaPreviewService> logger) : 
         var audioStream = probeData.Streams?.FirstOrDefault(s => s.CodecType == "audio");
         var tags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        if (probeData.Format?.Tags is { } formatTags)
+        // Ogg and Opus keep their tags on the audio stream. In a video, the stream's title names
+        // the audio track ("Commentary"), so only audio files fall back to it. Cover art is also
+        // reported as a video stream.
+        var isVideo = probeData.Streams?.Any(s =>
+            s.CodecType == "video" && (s.Disposition?.AttachedPic ?? 0) == 0) ?? false;
+
+        if (!isVideo)
         {
-            foreach (var (key, value) in formatTags)
+            foreach (var (key, value) in audioStream?.Tags ?? [])
                 tags[key] = value;
         }
+
+        foreach (var (key, value) in probeData.Format?.Tags ?? [])
+            tags[key] = value;
 
         return new MediaMetadataDto
         {

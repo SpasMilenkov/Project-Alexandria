@@ -62,6 +62,7 @@ public static class ServiceExtensions
         services.AddScoped<IPreviewJobRepository, PreviewJobRepository>();
         services.AddScoped<IPreviewService, PreviewService>();
         services.AddScoped<IFileTagService, FileTagService>();
+        services.AddScoped<IEmbeddedGenreTagService, EmbeddedGenreTagService>();
         services.AddScoped<IDirectoryRepository, DirectoryRepository>();
         services.AddScoped<IDirectoryService, DirectoryService>();
         services.AddScoped<IFileVersionRepository, FileVersionRepository>();

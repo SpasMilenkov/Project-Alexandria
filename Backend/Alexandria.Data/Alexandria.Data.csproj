@@ -13,6 +13,9 @@
     <ItemGroup>
         <EmbeddedResource Include="Seeders\Tagging\tagging-taxonomy.json"/>
         <EmbeddedResource Include="Seeders\Tagging\tag-descriptions.json"/>
+        <EmbeddedResource Include="Seeders\Tagging\genre-aliases.json"/>
+        <!-- The middle part of the file name must not be read as a language code -->
+        <EmbeddedResource Include="Seeders\Tagging\genre-aliases.wikidata.json" WithCulture="false"/>
         <EmbeddedResource Include="Sql\**\*.sql"/>
     </ItemGroup>
 

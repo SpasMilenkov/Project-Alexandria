@@ -9,6 +9,7 @@ using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Previews;
 using Alexandria.Tests.Common.Builders;
 using Amazon.Runtime;
@@ -51,6 +52,7 @@ public class DeletePreviewTests
             Substitute.For<ILogger<PreviewArtifactService>>(),
             new AuditContext(),
             Substitute.For<IUserSettingsService>(),
+            Substitute.For<IEmbeddedGenreTagService>(),
             Substitute.For<IOutbox>());
     }
 

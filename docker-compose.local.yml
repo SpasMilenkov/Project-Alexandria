@@ -552,6 +552,7 @@ services:
       S3Storage__PublicEndpoint: ${GARAGE_S3_PUBLIC_ENDPOINT:?GARAGE_S3_PUBLIC_ENDPOINT is required}
       ASPNETCORE_URLS: http://+:8080
       TMPDIR: /tmp/worker-scratch
+      Features__Autotagging: "true"
       RabbitMQ__Consumer__QueueName: media-queue
       RabbitMQ__Consumer__PrefetchCount: "10"
       RabbitMQ__VirtualHost: ${RABBITMQ_VHOST:-alexandria}
