@@ -39,9 +39,9 @@ internal static class DerivedDataCloner
     }
 
     // Every source comes along, tombstones included. Auto tags rest on the enrichment cloned
-    // below, which the auto-tag sweep treats as done, and file-name and metadata tags have no
-    // sweep at all, so a dropped tag would never come back. A tombstone keeps a tag the user
-    // removed from the source off the copy too.
+    // below, which the auto-tag sweep treats as done, so a dropped one would never come back.
+    // Genre tags from the file's own metadata would only return when the media worker restarts.
+    // A tombstone keeps a tag the user removed from the source off the copy too.
     private static async Task AddTagsAsync(AlexandriaDbContext context, ILookup<Guid, ClonedFile> byFile,
         List<Guid> fileIds, CancellationToken ct)
     {

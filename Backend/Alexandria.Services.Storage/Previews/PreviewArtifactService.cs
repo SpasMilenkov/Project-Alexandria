@@ -8,6 +8,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Extensions;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Previews;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.MediaMetadata;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -27,6 +28,7 @@ public partial class PreviewArtifactService(
     ILogger<PreviewArtifactService> logger,
     AuditContext auditContext,
     IUserSettingsService userSettingsService,
+    IEmbeddedGenreTagService embeddedGenreTags,
     IOutbox outbox)
     : IPreviewArtifactService
 {
@@ -181,6 +183,8 @@ public partial class PreviewArtifactService(
         var existingMetadata =
             await unitOfWork.MediaMetadata.FirstOrDefaultAsync(f => f.FileId == version.FileId, ct);
 
+        string? genre;
+
         if (existingMetadata != null)
         {
             LogUpdatingMediaMetadata(logger, existingMetadata.Id, version.FileId);
@@ -202,13 +206,17 @@ public partial class PreviewArtifactService(
             existingMetadata.UpdatedBy = SystemConfig.SystemId;
 
             await unitOfWork.MediaMetadata.UpdateAsync(existingMetadata, ct);
+            genre = existingMetadata.Genre;
         }
         else
         {
             LogCreatingMediaMetadata(logger, version.FileId);
             var mediaMetadata = metadataDto.ToEntity(version.FileId);
             await unitOfWork.MediaMetadata.CreateAsync(mediaMetadata, ct);
+            genre = mediaMetadata.Genre;
         }
+
+        await embeddedGenreTags.SyncFileAsync(version.FileId, version.File.MimeType, genre, ct);
     }
 
     /// <summary>

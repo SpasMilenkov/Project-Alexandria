@@ -6,6 +6,7 @@ using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Common.Settings.Values;
 using Alexandria.Dto.Files;
+using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Previews;
 using Alexandria.Tests.Common.Builders;
 using Amazon.S3;
@@ -26,6 +27,7 @@ public class UploadMediaDataMetadataGuardTests
     private readonly IPreviewRepository _previews = Substitute.For<IPreviewRepository>();
     private readonly IAmazonS3 _s3 = Substitute.For<IAmazonS3>();
     private readonly IUserSettingsService _settings = Substitute.For<IUserSettingsService>();
+    private readonly IEmbeddedGenreTagService _genreTags = Substitute.For<IEmbeddedGenreTagService>();
     private readonly PreviewArtifactService _sut;
     private readonly Guid _ownerId = Guid.NewGuid();
     private readonly Guid _versionId = Guid.NewGuid();
@@ -52,6 +54,7 @@ public class UploadMediaDataMetadataGuardTests
             Substitute.For<ILogger<PreviewArtifactService>>(),
             new AuditContext(),
             _settings,
+            _genreTags,
             Substitute.For<IOutbox>());
     }
 
@@ -125,6 +128,23 @@ public class UploadMediaDataMetadataGuardTests
         await _unitOfWork.Received(1).SaveChangesAsync(TestContext.Current.CancellationToken);
         await _s3.DidNotReceiveWithAnyArgs().PutObjectAsync(default!, default);
         await _previews.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task SaveMediaMetadataAsync_tags_from_the_stored_genre_rather_than_the_incoming_one()
+    {
+        GivenVersionWithOwner();
+        var existing = ExistingMetadata(_fileId, null);
+        existing.Genre = "Techno";
+        GivenExistingMetadata(existing);
+        GivenOverwriteFlag(false);
+        var incoming = IncomingDto();
+        incoming.Genre = "Rock";
+
+        await _sut.SaveMediaMetadataAsync(_versionId, incoming, TestContext.Current.CancellationToken);
+
+        await _genreTags.Received(1).SyncFileAsync(
+            _fileId, Arg.Any<string>(), "Techno", Arg.Any<CancellationToken>());
     }
 
     [Fact]

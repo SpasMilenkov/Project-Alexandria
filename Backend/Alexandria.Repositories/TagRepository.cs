@@ -4,6 +4,7 @@ using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Autotag;
 using Alexandria.Dto.Links;
 using Alexandria.Dto.Tags;
 using Alexandria.Repositories.Projections;
@@ -214,5 +215,122 @@ public class TagRepository(AlexandriaDbContext context) : ITagRepository
             .ToListAsync(ct);
 
         return (tags, totalCount);
+    }
+
+    public async Task<IReadOnlyList<Tag>> GetGenreTaxonomyAsync(CancellationToken ct = default)
+    {
+        return await _tags
+            .AsNoTracking()
+            .Where(t => t.ExternalKey != null && t.Facet == TagFacet.Genre && t.DeletedAt == null)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<EmbeddedGenre>> GetEmbeddedGenresAsync(CancellationToken ct = default)
+    {
+        return await context.MediaMetadata
+            .AsNoTracking()
+            .Where(m => m.Genre != null && m.Genre != "" && m.File!.DeletedAt == null)
+            .Select(m => new { m.Genre, m.File!.MimeType })
+            .Distinct()
+            .Select(g => new EmbeddedGenre { Genre = g.Genre!, MimeType = g.MimeType })
+            .ToListAsync(ct);
+    }
+
+    public async Task ReplaceEmbeddedGenreTagsAsync(Guid fileId, IReadOnlyCollection<Guid> tagIds,
+        CancellationToken ct = default)
+    {
+        var ids = tagIds.ToArray();
+        var now = DateTime.UtcNow;
+
+        var stale = context.FileTags
+            .Where(ft => ft.FileId == fileId
+                         && ft.Source == TagSource.FileMetadata
+                         && ft.Tag.Facet == TagFacet.Genre
+                         && !ids.AsEnumerable().Contains(ft.TagId));
+
+        // A confidence means audio analysis found the tag too, so it stays as an analysis tag
+        await stale
+            .Where(ft => ft.Confidence != null)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(ft => ft.Source, TagSource.Auto)
+                .SetProperty(ft => ft.UpdatedAt, now), ct);
+
+        await stale.ExecuteDeleteAsync(ct);
+
+        if (ids.Length == 0) return;
+
+        // Audio analysis can tag the same file at the same moment, so the database settles duplicates
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "FileTags" ("Id", "FileId", "TagId", "Source", "CreatedAt")
+            SELECT gen_random_uuid(), {fileId}, tag_id, 'FileMetadata', {now}
+            FROM unnest({ids}) AS tag_id
+            ON CONFLICT ("FileId", "TagId") DO UPDATE
+            SET "Source" = EXCLUDED."Source", "UpdatedAt" = EXCLUDED."CreatedAt"
+            WHERE "FileTags"."Source" IN ('Auto', 'FileName')
+            """, ct);
+    }
+
+    public async Task<int> ReconcileEmbeddedGenreTagsAsync(IReadOnlyCollection<EmbeddedGenre> genres,
+        IReadOnlyCollection<EmbeddedGenreMatch> matches, CancellationToken ct = default)
+    {
+        var knownGenres = genres.Select(g => g.Genre).ToArray();
+        var knownMimeTypes = genres.Select(g => g.MimeType).ToArray();
+        var matchGenres = matches.Select(m => m.Genre).ToArray();
+        var matchMimeTypes = matches.Select(m => m.MimeType).ToArray();
+        var matchTagIds = matches.Select(m => m.TagId).ToArray();
+        var now = DateTime.UtcNow;
+
+        // Only genre texts in the list are judged. A file saved with a new one in the meantime was
+        // tagged by its own job. The source is checked again on the row being changed, because the
+        // user may have removed the tag since it was selected.
+        var removed = await context.Database.SqlQuery<int>($"""
+            WITH stale AS (
+                SELECT ft."Id", ft."Confidence"
+                FROM unnest({knownGenres}, {knownMimeTypes}) AS known(genre, mime_type)
+                JOIN "MediaMetadata" m ON m."Genre" = known.genre
+                JOIN "Files" f ON f."Id" = m."FileId" AND f."MimeType" = known.mime_type
+                JOIN "FileTags" ft ON ft."FileId" = f."Id" AND ft."Source" = 'FileMetadata'
+                JOIN "Tags" t ON t."Id" = ft."TagId" AND t."Facet" = 'Genre'
+                WHERE f."DeletedAt" IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM unnest({matchGenres}, {matchMimeTypes}, {matchTagIds}) AS matched(genre, mime_type, tag_id)
+                      WHERE matched.genre = known.genre
+                        AND matched.mime_type = known.mime_type
+                        AND matched.tag_id = ft."TagId")
+            ),
+            returned_to_analysis AS (
+                UPDATE "FileTags" ft
+                SET "Source" = 'Auto', "UpdatedAt" = {now}
+                FROM stale
+                WHERE ft."Id" = stale."Id" AND ft."Source" = 'FileMetadata' AND stale."Confidence" IS NOT NULL
+                RETURNING ft."Id"
+            ),
+            deleted AS (
+                DELETE FROM "FileTags" ft
+                USING stale
+                WHERE ft."Id" = stale."Id" AND ft."Source" = 'FileMetadata' AND stale."Confidence" IS NULL
+                RETURNING ft."Id"
+            )
+            SELECT ((SELECT count(*) FROM returned_to_analysis) + (SELECT count(*) FROM deleted))::int AS "Value"
+            """).ToListAsync(ct);
+
+        // DISTINCT because an upsert fails when it meets the same row twice
+        var added = await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "FileTags" ("Id", "FileId", "TagId", "Source", "CreatedAt")
+            SELECT gen_random_uuid(), wanted.file_id, wanted.tag_id, 'FileMetadata', {now}
+            FROM (
+                SELECT DISTINCT f."Id" AS file_id, matched.tag_id
+                FROM unnest({matchGenres}, {matchMimeTypes}, {matchTagIds}) AS matched(genre, mime_type, tag_id)
+                JOIN "MediaMetadata" m ON m."Genre" = matched.genre
+                JOIN "Files" f ON f."Id" = m."FileId" AND f."MimeType" = matched.mime_type
+                WHERE f."DeletedAt" IS NULL
+            ) AS wanted
+            ON CONFLICT ("FileId", "TagId") DO UPDATE
+            SET "Source" = EXCLUDED."Source", "UpdatedAt" = EXCLUDED."CreatedAt"
+            WHERE "FileTags"."Source" IN ('Auto', 'FileName')
+            """, ct);
+
+        return removed.Single() + added;
     }
 }
