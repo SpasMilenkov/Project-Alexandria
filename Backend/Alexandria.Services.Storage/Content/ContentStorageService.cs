@@ -1241,7 +1241,9 @@ public partial class ContentStorageService(
             EncryptionSalt = downloadMetadata.EncryptionSalt,
             IntegrityTag = downloadMetadata.IntegrityTag,
             IsEncrypted = downloadMetadata.IsEncrypted,
-            IterationCount = downloadMetadata.IterationCount
+            KdfVersion = downloadMetadata.KdfVersion,
+            IterationCount = downloadMetadata.IterationCount,
+            KdfMemoryKiB = downloadMetadata.KdfMemoryKiB
         };
     }
 
@@ -1262,7 +1264,9 @@ public partial class ContentStorageService(
             EncryptionSalt = downloadInfo.EncryptionSalt,
             IntegrityTag = downloadInfo.IntegrityTag,
             IsEncrypted = downloadInfo.IsEncrypted,
-            IterationCount = downloadInfo.IterationCount
+            KdfVersion = downloadInfo.KdfVersion,
+            IterationCount = downloadInfo.IterationCount,
+            KdfMemoryKiB = downloadInfo.KdfMemoryKiB
         };
 
         return new VersionDownload(info, fileId, versionNumber);
@@ -1306,7 +1310,9 @@ public partial class ContentStorageService(
                     Iv = entry.EncryptionIv is null ? null : Convert.ToBase64String(entry.EncryptionIv),
                     Salt = entry.EncryptionSalt is null ? null : Convert.ToBase64String(entry.EncryptionSalt),
                     Tag = entry.IntegrityTag is null ? null : Convert.ToBase64String(entry.IntegrityTag),
-                    entry.IterationCount
+                    entry.KdfVersion,
+                    entry.IterationCount,
+                    entry.KdfMemoryKiB
                 });
             }
 

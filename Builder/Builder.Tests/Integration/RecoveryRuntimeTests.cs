@@ -17,6 +17,9 @@ namespace Builder.Tests.Integration;
 public sealed class RecoveryRuntimeTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    // The API's KeyDerivation.Argon2id, which travels as a number
+    private const int Argon2id = 2;
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
     [DockerFact]
@@ -166,14 +169,16 @@ public sealed class RecoveryRuntimeTests
 
     private async Task<EncryptedFile> UploadEncryptedFile(CachedHttpsFixture fixture, HttpClient client)
     {
-        const string password = "synthetic recovery file password";
-        const int iterations = 800_000;
+        // The server never sees the password or key, so a random key stands in for the browser's
+        // Argon2id output; what this checks is that bytes and key parameters survive recovery.
+        const int iterations = 3;
+        const int memoryKiB = 65_536;
         var plaintext = Encoding.UTF8.GetBytes("Recovery retains encrypted data: résumé +% #?& 日本語\n");
         var salt = RandomNumberGenerator.GetBytes(16);
         var iv = RandomNumberGenerator.GetBytes(12);
         var tag = new byte[16];
         var ciphertext = new byte[plaintext.Length];
-        var key = Rfc2898DeriveBytes.Pbkdf2(password, salt, iterations, HashAlgorithmName.SHA256, 32);
+        var key = RandomNumberGenerator.GetBytes(32);
 
         using (var aes = new AesGcm(key, tag.Length)) aes.Encrypt(iv, plaintext, ciphertext, tag);
 
@@ -201,7 +206,9 @@ public sealed class RecoveryRuntimeTests
             encryptionIv = iv,
             encryptionSalt = salt,
             integrityTag = tag,
+            kdfVersion = Argon2id,
             iterationCount = iterations,
+            kdfMemoryKiB = memoryKiB,
         }, JsonOptions, _ct);
         RequireStatus(finalized, "encrypted upload finalization");
         using var searched = await client.GetAsync("/api/files/search?currentPage=0&pageSize=20&nameContains=" + Uri.EscapeDataString(fileName), _ct);
@@ -210,7 +217,7 @@ public sealed class RecoveryRuntimeTests
         var items = files.RootElement.GetProperty("items").EnumerateArray().ToArray();
         Require(items.Length == 1, "The encrypted upload did not persist a unique file row.");
 
-        return new EncryptedFile(items[0].GetProperty("fileId").GetGuid(), plaintext, ciphertext, iv, salt, tag, password, iterations);
+        return new EncryptedFile(items[0].GetProperty("fileId").GetGuid(), plaintext, ciphertext, iv, salt, tag, key, iterations, memoryKiB);
     }
 
     private async Task VerifyEncryptedFile(CachedHttpsFixture fixture, HttpClient client, EncryptedFile file)
@@ -221,7 +228,10 @@ public sealed class RecoveryRuntimeTests
         var details = document.RootElement;
         var url = details.GetProperty("presignedUrl").GetString()!;
         RequirePublicOrigin(fixture, url);
-        Require(details.GetProperty("isEncrypted").GetBoolean() && details.GetProperty("iterationCount").GetInt32() == file.Iterations &&
+        Require(details.GetProperty("isEncrypted").GetBoolean() &&
+                details.GetProperty("kdfVersion").GetInt32() == Argon2id &&
+                details.GetProperty("iterationCount").GetInt32() == file.Iterations &&
+                details.GetProperty("kdfMemoryKiB").GetInt32() == file.MemoryKiB &&
                 details.GetProperty("encryptionIv").GetBytesFromBase64().AsSpan().SequenceEqual(file.Iv) &&
                 details.GetProperty("encryptionSalt").GetBytesFromBase64().AsSpan().SequenceEqual(file.Salt) &&
                 details.GetProperty("integrityTag").GetBytesFromBase64().AsSpan().SequenceEqual(file.Tag),
@@ -230,10 +240,9 @@ public sealed class RecoveryRuntimeTests
         RequireStatus(downloaded, "retained presigned file download");
         var bytes = await downloaded.Content.ReadAsByteArrayAsync(_ct);
         Require(bytes.AsSpan().SequenceEqual(file.Ciphertext), "Stored encrypted bytes changed during restart or repair.");
-        var key = Rfc2898DeriveBytes.Pbkdf2(file.Password, file.Salt, file.Iterations, HashAlgorithmName.SHA256, 32);
         var plaintext = new byte[bytes.Length];
 
-        using (var aes = new AesGcm(key, file.Tag.Length)) aes.Decrypt(file.Iv, bytes, file.Tag, plaintext);
+        using (var aes = new AesGcm(file.Key, file.Tag.Length)) aes.Decrypt(file.Iv, bytes, file.Tag, plaintext);
 
         Require(plaintext.AsSpan().SequenceEqual(file.Plaintext), "The retained encrypted file could not be decrypted to its original content.");
     }
@@ -322,7 +331,7 @@ public sealed class RecoveryRuntimeTests
 
     private static void Require(bool condition, string message) => CachedHttpsFixture.Require(condition, message);
 
-    private sealed record EncryptedFile(Guid Id, byte[] Plaintext, byte[] Ciphertext, byte[] Iv, byte[] Salt, byte[] Tag, string Password, int Iterations);
+    private sealed record EncryptedFile(Guid Id, byte[] Plaintext, byte[] Ciphertext, byte[] Iv, byte[] Salt, byte[] Tag, byte[] Key, int Iterations, int MemoryKiB);
 
     private sealed record ObservedContainer(string Id, string State, string StartedAt, int RestartCount, string Volumes);
 }

@@ -1,3 +1,5 @@
+using Alexandria.Data.Models.Enumerators;
+
 namespace Alexandria.Dto.Files;
 
 public record BulkDownloadEntry(
@@ -12,5 +14,7 @@ public record BulkDownloadEntry(
     byte[]? EncryptionSalt,
     byte[]? IntegrityTag,
     string? EncryptionHint,
-    int? IterationCount
+    KeyDerivation? KdfVersion,
+    int? IterationCount,
+    int? KdfMemoryKiB
 );

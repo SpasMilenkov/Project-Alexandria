@@ -1615,7 +1615,9 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 f.CurrentVersion.IsEncrypted,
                 f.CurrentVersion.EncryptionSalt,
                 f.CurrentVersion.IntegrityTag,
+                f.CurrentVersion.KdfVersion,
                 f.CurrentVersion.IterationCount,
+                f.CurrentVersion.KdfMemoryKiB,
                 f.CurrentVersion.ContentHash
             })
             .FirstOrDefaultAsync(ct);
@@ -1631,7 +1633,9 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             IsEncrypted = row.IsEncrypted,
             EncryptionSalt = row.EncryptionSalt,
             IntegrityTag = row.IntegrityTag,
-            IterationCount = row.IterationCount
+            KdfVersion = row.KdfVersion,
+            IterationCount = row.IterationCount,
+            KdfMemoryKiB = row.KdfMemoryKiB
         }, row.ContentHash);
     }
 

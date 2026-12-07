@@ -831,7 +831,9 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                                                                        fv."EncryptionSalt",
                                                                        fv."IntegrityTag",
                                                                        fv."EncryptionHint",
-                                                                       fv."IterationCount"
+                                                                       fv."KdfVersion",
+                                                                       fv."IterationCount",
+                                                                       fv."KdfMemoryKiB"
                                                                    FROM all_files af
                                                                    JOIN "Files"          f  ON f."Id"  = af."FileId"
                                                                    JOIN "FileVersions"   fv ON fv."Id" = f."CurrentVersionId"
