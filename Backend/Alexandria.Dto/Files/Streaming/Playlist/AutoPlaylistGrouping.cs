@@ -53,8 +53,8 @@ public sealed record TagGroup(
     IReadOnlyList<Guid> FileIds);
 
 /// <summary>
-/// Files grouped by free-text genre, only when they carry no active tags (D6).
-/// Files with any active tag are covered by tag buckets instead.
+/// Files grouped by free-text genre. Files whose genre tags already cover that text are
+/// left to the parent genre buckets instead.
 /// </summary>
 public sealed record GenreFallbackGroup(
     string Key,
