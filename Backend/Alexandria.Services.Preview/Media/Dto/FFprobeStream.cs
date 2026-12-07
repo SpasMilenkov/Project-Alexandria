@@ -16,4 +16,6 @@ public class FFprobeStream
     [JsonPropertyName("height")] public int Height { get; set; }
 
     [JsonPropertyName("disposition")] public FFprobeDisposition? Disposition { get; set; }
+
+    [JsonPropertyName("tags")] public Dictionary<string, string>? Tags { get; set; }
 }
