@@ -12,15 +12,11 @@ then the guide for the area you are touching:
 | monitoring, incidents, jobs, service routing, domain quirks | `skills/monitoring-domain.md` |
 | feature work (plan format) or work on another branch (worktrees) | `skills/agent-workflow.md` |
 | staging work in chunks for review, with suggested commits | `skills/staged-review.md` |
+| writing code as a GPT-based agent (blank-line rules) | `skills/gpt-readability.md` |
 
 Alexandria is a self-hosted file/media platform (versioning, previews, streaming, monitoring).
 Pre-alpha, single maintainer, local-network scale.
 
-- `Backend/` — .NET 10 API (`Alexandria.Api`, FastEndpoints), EF persistence/repositories,
-  domain services (`Alexandria.Services.*`) and six RabbitMQ workers (`Alexandria.Workers.*`).
-  Solution: `Backend/AlexandriaBackend.slnx`.
-- `Frontend/` — Vue 3 + Nuxt UI v4 + Tailwind CSS v4 + Pinia Colada SPA (Vite, pnpm).
-- `Builder/` — standalone .NET 10 setup TUI. Solution: `Builder/AlexandriaBuilder.slnx`.
 - `plans/` holds active living docs; finished ones are archived in `completed/`, so look there
   before assuming a referenced plan was deleted. `audit/` reports describe past snapshots.
   All three are the maintainer's local working folders and are not in the repository, so a
@@ -39,17 +35,7 @@ dotnet test Backend/Alexandria.Tests.Unit --filter "FullyQualifiedName~Monitorin
 dotnet test Backend/Alexandria.Tests.Integration     # needs a running Docker engine
 ```
 
-Frontend (from `Frontend/`):
-
-```bash
-pnpm install            # first time only
-pnpm type-check         # vue-tsc
-pnpm lint               # oxlint
-pnpm fmt                # oxfmt, always run once your changes are done
-pnpm build-only         # production bundle (vite)
-pnpm test:unit          # vitest
-pnpm test:e2e           # playwright (read skills/verification-baseline.md first)
-```
+Frontend scripts live in `Frontend/package.json` (run from `Frontend/` with pnpm).
 
 - Backend gates: **build 0 errors** and a **green unit suite**.
 - Frontend gates: `type-check` clean on touched files, successful `build-only`, and `pnpm lint`
@@ -84,49 +70,6 @@ pnpm test:e2e           # playwright (read skills/verification-baseline.md first
 - Comments explain *why*, not what, and stay minimal and self-contained: no em-dash
   separators, no references to plans, phases, or decision IDs (D1, #4, ...), and no
   line-by-line narration.
-
-### Readability and blank lines (GPT models)
-
-GPT-based agents must use blank lines to make logical sections easy to scan:
-
-- Separate imports from declarations, setup/state from derived values, and individual
-  functions, computed blocks, watchers, lifecycle hooks, and test cases.
-- Inside functions, separate preparation, validation/early exits, processing, and the final
-  result. Keep short groups of related statements together; do not add a blank line after
-  every statement.
-- In Vue templates, separate distinct sibling UI sections; keep tightly related labels,
-  values, and small controls grouped. Leave a blank line between top-level `<template>`,
-  `<script>`, and `<style>` blocks.
-- Preserve this spacing when editing existing code.
-
----
-
-## Rules that most often bite
-
-Backend:
-
-- **Enum-typed DTO fields serialize as numbers.** Never add `JsonStringEnumConverter`; the
-  frontend mirrors them as numeric TS enums in `Frontend/src/enums/`. Some explicit contracts
-  (health status, enrichment status names) are strings, so check the DTO.
-- **Never call the one-argument `JsonSerializer.Serialize(x)`.** Pass explicit options, and
-  serialize polymorphic DTOs through the abstract base type.
-- Request DTOs take **`DateTimeOffset`/`DateTimeOffset?`** for dates and handlers convert with
-  `.UtcDateTime`; `timestamp with time zone` rejects `Local`/`Unspecified` kinds.
-- `CancellationToken ct` is always the last parameter.
-- Services throw a `DomainException` subclass (`NotFound`, `Conflict`, `RuleViolation`,
-  `InvalidInput`, `LimitReached`, `Unavailable` in `Alexandria.Common/Exceptions`) and
-  endpoints don't catch it: `ApiExceptionHandler` maps the category to its status. Never throw
-  a bare `InvalidOperationException`/`KeyNotFoundException` for a client error; those are 500s.
-  Never invent a custom error shape.
-
-Frontend:
-
-- Icons are `UIcon` (never `@iconify/vue`'s `<Icon>`), Lucide first, written as full
-  `i-lucide-*` literals in a `.vue`/`.ts` file under `src/` so the build-time bundle scan sees
-  them; a name assembled at runtime is never bundled and renders blank. Other sets only where
-  Lucide has no equivalent (brand marks, language logos, a few MDI glyphs).
-- Loading states use `components/common/BlockSpinner.vue`, gated on `isPending`, never
-  `isLoading` (true on every background refetch).
-- A chart with `maintainAspectRatio: false` must sit in a fixed-height `relative` wrapper, or
-  the page grows without bound.
-- Backend enums are numeric enums from `src/enums/*`, never hand-written string unions.
+- The rules that bite most often (JSON enums and options, `DateTimeOffset` dates, domain
+  exceptions, icons, loading states, charts) live in `skills/backend-guide.md` and
+  `skills/frontend-guide.md`. Read the guide before touching that side.

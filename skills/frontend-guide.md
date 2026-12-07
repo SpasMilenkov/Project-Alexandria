@@ -1,7 +1,7 @@
 # Frontend guide
 
 Frontend conventions for Project Alexandria. `skills/ui-skill.md` governs everything visual;
-`AGENTS.md` keeps the short list of rules that bite most often. This file holds the full detail.
+This file holds the full detail, including the rules that bite most often.
 
 ## Source map
 
@@ -55,7 +55,7 @@ Frontend conventions for Project Alexandria. `skills/ui-skill.md` governs everyt
 - `skills/ui-skill.md` governs everything visual (semi-transparent surfaces, solid text tokens,
   primary color discipline, spacing grid, empty states, mobile overrides). Non-negotiable.
 - Additional hard rules learned the hard way:
-  - **Icons**: `UIcon` with Lucide (`i-lucide-*`) by default. Nuxt UI's `icon.clientBundle`
+  - **Icons**: `UIcon` (never `@iconify/vue`'s `<Icon>`) with Lucide (`i-lucide-*`) by default. Nuxt UI's `icon.clientBundle`
     scan in `vite.config.ts` bundles every icon name it finds in `src/**/*.{vue,ts}`, and the CSP
     blocks the Iconify API, so a name must appear as a full literal somewhere in source; one
     built at runtime renders blank. In dev the scan runs at startup and again only when a
