@@ -25,7 +25,7 @@ Files are encrypted **in the browser** before upload — the server never sees p
 ```mermaid
 flowchart LR
     subgraph browser["Browser"]
-        MAIN["Main thread"] -->|"derive key (PBKDF2)"| EW["encryption.worker.ts"]
+        MAIN["Main thread"] -->|"derive key (Argon2id)"| EW["encryption.worker.ts"]
         EW -->|"AES-256-GCM ciphertext"| UP["presigned PUT"]
     end
     UP --> G[("Garage temp bucket")]
@@ -35,11 +35,13 @@ Web Workers in `Frontend/src/workers/`:
 
 | Worker | Job |
 |---|---|
-| `encryption.worker.ts` | Key derivation (PBKDF2, iteration count from server config) + AES-256-GCM encryption |
+| `encryption.worker.ts` | Key derivation (Argon2id, cost from the preset picked at upload) + AES-256-GCM encryption |
 | `decryption.worker.ts` | Inverse path on download: fetch → decrypt → blob download |
 | `blake3.worker.ts` | Client-side hashing used by the upload flow |
 
-Metadata stored server-side per `FileVersion` (IV, salt, integrity tag, optional hint) is all a decrypted copy needs — see [Upload Pipeline](/development/upload-pipeline/).
+Both workers derive the key through `features/encryption/derive-key.ts` (Argon2id from `hash-wasm`, one lane, 32-byte key), so the WASM stays out of the main bundle. The presets live in `features/encryption/kdf-presets.ts`.
+
+Metadata stored server-side per `FileVersion` (IV, salt, integrity tag, Argon2id passes and memory, optional hint) is all a decrypted copy needs — see [Upload Pipeline](/development/upload-pipeline/).
 
 <Aside type="caution">
   Keys derive from the user's password; there is no recovery path if it is lost. The hint field exists to help users remember.

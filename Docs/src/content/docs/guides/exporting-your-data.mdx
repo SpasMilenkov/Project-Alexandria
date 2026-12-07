@@ -78,7 +78,7 @@ If your instance uses [client-side encryption](/guides/encryption/), the server 
 
 The whole file is held in memory while this happens, so very large encrypted files need a device with enough free memory.
 
-**A bulk download** does not decrypt anything. Encrypted files go into the zip as raw ciphertext under their normal names, and the zip gains an extra `_encrypted_metadata.json`. It lists each encrypted file's path, hint, salt, initialization vector, integrity tag and iteration count. Alexandria has no tool to decrypt that zip. To get usable copies, download each encrypted file on its own, as above.
+**A bulk download** does not decrypt anything. Encrypted files go into the zip as raw ciphertext under their normal names, and the zip gains an extra `_encrypted_metadata.json`. It lists each encrypted file's path, hint, salt, initialization vector, integrity tag and key derivation settings (method, passes and memory). Alexandria has no tool to decrypt that zip. To get usable copies, download each encrypted file on its own, as above.
 
 <Aside type="caution">
   Lose the password and an encrypted file is unrecoverable, for you and for your administrator. An export of the ciphertext does not change that.

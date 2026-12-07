@@ -28,7 +28,16 @@ Limits:
 
 ## How it works
 
-The browser derives a key from your password with PBKDF2 (SHA-256, 800,000 iterations, a random 128-bit salt), then encrypts with AES-256-GCM using a random 96-bit IV. The slow derivation is deliberate: it makes guessing passwords expensive. The salt, IV, integrity tag, iteration count and your optional hint are stored next to the file. These are not secret. Your password and key never leave your device.
+The browser derives a 256-bit key from your password with Argon2id (one lane, a random 128-bit salt), then encrypts with AES-256-GCM using a random 96-bit IV. The slow, memory-hungry derivation is deliberate: it makes guessing passwords expensive. The salt, IV, integrity tag, Argon2id settings and your optional hint are stored next to the file. These are not secret. Your password and key never leave your device.
+
+The **Protection** setting in the upload dialog picks how much work the derivation takes:
+
+| Setting | Argon2id cost | When to pick it |
+|---|---|---|
+| **Standard** (default) | 3 passes, 64 MiB | Hardest to crack. Opening can take a few seconds on older phones. |
+| **Light** | 2 passes, 19 MiB | Opens quicker on older phones and still resists cracking well. |
+
+Every device that opens the file pays this cost again, so choose for the slowest device that will ever open it, not the one you upload from.
 
 ## Opening an encrypted file
 
