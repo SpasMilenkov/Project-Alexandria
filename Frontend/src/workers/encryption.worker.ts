@@ -1,11 +1,15 @@
-// workers/encryption.worker.ts
-// AES-256-GCM encryption via native Web Crypto.
-// PBKDF2 key derivation: 800,000 iterations, SHA-256, 128-bit salt, 96-bit IV.
-// The auth tag (16 bytes) is split from the ciphertext tail for separate DB storage.
+// AES-256-GCM encryption with a key derived from the password by Argon2id (128-bit salt,
+// 96-bit IV). The auth tag (16 bytes) is split from the ciphertext tail for separate DB storage.
+
+import type { KeyDerivation } from "@/enums/key-derivation";
+import type { KdfParameters } from "@/features/encryption/kdf-presets";
+
+import { deriveAesKey } from "@/features/encryption/derive-key";
 
 export interface EncryptionWorkerIn {
   file: File;
   password: string;
+  kdf: KdfParameters;
 }
 
 export interface EncryptionWorkerOut {
@@ -14,7 +18,9 @@ export interface EncryptionWorkerOut {
   iv: string;
   salt: string;
   authTag: string;
+  kdfVersion: KeyDerivation;
   iterations: number;
+  memoryKiB: number;
 }
 
 export interface EncryptionWorkerError {
@@ -23,29 +29,15 @@ export interface EncryptionWorkerError {
 }
 
 const toBase64 = (buf: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(buf)));
-const PBKDF2_ITERATIONS = Number(import.meta.env.VITE_PBKDF2_ITERATIONS) || 800_000;
+
 self.onmessage = async ({ data }: MessageEvent<EncryptionWorkerIn>) => {
   try {
-    const { file, password } = data;
+    const { file, password, kdf } = data;
 
     const salt = crypto.getRandomValues(new Uint8Array(16));
     const iv = crypto.getRandomValues(new Uint8Array(12));
 
-    const keyMaterial = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(password),
-      "PBKDF2",
-      false,
-      ["deriveKey"],
-    );
-
-    const key = await crypto.subtle.deriveKey(
-      { hash: "SHA-256", iterations: PBKDF2_ITERATIONS, name: "PBKDF2", salt },
-      keyMaterial,
-      { length: 256, name: "AES-GCM" },
-      false,
-      ["encrypt"],
-    );
+    const key = await deriveAesKey(password, salt, kdf, "encrypt");
 
     const plaintext = await file.arrayBuffer();
 
@@ -58,8 +50,10 @@ self.onmessage = async ({ data }: MessageEvent<EncryptionWorkerIn>) => {
     const result: EncryptionWorkerOut = {
       authTag: toBase64(authTag),
       ciphertext,
-      iterations: PBKDF2_ITERATIONS,
+      iterations: kdf.iterations,
       iv: toBase64(iv.buffer),
+      kdfVersion: kdf.kdfVersion,
+      memoryKiB: kdf.memoryKiB,
       salt: toBase64(salt.buffer),
       type: "done",
     };

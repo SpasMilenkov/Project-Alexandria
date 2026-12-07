@@ -1,4 +1,9 @@
-import type { DocumentTextStatus, NameTakenAction, TextPreviewTruncation } from "@/enums";
+import type {
+  DocumentTextStatus,
+  KeyDerivation,
+  NameTakenAction,
+  TextPreviewTruncation,
+} from "@/enums";
 import type { GenerateSignedUrlSchema, UpdateFileMetadataSchema } from "@/schemas/file";
 import type { FileSearchQuery } from "@/schemas/search";
 import type { PaginationParams } from "@/types/pagination-params";
@@ -165,7 +170,9 @@ export interface DownloadInfo {
   encryptionSalt: string | null;
   integrityTag: string | null;
   encryptionHint: string | null;
+  kdfVersion: KeyDerivation | null;
   iterationCount: number | null;
+  kdfMemoryKiB: number | null;
 }
 
 export interface FinalizeFileUploadRequest {
@@ -179,7 +186,9 @@ export interface FinalizeFileUploadRequest {
   encryptionSalt?: string | null;
   integrityTag?: string | null;
   encryptionHint?: string | null;
+  kdfVersion?: KeyDerivation | null;
   iterationCount?: number | null;
+  kdfMemoryKiB?: number | null;
 }
 
 export interface InitializeFileUploadBatchResult {

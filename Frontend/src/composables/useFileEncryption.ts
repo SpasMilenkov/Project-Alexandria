@@ -1,12 +1,13 @@
 // composables/useFileEncryption.ts
 
-export interface EncryptionResult {
-  ciphertext: ArrayBuffer;
-  iv: string;
-  salt: string;
-  authTag: string;
-  iterations: number;
-}
+import type { KdfParameters } from "@/features/encryption/kdf-presets";
+import type {
+  EncryptionWorkerError,
+  EncryptionWorkerIn,
+  EncryptionWorkerOut,
+} from "@/workers/encryption.worker";
+
+export type EncryptionResult = Omit<EncryptionWorkerOut, "type">;
 
 /**
  * Spawns a short-lived encryption worker, encrypts the file, and resolves
@@ -14,16 +15,20 @@ export interface EncryptionResult {
  *
  * The worker is always terminated after one use regardless of outcome.
  */
-export const encryptFile = (file: File, password: string): Promise<EncryptionResult> =>
+export const encryptFile = (
+  file: File,
+  password: string,
+  kdf: KdfParameters,
+): Promise<EncryptionResult> =>
   new Promise((resolve, reject) => {
     const worker = new Worker(new URL("@/workers/encryption.worker.ts", import.meta.url), {
       type: "module",
     });
 
-    worker.onmessage = ({ data }) => {
+    worker.onmessage = ({ data }: MessageEvent<EncryptionWorkerOut | EncryptionWorkerError>) => {
       worker.terminate();
       if (data.type === "done") {
-        resolve(data as EncryptionResult);
+        resolve(data);
       } else {
         reject(new Error(data.message ?? "Encryption failed"));
       }
@@ -34,5 +39,6 @@ export const encryptFile = (file: File, password: string): Promise<EncryptionRes
       reject(e);
     };
 
-    worker.postMessage({ file, password });
+    const payload: EncryptionWorkerIn = { file, kdf, password };
+    worker.postMessage(payload);
   });

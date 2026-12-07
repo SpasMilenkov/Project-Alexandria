@@ -14,6 +14,13 @@ import { encryptFile } from "@/composables/useFileEncryption";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { useReportUploadActivity } from "@/composables/useReportUploadActivity";
 import {
+  DEFAULT_KDF_PRESET,
+  KDF_PRESETS,
+  KDF_PRESET_IDS,
+  type KdfParameters,
+  type KdfPresetId,
+} from "@/features/encryption/kdf-presets";
+import {
   ENCRYPTION_MIN_SCORE,
   ENCRYPTION_PASSWORD_MIN_LENGTH,
   getPasswordRequirements,
@@ -94,7 +101,8 @@ interface FileUploadState {
   encryptionIv: string | null;
   encryptionSalt: string | null;
   encryptionAuthTag: string | null;
-  encryptionIterations: number | null;
+  kdfPreset: KdfPresetId;
+  encryptionKdf: KdfParameters | null;
 }
 
 // props & emits
@@ -115,8 +123,8 @@ const createUploadState = (file: File): FileUploadState => ({
   confirmPasswordVisible: false,
   encryptionAuthTag: null,
   encryptionHint: "",
-  encryptionIterations: null,
   encryptionIv: null,
+  encryptionKdf: null,
   encryptionSalt: null,
   errorAtStage: null,
   errorMessage: null,
@@ -124,6 +132,7 @@ const createUploadState = (file: File): FileUploadState => ({
   fileHash: null,
   id: crypto.randomUUID(),
   isEncrypted: false,
+  kdfPreset: DEFAULT_KDF_PRESET,
   overallProgress: 0,
   password: "",
   passwordScore: null,
@@ -357,13 +366,21 @@ const uploadSingle = async (state: FileUploadState) => {
   let contentType = state.file.type || FALLBACK_CONTENT_TYPE;
 
   if (state.isEncrypted) {
-    const result = await encryptFile(state.file, state.password);
+    const result = await encryptFile(
+      state.file,
+      state.password,
+      KDF_PRESETS[state.kdfPreset].parameters,
+    );
     fileToUpload = new Blob([result.ciphertext], { type: FALLBACK_CONTENT_TYPE });
     contentType = FALLBACK_CONTENT_TYPE;
     state.encryptionIv = result.iv;
     state.encryptionSalt = result.salt;
     state.encryptionAuthTag = result.authTag;
-    state.encryptionIterations = result.iterations;
+    state.encryptionKdf = {
+      iterations: result.iterations,
+      kdfVersion: result.kdfVersion,
+      memoryKiB: result.memoryKiB,
+    };
   }
 
   updateProgress(state, 100);
@@ -404,7 +421,9 @@ const uploadSingle = async (state: FileUploadState) => {
       fileName: state.file.name,
       integrityTag: state.encryptionAuthTag ?? undefined,
       isEncrypted: state.isEncrypted,
-      iterationCount: state.isEncrypted ? (state.encryptionIterations ?? undefined) : undefined,
+      iterationCount: state.encryptionKdf?.iterations,
+      kdfMemoryKiB: state.encryptionKdf?.memoryKiB,
+      kdfVersion: state.encryptionKdf?.kdfVersion,
       uploadId: state.uploadId,
     },
     fileToUpload.size,
@@ -560,7 +579,7 @@ const retryFailed = async () => {
       u.encryptionIv = null;
       u.encryptionSalt = null;
       u.encryptionAuthTag = null;
-      u.encryptionIterations = null;
+      u.encryptionKdf = null;
     });
   await startUpload();
 };
@@ -853,6 +872,34 @@ const onDrop = (e: DragEvent) => {
                             />
                           </template>
                         </UInput>
+
+                        <div class="flex items-center justify-between gap-4 px-1">
+                          <div class="min-w-0">
+                            <p class="text-xs font-medium text-gray-900 dark:text-gray-100">
+                              Protection
+                            </p>
+                            <p class="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
+                              {{ KDF_PRESETS[upload.kdfPreset].description }}
+                            </p>
+                          </div>
+
+                          <div
+                            role="group"
+                            aria-label="Protection level"
+                            class="inline-flex shrink-0 rounded-lg border border-gray-200 p-0.5 dark:border-gray-700"
+                          >
+                            <UButton
+                              v-for="presetId in KDF_PRESET_IDS"
+                              :key="presetId"
+                              :label="KDF_PRESETS[presetId].label"
+                              size="xs"
+                              :color="upload.kdfPreset === presetId ? 'primary' : 'neutral'"
+                              :variant="upload.kdfPreset === presetId ? 'solid' : 'ghost'"
+                              :aria-pressed="upload.kdfPreset === presetId"
+                              @click="upload.kdfPreset = presetId"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>

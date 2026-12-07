@@ -14,14 +14,7 @@ import type {
  * so the same buffer can safely be reused across multiple password attempts
  * without becoming neutered.
  */
-export const decryptFile = (
-  ciphertext: ArrayBuffer,
-  password: string,
-  iv: string,
-  salt: string,
-  authTag: string,
-  iterations?: number | null,
-): Promise<ArrayBuffer> =>
+export const decryptFile = (payload: DecryptionWorkerIn): Promise<ArrayBuffer> =>
   new Promise((resolve, reject) => {
     const worker = new Worker(new URL("@/workers/decryption.worker.ts", import.meta.url), {
       type: "module",
@@ -41,7 +34,6 @@ export const decryptFile = (
       reject(e);
     };
 
-    const payload: DecryptionWorkerIn = { authTag, ciphertext, iterations, iv, password, salt };
     // No transferable list for ciphertext — keep original buffer intact for retries.
     worker.postMessage(payload);
   });

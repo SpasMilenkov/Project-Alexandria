@@ -1,17 +1,19 @@
-// AES-256-GCM decryption via native Web Crypto. Zero external dependencies.
-// Uses the per-file PBKDF2 iteration count stored at upload time (SHA-256,
-// 128-bit salt, 96-bit IV). Falls back to the current default when the server
-// returns null for files encrypted before iteration counts were tracked.
-// The 16-byte auth tag is reattached to the ciphertext tail before passing
-// to SubtleCrypto, which expects them combined.
+// AES-256-GCM decryption with the key rebuilt from the password and the Argon2id parameters the
+// file was encrypted with. The 16-byte auth tag is reattached to the ciphertext tail before
+// passing to SubtleCrypto, which expects them combined.
+
+import { KeyDerivation } from "@/enums/key-derivation";
+import { deriveAesKey } from "@/features/encryption/derive-key";
 
 export interface DecryptionWorkerIn {
   ciphertext: ArrayBuffer; // raw ciphertext WITHOUT the auth tag
   password: string;
-  iv: string; // base64 — 96-bit nonce
-  salt: string; // base64 — 128-bit PBKDF2 salt
-  authTag: string; // base64 — 128-bit GCM auth tag stored separately
-  iterations?: number | null;
+  iv: string; // base64, 96-bit nonce
+  salt: string; // base64, 128-bit Argon2id salt
+  authTag: string; // base64, 128-bit GCM auth tag stored separately
+  kdfVersion: KeyDerivation | null;
+  iterations: number | null;
+  memoryKiB: number | null;
 }
 
 export interface DecryptionWorkerOut {
@@ -31,41 +33,28 @@ const fromBase64 = (b64: string): Uint8Array => {
   return bytes;
 };
 
-// Must stay in sync with encryption.worker.ts — the fallback covers files
-// whose IterationCount is null (encrypted before the column was tracked).
-const DEFAULT_PBKDF2_ITERATIONS = Number(import.meta.env.VITE_PBKDF2_ITERATIONS) || 800_000;
+// A wrong password fails the GCM tag check; anything else is reported as it is.
+const describeFailure = (err: any): string => {
+  if (err instanceof DOMException && err.name === "OperationError") {
+    return "Incorrect password, please try again";
+  }
+
+  return err?.message ?? "Decryption failed";
+};
 
 self.onmessage = async ({ data }: MessageEvent<DecryptionWorkerIn>) => {
   try {
-    const {
-      ciphertext,
-      password,
-      iv: ivB64,
-      salt: saltB64,
-      authTag: authTagB64,
-      iterations,
-    } = data;
-    const pbkdf2Iterations = iterations ?? DEFAULT_PBKDF2_ITERATIONS;
+    const { ciphertext, password, kdfVersion, iterations, memoryKiB } = data;
 
-    const iv = fromBase64(ivB64);
-    const salt = fromBase64(saltB64);
-    const authTag = fromBase64(authTagB64);
+    if (kdfVersion !== KeyDerivation.Argon2id || iterations === null || memoryKiB === null) {
+      throw new Error("This file was encrypted with a retired method and can no longer be opened");
+    }
 
-    const keyMaterial = await crypto.subtle.importKey(
-      "raw",
-      new TextEncoder().encode(password),
-      "PBKDF2",
-      false,
-      ["deriveKey"],
-    );
+    const iv = fromBase64(data.iv);
+    const salt = fromBase64(data.salt);
+    const authTag = fromBase64(data.authTag);
 
-    const key = await crypto.subtle.deriveKey(
-      { hash: "SHA-256", iterations: pbkdf2Iterations, name: "PBKDF2", salt },
-      keyMaterial,
-      { length: 256, name: "AES-GCM" },
-      false,
-      ["decrypt"],
-    );
+    const key = await deriveAesKey(password, salt, { iterations, memoryKiB }, "decrypt");
 
     // Web Crypto's AES-GCM decrypt expects ciphertext + 16-byte auth tag appended.
     // The backend stores them separately, so we reattach before decrypting.
@@ -79,16 +68,7 @@ self.onmessage = async ({ data }: MessageEvent<DecryptionWorkerIn>) => {
     // Transfer the plaintext buffer to avoid copying large files back to main thread.
     self.postMessage(result, [plaintext]);
   } catch (err: any) {
-    // Web Crypto throws DOMException{ name: "OperationError" } on wrong password.
-    // Surface a clear message rather than the raw crypto error.
-    const isWrongPassword = err instanceof DOMException && err.name === "OperationError";
-
-    const error: DecryptionWorkerError = {
-      message: isWrongPassword
-        ? "Incorrect password — please try again"
-        : (err?.message ?? "Decryption failed"),
-      type: "error",
-    };
+    const error: DecryptionWorkerError = { message: describeFailure(err), type: "error" };
     self.postMessage(error);
   }
 };
