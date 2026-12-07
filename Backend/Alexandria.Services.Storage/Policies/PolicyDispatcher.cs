@@ -1,4 +1,5 @@
 using Alexandria.Common;
+using Alexandria.Common.Config;
 using Alexandria.Common.Exceptions.Infrastructure;
 using Alexandria.Common.Helpers;
 using Alexandria.Common.Policies;
@@ -6,16 +7,42 @@ using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Policies;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Alexandria.Services.Storage.Policies;
 
 public sealed partial class PolicyDispatcher(
     IUnitOfWork unitOfWork,
     IJobQueue jobQueue,
+    IPreviewService previewService,
+    IOptions<ProcessingCapabilities> capabilities,
     ILogger<PolicyDispatcher> logger)
     : IPolicyDispatcher
 {
     public async Task DispatchAsync(FileFinalizedEvent ev, CancellationToken ct = default)
+    {
+        await ApplyPolicyAsync(ev, ct);
+        await QueueAudioMetadataAsync(ev, ct);
+    }
+
+    // Genre tags come from metadata the media job reads. Without this, a song would stay untagged
+    // until someone opened it. A transcode rule may have queued the same job, which is then reused.
+    private async Task QueueAudioMetadataAsync(FileFinalizedEvent ev, CancellationToken ct)
+    {
+        if (!capabilities.Value.Autotagging || !AutoTagSupportedFileTypes.IsSupported(ev.MimeType)) return;
+        if (ev.VersionId is not { } versionId) return;
+
+        try
+        {
+            await previewService.GeneratePreviewAsync(versionId, ev.OwnerId, ct: ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            LogAudioMetadataQueueFailed(logger, ex, ev.FileId);
+        }
+    }
+
+    private async Task ApplyPolicyAsync(FileFinalizedEvent ev, CancellationToken ct)
     {
         if (ev.DirectoryId is null) return;
 
