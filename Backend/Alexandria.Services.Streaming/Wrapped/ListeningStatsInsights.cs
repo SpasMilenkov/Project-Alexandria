@@ -90,10 +90,11 @@ internal static class ListeningStatsInsights
         return months;
     }
 
-    private static IGrouping<string, ListeningSessionRow>? LeadingArtist(List<ListeningSessionRow> samples)
+    private static IGrouping<string?, ListeningSessionRow>? LeadingArtist(List<ListeningSessionRow> samples)
     {
-        return samples.Where(r => ListeningStatsCompute.NormalizeArtist(r.Artist) != null)
-            .GroupBy(r => ListeningStatsCompute.NormalizeArtist(r.Artist)!)
+        return samples
+            .GroupBy(r => ArtistNames.Key(ArtistNames.Lead(r.Artist)))
+            .Where(g => g.Key != null)
             .OrderByDescending(g => g.Sum(r => r.ListenedSeconds)).ThenBy(g => g.Key, StringComparer.Ordinal)
             .FirstOrDefault();
     }

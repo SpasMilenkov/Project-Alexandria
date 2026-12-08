@@ -44,12 +44,11 @@ internal sealed class ListeningSessionTotals
 
         SecondsByDay[day] = SecondsByDay.GetValueOrDefault(day) + row.ListenedSeconds;
 
-        var artistKey = ListeningStatsCompute.NormalizeArtist(row.Artist);
-        var artistName = artistKey is null ? null : row.Artist!.Trim();
+        var leadArtist = ArtistNames.Lead(row.Artist);
 
-        if (artistKey is not null) AddArtist(artistKey, artistName!, row);
+        if (leadArtist is not null) AddArtist(ArtistNames.Key(leadArtist)!, leadArtist, row);
 
-        AddSong(row, artistName);
+        AddSong(row, leadArtist is null ? null : row.Artist!.Trim());
 
         TrackExtremes(row, start);
     }

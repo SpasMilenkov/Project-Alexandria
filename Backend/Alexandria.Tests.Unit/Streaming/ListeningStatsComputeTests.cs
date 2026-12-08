@@ -67,6 +67,26 @@ public class ListeningStatsComputeTests
     }
 
     [Fact]
+    public void Compute_credits_listening_time_to_the_lead_artist_only()
+    {
+        var sessions = new[]
+        {
+            Session(FileA, At(3, 1, 10), 100, artist: "Lotus Juice, ATLUS Sound Team"),
+            Session(FileB, At(3, 2, 10), 300, artist: "Lotus Juice feat. Azumi Takahashi"),
+        };
+        var histories = sessions.Select(s => History(s.FileId, s.StartedAt, s.Artist));
+
+        var stats = ListeningStatsCompute.Compute(PeriodStart, PeriodEnd, sessions, histories);
+
+        var artist = stats.TopArtists.Should().ContainSingle().Subject;
+        artist.DisplayName.Should().Be("Lotus Juice");
+        artist.TotalListenedSeconds.Should().Be(400);
+        stats.NewArtists.Should().ContainSingle().Which.DisplayName.Should().Be("Lotus Juice");
+        stats.Insights.KnownArtistShare.Should().Be(1);
+        stats.TopSongs[0].DisplayArtist.Should().Be("Lotus Juice feat. Azumi Takahashi");
+    }
+
+    [Fact]
     public void Compute_display_name_prefers_most_frequent_casing()
     {
         var sessions = new[]

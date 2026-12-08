@@ -75,7 +75,7 @@ const handleResetAutoPlaylists = () => {
       <!-- Minimum tracks -->
       <UFormField
         label="Minimum tracks per tag or genre playlist"
-        description="Tag and genre groupings with fewer streamable tracks than this never become playlists. Artist and album playlists always materialize. Playlists that already exist keep syncing below the threshold."
+        description="Tag and genre groupings with fewer streamable tracks than this never become playlists, but existing ones keep syncing. Every album gets a playlist. Artists need at least 2 tracks, and an artist playlist you haven't changed is removed if it drops below that."
         name="auto-playlist-min-tracks"
       >
         <UInputNumber

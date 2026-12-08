@@ -22,7 +22,10 @@ public class Playlist : IBase
 
     public AutoGroupKind? AutoGroupKind { get; set; }
 
-    /// <summary>Normalized artist key (Artist and Album kinds).</summary>
+    /// <summary>
+    /// Normalized artist key (Artist and Album kinds). For an album it is the main artist, and
+    /// the sync updates it when that changes.
+    /// </summary>
     public string? AutoArtistKey { get; set; }
 
     /// <summary>Normalized album key (Album kind only).</summary>
