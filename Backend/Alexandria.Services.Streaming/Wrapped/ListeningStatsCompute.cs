@@ -7,16 +7,11 @@ namespace Alexandria.Services.Streaming.Wrapped;
 /// Pure in-memory compute for listening stats. Single pass over the
 /// period's session rows plus the lightweight whole-history refs; every metric
 /// in the spec catalog comes out as raw numbers with no narrative decisions.
-/// Artist keys reuse the exact normalized match from auto-playlists;
-/// display names are the mode raw string with first-seen tie-break.
+/// Listening time goes to a track's lead artist only, so artist shares add up
+/// to at most the total. Display names are the mode raw string with first-seen tie-break.
 /// </summary>
 internal static class ListeningStatsCompute
 {
-    public static string? NormalizeArtist(string? value)
-    {
-        return string.IsNullOrWhiteSpace(value) ? null : value.Trim().ToLowerInvariant();
-    }
-
     public static TimeOfDayBucket BucketForHour(int hour)
     {
         if (hour < 6) return TimeOfDayBucket.Night;
@@ -179,7 +174,8 @@ internal static class ListeningStatsCompute
             if (history.HistoryCreatedAt >= periodStart && history.HistoryCreatedAt < periodEnd)
                 inRange++;
 
-            var key = NormalizeArtist(history.Artist);
+            var leadArtist = ArtistNames.Lead(history.Artist);
+            var key = ArtistNames.Key(leadArtist);
 
             if (key is null)
                 continue;
@@ -193,7 +189,7 @@ internal static class ListeningStatsCompute
                 displays[key] = votes;
             }
 
-            votes.Vote(history.Artist!.Trim(), votePosition++);
+            votes.Vote(leadArtist!, votePosition++);
         }
 
         var discovered = firstSeen

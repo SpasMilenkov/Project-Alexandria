@@ -49,6 +49,8 @@ internal static partial class ArtistNames
     /// <summary>The first credited artist.</summary>
     public static string? Lead(string? value)
     {
-        return Split(value).FirstOrDefault();
+        var names = Split(value);
+
+        return names.Count > 0 ? names[0] : null;
     }
 }
