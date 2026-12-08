@@ -182,6 +182,17 @@ These checks validate current model preparation, inference and broker integratio
 runtimes. Building the source Dockerfiles and completing an installer lifecycle remain separate
 acceptance gates. Recorded memory peaks are fixture measurements, not universal maxima.
 
+## Database backup checks
+
+`DatabaseBackupRuntimeTests` backs up a disposable `postgres:16-alpine` container while rows are
+being added, and checks that a damaged dump is refused. It needs no other image, publishes no
+ports and never touches an installation's database.
+
+```bash
+ALEXANDRIA_BUILDER_DOCKER_TESTS=1 dotnet test Builder/Builder.Tests --no-restore -m:1 \
+  --filter FullyQualifiedName~DatabaseBackupRuntimeTests
+```
+
 ## Garage capacity and lyrics checks
 
 `GarageCapacityRuntimeTests` uses the actual cached Garage v2.2.0 runtime and current init

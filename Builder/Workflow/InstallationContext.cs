@@ -1,3 +1,4 @@
+using Builder.Backups.Models;
 using Builder.Catalog;
 using Builder.Configuration;
 using Builder.Credentials;
@@ -32,6 +33,9 @@ public class InstallationContext
 
     // Started as `--diagnose gpu`: report on the installation instead of running the wizard.
     public bool DiagnoseGpu { get; set; }
+
+    // Started as `--backup database`: make one backup instead of running the wizard.
+    public BackupRequest? Backup { get; set; }
 
     // The render node picked on the GPU screen, and the one the existing installation is wired
     // to. Setup tries them first, in that order, so a choice survives later repairs.

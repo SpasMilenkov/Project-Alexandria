@@ -68,6 +68,8 @@ Point the wizard to the real source and settings folders. Changing the current d
 
 Use `stop` for ordinary downtime and `up -d --no-build --pull never` with the saved explicit project arguments to restart. `down -v` deletes data volumes. Repair/retry retains authoritative settings and already-started services; cancellation stops child work and can leave services running. Back up the complete settings folder **and all named volumes** consistently. There is no automatic backup scheduler or database/schema downgrade rollback.
 
+`Builder --backup database [--project <name>] [--name <text>] [--to <folder>]`, or "Back up the database" on the welcome screen, saves a copy of the database that was restored and compared before it was kept. It finds running Alexandria stacks by their Compose labels, whether or not the Builder installed them. Uploaded files and the settings folder are not included.
+
 User guides:
 
 - [Installation](../Docs/src/content/docs/getting-started/installation.mdx)

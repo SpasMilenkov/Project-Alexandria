@@ -1,3 +1,7 @@
+using Builder.Backups.Commands;
+using Builder.Backups.Files;
+using Builder.Backups.Models;
+using Builder.Backups.Services;
 using Builder.Certificates;
 using Builder.Common;
 using Builder.Configuration;
@@ -22,6 +26,8 @@ public class MainFlow
     private readonly IPortResolver _portResolver;
     private readonly IDockerService _dockerService;
     private readonly IConfigurationService _configService;
+    private readonly IBackupDocker _backupDocker;
+    private readonly BackupFolders _backupFolders = new();
 
     public InstallationContext Context { get; } = new();
 
@@ -36,6 +42,7 @@ public class MainFlow
         _portResolver = new PortResolver();
         _dockerService = new DockerService(runner);
         _configService = new ConfigurationService(new TemplateService("Local"));
+        _backupDocker = new BackupDocker(runner);
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -54,7 +61,8 @@ public class MainFlow
         shell.RunAll(
         [
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
-                open => VideoGpuScreen.Run(open, _systemChecker, _dockerService))),
+                open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
+                open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System))),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
             ("System check", s => SystemCheckScreen.Run(s, _systemChecker, _resourceCalculator)),
@@ -83,6 +91,10 @@ public class MainFlow
 
         return report.WiredGpuFails || report.BuildFailed || report.Incomplete ? 1 : 0;
     }
+
+    public int BackUpDatabase(BackupRequest request, TextWriter output, TextWriter errors) =>
+        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System)
+            .Run(request, output, errors, Context.Cancellation.Token);
 
     private ScreenOutcome SelectTarget(Shell shell)
     {

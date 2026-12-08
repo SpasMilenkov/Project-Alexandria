@@ -145,14 +145,14 @@ def run_mode(command, repo, scratch, mode):
 
         tail = ANSI.sub(b"", output[-3000:]).decode("utf-8", errors="replace")
         themes = [str(path.relative_to(target)) + ":" + path.read_text() for path in target.rglob("theme.json")]
-        raise RuntimeError(f"{mode}: {label} failed (exit {exit_status}, Aurora frames {output.count(b'Aurora')}, "
+        raise RuntimeError(f"{mode}: {label} failed (exit {exit_status}, Papyrus frames {output.count(b'Papyrus')}, "
                            f"preferences {themes}). Terminal tail:\n{tail}")
 
     try:
         wait_until(lambda: (target / "child-sleep.pid").exists() and b"Building Alexandria" in ANSI.sub(b"", output),
                    "real child build startup", timeout=20)
         require(b"\x1b[?1049h" in output, f"{mode}: the live frame did not enter the alternate terminal buffer.")
-        require(b"Papyrus" in ANSI.sub(b"", output), f"{mode}: the original theme was not rendered.")
+        require(b"Mint" in ANSI.sub(b"", output), f"{mode}: the original theme was not rendered.")
         observed_children.update(descendants(pid))
         observed_children.update(int((target / name).read_text().strip()) for name in ("child-shell.pid", "child-sleep.pid"))
         theme_start = len(output)
@@ -160,11 +160,11 @@ def run_mode(command, repo, scratch, mode):
         theme_file = preferences / "alexandria-installer/theme.json"
 
         def theme_changed():
-            if not theme_file.exists() or b"Aurora" not in ANSI.sub(b"", output[theme_start:]):
+            if not theme_file.exists() or b"Papyrus" not in ANSI.sub(b"", output[theme_start:]):
                 return False
 
             try:
-                return json.loads(theme_file.read_text()).get("theme") == "aurora"
+                return json.loads(theme_file.read_text()).get("theme") == "papyrus"
             except json.JSONDecodeError:
                 return False
 
@@ -177,7 +177,7 @@ def run_mode(command, repo, scratch, mode):
         wide_start = len(output)
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
         os.kill(pid, signal.SIGWINCH)
-        wait_until(lambda: b"\x1b[2J" in output[wide_start:] and b"Aurora" in ANSI.sub(b"", output[wide_start:]),
+        wait_until(lambda: b"\x1b[2J" in output[wide_start:] and b"Papyrus" in ANSI.sub(b"", output[wide_start:]),
                    "wide terminal repaint")
         observed_children.update(descendants(pid))
         os.write(master, b"\x03")

@@ -18,6 +18,10 @@ public interface IProcessRunner
         Action<string>? onStandardOutput = null,
         Action<string>? onStandardError = null,
         bool captureOutput = true);
+
+    // Standard output goes to the stream byte for byte, for commands whose output is a file.
+    ProcessResult RunToStream(ProcessStartInfo startInfo, Stream output, TimeSpan timeout, CancellationToken cancellationToken) =>
+        throw new NotSupportedException("This runner cannot write output to a stream.");
 }
 
 public sealed class ProcessRunner : IProcessRunner
@@ -41,6 +45,20 @@ public sealed class ProcessRunner : IProcessRunner
         Action<string>? onStandardError = null,
         bool captureOutput = true)
     {
+        using var process = Start(startInfo, timeout, cancellationToken);
+
+        return Drain(process, timeout, cancellationToken, onStandardOutput, onStandardError, captureOutput);
+    }
+
+    public ProcessResult RunToStream(ProcessStartInfo startInfo, Stream output, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var process = Start(startInfo, timeout, cancellationToken);
+
+        return Drain(process, timeout, cancellationToken, binaryOutput: output);
+    }
+
+    private Process Start(ProcessStartInfo startInfo, TimeSpan timeout, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
 
         if (timeout <= TimeSpan.Zero && timeout != Timeout.InfiniteTimeSpan)
@@ -48,10 +66,8 @@ public sealed class ProcessRunner : IProcessRunner
             throw new ArgumentOutOfRangeException(nameof(timeout), "The process deadline must be positive.");
         }
 
-        using var process = _startProcess(startInfo)
+        return _startProcess(startInfo)
             ?? throw new InvalidOperationException($"{startInfo.FileName} process could not be started");
-
-        return Drain(process, timeout, cancellationToken, onStandardOutput, onStandardError, captureOutput);
     }
 
     internal static ProcessResult Drain(
@@ -60,7 +76,8 @@ public sealed class ProcessRunner : IProcessRunner
         CancellationToken cancellationToken,
         Action<string>? onStandardOutput = null,
         Action<string>? onStandardError = null,
-        bool captureOutput = true)
+        bool captureOutput = true,
+        Stream? binaryOutput = null)
     {
         using var deadline = new CancellationTokenSource(timeout);
         using var pumpFailure = new CancellationTokenSource();
@@ -71,28 +88,37 @@ public sealed class ProcessRunner : IProcessRunner
         var callbackGate = new object();
         ExceptionDispatchInfo? failure = null;
 
-        async Task Pump(StreamReader reader, StringBuilder captured, Action<string>? callback)
+        async Task PumpLines(StreamReader reader, StringBuilder captured, Action<string>? callback)
         {
-            try
+            while (await reader.ReadLineAsync(pumpStop.Token).ConfigureAwait(false) is { } line)
             {
-                while (await reader.ReadLineAsync(pumpStop.Token).ConfigureAwait(false) is { } line)
+                if (captureOutput)
                 {
-                    if (captureOutput)
-                    {
-                        captured.AppendLine(line);
-                    }
+                    captured.AppendLine(line);
+                }
 
-                    if (callback is not null)
+                if (callback is not null)
+                {
+                    lock (callbackGate)
                     {
-                        lock (callbackGate)
+                        if (failure is null)
                         {
-                            if (failure is null)
-                            {
-                                callback(line);
-                            }
+                            callback(line);
                         }
                     }
                 }
+            }
+        }
+
+        Task PumpOutput() => binaryOutput is null
+            ? PumpLines(process.StandardOutput, stdout, onStandardOutput)
+            : process.StandardOutput.BaseStream.CopyToAsync(binaryOutput, pumpStop.Token);
+
+        async Task Guard(Func<Task> pump)
+        {
+            try
+            {
+                await pump().ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (pumpStop.IsCancellationRequested)
             {
@@ -108,8 +134,8 @@ public sealed class ProcessRunner : IProcessRunner
             }
         }
 
-        var outputPump = Task.Run(() => Pump(process.StandardOutput, stdout, onStandardOutput));
-        var errorPump = Task.Run(() => Pump(process.StandardError, stderr, onStandardError));
+        var outputPump = Task.Run(() => Guard(PumpOutput));
+        var errorPump = Task.Run(() => Guard(() => PumpLines(process.StandardError, stderr, onStandardError)));
         var pumps = Task.WhenAll(outputPump, errorPump);
         var completed = Task.WhenAll(pumps, process.WaitForExitAsync());
 

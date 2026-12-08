@@ -48,6 +48,20 @@ try
         }
     }
 
+    if (flow.Context.Backup is { } backup)
+    {
+        try
+        {
+            return flow.BackUpDatabase(backup, Console.Out, Console.Error);
+        }
+        catch (OperationCanceledException) when (flow.Context.Cancellation.IsCancellationRequested)
+        {
+            Console.Error.WriteLine("Backup cancelled. Nothing was saved.");
+
+            return 130;
+        }
+    }
+
     flow.ExecuteFlow();
 
     if (flow.Context.Cancellation.IsCancellationRequested)

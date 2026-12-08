@@ -13,6 +13,7 @@ namespace Builder.UI.Shell.Screens;
 public static class IntroScreen
 {
     private const string SetUp = "Set up Alexandria on this machine";
+    private const string BackUp = "Back up the database";
     private const string ChangeLook = "Change the installer's look";
     private const string Production = "Production deployment (coming soon)";
 
@@ -22,8 +23,13 @@ public static class IntroScreen
     public static ScreenOutcome Run(
         Shell shell,
         Func<string, bool>? saveTheme = null,
-        Action<Shell>? checkVideoGpu = null)
+        Action<Shell>? checkVideoGpu = null,
+        Action<Shell>? backUpDatabase = null)
     {
+        string[] choices = backUpDatabase is null
+            ? [SetUp, ChangeLook, Production]
+            : [SetUp, BackUp, ChangeLook, Production];
+
         while (true)
         {
             var header = new Rows(
@@ -35,7 +41,7 @@ public static class IntroScreen
                 shell,
                 header,
                 "What would you like to do?",
-                [SetUp, ChangeLook, Production],
+                choices,
                 c => c,
                 detailFor: Describe,
                 shortcut: checkVideoGpu is null ? null : (ConsoleKey.D, "video GPU check", GpuCheck));
@@ -51,6 +57,10 @@ public static class IntroScreen
             {
                 case SetUp:
                     return ScreenOutcome.Continue;
+
+                case BackUp:
+                    backUpDatabase!(shell);
+                    break;
 
                 case GpuCheck:
                     checkVideoGpu!(shell);
@@ -73,6 +83,7 @@ public static class IntroScreen
         var text = choice switch
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account.",
+            BackUp => "Saves a tested copy of an existing installation's database. Uploaded files are not included.",
             ChangeLook => "Preview the color themes. T switches the look on any screen.",
             _ => "Server deployment from the installer is on the roadmap.",
         };

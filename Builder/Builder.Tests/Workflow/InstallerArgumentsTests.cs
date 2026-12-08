@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using Builder.Backups.Models;
 using Builder.Configuration;
 using Builder.Workflow;
 
@@ -108,6 +109,40 @@ public class InstallerArgumentsTests
 
         action.Should().Throw<ArgumentException>();
         context.DiagnoseGpu.Should().BeFalse();
+        context.Cancellation.Dispose();
+    }
+
+    [Fact]
+    public void Apply_backupDatabase_readsItsOptionsInAnyOrder()
+    {
+        var context = new InstallationContext { LaunchDirectory = Path.GetTempPath() };
+
+        InstallerArguments.Apply(["--backup", "database", "--to", "saved here", "--name", "Before Postgres 18", "--project", "alexandria-local"], context)
+            .Should().BeTrue();
+
+        context.Backup.Should().Be(new BackupRequest
+        {
+            Project = "alexandria-local",
+            Name = "Before Postgres 18",
+            Folder = Path.Combine(Path.GetTempPath(), "saved here"),
+        });
+        context.Cancellation.Dispose();
+    }
+
+    [Theory]
+    [InlineData("--backup")]
+    [InlineData("--backup", "files")]
+    [InlineData("--backup", "database", "--name")]
+    [InlineData("--backup", "database", "--name", "!!!")]
+    [InlineData("--backup", "database", "--name", "one", "--name", "two")]
+    [InlineData("--backup", "database", "--settings", "folder")]
+    public void Apply_unusableBackupOptions_areRefused(params string[] arguments)
+    {
+        var context = new InstallationContext();
+        var action = () => InstallerArguments.Apply(arguments, context);
+
+        action.Should().Throw<ArgumentException>();
+        context.Backup.Should().BeNull();
         context.Cancellation.Dispose();
     }
 

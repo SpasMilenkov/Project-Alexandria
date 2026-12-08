@@ -21,8 +21,9 @@ The Builder targets a single Linux x64 machine with a local Docker engine. It wa
 - Verifies the result: every selected service, the HTTPS address and a fresh administrator sign-in.
 - Can be run again on the same settings folder to change features, the address or certificate, or to rebuild after a source update. It will not overwrite credentials or data.
 - Can test which GPUs can encode video for the transcoding worker.
+- Can save a tested [backup of the database](/operations/backup-and-restore/#back-up-the-database-with-builder), without uploaded files.
 
-Nothing is written until you confirm the final summary screen.
+Setup writes nothing until you confirm the final summary screen.
 
 ## Prerequisites
 
@@ -74,7 +75,7 @@ The theme choice is saved in `alexandria-installer/theme.json` under your user c
 
 ## The setup flow
 
-The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers three choices: set up Alexandria, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
+The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers four choices: set up Alexandria, back up the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
 
 <Steps>
 
@@ -272,6 +273,7 @@ The `.env` file holds the generated database, broker, JWT, CSRF and storage secr
 ```text
 Builder [--settings <installation-settings-folder>]
 Builder --diagnose gpu [--settings <installation-settings-folder>]
+Builder --backup database [--project <name>] [--name <text>] [--to <folder>]
 Builder --help
 ```
 
@@ -280,11 +282,12 @@ Builder --help
 | none | Opens the wizard on the welcome splash. |
 | `--settings <folder>` | Preselects an existing installation (and the source folder saved in it). The wizard still walks every screen and asks for the final confirmation. Relative paths resolve from your current directory. |
 | `--diagnose gpu` | Prints the video GPU report as plain text and exits, without the wizard. Add `--settings` to name the installation to check. Without it, the current folder is used if it holds `alexandria-config.json`, otherwise the checkout the Builder runs from. |
+| `--backup database` | Saves a tested copy of the database and exits, without the wizard. The options are described in [Backup & Restore](/operations/backup-and-restore/#back-up-the-database-with-builder). |
 | `--help` or `-h` | Prints the usage text. |
 
 Any other arguments print the usage text to the error stream and exit with status 2.
 
-Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run), `2` for bad arguments or an unreadable configuration, and `130` when you cancel.
+Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run, and for `--backup database`, if no backup was saved), `2` for bad arguments or an unreadable configuration, and `130` when you cancel.
 
 Examples:
 
@@ -318,7 +321,7 @@ A repair is not a way to move an installation. The project and volume identity, 
 The Builder never fetches source. Update your checkout yourself, for example with `git pull`, take a backup, then run the Builder against the same settings folder. Every run rebuilds the images (Docker's cache makes unchanged layers quick), restarts the services and runs all the checks again. The source revision and Builder version are recorded in `alexandria-config.json` and `INSTALLATION.txt`.
 
 <Aside type="caution">
-There is no automatic backup and no way to roll back a database change. A newer API can migrate the database when it starts, so going back to older images afterwards is not safe. Restore a matching backup of the whole settings folder and all volumes instead.
+The Builder does not take a backup for you before an upgrade and cannot roll back a database change. A newer API can migrate the database when it starts, so going back to older images afterwards is not safe on its own. [Back up](/operations/backup-and-restore/) first, so you can restore the database that matches the older images.
 </Aside>
 
 ### Day-to-day commands

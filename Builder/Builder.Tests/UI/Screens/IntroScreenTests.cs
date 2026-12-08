@@ -72,6 +72,18 @@ public class IntroScreenTests : IDisposable
         h.Output.Should().Contain("video GPU check");
     }
 
+    [Fact]
+    public void Run_backupSelected_opensIt_thenReturnsToMenu()
+    {
+        var opened = 0;
+        using var h = new ShellHarness(new FakeKeys().Down().Enter().Enter());
+
+        var outcome = IntroScreen.Run(h.Shell, UiPreferencesStore.Save, backUpDatabase: _ => opened++);
+
+        outcome.Should().Be(ScreenOutcome.Continue);
+        opened.Should().Be(1);
+    }
+
     public void Dispose()
     {
         try
