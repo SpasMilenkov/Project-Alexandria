@@ -20,6 +20,10 @@ public sealed partial class AutoPlaylistSyncService
         Message = "Dissolved {Count} superseded genre playlist(s) for owner {OwnerId}.")]
     private static partial void LogDissolvedSuperseded(ILogger logger, Guid ownerId, int count);
 
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "Deleted {Count} auto playlist(s) for owner {OwnerId} that were merged, emptied or too small.")]
+    private static partial void LogRetired(ILogger logger, Guid ownerId, int count);
+
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Playlist sync telemetry failed for owner {OwnerId}; the sync result itself is unaffected.")]
     private static partial void LogTelemetryFailed(ILogger logger, Guid ownerId, Exception ex);

@@ -17,6 +17,9 @@ public sealed partial class AutoPlaylistSyncService(
     IServiceScopeFactory scopeFactory,
     ILogger<AutoPlaylistSyncService> logger) : IAutoPlaylistSyncService
 {
+    // Tags credit every guest and composer, so most artists in a library have a single track
+    private const int MinArtistTracks = 2;
+
     public Task<AutoPlaylistSyncResult> SyncFileAsync(
         Guid fileId, Guid ownerId, CancellationToken ct = default)
     {
@@ -74,8 +77,7 @@ public sealed partial class AutoPlaylistSyncService(
         foreach (var group in AllGroups(grouping)
                      .Where(g => g.FileIds.Any(changedFileIds.Contains)))
         {
-            var playlist = await EnsurePlaylistAsync(ownerId, group, jobByFile, minTracks, ct);
-            if (playlist is not null)
+            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minTracks, ct))
                 playlists[playlist.Id] = playlist;
         }
 
@@ -132,8 +134,7 @@ public sealed partial class AutoPlaylistSyncService(
 
         foreach (var group in AllGroups(grouping))
         {
-            var playlist = await EnsurePlaylistAsync(ownerId, group, jobByFile, minTracks, ct);
-            if (playlist is not null)
+            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minTracks, ct))
                 playlists[playlist.Id] = playlist;
         }
 
@@ -205,28 +206,26 @@ public sealed partial class AutoPlaylistSyncService(
             BehaviorSettingsValue.MaxAutoPlaylistTracks);
     }
 
-    private async Task<Playlist?> EnsurePlaylistAsync(
+    /// <summary>
+    /// The group's playlist, created if it has none yet. An album can come back with several
+    /// when its tracks used to count as separate albums; the sync merges those.
+    /// </summary>
+    private async Task<IReadOnlyList<Playlist>> EnsurePlaylistsAsync(
         Guid ownerId,
         GroupRef group,
         IReadOnlyDictionary<Guid, Guid> jobByFile,
         int minTracks,
         CancellationToken ct)
     {
-        var playlist = await unitOfWork.Playlists.GetAutoPlaylistAsync(
-            ownerId, group.Kind, group.ArtistKey, group.AlbumKey,
-            group.TagId, group.GenreKey, group.Decade, ct);
-
-        if (playlist is not null)
-            return playlist;
+        var existing = await FindPlaylistsAsync(ownerId, group, ct);
+        if (existing.Count > 0)
+            return existing;
 
         var desired = DesiredJobs(group.FileIds, jobByFile);
-        if (desired.Count == 0)
-            return null;
+        if (desired.Count < MinimumTracks(group.Kind, minTracks))
+            return [];
 
-        if (IsGatedKind(group.Kind) && desired.Count < minTracks)
-            return null;
-
-        return await unitOfWork.Playlists.CreateAsync(new Playlist
+        var created = await unitOfWork.Playlists.CreateAsync(new Playlist
         {
             Id = Guid.NewGuid(),
             Name = BoundName(await DisplayNameAsync(group, ct)),
@@ -240,6 +239,33 @@ public sealed partial class AutoPlaylistSyncService(
             AutoDecade = group.Decade,
             UpdatedBy = ownerId,
         }, ct);
+
+        return [created];
+    }
+
+    private async Task<IReadOnlyList<Playlist>> FindPlaylistsAsync(
+        Guid ownerId, GroupRef group, CancellationToken ct)
+    {
+        if (group.Album is not null)
+        {
+            var sameTitle = await unitOfWork.Playlists.GetAutoAlbumPlaylistsAsync(
+                ownerId, group.Album.AlbumKey, ct);
+
+            return sameTitle.Where(p => IsPlaylistOf(p, group.Album)).ToList();
+        }
+
+        var playlist = await unitOfWork.Playlists.GetAutoPlaylistAsync(
+            ownerId, group.Kind, group.ArtistKey, group.AlbumKey,
+            group.TagId, group.GenreKey, group.Decade, ct);
+
+        return playlist is null ? [] : [playlist];
+    }
+
+    private static bool IsPlaylistOf(Playlist playlist, AlbumGroup album)
+    {
+        return playlist.AutoAlbumKey == album.AlbumKey
+               && playlist.AutoArtistKey is not null
+               && album.CreditedArtistKeys.Contains(playlist.AutoArtistKey);
     }
 
     private async Task<AutoPlaylistSyncResult> SyncPlaylistsAsync(
@@ -259,23 +285,21 @@ public sealed partial class AutoPlaylistSyncService(
             playlistIds, ct);
 
         var fileByJob = Invert(jobByFile);
+        var retiredIds = FindRetired(playlistList, grouping, itemsByPlaylist);
+        var keptPlaylists = playlistList.Where(p => !retiredIds.Contains(p.Id)).ToList();
 
-        var diffs = new List<AutoPlaylistDiff>(playlistList.Count);
+        var diffs = new List<AutoPlaylistDiff>(keptPlaylists.Count);
         var added = 0;
         var revived = 0;
         var removed = 0;
 
-        foreach (var playlist in playlistList)
+        foreach (var playlist in keptPlaylists)
         {
-            var members = BucketMembers(grouping, playlist);
+            var members = FindBucket(grouping, playlist) ?? [];
             var desired = DesiredJobs(members, jobByFile);
 
-            IReadOnlyList<PlaylistItemState> items = itemsByPlaylist.TryGetValue(
-                playlist.Id, out var existingItems)
-                ? existingItems
-                : [];
-
-            var diff = PlaylistReconciler.ComputeDiff(desired, items, fileByJob);
+            var diff = PlaylistReconciler.ComputeDiff(
+                desired, ItemsOf(playlist, itemsByPlaylist), fileByJob);
 
             diffs.Add(new AutoPlaylistDiff(playlist.Id, diff));
             added += diff.AddJobIds.Count;
@@ -283,9 +307,113 @@ public sealed partial class AutoPlaylistSyncService(
             removed += diff.RemoveItemIds.Count;
         }
 
-        await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, ct);
+        if (diffs.Count > 0)
+            await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, ct);
 
-        return new AutoPlaylistSyncResult(playlistList.Count, added, revived, removed);
+        // Last, so a merged album's remaining playlist has all its tracks before the others go
+        foreach (var playlistId in retiredIds)
+            await unitOfWork.Playlists.SoftDeleteAsync(playlistId, ownerId, ct);
+
+        if (retiredIds.Count > 0)
+            LogRetired(logger, ownerId, retiredIds.Count);
+
+        // After the deletes, because a deleted playlist may have held the main artist's key
+        await FollowMainArtistsAsync(keptPlaylists, grouping, itemsByPlaylist, ct);
+
+        return new AutoPlaylistSyncResult(keptPlaylists.Count, added, revived, removed);
+    }
+
+    /// <summary>
+    /// Playlists to delete: their group is gone, their artist is down to too few tracks, or
+    /// another playlist already covers the same album. Anything the user changed is kept.
+    /// Counts tagged files rather than playable ones, so a pending transcode deletes nothing.
+    /// </summary>
+    private static HashSet<Guid> FindRetired(
+        IReadOnlyList<Playlist> playlists,
+        AutoPlaylistGroupingResult grouping,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist)
+    {
+        var retired = new HashSet<Guid>();
+
+        foreach (var playlist in playlists)
+        {
+            if (IsChangedByUser(playlist, ItemsOf(playlist, itemsByPlaylist)))
+                continue;
+
+            var bucket = FindBucket(grouping, playlist);
+            var isSmallArtist = playlist.AutoGroupKind == AutoGroupKind.Artist && bucket?.Count < MinArtistTracks;
+
+            if (bucket is null || isSmallArtist)
+                retired.Add(playlist.Id);
+        }
+
+        foreach (var album in grouping.Albums)
+        {
+            var extras = RankAlbumPlaylists(playlists, album, itemsByPlaylist)
+                .Skip(1)
+                .Where(p => !IsChangedByUser(p, ItemsOf(p, itemsByPlaylist)));
+
+            retired.UnionWith(extras.Select(p => p.Id));
+        }
+
+        return retired;
+    }
+
+    // The album's playlists, the one to keep first
+    private static IEnumerable<Playlist> RankAlbumPlaylists(
+        IReadOnlyList<Playlist> playlists,
+        AlbumGroup album,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist)
+    {
+        return playlists
+            .Where(p => p.AutoGroupKind == AutoGroupKind.Album && IsPlaylistOf(p, album))
+            .OrderByDescending(p => IsChangedByUser(p, ItemsOf(p, itemsByPlaylist)))
+            .ThenByDescending(p => ItemsOf(p, itemsByPlaylist).Count(i => !i.IsDeleted))
+            .ThenBy(p => p.CreatedAt);
+    }
+
+    /// <summary>
+    /// Files each album playlist under the album's current main artist. One left under a guest
+    /// would stop matching the album, and lose its tracks, once that guest's last track is gone.
+    /// The name follows too, unless the user changed the playlist.
+    /// </summary>
+    private async Task FollowMainArtistsAsync(
+        IReadOnlyList<Playlist> playlists,
+        AutoPlaylistGroupingResult grouping,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist,
+        CancellationToken ct)
+    {
+        foreach (var album in grouping.Albums)
+        {
+            var playlist = RankAlbumPlaylists(playlists, album, itemsByPlaylist).FirstOrDefault();
+            if (playlist is null || playlist.AutoArtistKey == album.ArtistKey)
+                continue;
+
+            var isChanged = IsChangedByUser(playlist, ItemsOf(playlist, itemsByPlaylist));
+            var newName = isChanged ? null : BoundName(AlbumName(album));
+
+            await unitOfWork.Playlists.SetAutoAlbumArtistAsync(playlist.Id, album.ArtistKey, newName, ct);
+        }
+    }
+
+    private static string AlbumName(AlbumGroup album)
+    {
+        return $"{album.DisplayArtist} - {album.DisplayAlbum}";
+    }
+
+    // The sync never sets UpdatedAt, so a value there means the user edited the playlist
+    private static bool IsChangedByUser(Playlist playlist, IReadOnlyList<PlaylistItemState> items)
+    {
+        return playlist.IsStarred
+               || playlist.UpdatedAt is not null
+               || items.Any(i => i.RemovedByUser || (i.AddedByUser && !i.IsDeleted));
+    }
+
+    private static IReadOnlyList<PlaylistItemState> ItemsOf(
+        Playlist playlist,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist)
+    {
+        return itemsByPlaylist.TryGetValue(playlist.Id, out var items) ? items : [];
     }
 
     private static IReadOnlyDictionary<Guid, Guid> Invert(IReadOnlyDictionary<Guid, Guid> jobByFile)
@@ -308,7 +436,8 @@ public sealed partial class AutoPlaylistSyncService(
         string? GenreKey,
         int? Decade,
         string Display,
-        IReadOnlyList<Guid> FileIds);
+        IReadOnlyList<Guid> FileIds,
+        AlbumGroup? Album = null);
 
     private static IEnumerable<GroupRef> AllGroups(AutoPlaylistGroupingResult grouping)
     {
@@ -320,7 +449,7 @@ public sealed partial class AutoPlaylistSyncService(
         foreach (var group in grouping.Albums)
             yield return new GroupRef(
                 AutoGroupKind.Album, group.ArtistKey, group.AlbumKey, null, null, null,
-                $"{group.DisplayArtist} - {group.DisplayAlbum}", group.FileIds);
+                AlbumName(group), group.FileIds, group);
 
         // Genre-facet tags roll up into their parent (D17); mood, user, and
         // unfaceted tags keep per-tag playlists.
@@ -349,74 +478,63 @@ public sealed partial class AutoPlaylistSyncService(
                 $"{group.Decade}s", group.FileIds);
     }
 
-    private static IReadOnlyList<Guid> BucketMembers(
+    /// <summary>Files of the playlist's group, or null when the group no longer exists.</summary>
+    private static IReadOnlyList<Guid>? FindBucket(
         AutoPlaylistGroupingResult grouping, Playlist playlist)
     {
         if (playlist.AutoGroupKind == AutoGroupKind.Artist && playlist.AutoArtistKey is not null)
         {
             var match = grouping.Artists.FirstOrDefault(g => g.Key == playlist.AutoArtistKey);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            return match?.FileIds;
         }
 
         if (playlist.AutoGroupKind == AutoGroupKind.Album
             && playlist.AutoArtistKey is not null
             && playlist.AutoAlbumKey is not null)
         {
-            var match = grouping.Albums.FirstOrDefault(g =>
-                g.ArtistKey == playlist.AutoArtistKey && g.AlbumKey == playlist.AutoAlbumKey);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            var match = grouping.Albums.FirstOrDefault(g => IsPlaylistOf(playlist, g));
+            return match?.FileIds;
         }
 
         if (playlist.AutoGroupKind == AutoGroupKind.Tag && playlist.AutoTagId.HasValue)
         {
             var match = grouping.Tags.FirstOrDefault(g => g.TagId == playlist.AutoTagId.Value);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            return match?.FileIds;
         }
 
         if (playlist.AutoGroupKind == AutoGroupKind.Genre && playlist.AutoGenreKey is not null)
         {
             var match = grouping.GenreFallback.FirstOrDefault(g => g.Key == playlist.AutoGenreKey);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            return match?.FileIds;
         }
 
         if (playlist.AutoGroupKind == AutoGroupKind.ParentGenre && playlist.AutoTagId.HasValue)
         {
             var match = grouping.ParentGenres.FirstOrDefault(g => g.ParentTagId == playlist.AutoTagId.Value);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            return match?.FileIds;
         }
 
         if (playlist.AutoGroupKind == AutoGroupKind.Decade && playlist.AutoDecade.HasValue)
         {
             var match = grouping.Decades.FirstOrDefault(g => g.Decade == playlist.AutoDecade.Value);
-            if (match is not null)
-                return match.FileIds;
-            return [];
+            return match?.FileIds;
         }
 
-        return [];
+        return null;
     }
 
     /// <summary>
-    /// Vocabulary-driven kinds (tag, genre fallback) explode into singletons without
-    /// a minimum size; bounded kinds (artist, album) always materialize.
+    /// Playable tracks a group needs before it gets a playlist. Only tags and free-text
+    /// genres follow the user's setting.
     /// </summary>
-    private static bool IsGatedKind(AutoGroupKind kind)
+    private static int MinimumTracks(AutoGroupKind kind, int minTracks)
     {
-        if (kind == AutoGroupKind.Tag)
-            return true;
-        if (kind == AutoGroupKind.Genre)
-            return true;
-        return false;
+        return kind switch
+        {
+            AutoGroupKind.Tag or AutoGroupKind.Genre => minTracks,
+            AutoGroupKind.Artist => MinArtistTracks,
+            _ => 1,
+        };
     }
 
     private static HashSet<Guid> DesiredJobs(IEnumerable<Guid> members, IReadOnlyDictionary<Guid, Guid> jobByFile)
