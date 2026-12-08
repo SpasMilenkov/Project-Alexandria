@@ -171,8 +171,8 @@ export const HOME_WIDGET_REGISTRY: Record<HomeWidgetType, HomeWidgetDefinition> 
     type: HomeWidgetType.QuickAccess,
     category: "Files",
     label: "Quick access",
-    description: "Open your favorite folders in one click.",
-    icon: "i-lucide-folder",
+    description: "Open your favorite folders and files in one click.",
+    icon: "i-lucide-star",
     sizes,
     component: defineAsyncComponent(
       () => import("@/components/dashboard/home/widgets/quick/HomeQuickAccessWidget.vue"),

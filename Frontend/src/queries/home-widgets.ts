@@ -4,7 +4,7 @@ import type { HomeRecentFilesSource } from "@/enums/home-widget";
 
 import { fileApi } from "@/api/file";
 import { statusApi } from "@/api/status";
-import { homeRecentFilesSearch } from "@/features/home/widgets/files";
+import { homeFavoriteFilesSearch, homeRecentFilesSearch } from "@/features/home/widgets/files";
 import { DIRECTORY_QUERY_KEYS, favoriteDirectories } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
 import { STATUS_QUERY_KEYS } from "@/queries/status";
@@ -27,6 +27,16 @@ export const homeFavoriteFolders = defineQueryOptions((session: HomeWidgetSessio
   query: async (context) => ({
     ...session,
     value: await favoriteDirectories({ userId: session.userId }).query(context),
+  }),
+}));
+
+export const homeFavoriteFiles = defineQueryOptions((session: HomeWidgetSession) => ({
+  key: [...HOME_WIDGET_QUERY_KEYS.filesOwner(session.userId), session.epoch, "favorites"],
+  enabled: Boolean(session.userId),
+  staleTime: 30_000,
+  query: async () => ({
+    ...session,
+    value: await fileApi.searchFiles(homeFavoriteFilesSearch()),
   }),
 }));
 

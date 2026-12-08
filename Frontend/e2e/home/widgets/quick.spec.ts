@@ -74,6 +74,12 @@ const quickFixture = async (
       return true;
     }
 
+    if (url.pathname === "/api/files/search") {
+      await route.fulfill({ status: flags.fail ? 503 : 200, json: paginated([]) });
+
+      return true;
+    }
+
     if (url.pathname === "/api/directories/sub") {
       visits.push(url.searchParams.get("directoryId") ?? "");
       await route.fulfill({ json: paginated([]) });
@@ -197,7 +203,7 @@ for (const dark of [false, true]) {
 
       for (const widget of await page.locator("[data-widget-id]").all()) await fits(widget);
 
-      const tile = page.locator('[data-widget-id="access-0"] .access-folder').first();
+      const tile = page.locator('[data-widget-id="access-0"] .access-item').first();
       const tileBounds = await tile.boundingBox();
       expect(tileBounds!.width).toBeLessThanOrEqual(176);
       expect(tileBounds!.height).toBeLessThanOrEqual(128);
@@ -255,7 +261,7 @@ test("keyboard opening a favorite navigates the explorer to that folder", async 
 test("favorites have empty and isolated retry states", async ({ page }) => {
   const flags = { empty: true, fail: false };
   await quickFixture(page, document(), flags);
-  await expect(page.getByText("No favorite folders", { exact: true })).toHaveCount(3);
+  await expect(page.getByText("No favorites yet", { exact: true })).toHaveCount(3);
 
   flags.empty = false;
   flags.fail = true;
