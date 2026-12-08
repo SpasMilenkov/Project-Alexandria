@@ -14,6 +14,9 @@ public class AutoPlaylistGroupingTests
     private static readonly Guid FileC = Guid.Parse("33333333-3333-3333-3333-333333333333");
     private static readonly Guid TagOne = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
     private static readonly Guid TagTwo = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+    private static readonly Guid FolderOne = Guid.Parse("dddddddd-0000-0000-0000-000000000001");
+    private static readonly Guid FolderTwo = Guid.Parse("dddddddd-0000-0000-0000-000000000002");
+    private static readonly Guid FolderThree = Guid.Parse("dddddddd-0000-0000-0000-000000000003");
     private static readonly Guid Owner = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
 
     private static AutoPlaylistGroupingRow Row(
@@ -22,8 +25,9 @@ public class AutoPlaylistGroupingTests
         string? album = null,
         string? genre = null,
         string? year = null,
+        Guid? directoryId = null,
         params GroupingTagRef[] tags) =>
-        new(fileId, artist, album, genre, year, tags);
+        new(fileId, directoryId, artist, album, genre, year, tags);
 
     private static GroupingTagRef ActiveTag(
         Guid tagId,
@@ -142,19 +146,106 @@ public class AutoPlaylistGroupingTests
     }
 
     [Fact]
-    public void GroupAlbums_sameAlbumDifferentArtists_producesSeparateBuckets()
+    public void GroupAlbums_sameTitleWithoutSharedArtistOrFolder_producesSeparateBuckets()
     {
         var rows = new[]
         {
-            Row(FileA, artist: "Artist A", album: "Greatest Hits"),
-            Row(FileB, artist: "Artist B", album: "Greatest Hits"),
+            Row(FileA, artist: "Artist A", album: "Greatest Hits", directoryId: FolderOne),
+            Row(FileB, artist: "Artist B", album: "Greatest Hits", directoryId: FolderTwo),
         };
 
-        var groups = AutoPlaylistGrouping.GroupAlbums(rows);
+        var groups = AlbumGrouping.Group(rows);
 
         groups.Should().HaveCount(2);
         groups.Select(g => g.ArtistKey).Should().BeEquivalentTo("artist a", "artist b");
         groups.Should().OnlyContain(g => g.AlbumKey == "greatest hits");
+    }
+
+    [Fact]
+    public void GroupAlbums_sameTitleInOneFolder_isOneAlbum()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Yoko Takahashi", album: "Evangelion Finally", directoryId: FolderOne),
+            Row(FileB, artist: "Megumi Hayashibara", album: "Evangelion Finally", directoryId: FolderOne),
+            Row(FileC, artist: "Megumi Hayashibara", album: "EVANGELION FINALLY", directoryId: FolderOne),
+        };
+
+        var group = AlbumGrouping.Group(rows).Should().ContainSingle().Subject;
+
+        group.ArtistKey.Should().Be("megumi hayashibara");
+        group.DisplayArtist.Should().Be("Megumi Hayashibara");
+        group.CreditedArtistKeys.Should().BeEquivalentTo("yoko takahashi", "megumi hayashibara");
+        group.FileIds.Should().BeEquivalentTo([FileA, FileB, FileC]);
+    }
+
+    [Fact]
+    public void GroupAlbums_strayTrackInAlbumFolder_keepsTheAlbumTogether()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Yoko Takahashi", album: "Evangelion Finally", directoryId: FolderOne),
+            Row(FileB, artist: "Megumi Hayashibara", album: "Evangelion Finally", directoryId: FolderOne),
+            Row(FileC, artist: "Arianne", album: "The End of Evangelion", directoryId: FolderOne),
+        };
+
+        AlbumGrouping.Group(rows).Should().HaveCount(2)
+            .And.ContainSingle(g => g.AlbumKey == "evangelion finally" && g.FileIds.Count == 2);
+    }
+
+    [Fact]
+    public void GroupAlbums_sameTitleInMixedFolder_staysApart()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Queen", album: "Greatest Hits", directoryId: FolderOne),
+            Row(FileB, artist: "ABBA", album: "Greatest Hits", directoryId: FolderOne),
+            Row(FileC, artist: "Skillet", album: "Awake", directoryId: FolderOne),
+            Row(Guid.NewGuid(), artist: "Paramore", album: "Riot!", directoryId: FolderOne),
+        };
+
+        AlbumGrouping.Group(rows).Where(g => g.AlbumKey == "greatest hits")
+            .Select(g => g.ArtistKey).Should().Equal("abba", "queen");
+    }
+
+    [Fact]
+    public void GroupAlbums_sameTitleInLibraryRoot_staysApart()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Queen", album: "Greatest Hits"),
+            Row(FileB, artist: "ABBA", album: "Greatest Hits"),
+        };
+
+        AlbumGrouping.Group(rows).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void GroupAlbums_tracksLinkedThroughAnotherTrack_areOneAlbum()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Lyn", album: "Persona", directoryId: FolderOne),
+            Row(FileB, artist: "ATLUS Sound Team", album: "Persona", directoryId: FolderTwo),
+            Row(FileC, artist: "ATLUS Sound Team, Lyn", album: "Persona", directoryId: FolderThree),
+        };
+
+        var group = AlbumGrouping.Group(rows).Should().ContainSingle().Subject;
+
+        group.ArtistKey.Should().Be("atlus sound team");
+        group.FileIds.Should().BeEquivalentTo([FileA, FileB, FileC]);
+    }
+
+    [Fact]
+    public void GroupAlbums_differentTitlesInOneFolder_stayApart()
+    {
+        var rows = new[]
+        {
+            Row(FileA, artist: "Skillet", album: "Awake", directoryId: FolderOne),
+            Row(FileB, artist: "Skillet", album: "Comatose", directoryId: FolderOne),
+        };
+
+        AlbumGrouping.Group(rows).Select(g => g.AlbumKey).Should().Equal("awake", "comatose");
     }
 
     [Fact]
@@ -166,7 +257,7 @@ public class AutoPlaylistGroupingTests
             Row(FileB, artist: "ARCANE", album: "league of legends"),
         };
 
-        var groups = AutoPlaylistGrouping.GroupAlbums(rows);
+        var groups = AlbumGrouping.Group(rows);
 
         var group = groups.Should().ContainSingle().Subject;
         group.ArtistKey.Should().Be("arcane");
@@ -185,7 +276,7 @@ public class AutoPlaylistGroupingTests
             Row(FileB, artist: "Lotus Juice, 目黒将司", album: "Persona 3"),
         };
 
-        var group = AutoPlaylistGrouping.GroupAlbums(rows).Should().ContainSingle().Subject;
+        var group = AlbumGrouping.Group(rows).Should().ContainSingle().Subject;
 
         group.ArtistKey.Should().Be("lotus juice");
         group.DisplayArtist.Should().Be("Lotus Juice");
@@ -202,7 +293,7 @@ public class AutoPlaylistGroupingTests
             Row(FileB, artist: "   ", album: "Orphan Album"),
         };
 
-        AutoPlaylistGrouping.GroupAlbums(rows).Should().BeEmpty();
+        AlbumGrouping.Group(rows).Should().BeEmpty();
     }
 
     [Fact]

@@ -20,6 +20,7 @@ public sealed record GroupingTagRef(
 /// </summary>
 public sealed record AutoPlaylistGroupingRow(
     Guid FileId,
+    Guid? DirectoryId,
     string? Artist,
     string? Album,
     string? Genre,
@@ -33,14 +34,17 @@ public sealed record ArtistGroup(
     IReadOnlyList<Guid> FileIds);
 
 /// <summary>
-/// Files sharing one Artist+Album composite key. Album alone is never a key (D4),
-/// and rows without an artist are skipped rather than bucketed under an empty key.
+/// The tracks of one album. <see cref="ArtistKey"/> is the artist who leads the most tracks
+/// and can change as tracks come and go, so an existing playlist is matched on any of
+/// <see cref="CreditedArtistKeys"/>. Two albums with the same title never share one.
+/// Rows without an artist are skipped.
 /// </summary>
 public sealed record AlbumGroup(
     string ArtistKey,
     string AlbumKey,
     string DisplayArtist,
     string DisplayAlbum,
+    IReadOnlySet<string> CreditedArtistKeys,
     IReadOnlyList<Guid> FileIds);
 
 /// <summary>

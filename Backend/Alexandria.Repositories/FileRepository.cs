@@ -41,6 +41,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             .Where(f => f.OwnerId == ownerId && f.DeletedAt == null)
             .Select(f => new AutoPlaylistGroupingRow(
                 f.Id,
+                f.DirectoryId,
                 f.MediaMetadata!.Artist,
                 f.MediaMetadata.Album,
                 f.MediaMetadata.Genre,

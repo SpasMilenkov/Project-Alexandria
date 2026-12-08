@@ -285,7 +285,7 @@ public class AutoPlaylistSyncServiceTests
         var tagId = Guid.NewGuid();
         GivenGrouping(new AutoPlaylistGroupingResult(
             [new ArtistGroup("arcane", "Arcane", [FileOne])],
-            [new AlbumGroup("arcane", "lol", "Arcane", "LoL", [FileOne])],
+            [new AlbumGroup("arcane", "lol", "Arcane", "LoL", new HashSet<string> { "arcane" }, [FileOne])],
             [new TagGroup(tagId, null, [FileOne])],
             [new GenreFallbackGroup("rock", "Rock", [FileOne])],
             [],
@@ -760,7 +760,7 @@ public class AutoPlaylistSyncServiceTests
         var album = new string('b', 130);
         GivenGrouping(new AutoPlaylistGroupingResult(
             [],
-            [new AlbumGroup("aaa", "bbb", artist, album, [FileOne])],
+            [new AlbumGroup("aaa", "bbb", artist, album, new HashSet<string> { "aaa" }, [FileOne])],
             [],
             [],
             [],
