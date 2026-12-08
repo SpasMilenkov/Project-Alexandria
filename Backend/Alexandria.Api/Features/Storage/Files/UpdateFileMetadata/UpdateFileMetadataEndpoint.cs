@@ -26,6 +26,11 @@ sealed class UpdateFileMetadataRequestValidator : Validator<UpdateFileMetadataRe
             .NotEmpty()
             .WithMessage("File ID cannot be empty.");
 
+        RuleFor(x => x)
+            .Must(x => x.Name is not null || x.Title is not null || x.Artist is not null
+                       || x.Album is not null || x.Year is not null)
+            .WithMessage("At least one metadata field must be provided.");
+
         When(x => x.Name is not null, () =>
         {
             RuleFor(x => x.Name!)

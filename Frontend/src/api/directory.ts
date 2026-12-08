@@ -29,7 +29,7 @@ export interface DirectorySummaryDto {
   id: string;
   isStarred: boolean;
   name: string;
-  parentId: string;
+  parentId: string | null;
   createdAt: string;
   updatedAt: string;
   ownerUserDto: UserDto;
@@ -48,7 +48,7 @@ export interface DirectoryDto {
   id: string;
   isStarred: boolean;
   name: string;
-  parentId: string;
+  parentId: string | null;
   createdAt: string;
   updatedAt: string;
   ownerUserDto: UserDto;

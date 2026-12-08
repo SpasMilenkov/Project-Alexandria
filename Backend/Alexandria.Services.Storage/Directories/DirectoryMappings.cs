@@ -18,7 +18,7 @@ public static class DirectoryMappings
             return new DirectoryDto(
                 Id: dir.Id,
                 Name: dir.Name,
-                ParentId: dir.ParentId ?? Guid.Empty,
+                ParentId: dir.ParentId,
                 CreatedAt: dir.CreatedAt,
                 UpdatedAt: dir.UpdatedAt ?? dir.CreatedAt,
                 OwnerUserDto: dir.Owner?.ToUserDto(),
@@ -37,7 +37,7 @@ public static class DirectoryMappings
             return new DirectorySummaryDto(
                 Id: dir.Id,
                 Name: dir.Name,
-                ParentId: dir.ParentId ?? Guid.Empty,
+                ParentId: dir.ParentId,
                 CreatedAt: dir.CreatedAt,
                 UpdatedAt: dir.UpdatedAt ?? dir.CreatedAt,
                 OwnerUserDto: dir.Owner?.ToUserDto() ?? new UserDto(),

@@ -5,7 +5,7 @@ namespace Alexandria.Dto.Directories;
 public record DirectoryDto(
     Guid Id,
     string Name,
-    Guid ParentId,
+    Guid? ParentId,
     DateTime CreatedAt,
     DateTime UpdatedAt,
     UserDto OwnerUserDto,

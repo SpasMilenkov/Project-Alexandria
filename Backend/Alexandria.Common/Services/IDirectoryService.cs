@@ -283,12 +283,9 @@ public interface IDirectoryService
     /// <param name="userId">The ID of the user performing the restore.</param>
     /// <param name="ct">Token for cooperative cancellation.</param>
     /// <returns>
-    /// The total number of records restored (directories + files + file versions combined).
+    /// The total number of records restored (directories + files + file versions combined). Zero
+    /// when none of the directories is in the trash, owned by <paramref name="userId"/> and within
+    /// the 30-day retention window.
     /// </returns>
-    /// <exception cref="Exceptions.Directories.DirectoryRestoreException">
-    /// Thrown when none of the specified directories could be restored, either because they
-    /// do not exist, are not owned by <paramref name="userId"/>, or have exceeded the
-    /// 30-day retention window.
-    /// </exception>
     Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default);
 }

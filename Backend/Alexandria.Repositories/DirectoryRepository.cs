@@ -34,7 +34,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             .Select(d => new DirectorySummaryDto(
                 d.Id,
                 d.Name,
-                d.ParentId ?? Guid.Empty,
+                d.ParentId,
                 d.CreatedAt,
                 d.UpdatedAt ?? d.CreatedAt,
                 new UserDto
@@ -660,7 +660,8 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         Guid userId,
         CancellationToken ct = default)
     {
-        var rowsAffected = await context.Database.ExecuteSqlInterpolatedAsync($"""
+        // Read as a query: executing it reports -1, because the outer statement is a SELECT
+        var restored = await context.Database.SqlQuery<int>($"""
                                                                                WITH RECURSIVE subtree AS (
                                                                                    -- Root directories (must be within 30 days)
                                                                                    SELECT "Id"
@@ -709,18 +710,20 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                                                                                      AND "DeletedAt" > NOW() - INTERVAL '30 days'
                                                                                    RETURNING "Id"
                                                                                )
-                                                                               SELECT
+                                                                               SELECT (
                                                                                    (SELECT COUNT(*) FROM restored_directories) +
                                                                                    (SELECT COUNT(*) FROM restored_files) +
                                                                                    (SELECT COUNT(*) FROM restored_versions)
-                                                                               """, ct);
+                                                                               )::int AS "Value"
+                                                                               """).ToListAsync(ct);
 
-        return rowsAffected == 0 ? throw new DirectoryRestoreException(ids) : rowsAffected;
+        return restored.Single();
     }
 
     public async Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default)
     {
-        var rowsAffected = await context.Database.ExecuteSqlInterpolatedAsync($$"""
+        // Read as a query: executing it reports -1, because the outer statement is a SELECT
+        var deleted = await context.Database.SqlQuery<int>($$"""
                                                                                 WITH RECURSIVE subtree AS (
                                                                                     SELECT "Id"
                                                                                     FROM "Directories"
@@ -765,13 +768,14 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                                                                                       AND "DeletedAt" IS NULL
                                                                                     RETURNING "Id"
                                                                                 )
-                                                                                SELECT
+                                                                                SELECT (
                                                                                     (SELECT COUNT(*) FROM deleted_directories) +
                                                                                     (SELECT COUNT(*) FROM deleted_files) +
                                                                                     (SELECT COUNT(*) FROM deleted_versions)
-                                                                                """, ct);
+                                                                                )::int AS "Value"
+                                                                                """).ToListAsync(ct);
 
-        return rowsAffected;
+        return deleted.Single();
     }
 
     public async Task<List<BulkDownloadEntry>> GetBulkDownloadEntriesAsync(
