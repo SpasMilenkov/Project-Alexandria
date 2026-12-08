@@ -73,7 +73,9 @@ const uploadOne = async (
   );
 
   if (!fileId) {
-    throw new UploadItemError("The file was saved to its folder but could not be added to the note");
+    throw new UploadItemError(
+      "The file was saved to its folder but could not be added to the note",
+    );
   }
 
   report(100);
@@ -112,7 +114,12 @@ export const uploadNoteFiles = async (
     }
   };
 
-  await runUploadWindow(indices, run, (index) => files[index].size, () => signal.aborted);
+  await runUploadWindow(
+    indices,
+    run,
+    (index) => files[index].size,
+    () => signal.aborted,
+  );
 
   // Files the window never started because the signal was aborted.
   return files.map((file, index) => outcomes[index] ?? { error: cancelled(), file, ok: false });

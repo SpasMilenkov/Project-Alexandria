@@ -21,11 +21,13 @@ describe("momentOfMime", () => {
   });
 
   it("gives documents and slides pages, and spreadsheets none", () => {
-    expect(momentOfMime("application/vnd.openxmlformats-officedocument.wordprocessingml.document")).toBe(
-      "page",
-    );
+    expect(
+      momentOfMime("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ).toBe("page");
     expect(momentOfMime("application/vnd.ms-powerpoint")).toBe("page");
-    expect(momentOfMime("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBeNull();
+    expect(
+      momentOfMime("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    ).toBeNull();
     expect(momentOfMime("text/csv")).toBeNull();
   });
 });
@@ -85,7 +87,10 @@ describe("readMomentInput", () => {
   });
 
   it("stops at the end of what it links into", () => {
-    expect(readMomentInput("time", "3:11", null, 192)).toEqual({ state: "valid", suffix: "?t=191" });
+    expect(readMomentInput("time", "3:11", null, 192)).toEqual({
+      state: "valid",
+      suffix: "?t=191",
+    });
     expect(readMomentInput("time", "3:12", null, 192)).toMatchObject({ reason: "too-far" });
     expect(readMomentInput("page", "24", null, 24)).toEqual({ state: "valid", suffix: "#page=24" });
     expect(readMomentInput("page", "25", null, 24)).toMatchObject({ reason: "too-far" });
@@ -105,12 +110,19 @@ describe("momentStep", () => {
   });
 
   it("says how long the file runs and when a moment is past it", () => {
-    const tooLate = momentStep("time", { reason: "too-far", state: "invalid", text: "9:00" }, null, 192);
+    const tooLate = momentStep(
+      "time",
+      { reason: "too-far", state: "invalid", text: "9:00" },
+      null,
+      192,
+    );
 
     expect(tooLate.blocked).toBe(true);
     expect(tooLate.description).toBe('"9:00" is past the end (3:12)');
     expect(tooLate.hint.startsWith("Runs 3:12.")).toBe(true);
-    expect(momentStep("page", { state: "empty" }, null, 5).hint).toMatch(/^The preview has 5 pages\./u);
+    expect(momentStep("page", { state: "empty" }, null, 5).hint).toMatch(
+      /^The preview has 5 pages\./u,
+    );
   });
 
   it("names the moment it will insert", () => {

@@ -16,9 +16,7 @@ import { getLinkTarget } from "@/queries/links";
 
 const { link } = defineProps<{ link: NoteLinkRef }>();
 
-const { data: target, isPending } = useQuery(() =>
-  getLinkTarget({ id: link.id, kind: link.kind }),
-);
+const { data: target, isPending } = useQuery(() => getLinkTarget({ id: link.id, kind: link.kind }));
 
 const { hrefFor, open } = useOpenLinkTarget();
 
@@ -50,7 +48,11 @@ const follow = (event: MouseEvent) => {
     </div>
 
     <template v-else>
-      <UIcon :name="icon" class="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-500" aria-hidden="true" />
+      <UIcon
+        :name="icon"
+        class="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-500"
+        aria-hidden="true"
+      />
 
       <a
         v-if="href"

@@ -71,7 +71,8 @@ export const noteAboutRequest = (target: {
   kind: LinkTargetKind;
   name: string;
 }): CreateNoteRequest => {
-  const title = target.kind === LinkTargetKind.File ? target.name.replace(EXTENSION, "") : target.name;
+  const title =
+    target.kind === LinkTargetKind.File ? target.name.replace(EXTENSION, "") : target.name;
 
   return {
     content: `<${formatAppHref({ id: target.id, kind: target.kind, suffix: "" })}>\n\n`,

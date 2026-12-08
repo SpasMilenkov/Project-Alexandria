@@ -27,7 +27,8 @@ export interface PlayerEngineOptions {
 const resumableSpot = (position: number, duration: number | null): number | null => {
   if (position <= RESUME_MIN_POSITION) return null;
 
-  const nearEnd = duration !== null && duration > 0 && position >= duration - RESUME_CUTOFF_FROM_END;
+  const nearEnd =
+    duration !== null && duration > 0 && position >= duration - RESUME_CUTOFF_FROM_END;
   if (nearEnd) return null;
 
   return position;

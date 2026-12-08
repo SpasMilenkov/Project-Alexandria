@@ -6,12 +6,13 @@ import { useDebounceFn, useEventListener, usePreferredReducedMotion } from "@vue
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
 import type { NoteEditorMode } from "@/features/notes/editor-modes";
+import type { NoteUploadToChoice } from "@/features/notes/note-uploads";
 
 import NoteCaret from "@/components/notes/NoteCaret.vue";
 import NoteEmbed from "@/components/notes/NoteEmbed.vue";
 import NoteLinkChip from "@/components/notes/NoteLinkChip.vue";
-import NoteLinkPopover from "@/components/notes/NoteLinkPopover.vue";
 import NoteLinkMenu from "@/components/notes/NoteLinkMenu.vue";
+import NoteLinkPopover from "@/components/notes/NoteLinkPopover.vue";
 import NoteUploadToModal from "@/components/notes/NoteUploadToModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useLazyModal } from "@/composables/useLazyOverlay";
@@ -24,7 +25,6 @@ import { insertBlocksAt } from "@/features/notes/insert-blocks";
 import { NoteLinkNode, noteLinkContent } from "@/features/notes/link-node";
 import { pastedLinkRef } from "@/features/notes/links";
 import { releaseLocalPreviews } from "@/features/notes/local-previews";
-import type { NoteUploadToChoice } from "@/features/notes/note-uploads";
 import { type NoteHeading, headingAtLine, lineAtOffset } from "@/features/notes/outline";
 import { renamePastedFile } from "@/features/notes/pasted-file-name";
 import { survivesRoundTrip } from "@/features/notes/round-trip";

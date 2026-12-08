@@ -186,10 +186,7 @@ onBeforeUnmount(() => {
       </UTooltip>
     </span>
 
-    <span
-      class="relative block w-full"
-      :class="isFullscreen ? 'min-h-0 flex-1' : 'aspect-video'"
-    >
+    <span class="relative block w-full" :class="isFullscreen ? 'min-h-0 flex-1' : 'aspect-video'">
       <!-- Shaka attaches to the element itself, so it carries no source of its own. -->
       <video
         ref="videoRef"

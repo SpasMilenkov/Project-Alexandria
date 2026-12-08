@@ -16,13 +16,17 @@ describe("clipboardFiles", () => {
   });
 
   it("uploads a picture copied from a web page, whose HTML is only the picture", () => {
-    expect(clipboardFiles(clipboard([picture], '<meta charset="utf-8"><img src="https://example.test/a.png">'))).toEqual([
-      picture,
-    ]);
+    expect(
+      clipboardFiles(
+        clipboard([picture], '<meta charset="utf-8"><img src="https://example.test/a.png">'),
+      ),
+    ).toEqual([picture]);
   });
 
   it("pastes copied cells as text, not as the picture of them", () => {
-    expect(clipboardFiles(clipboard([picture], "<table><tr><td>Total</td></tr></table>"))).toEqual([]);
+    expect(clipboardFiles(clipboard([picture], "<table><tr><td>Total</td></tr></table>"))).toEqual(
+      [],
+    );
   });
 
   it("finds nothing in a text paste or an empty clipboard", () => {

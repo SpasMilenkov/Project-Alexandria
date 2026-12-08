@@ -185,7 +185,8 @@ const setAttributes = (changes: Record<string, unknown>) => {
   editor
     .chain()
     .command(({ tr }) => {
-      for (const [key, value] of Object.entries(changes)) tr.setNodeAttribute(current.pos, key, value);
+      for (const [key, value] of Object.entries(changes))
+        tr.setNodeAttribute(current.pos, key, value);
 
       return true;
     })
@@ -340,12 +341,7 @@ const remove = () => {
         />
       </UFormField>
 
-      <UFormField
-        v-if="moment === 'page'"
-        label="Page"
-        :help="pageHelp"
-        size="sm"
-      >
+      <UFormField v-if="moment === 'page'" label="Page" :help="pageHelp" size="sm">
         <div class="flex items-center gap-2">
           <UInputNumber
             v-model="pageDraft"

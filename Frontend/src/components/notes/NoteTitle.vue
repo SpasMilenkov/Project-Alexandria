@@ -40,7 +40,8 @@ const cancel = () => {
 };
 
 const failureMessage = (error: unknown, name: string): string => {
-  if (isApiError(error) && error.status === 409) return `Another file in this folder is called "${name}"`;
+  if (isApiError(error) && error.status === 409)
+    return `Another file in this folder is called "${name}"`;
 
   return "Couldn't rename the note";
 };

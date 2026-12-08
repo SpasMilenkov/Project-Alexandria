@@ -97,7 +97,11 @@
       :aria-describedby="describedBy ?? undefined"
     >
       <span class="flex min-w-0 items-center gap-3 text-gray-900 dark:text-gray-100">
-        <UIcon :name="folderIcon" :size="iconSize" class="shrink-0 text-gray-500 dark:text-gray-400" />
+        <UIcon
+          :name="folderIcon"
+          :size="iconSize"
+          class="shrink-0 text-gray-500 dark:text-gray-400"
+        />
         <span class="truncate font-medium">{{ data.name }}</span>
         <UIcon
           v-if="data.isStarred"

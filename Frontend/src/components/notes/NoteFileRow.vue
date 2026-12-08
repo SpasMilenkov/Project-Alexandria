@@ -14,9 +14,7 @@ import { getFileTypeReadable } from "@/utils/files/mimetype";
 // A file the note links to or embeds: its name, type and the folder it is kept in.
 const { link } = defineProps<{ link: NoteLinkRef }>();
 
-const { data: target, isPending } = useQuery(() =>
-  getLinkTarget({ id: link.id, kind: link.kind }),
-);
+const { data: target, isPending } = useQuery(() => getLinkTarget({ id: link.id, kind: link.kind }));
 
 const folderId = computed(() => target.value?.directoryId ?? null);
 
@@ -30,7 +28,9 @@ const { hrefFor, open } = useOpenLinkTarget();
 const href = computed(() => hrefFor(target.value));
 const icon = computed(() => linkTargetIcon(link.kind, target.value));
 const stateLabel = computed(() => linkStateLabel(target.value));
-const name = computed(() => (target.value ? linkTargetName(target.value) : null) ?? "Unavailable file");
+const name = computed(
+  () => (target.value ? linkTargetName(target.value) : null) ?? "Unavailable file",
+);
 
 const typeLabel = computed(() => {
   const mimeType = target.value?.mimeType;

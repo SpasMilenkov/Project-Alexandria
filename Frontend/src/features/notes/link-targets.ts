@@ -104,7 +104,8 @@ export const OPEN_CLICK_HINT = IS_APPLE ? "⌘-click to open" : "Ctrl+click to o
 
 export const isMediaTarget = (target: LinkTargetDto): boolean =>
   target.kind === LinkTargetKind.File &&
-  (target.mimeType?.startsWith("audio/") === true || target.mimeType?.startsWith("video/") === true);
+  (target.mimeType?.startsWith("audio/") === true ||
+    target.mimeType?.startsWith("video/") === true);
 
 // Media that can't play yet still has a page: tracks their details, videos their folder.
 const mediaFallback = (target: LinkTargetDto): LinkDestination => {
@@ -127,7 +128,11 @@ const fileDestination = (target: LinkTargetDto, suffix: string): LinkDestination
   }
 
   const page = pdfPageOf(suffix);
-  const reveal: LinkDestination = { directoryId: target.directoryId, fileId: target.id, type: "reveal" };
+  const reveal: LinkDestination = {
+    directoryId: target.directoryId,
+    fileId: target.id,
+    type: "reveal",
+  };
 
   if (page !== null && isPdfPreviewMimeType(target.mimeType) && !target.isEncrypted) {
     return { ...reveal, page };

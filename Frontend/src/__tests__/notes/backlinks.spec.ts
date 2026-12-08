@@ -31,7 +31,11 @@ describe("snippetParts", () => {
         type: "link",
       },
       { text: " and ", type: "text" },
-      { label: "cover", ref: { id: OTHER, kind: LinkTargetKind.File, suffix: "?t=9" }, type: "link" },
+      {
+        label: "cover",
+        ref: { id: OTHER, kind: LinkTargetKind.File, suffix: "?t=9" },
+        type: "link",
+      },
     ]);
   });
 
@@ -69,9 +73,9 @@ describe("noteAboutRequest", () => {
   });
 
   it("keeps a folder's whole name", () => {
-    expect(noteAboutRequest({ id: ID, kind: LinkTargetKind.Folder, name: "Paris.2026" }).title).toBe(
-      "Paris.2026",
-    );
+    expect(
+      noteAboutRequest({ id: ID, kind: LinkTargetKind.Folder, name: "Paris.2026" }).title,
+    ).toBe("Paris.2026");
   });
 
   it("leaves the title to the server when the name is only an extension", () => {

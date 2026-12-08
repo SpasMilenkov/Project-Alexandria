@@ -1,5 +1,7 @@
 import { type QueryCache, defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
+import type { NotesSettings } from "@/api/settings";
+
 import {
   type CreateNoteRequest,
   type FileContentSaveResult,
@@ -8,7 +10,6 @@ import {
   type SaveNoteDraftRequest,
   notesApi,
 } from "@/api/notes";
-import type { NotesSettings } from "@/api/settings";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
 import { LINK_QUERY_KEYS } from "@/queries/links";
@@ -19,7 +20,9 @@ import { SETTINGS_QUERY_KEYS } from "@/queries/settings";
 // sizes of the folders above it. Searches can match the new text.
 const invalidateAfterWrite = (queryCache: QueryCache, saved: FileContentSaveResult) => {
   queryCache.invalidateQueries({ exact: true, key: FILES_QUERY_KEYS.getFile(saved.fileId) });
-  queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "versions-for-file", saved.fileId] });
+  queryCache.invalidateQueries({
+    key: [...FILES_QUERY_KEYS.root, "versions-for-file", saved.fileId],
+  });
   queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "search-files"] });
 
   const listing = saved.directoryId
@@ -117,7 +120,10 @@ export const createNote = defineMutation(() => {
   return useMutation({
     mutation: (request: CreateNoteRequest) => notesApi.createNote(request),
     onSuccess(created, request) {
-      queryCache.setQueryData(NOTES_QUERY_KEYS.versionText(created.versionId), request.content ?? "");
+      queryCache.setQueryData(
+        NOTES_QUERY_KEYS.versionText(created.versionId),
+        request.content ?? "",
+      );
       // The first note also creates the Notes folder at the root.
       queryCache.invalidateQueries({ key: NOTES_QUERY_KEYS.folder() });
       invalidateAfterWrite(queryCache, created);

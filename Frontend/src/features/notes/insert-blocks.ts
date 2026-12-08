@@ -23,7 +23,11 @@ const breakAfter = (after: string) => {
  * Puts markdown blocks (embeds, one per paragraph) into `text` at `caret`, splitting a line the
  * caret is in so each block stands on its own.
  */
-export const insertBlocksAt = (text: string, caret: number, blocks: readonly string[]): InsertedText => {
+export const insertBlocksAt = (
+  text: string,
+  caret: number,
+  blocks: readonly string[],
+): InsertedText => {
   if (blocks.length === 0) return { caret, text };
 
   const at = Math.max(0, Math.min(caret, text.length));
