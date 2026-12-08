@@ -12,8 +12,8 @@ import ExplorerPreview from "@/components/dashboard/settings/ExplorerPreview.vue
 import NotesSection from "@/components/dashboard/settings/NotesSection.vue";
 import SettingsNav, { type SettingsNavItem } from "@/components/dashboard/settings/SettingsNav.vue";
 import { useBackgroundImageSync } from "@/composables/useBackgroundImageSync";
-import { useSettingsSearch } from "@/composables/useSettingsSearch";
 import { useNotesUploadsFolder } from "@/composables/useNotesUploadsFolder";
+import { useSettingsSearch } from "@/composables/useSettingsSearch";
 import { useSettingsSync } from "@/composables/useSettingsSync";
 import { updateNotesSettings } from "@/mutations/settings";
 import { useSettingsStore } from "@/stores/settings";
@@ -604,11 +604,7 @@ const {
             >
               <BehaviorSection />
             </section>
-            <section
-              v-show="!isMobile || mobileDetail === 'notes'"
-              id="notes"
-              class="scroll-mt-3"
-            >
+            <section v-show="!isMobile || mobileDetail === 'notes'" id="notes" class="scroll-mt-3">
               <NotesSection />
             </section>
             <section

@@ -76,7 +76,10 @@ export const NoteEmbedNode = Node.create({
 
           if (!ref) return false;
 
-          return { ...ref, caption: sanitizePastedLabel(element.getAttribute("data-caption")) ?? "" };
+          return {
+            ...ref,
+            caption: sanitizePastedLabel(element.getAttribute("data-caption")) ?? "",
+          };
         },
         tag: "span[data-note-embed]",
       },

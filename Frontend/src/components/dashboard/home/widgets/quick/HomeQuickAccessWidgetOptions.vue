@@ -18,7 +18,7 @@ const emit = defineEmits<{ change: [options: Partial<HomeQuickAccessOptions>] }>
   <UFormField
     v-if="section !== 'options'"
     label="Quick access style"
-    description="Favorite folders follow this look as you resize."
+    description="Your favorites follow this look as you resize."
   >
     <HomeStylePicker
       label="Quick access style"

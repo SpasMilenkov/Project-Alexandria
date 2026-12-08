@@ -1,4 +1,11 @@
-import { type MaybeRefOrGetter, computed, onScopeDispose, shallowRef, toValue, watchEffect } from "vue";
+import {
+  type MaybeRefOrGetter,
+  computed,
+  onScopeDispose,
+  shallowRef,
+  toValue,
+  watchEffect,
+} from "vue";
 
 interface PageTitleClaim {
   owner: symbol;

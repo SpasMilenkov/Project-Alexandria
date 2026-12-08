@@ -25,6 +25,13 @@ public class FileBuilder
     private MediaMetadata? _mediaMetadata = null;
     private DateTime? _updatedAt = null;
     private Guid? _updatedBy = null;
+    private bool _isStarred;
+
+    public FileBuilder WithStarred(bool isStarred = true)
+    {
+        _isStarred = isStarred;
+        return this;
+    }
 
     public FileBuilder WithId(Guid id)
     {
@@ -141,6 +148,7 @@ public class FileBuilder
         CreatedAt = _createdAt,
         UpdatedAt = _updatedAt,
         DeletedAt = _deletedAt,
+        IsStarred = _isStarred,
         UpdatedBy = _updatedBy,
         CurrentVersion = _currentVersion!,
         CurrentVersionId = _currentVersionId,

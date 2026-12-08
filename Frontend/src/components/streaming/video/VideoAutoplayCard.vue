@@ -3,8 +3,8 @@ import { computed } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
 
-import { VIDEO_AUTOPLAY_SECONDS } from "@/stores/player/autoplay-countdown";
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
+import { VIDEO_AUTOPLAY_SECONDS } from "@/stores/player/autoplay-countdown";
 
 const { seconds, file } = defineProps<{
   seconds: number;

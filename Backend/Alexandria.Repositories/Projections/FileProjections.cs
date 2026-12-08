@@ -18,6 +18,7 @@ public static class FileProjections
             f.CreatedAt,
             f.UpdatedAt,
             f.DeletedAt,
+            f.IsStarred,
             new FileVersionDto(
                 f.CurrentVersion.Id,
                 f.CurrentVersion.Size,

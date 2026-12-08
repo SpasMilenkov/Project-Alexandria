@@ -71,11 +71,17 @@ export interface FileResult {
   createdAt: string;
   updatedAt: string | null;
   deletedAt: string | null;
+  isStarred: boolean;
   currentVersion: FileVersionDto;
   tags: TagDto[];
   owner: UserDto;
   // Only file search sets this: the search's words appear in the document's text.
   matchedInContent?: boolean;
+}
+
+export interface FileFavoriteResponse {
+  fileId: string;
+  isStarred: boolean;
 }
 
 // One run of document text, either a searched word or the context around it.
@@ -471,6 +477,9 @@ export const fileApi = {
       params: cleanQuery,
     });
   },
+
+  setFavorite: (fileId: string, isStarred: boolean): Promise<FileFavoriteResponse> =>
+    api.patch<FileFavoriteResponse>(`/files/${fileId}/favorite`, { isStarred }),
 
   updateFileMetadata: (data: UpdateFileMetadataSchema): Promise<UpdateFileMetadataResponse> =>
     api.patch<UpdateFileMetadataResponse>(`/files/${data.id}/metadata`, data),

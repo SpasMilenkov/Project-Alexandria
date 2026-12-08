@@ -14,7 +14,11 @@ const { target, enabled = true } = defineProps<{
   enabled?: boolean;
 }>();
 
-const { data: notes, isPending, error } = useQuery(() => ({
+const {
+  data: notes,
+  isPending,
+  error,
+} = useQuery(() => ({
   ...getBacklinks({ id: target.id, kind: target.kind }),
   enabled: enabled && target.id !== "",
 }));

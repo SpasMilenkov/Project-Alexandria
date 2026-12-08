@@ -44,21 +44,31 @@
         >
           <UIcon :name="getFileIcon(props.data.fileName)" :size="iconSize" class="shrink-0" />
         </div>
-        <span
-          v-if="props.data.currentVersion.isEncrypted"
-          class="absolute top-2 left-2 flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
-          data-encrypted-indicator
-        >
-          <UIcon name="i-lucide-lock" class="w-3.5 h-3.5" aria-hidden="true" />
-          <span class="sr-only">Encrypted</span>
-        </span>
-        <span
-          v-else-if="props.data.currentVersion.isPasswordProtected"
-          class="absolute top-2 left-2 flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
-          data-password-protected-indicator
-        >
-          <UIcon name="i-lucide-file-lock" class="w-3.5 h-3.5" aria-hidden="true" />
-          <span class="sr-only">Password protected</span>
+        <span class="absolute top-2 left-2 flex items-center gap-1">
+          <span
+            v-if="props.data.isStarred"
+            class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
+            data-favorite-indicator
+          >
+            <UIcon name="i-lucide-star" class="w-3.5 h-3.5 icon-solid" aria-hidden="true" />
+            <span class="sr-only">Favorite</span>
+          </span>
+          <span
+            v-if="props.data.currentVersion.isEncrypted"
+            class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
+            data-encrypted-indicator
+          >
+            <UIcon name="i-lucide-lock" class="w-3.5 h-3.5" aria-hidden="true" />
+            <span class="sr-only">Encrypted</span>
+          </span>
+          <span
+            v-else-if="props.data.currentVersion.isPasswordProtected"
+            class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
+            data-password-protected-indicator
+          >
+            <UIcon name="i-lucide-file-lock" class="w-3.5 h-3.5" aria-hidden="true" />
+            <span class="sr-only">Password protected</span>
+          </span>
         </span>
         <span
           v-if="fileExtension"
@@ -117,6 +127,14 @@
         <span class="flex min-w-0 flex-col gap-0.5">
           <span class="flex min-w-0 items-center gap-3">
             <span class="truncate">{{ props.data.fileName }}</span>
+            <span
+              v-if="props.data.isStarred"
+              class="flex shrink-0 items-center text-gray-600 dark:text-gray-400"
+              data-favorite-indicator
+            >
+              <UIcon name="i-lucide-star" class="w-4 h-4 icon-solid" aria-hidden="true" />
+              <span class="sr-only">Favorite</span>
+            </span>
             <span
               v-if="props.data.currentVersion.isEncrypted"
               class="flex shrink-0 items-center text-gray-500 dark:text-gray-500"

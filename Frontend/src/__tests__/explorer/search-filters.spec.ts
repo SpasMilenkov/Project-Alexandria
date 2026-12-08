@@ -282,7 +282,10 @@ describe("buildSearchRequests", () => {
     const requests = buildSearchRequests("trip", [{ key: "is", notesFolderId, value: "note" }]);
 
     expect(requests.directories).toBeNull();
-    expect(requests.files).toMatchObject({ nameContains: "trip", withinDirectoryId: notesFolderId });
+    expect(requests.files).toMatchObject({
+      nameContains: "trip",
+      withinDirectoryId: notesFolderId,
+    });
     expect(requests.files?.parentDirectoryId).toBeUndefined();
   });
 
@@ -307,10 +310,10 @@ describe("buildSearchRequests", () => {
     ]);
   });
 
-  it("only queries folders for starred items", () => {
+  it("queries both files and folders for starred items", () => {
     const requests = buildSearchRequests("", [{ key: "is", value: "starred" }]);
 
-    expect(requests.files).toBeNull();
+    expect(requests.files).toMatchObject({ isStarred: true });
     expect(requests.directories).toMatchObject({ isStarred: true });
   });
 });

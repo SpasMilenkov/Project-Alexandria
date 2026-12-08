@@ -32,6 +32,9 @@ public class FileSearchQuery
     // Trash: true lists only deleted files, false only live ones
     public bool IsDeleted { get; set; }
 
+    // True lists only favorites, false doesn't filter
+    public bool IsStarred { get; set; }
+
     // Paging & sorting; sorting applies only without search text, which ranks by relevance
     public int CurrentPage { get; set; } = 0;
     public int PageSize { get; set; } = 20;

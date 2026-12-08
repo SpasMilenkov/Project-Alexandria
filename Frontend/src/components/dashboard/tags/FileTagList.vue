@@ -39,9 +39,7 @@ const hiddenIds = ref(new Set<string>());
 const sourceTags = computed(() => fileTags.value?.tags ?? fallbackTags);
 const tags = computed(() => sourceTags.value.filter((tag) => !hiddenIds.value.has(tag.id)));
 
-const showSpinner = computed(
-  () => isPending.value && !fileTags.value && fallbackTags.length === 0,
-);
+const showSpinner = computed(() => isPending.value && !fileTags.value && fallbackTags.length === 0);
 
 watch(sourceTags, (current) => {
   if (hiddenIds.value.size === 0) return;

@@ -182,6 +182,22 @@ export const homeRecentFilesSearch = (source: HomeRecentFilesSource): FileSearch
   deletedBefore: null,
 });
 
+export const homeFavoriteFilesSearch = (): FileSearchQuery => ({
+  isDeleted: false,
+  onlyDeleted: false,
+  isStarred: true,
+  currentPage: 0,
+  pageSize: 20,
+  sortBy: SortBy.Name,
+  sortDirection: SortDirection.Asc,
+  createdAfter: null,
+  createdBefore: null,
+  updatedAfter: null,
+  updatedBefore: null,
+  deletedAfter: null,
+  deletedBefore: null,
+});
+
 export const homeRecentFileDate = (file: FileResult, source: HomeRecentFilesSource) => {
   if (source === HomeRecentFilesSource.Updated) return file.updatedAt;
 

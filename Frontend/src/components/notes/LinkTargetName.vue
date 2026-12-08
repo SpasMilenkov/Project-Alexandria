@@ -11,9 +11,7 @@ import { getLinkTarget } from "@/queries/links";
 // An autolink inside quoted note text, shown by the target's live name.
 const { link } = defineProps<{ link: NoteLinkRef }>();
 
-const { data: target, isPending } = useQuery(() =>
-  getLinkTarget({ id: link.id, kind: link.kind }),
-);
+const { data: target, isPending } = useQuery(() => getLinkTarget({ id: link.id, kind: link.kind }));
 
 const name = computed(() => {
   const live = target.value ? linkTargetName(target.value) : null;

@@ -68,6 +68,14 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 ct);
     }
 
+    public async Task<int> SetFavoritesAsync(Guid[] fileIds, Guid userId, bool isStarred,
+        CancellationToken ct = default)
+    {
+        return await _files
+            .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(f => f.IsStarred, isStarred), ct);
+    }
+
     public async Task<Guid?> GetCurrentContentObjectIdAsync(Guid fileId, Guid ownerId, CancellationToken ct = default)
     {
         return await _files
@@ -181,6 +189,9 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             dbQuery = dbQuery.Where(f => f.DeletedAt != null);
         else
             dbQuery = dbQuery.Where(f => f.DeletedAt == null);
+
+        if (query.IsStarred)
+            dbQuery = dbQuery.Where(f => f.IsStarred);
 
         dbQuery = dbQuery
             .WhereCreatedWithin(query.CreatedAfter, query.CreatedBefore)

@@ -15,6 +15,7 @@ using Alexandria.Services.Storage.AutoTagging;
 using Alexandria.Services.Storage.Cleanup;
 using Alexandria.Services.Storage.Content;
 using Alexandria.Services.Storage.Directories;
+using Alexandria.Services.Storage.Favorites;
 using Alexandria.Services.Storage.Gallery;
 using Alexandria.Services.Storage.Library;
 using Alexandria.Services.Storage.Links;
@@ -70,6 +71,7 @@ public static class ServiceExtensions
         services.AddScoped<IAuditLogRepository, AuditLogRepository>();
         services.AddScoped<IUploadRepository, UploadRepository>();
         services.AddScoped<IFileService, FileService>();
+        services.AddScoped<IFavoriteService, FavoriteService>();
         services.AddScoped<INoteService, NoteService>();
         services.AddScoped<IFileDraftRepository, FileDraftRepository>();
         services.AddScoped<IFileDraftService, FileDraftService>();

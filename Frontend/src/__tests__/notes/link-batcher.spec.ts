@@ -8,13 +8,10 @@ interface Row {
 }
 
 const setup = (maxBatch = 10) => {
-  const loadMany = vi.fn(
-    (keys: string[]): Promise<Row[]> =>
-      Promise.resolve(
-        keys
-          .filter((key) => key !== "missing")
-          .map((key) => ({ id: key, name: key.toUpperCase() })),
-      ),
+  const loadMany = vi.fn((keys: string[]): Promise<Row[]> =>
+    Promise.resolve(
+      keys.filter((key) => key !== "missing").map((key) => ({ id: key, name: key.toUpperCase() })),
+    ),
   );
 
   const batcher = createBatcher<string, Row>({

@@ -38,14 +38,16 @@ export const useLinkMomentLimit = (fileId: Ref<string | null>, moment: Ref<LinkM
       return duration > 0 ? Math.floor(duration) : null;
     }
 
-    if (moment.value === "page") return Math.min(pageTotal.value ?? PREVIEW_PAGE_LIMIT, PREVIEW_PAGE_LIMIT);
+    if (moment.value === "page")
+      return Math.min(pageTotal.value ?? PREVIEW_PAGE_LIMIT, PREVIEW_PAGE_LIMIT);
 
     return null;
   });
 
   // Set when the document has pages past the preview, or might: links can't open those.
   const isPreviewCut = computed(
-    () => moment.value === "page" && (pageTotal.value ?? Number.POSITIVE_INFINITY) > PREVIEW_PAGE_LIMIT,
+    () =>
+      moment.value === "page" && (pageTotal.value ?? Number.POSITIVE_INFINITY) > PREVIEW_PAGE_LIMIT,
   );
 
   return { isPreviewCut, limit };

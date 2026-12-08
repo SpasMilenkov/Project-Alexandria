@@ -134,7 +134,11 @@ const {
 
 const zenToggle = computed(() => {
   if (isZen.value) {
-    return { icon: "i-lucide-minimize-2", label: "Leave zen mode", tooltip: "Leave zen mode (Esc)" };
+    return {
+      icon: "i-lucide-minimize-2",
+      label: "Leave zen mode",
+      tooltip: "Leave zen mode (Esc)",
+    };
   }
 
   return { icon: "i-lucide-maximize-2", label: "Zen mode", tooltip: "Zen mode (Ctrl+Shift+F)" };

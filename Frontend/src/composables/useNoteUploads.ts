@@ -44,7 +44,8 @@ const MANY_FAILURES_LISTED = 3;
 
 const embedRef = (fileId: string) => ({ id: fileId, kind: LinkTargetKind.File, suffix: "" });
 
-const isCancellation = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
+const isCancellation = (error: unknown) =>
+  error instanceof DOMException && error.name === "AbortError";
 
 const average = (values: readonly number[]) => {
   if (values.length === 0) return 0;
@@ -153,7 +154,9 @@ export const useNoteUploads = ({ richEditor, insertMarkdown }: NoteUploadsOption
   };
 
   // Undefined when no folder could be had; the upload then stops before sending anything.
-  const findFolder = async (target: NoteUploadTarget): Promise<{ id: string | null } | undefined> => {
+  const findFolder = async (
+    target: NoteUploadTarget,
+  ): Promise<{ id: string | null } | undefined> => {
     if (target.folderId !== undefined) return { id: target.folderId };
 
     try {

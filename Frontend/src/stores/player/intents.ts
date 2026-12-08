@@ -169,7 +169,10 @@ export const createIntents = (deps: IntentDeps) => {
   };
 
   // A start position applies to the first file only, the one a deep link points at.
-  const playNow = (files: MediaFileDto[], options: { startSeconds?: number | null } = {}): Promise<void> => {
+  const playNow = (
+    files: MediaFileDto[],
+    options: { startSeconds?: number | null } = {},
+  ): Promise<void> => {
     const [first, ...rest] = files;
     if (!first) return Promise.resolve();
     // oxlint-disable-next-line require-await

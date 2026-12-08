@@ -10,8 +10,23 @@
       <UIcon v-if="detail" :name="getFileIcon(detail.fileName)" class="h-6 w-6" />
     </template>
 
-    <template v-if="canOpenInEditor && displayFile" #actions>
-      <UTooltip text="Open in editor">
+    <template v-if="displayFile && detail" #actions>
+      <UTooltip :text="favoriteLabel">
+        <UButton
+          icon="i-lucide-star"
+          :ui="{ leadingIcon: detail.isStarred && !isFavoritePending ? 'icon-solid' : '' }"
+          :loading="isFavoritePending"
+          :aria-label="favoriteLabel"
+          :aria-pressed="detail.isStarred"
+          color="neutral"
+          variant="ghost"
+          square
+          class="justify-center"
+          @click="handleFavorite"
+        />
+      </UTooltip>
+
+      <UTooltip v-if="canOpenInEditor" text="Open in editor">
         <UButton
           icon="i-lucide-file-pen-line"
           color="neutral"
@@ -30,6 +45,14 @@
       <span class="tabular-nums">{{ formatBytes(Number(detail.currentVersion.size)) }}</span>
       <span aria-hidden="true">·</span>
       <span class="tabular-nums">v{{ detail.currentVersion.versionNumber }}</span>
+
+      <template v-if="detail.isStarred">
+        <span aria-hidden="true">·</span>
+        <span class="flex items-center gap-1">
+          <UIcon name="i-lucide-star" class="h-3.5 w-3.5 icon-solid" aria-hidden="true" />
+          Favorite
+        </span>
+      </template>
 
       <template v-if="detail.currentVersion.isEncrypted">
         <span aria-hidden="true">·</span>
@@ -207,7 +230,7 @@ import { computed, ref, watch } from "vue";
 
 import type { TagDto } from "@/api/tag";
 
-import { type FileResult } from "@/api/file";
+import { type FileFavoriteResponse, type FileResult } from "@/api/file";
 import DetailsDrawerShell from "@/components/common/details/DetailsDrawerShell.vue";
 import DetailsOwner from "@/components/common/details/DetailsOwner.vue";
 import DetailsSection from "@/components/common/details/DetailsSection.vue";
@@ -218,6 +241,7 @@ import FileTagPicker from "@/components/dashboard/tags/FileTagPicker.vue";
 import NoteBacklinksList from "@/components/notes/NoteBacklinksList.vue";
 import { useAutoTag } from "@/composables/useAutoTag";
 import { useCreateNoteAbout } from "@/composables/useCreateNoteAbout";
+import { useFileFavorite } from "@/composables/useFileFavorite";
 import { EntityType } from "@/enums/entity-type";
 import { LinkTargetKind } from "@/enums/link-target-kind";
 import { quoted } from "@/features/toast/format";
@@ -249,6 +273,7 @@ const emit = defineEmits<{
   "update:file": [file: FileResult | null];
   "file-trashed": [fileId: string];
   "file-restored": [];
+  "favorite-changed": [saved: FileFavoriteResponse];
 }>();
 
 // Keeps the last file rendered during the close transition, so the drawer
@@ -286,7 +311,6 @@ const fileTypeLabel = computed(() => {
   if (!detail.value) return "";
   return getFileTypeReadable(detail.value.currentVersion.mimeType, detail.value.fileName);
 });
-
 
 // Supports tag-derivation (narrower than "is music"), so it only gates Auto-tag.
 const isAudioFile = computed(() =>
@@ -336,6 +360,29 @@ const createNoteAbout = () => {
     kind: LinkTargetKind.File,
     name: detail.value.fileName,
   });
+};
+
+const { isFavoritePending, toggleFavorite } = useFileFavorite();
+
+const favoriteLabel = computed(() => {
+  if (detail.value?.isStarred) return "Remove from favorites";
+
+  return "Add to favorites";
+});
+
+const handleFavorite = async () => {
+  if (!detail.value) return;
+
+  const saved = await toggleFavorite(detail.value);
+
+  if (!saved) return;
+
+  // The snapshot the drawer opened with stands in until the details load.
+  if (displayFile.value?.fileId === saved.fileId) {
+    displayFile.value = { ...displayFile.value, isStarred: saved.isStarred };
+  }
+
+  emit("favorite-changed", saved);
 };
 
 const { autoTag, isAutoTagging, isAutoTaggingEnabled } = useAutoTag({

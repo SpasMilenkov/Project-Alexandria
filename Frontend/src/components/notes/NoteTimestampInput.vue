@@ -66,7 +66,8 @@ const setInput = (unit: TimestampUnit, element: unknown) => {
 };
 
 const partsFromTexts = (): TimestampParts => {
-  const read = (unit: TimestampUnit) => Math.min(Number(texts.value[unit] || 0), unitMax(unit, limit));
+  const read = (unit: TimestampUnit) =>
+    Math.min(Number(texts.value[unit] || 0), unitMax(unit, limit));
 
   return {
     hours: units.value.includes("hours") ? read("hours") : 0,

@@ -48,9 +48,7 @@ describe("extractHeadings", () => {
   });
 
   it("requires a space after the hashes", () => {
-    expect(extractHeadings("#hashtag\n#\tTabbed")).toEqual([
-      { level: 1, line: 1, text: "Tabbed" },
-    ]);
+    expect(extractHeadings("#hashtag\n#\tTabbed")).toEqual([{ level: 1, line: 1, text: "Tabbed" }]);
   });
 });
 

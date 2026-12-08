@@ -70,7 +70,9 @@ describe("deepLinkLabel", () => {
 
 describe("atPdfPage", () => {
   it("replaces any fragment with the page", () => {
-    expect(atPdfPage("https://s3/doc.pdf?sig=1#toolbar=0", 4)).toBe("https://s3/doc.pdf?sig=1#page=4");
+    expect(atPdfPage("https://s3/doc.pdf?sig=1#toolbar=0", 4)).toBe(
+      "https://s3/doc.pdf?sig=1#page=4",
+    );
   });
 
   it("leaves the URL alone without a page", () => {

@@ -111,7 +111,9 @@ const handleResend = async () => {
           <p class="text-xs text-gray-600 dark:text-gray-400">Dead</p>
           <p
             class="mt-1 text-2xl font-semibold tabular-nums"
-            :class="deadCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'"
+            :class="
+              deadCount > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'
+            "
           >
             {{ deadCount }}
           </p>
@@ -128,7 +130,11 @@ const handleResend = async () => {
       </div>
 
       <div v-else class="divide-y divide-gray-100/50 dark:divide-gray-800/50">
-        <div v-for="message in recentDead" :key="message.id" class="flex items-center gap-3 px-5 py-3">
+        <div
+          v-for="message in recentDead"
+          :key="message.id"
+          class="flex items-center gap-3 px-5 py-3"
+        >
           <span class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-red-500/10">
             <UIcon name="i-lucide-circle-alert" class="w-4 h-4 text-red-500" />
           </span>

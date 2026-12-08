@@ -14,6 +14,15 @@ for (const password of process.argv.slice(2)) {
   console.log(password, "score", result.score, "log10", result.guessesLog10.toFixed(2));
   console.log("  offline slow:", result.crackTimes.offlineSlowHashingXPerSecond.display);
   for (const m of result.sequence) {
-    console.log("  ", m.pattern, JSON.stringify(m.token), m.dictionaryName ?? "", "rank", m.rank ?? "", "log10", Math.log10(m.guesses).toFixed(2));
+    console.log(
+      "  ",
+      m.pattern,
+      JSON.stringify(m.token),
+      m.dictionaryName ?? "",
+      "rank",
+      m.rank ?? "",
+      "log10",
+      Math.log10(m.guesses).toFixed(2),
+    );
   }
 }

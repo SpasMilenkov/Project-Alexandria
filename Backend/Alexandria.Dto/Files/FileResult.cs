@@ -10,6 +10,7 @@ public record FileResult(
     DateTime CreatedAt,
     DateTime? UpdatedAt,
     DateTime? DeletedAt,
+    bool IsStarred,
     FileVersionDto CurrentVersion,
     List<TagDto> Tags,
     UserDto Owner)

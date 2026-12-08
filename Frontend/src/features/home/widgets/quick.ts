@@ -4,12 +4,12 @@ export const HOME_QUICK_ACCESS_STYLES = [
   {
     value: HomeQuickAccessStyle.Tiles,
     label: "Tiles",
-    description: "Simple folder cards in a grid.",
+    description: "Simple cards in a grid.",
   },
   {
     value: HomeQuickAccessStyle.List,
     label: "List",
-    description: "Familiar rows for your folders.",
+    description: "Familiar rows for your favorites.",
   },
   {
     value: HomeQuickAccessStyle.Chips,

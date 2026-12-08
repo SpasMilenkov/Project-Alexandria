@@ -139,12 +139,7 @@
       class="relative h-[36rem] w-full overflow-hidden rounded-lg border border-gray-200/70 dark:border-gray-700/70"
     >
       <!-- Keyed by page, since the PDF viewer reads the fragment only when it loads. -->
-      <embed
-        :key="pdfSrc"
-        :src="pdfSrc"
-        type="application/pdf"
-        class="w-full h-full"
-      />
+      <embed :key="pdfSrc" :src="pdfSrc" type="application/pdf" class="w-full h-full" />
     </div>
 
     <!-- Archive Preview -->
@@ -364,7 +359,6 @@ const archivePreviewItems = computed(() => {
 
   return [rootNode];
 });
-
 </script>
 
 <style scoped>

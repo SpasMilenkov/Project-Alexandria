@@ -83,10 +83,7 @@ vi.mock("shaka-player/dist/shaka-player.ui.js", () => ({
   },
 }));
 
-const createEngine = (
-  mediaKind: "audio" | "video",
-  extra: Partial<PlayerEngineOptions> = {},
-) => {
+const createEngine = (mediaKind: "audio" | "video", extra: Partial<PlayerEngineOptions> = {}) => {
   vi.useFakeTimers();
   mocks.mediaKind = mediaKind;
   mocks.start.mockReset().mockResolvedValue({ id: "session-a" });

@@ -10,10 +10,7 @@
         class="flex shrink-0 items-center justify-center rounded-full transition-colors duration-200"
         :class="[sizing.badge, requirement.met ? MET_BADGE : UNMET_BADGE]"
       >
-        <UIcon
-          :name="requirement.met ? 'i-lucide-check' : 'i-lucide-minus'"
-          :class="sizing.icon"
-        />
+        <UIcon :name="requirement.met ? 'i-lucide-check' : 'i-lucide-minus'" :class="sizing.icon" />
       </span>
 
       {{ requirement.label }}

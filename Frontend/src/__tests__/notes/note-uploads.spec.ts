@@ -28,7 +28,9 @@ describe("uploadNoteFiles", () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => "blob:local"), revokeObjectURL: vi.fn() });
 
     mockHash.mockResolvedValue("a".repeat(64));
-    mockSend.mockImplementation(({ request }) => Promise.resolve(`upload-${request.contentLength}`));
+    mockSend.mockImplementation(({ request }) =>
+      Promise.resolve(`upload-${request.contentLength}`),
+    );
     mockFinalize.mockImplementation(({ fileName }) => Promise.resolve(`id-${fileName}`));
   });
 
@@ -42,7 +44,10 @@ describe("uploadNoteFiles", () => {
       signal: new AbortController().signal,
     });
 
-    expect(outcomes.map((outcome) => outcome.ok && outcome.fileId)).toEqual(["id-a.png", "id-b.png"]);
+    expect(outcomes.map((outcome) => outcome.ok && outcome.fileId)).toEqual([
+      "id-a.png",
+      "id-b.png",
+    ]);
 
     for (const [request] of mockFinalize.mock.calls) {
       expect(request).toMatchObject({

@@ -12,12 +12,15 @@ interface ExplorerMenuSnapshot {
   fileIds: string[];
   directoryIds: string[];
   totalCount: number;
+  // Every selected item is a favorite already, so the menu offers to remove them.
+  isAllStarred: boolean;
 }
 
 interface ExplorerMenuActions {
   openFileDetails: (file: FileResult) => void;
   downloadFile: () => void;
   renameFile: (fileId: string, originalName: string) => void;
+  favoriteFile: (file: FileResult) => void;
   moveSelection: () => void;
   copySelection: () => void;
   shareFile: (fileId: string, fileName: string) => void;
@@ -26,6 +29,7 @@ interface ExplorerMenuActions {
   openDirectory: (directoryId: string) => void;
   renameDirectory: (directoryId: string) => void;
   favoriteDirectory: (directory: DirectorySummaryDto) => void;
+  favoriteSelection: () => void;
   isFavoritePending: () => boolean;
   downloadDirectory: () => void;
   uploadFile: () => void;
@@ -148,6 +152,12 @@ const buildFileItems = (
           label: "Download",
           onSelect: () => actions.downloadFile(),
         },
+        {
+          disabled: actions.isFavoritePending(),
+          icon: target.isStarred ? "i-lucide-star-off" : "i-lucide-star",
+          label: target.isStarred ? "Remove from favorites" : "Add to favorites",
+          onSelect: () => actions.favoriteFile(target),
+        },
       ],
       [
         {
@@ -201,6 +211,12 @@ const buildFileItems = (
         icon: "i-lucide-download",
         label: "Download all",
         onSelect: () => actions.downloadFile(),
+      },
+      {
+        disabled: actions.isFavoritePending(),
+        icon: snapshot.isAllStarred ? "i-lucide-star-off" : "i-lucide-star",
+        label: snapshot.isAllStarred ? "Remove all from favorites" : "Add all to favorites",
+        onSelect: () => actions.favoriteSelection(),
       },
     ],
     [
@@ -333,6 +349,14 @@ const buildDirectoryItems = (
         label: `Download ${count} items`,
         kbds: ["D"],
         onSelect: () => actions.downloadDirectory(),
+      },
+      {
+        disabled: actions.isFavoritePending(),
+        icon: snapshot.isAllStarred ? "i-lucide-star-off" : "i-lucide-star",
+        label: snapshot.isAllStarred
+          ? `Remove ${count} items from favorites`
+          : `Add ${count} items to favorites`,
+        onSelect: () => actions.favoriteSelection(),
       },
     ],
     [

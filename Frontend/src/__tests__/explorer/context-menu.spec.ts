@@ -25,6 +25,7 @@ const makeFile = (fileId: string): FileResult => ({
   directoryId: null,
   fileId,
   fileName: `${fileId}.txt`,
+  isStarred: false,
   mimeType: "text/plain",
   owner: { email: "owner@test.com", id: "owner", name: "Owner" },
   tags: [],
@@ -48,6 +49,8 @@ const spies = {
   downloadDirectory: vi.fn(),
   downloadFile: vi.fn(),
   favoriteDirectory: vi.fn(),
+  favoriteFile: vi.fn(),
+  favoriteSelection: vi.fn(),
   isFavoritePending: vi.fn(() => false),
   moveSelection: vi.fn(),
   openDirectory: vi.fn(),
@@ -67,6 +70,7 @@ const makeActions = (): ExplorerMenuActions => ({ ...spies });
 const fileSnapshot = (fileId = "f1", totalCount = 1): ExplorerMenuSnapshot => ({
   directoryIds: [],
   fileIds: [fileId],
+  isAllStarred: false,
   kind: "file",
   targetDirectory: null,
   targetFile: makeFile(fileId),
@@ -76,6 +80,7 @@ const fileSnapshot = (fileId = "f1", totalCount = 1): ExplorerMenuSnapshot => ({
 const dirSnapshot = (id = "d1", totalCount = 1): ExplorerMenuSnapshot => ({
   directoryIds: [id],
   fileIds: [],
+  isAllStarred: false,
   kind: "directory",
   targetDirectory: makeDir(id),
   targetFile: null,
@@ -85,6 +90,7 @@ const dirSnapshot = (id = "d1", totalCount = 1): ExplorerMenuSnapshot => ({
 const backgroundSnapshot = (): ExplorerMenuSnapshot => ({
   directoryIds: [],
   fileIds: [],
+  isAllStarred: false,
   kind: "background",
   targetDirectory: null,
   targetFile: null,
@@ -128,6 +134,7 @@ describe("buildExplorerMenuItems", () => {
     expect(labels(items)).toEqual([
       "View details",
       "Download",
+      "Add to favorites",
       "Rename",
       "Move to…",
       "Copy to…",
@@ -190,6 +197,7 @@ describe("buildExplorerMenuItems", () => {
       "Move 2 items to…",
       "Copy 2 items to…",
       "Download 2 items",
+      "Add 2 items to favorites",
       "Delete 2 items",
     ]);
     findItem(items, "Download 2 items").onSelect?.();

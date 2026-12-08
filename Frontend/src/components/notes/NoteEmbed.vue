@@ -54,7 +54,8 @@ const page = computed(() => pdfPageOf(attrs.value.suffix));
 const cardDetail = computed(() => {
   if (stateLabel.value) return stateLabel.value;
   if (target.value?.isEncrypted) return "Encrypted, no preview";
-  if (target.value?.mimeType) return getFileTypeReadable(target.value.mimeType, target.value.name ?? undefined);
+  if (target.value?.mimeType)
+    return getFileTypeReadable(target.value.mimeType, target.value.name ?? undefined);
 
   return linkKindNoun(attrs.value.kind);
 });
@@ -99,13 +100,23 @@ const openFile = () => {
         <BlockSpinner :size="18" aria-label="Loading embed" />
       </span>
 
-      <template v-else-if="(view === 'image' || view === 'pdf') && target?.versionId && target.mimeType">
-        <span class="flex items-center gap-2 border-b border-gray-200/70 px-3 py-1.5 dark:border-gray-700/70">
-          <UIcon :name="icon" class="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-500" aria-hidden="true" />
+      <template
+        v-else-if="(view === 'image' || view === 'pdf') && target?.versionId && target.mimeType"
+      >
+        <span
+          class="flex items-center gap-2 border-b border-gray-200/70 px-3 py-1.5 dark:border-gray-700/70"
+        >
+          <UIcon
+            :name="icon"
+            class="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-500"
+            aria-hidden="true"
+          />
 
           <span class="min-w-0 flex-1 truncate text-sm text-gray-900 dark:text-gray-100">
             {{ name }}
-            <span v-if="deepLabel" class="tabular-nums text-gray-600 dark:text-gray-400">· {{ deepLabel }}</span>
+            <span v-if="deepLabel" class="tabular-nums text-gray-600 dark:text-gray-400"
+              >· {{ deepLabel }}</span
+            >
           </span>
 
           <UTooltip text="Open">
@@ -151,7 +162,11 @@ const openFile = () => {
         :class="{ 'hover:bg-gray-500/10': canOpen }"
         @click="onCardClick"
       >
-        <UIcon :name="icon" class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-500" aria-hidden="true" />
+        <UIcon
+          :name="icon"
+          class="h-5 w-5 shrink-0 text-gray-500 dark:text-gray-500"
+          aria-hidden="true"
+        />
 
         <span class="flex min-w-0 flex-1 flex-col">
           <span

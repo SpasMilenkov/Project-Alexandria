@@ -1,8 +1,8 @@
 import { useQueryCache } from "@pinia/colada";
 import { computed, watch } from "vue";
 
-import { type NoteLinkRef, extractNoteLinks } from "@/features/notes/links";
 import { type ResolvingLink, splitNoteConnections } from "@/features/notes/link-targets";
+import { type NoteLinkRef, extractNoteLinks } from "@/features/notes/links";
 import { getLinkTarget } from "@/queries/links";
 import { logger } from "@/utils/logger";
 

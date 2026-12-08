@@ -16,6 +16,11 @@ public interface IFileService
 
     Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
 
+    /// <summary>Adds a file to the user's favorites or takes it out.</summary>
+    /// <exception cref="Exceptions.Files.FileRecordNotFoundException">The file is missing, trashed,
+    /// or not the user's.</exception>
+    Task SetFileFavoriteAsync(Guid fileId, Guid userId, bool isStarred, CancellationToken ct = default);
+
     Task<string?> VersionBelongsToUserAsync(Guid versionId, Guid userId, CancellationToken ct = default);
 
     Task<FileResult> GetFileWithOwnershipByIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);

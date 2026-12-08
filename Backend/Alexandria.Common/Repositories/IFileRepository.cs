@@ -87,6 +87,13 @@ public interface IFileRepository : IRepository<File>
 
     Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
     Task<int> MarkAsDeletedAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Adds live files to the owner's favorites or takes them out, leaving their modified dates alone.
+    /// </summary>
+    /// <returns>How many files were found. Missing, trashed and other people's files don't count.</returns>
+    Task<int> SetFavoritesAsync(Guid[] fileIds, Guid userId, bool isStarred, CancellationToken ct = default);
+
     Task<bool> IsPromotedAsync(Guid fileId, CancellationToken ct = default);
 
     /// <summary>True when the file's current version is encrypted; false for a missing file.</summary>

@@ -145,8 +145,7 @@ export const momentStep = (
   playingSeconds: number | null,
   limit: MomentLimit = null,
 ): MomentStep => {
-  const now =
-    playingSeconds === null ? "" : `, or "now" for ${formatPlaybackTime(playingSeconds)}`;
+  const now = playingSeconds === null ? "" : `, or "now" for ${formatPlaybackTime(playingSeconds)}`;
 
   const ask =
     moment === "time"

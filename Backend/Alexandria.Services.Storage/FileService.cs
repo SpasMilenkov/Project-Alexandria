@@ -464,6 +464,14 @@ public class FileService(
         return await unitOfWork.Files.FindFilesAsync(query, userId, ct);
     }
 
+    /// <inheritdoc/>
+    public async Task SetFileFavoriteAsync(Guid fileId, Guid userId, bool isStarred, CancellationToken ct = default)
+    {
+        var updated = await unitOfWork.Files.SetFavoritesAsync([fileId], userId, isStarred, ct);
+
+        if (updated == 0) throw new FileRecordNotFoundException(fileId);
+    }
+
     public async Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default)
     {
         await unitOfWork.BeginTransactionAsync(ct);
