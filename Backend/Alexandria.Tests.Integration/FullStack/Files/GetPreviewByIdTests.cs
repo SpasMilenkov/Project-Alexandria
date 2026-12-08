@@ -1,6 +1,9 @@
 using System.Net;
+using System.Net.Http.Json;
+using Alexandria.Dto.Files;
 using Alexandria.Tests.Common.Fixtures;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
 namespace Alexandria.Tests.Integration.FullStack.Files;
@@ -10,25 +13,35 @@ public class GetPreviewByIdTests(AlexandriaFixture fixture) : FullStackTestBase(
     private static string Route(Guid id) => $"/api/files/{id}/preview";
 
     [Fact]
-    public async Task FileWithNoPreview_Returns200()
+    public async Task FileWithNoPreview_RedirectsToItsVersion_WhichReturns200()
     {
-        // When no preview is available, the service returns null and the endpoint
-        // exits early with a 200 and an empty body.
+        var ct = TestContext.Current.CancellationToken;
         var file = await SeedFileWithVersionAsync(fb => fb.WithHasPreview(false));
 
-        var response = await Auth.GetAsync(Route(file.Id), TestContext.Current.CancellationToken);
+        // The test client drops the bearer token when it follows a redirect, so each hop is
+        // requested on its own.
+        using var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Authorization = Auth.DefaultRequestHeaders.Authorization;
+
+        var redirect = await client.GetAsync(Route(file.Id), ct);
+
+        redirect.StatusCode.Should().Be(HttpStatusCode.Redirect);
+        redirect.Headers.Location!.ToString().Should()
+            .Be($"/api/files/{file.Id}/versions/{file.CurrentVersionId}/preview");
+
+        var response = await client.GetAsync(redirect.Headers.Location, ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var preview = await response.Content.ReadFromJsonAsync<PreviewResultDto>(ct);
+        preview.Should().Be(new PreviewResultDto(null, null));
     }
 
     [Fact]
-    public async Task NonExistentFile_Returns200()
+    public async Task NonExistentFile_Returns404()
     {
-        // The preview service returns null for unknown files; the endpoint exits early
-        // with a 200 and no body.
         var response = await Auth.GetAsync(Route(Guid.NewGuid()), TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

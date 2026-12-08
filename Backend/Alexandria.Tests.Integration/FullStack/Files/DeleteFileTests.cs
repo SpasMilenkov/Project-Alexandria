@@ -58,15 +58,13 @@ public class DeleteFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     }
 
     [Fact]
-    [Trait("Bug", "true")]
-    // DeleteFile uses ExecuteUpdateAsync with no row-count check — non-existent IDs return 200
-    public async Task NonExistentFileId_Returns200()
+    public async Task NonExistentFileId_Returns404()
     {
         var req = new DeleteFileRequest { Ids = [Guid.NewGuid()] };
 
         var response = await DeleteFilesAsync(Auth, req);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

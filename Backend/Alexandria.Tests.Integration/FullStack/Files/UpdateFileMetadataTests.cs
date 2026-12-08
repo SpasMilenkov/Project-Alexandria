@@ -76,9 +76,7 @@ public class UpdateFileMetadataTests(AlexandriaFixture fixture) : FullStackTestB
     }
 
     [Fact]
-    [Trait("Bug", "true")]
-    // UpdateFileMetadata has no OwnerId filter — any authenticated user can rename any file
-    public async Task AnyUserCanUpdateAnyFile()
+    public async Task OtherUsersFile_Returns404()
     {
         var file = await SeedFileWithVersionAsync(); // owned by UserId
         var (otherClient, _) = await CreateOtherUserAsync();
@@ -87,6 +85,6 @@ public class UpdateFileMetadataTests(AlexandriaFixture fixture) : FullStackTestB
         var response = await otherClient.PatchAsJsonAsync(Route(file.Id), req,
             cancellationToken: TestContext.Current.CancellationToken);
 
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 }
