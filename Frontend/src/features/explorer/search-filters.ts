@@ -132,9 +132,6 @@ const filterScope = (filter: SearchFilter): SearchScope => {
   if (filter.key === "type") {
     return filter.value === "files" ? "files" : "directories";
   }
-  if (filter.key === "is" && filter.value === "starred") {
-    return "directories";
-  }
   if (filter.key === "is" && filter.value === "note") {
     return "files";
   }

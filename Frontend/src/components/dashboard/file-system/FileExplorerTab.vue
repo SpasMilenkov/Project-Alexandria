@@ -641,6 +641,7 @@
       :preview-page="detailsPreviewPage"
       @file-trashed="handleFileTrashed"
       @file-restored="refreshDir"
+      @favorite-changed="applyFileFavorite"
     />
 
     <!-- shared folder details drawer — single instance for all DirectoryItem triggers -->
@@ -692,7 +693,7 @@ import type { DirectorySummaryDto } from "@/api/directory";
 import type { ExplorerItemKind } from "@/features/explorer/drag/geometry";
 import type { NavItem } from "@/types/nav-item";
 
-import { type FileResult } from "@/api/file";
+import { type FileFavoriteResponse, type FileResult } from "@/api/file";
 import BlocksSpinner from "@/components/common/BlockSpinner.vue";
 import ConfirmModal from "@/components/dashboard/ConfirmModal.vue";
 import CreateDirectoryModal from "@/components/dashboard/file-system/Modals/CreateDirectoryModal.vue";
@@ -718,6 +719,7 @@ import { useExplorerReveal } from "@/composables/useExplorerReveal";
 import { type TooltipEnterKind, useExplorerTooltip } from "@/composables/useExplorerTooltip";
 import { useFileDownload } from "@/composables/useFileDownload";
 import { useFileExplorer } from "@/composables/useFileExplorer";
+import { useFileFavorite } from "@/composables/useFileFavorite";
 import { useLazyModal } from "@/composables/useLazyOverlay";
 import { useUploadLauncher } from "@/composables/useUploadLauncher";
 import { SortBy } from "@/enums/SortBy";
@@ -738,6 +740,7 @@ import {
   moveDirectories,
   setDirectoryFavorite,
 } from "@/mutations/directories";
+import { setFavorites } from "@/mutations/favorites";
 import { copyFiles, deleteFiles, moveFiles } from "@/mutations/files";
 import { useDirectoryStore } from "@/stores/directory";
 import { useFileStore } from "@/stores/file";
@@ -817,6 +820,12 @@ const { mutateAsync: deleteDirectoryMutate } = deleteDirectory();
 
 const { mutateAsync: favoriteDirectoryMutate, isLoading: isFavoritePending } =
   setDirectoryFavorite();
+
+const { isFavoritePending: isFileFavoritePending, toggleFavorite: toggleFileFavorite } =
+  useFileFavorite();
+
+const { mutateAsync: favoriteSelectionMutate, isLoading: isSelectionFavoritePending } =
+  setFavorites();
 
 const { data: directoriesData, isLoading: areDirectoriesLoading } = directoriesQuery;
 const { data: filesData, isLoading: areFilesLoading } = filesQuery;
@@ -1036,9 +1045,21 @@ const menuSnapshot = ref<ExplorerMenuSnapshot | null>(null);
 const contextMenuOpen = ref(false);
 const menuAnchorRow = ref<Element | null>(null);
 
+const isSelectionStarred = () => {
+  const starredFiles = filesList.value.filter(
+    (file) => file.isStarred && selectedFiles.value.has(file.fileId),
+  );
+  const starredDirectories = directoriesList.value.filter(
+    (dir) => dir.isStarred && selectedDirectories.value.has(dir.id),
+  );
+
+  return starredFiles.length + starredDirectories.length === selectedCount.value;
+};
+
 const backgroundSnapshot = (): ExplorerMenuSnapshot => ({
   directoryIds: [...selectedDirectories.value],
   fileIds: [...selectedFiles.value],
+  isAllStarred: false,
   kind: "background",
   targetDirectory: null,
   targetFile: null,
@@ -1074,7 +1095,16 @@ const explorerMenuActions: ExplorerMenuActions = {
   favoriteDirectory: (directory) => {
     void handleDirectoryFavorite(directory);
   },
-  isFavoritePending: () => isFavoritePending.value,
+  favoriteFile: (file) => {
+    void handleFileFavorite(file);
+  },
+  favoriteSelection: () => {
+    const snap = menuSnapshot.value;
+    if (!snap) return;
+    void handleSelectionFavorite(snap.fileIds, snap.directoryIds, !snap.isAllStarred);
+  },
+  isFavoritePending: () =>
+    isFavoritePending.value || isFileFavoritePending.value || isSelectionFavoritePending.value,
   moveSelection: () => {
     const snap = menuSnapshot.value;
     if (!snap) return;
@@ -1133,6 +1163,7 @@ const captureMenuTarget = (event: Event) => {
   menuSnapshot.value = {
     directoryIds: [...selectedDirectories.value],
     fileIds: [...selectedFiles.value],
+    isAllStarred: isSelectionStarred(),
     kind: resolved.kind,
     targetDirectory,
     targetFile,
@@ -1848,6 +1879,59 @@ const handleFileTrashed = (fileId: string) => {
   refreshDir();
 };
 
+// Only the last loaded page refetches, so rows from earlier pages are updated here.
+const markFilesStarred = (fileIds: string[], isStarred: boolean) => {
+  const changed = new Set(fileIds);
+
+  filesList.value = filesList.value.map((item) => {
+    if (changed.has(item.fileId)) return { ...item, isStarred };
+
+    return item;
+  });
+};
+
+const markDirectoriesStarred = (directoryIds: string[], isStarred: boolean) => {
+  const changed = new Set(directoryIds);
+
+  directoriesList.value = directoriesList.value.map((item) => {
+    if (changed.has(item.id)) return { ...item, isStarred };
+
+    return item;
+  });
+};
+
+const applyFileFavorite = (saved: FileFavoriteResponse) =>
+  markFilesStarred([saved.fileId], saved.isStarred);
+
+const handleFileFavorite = async (file: FileResult) => {
+  const saved = await toggleFileFavorite(file);
+
+  if (saved) applyFileFavorite(saved);
+};
+
+const handleSelectionFavorite = async (
+  fileIds: string[],
+  directoryIds: string[],
+  isStarred: boolean,
+) => {
+  if (isSelectionFavoritePending.value) return;
+
+  const subject = describeSelection(fileIds, directoryIds);
+
+  try {
+    await favoriteSelectionMutate({ directoryIds, fileIds, isStarred });
+
+    markFilesStarred(fileIds, isStarred);
+    markDirectoriesStarred(directoryIds, isStarred);
+
+    appToast.success(
+      isStarred ? `Added ${subject} to favorites` : `Removed ${subject} from favorites`,
+    );
+  } catch (error) {
+    appToast.error(`Couldn't update favorites for ${subject}`, error);
+  }
+};
+
 // shared folder details drawer state — one drawer instance for every DirectoryItem
 const activeDetailsDirectory = ref<DirectorySummaryDto | null>(null);
 
@@ -2092,7 +2176,8 @@ const revealPage = tabStore.takeRevealPage(tabId);
 const previewPage = ref<{ fileId: string; page: number } | null>(null);
 
 const detailsPreviewPage = computed(() => {
-  if (!previewPage.value || activeDetailsFile.value?.fileId !== previewPage.value.fileId) return null;
+  if (!previewPage.value || activeDetailsFile.value?.fileId !== previewPage.value.fileId)
+    return null;
 
   return previewPage.value.page;
 });

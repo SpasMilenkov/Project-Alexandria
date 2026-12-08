@@ -72,6 +72,14 @@ public interface IDirectoryRepository : IRepository<Directory>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Adds live folders to the owner's favorites or takes them out, leaving their modified dates
+    /// alone.
+    /// </summary>
+    /// <returns>How many folders were found. Missing, trashed and other people's folders don't
+    /// count.</returns>
+    Task<int> SetFavoritesAsync(Guid[] directoryIds, Guid userId, bool isStarred, CancellationToken ct = default);
+
+    /// <summary>
     /// Copies a live folder with its live subfolders and files into
     /// <paramref name="destinationId"/>, numbering its name when the destination already uses it
     /// (trash included). Runs inside the caller's transaction.

@@ -19,6 +19,10 @@
     <ExplorerTooltipStat label="Owner">{{ data.owner.name }}</ExplorerTooltipStat>
 
     <template v-if="hasNotes" #notes>
+      <ExplorerTooltipNote v-if="data.isStarred" icon="i-lucide-star">
+        In your favorites
+      </ExplorerTooltipNote>
+
       <ExplorerTooltipNote v-if="data.currentVersion.isEncrypted" icon="i-lucide-lock">
         This file is encrypted
       </ExplorerTooltipNote>
@@ -89,7 +93,8 @@ const visibleTags = computed(() => tooltipTags.value.slice(0, MAX_VISIBLE_TAGS))
 const hiddenTagCount = computed(() => tooltipTags.value.length - visibleTags.value.length);
 
 const hasNotes = computed(
-  () => data.currentVersion.isEncrypted || data.currentVersion.isPasswordProtected,
+  () =>
+    data.isStarred || data.currentVersion.isEncrypted || data.currentVersion.isPasswordProtected,
 );
 
 const readableType = computed(() =>

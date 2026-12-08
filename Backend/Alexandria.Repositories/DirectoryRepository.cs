@@ -519,6 +519,14 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         return affected == 1;
     }
 
+    public async Task<int> SetFavoritesAsync(Guid[] directoryIds, Guid userId, bool isStarred,
+        CancellationToken ct = default)
+    {
+        return await context.Directories
+            .Where(d => directoryIds.AsEnumerable().Contains(d.Id) && d.OwnerId == userId && d.DeletedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(d => d.IsStarred, isStarred), ct);
+    }
+
     public async Task<CopiedDirectory> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default)
     {

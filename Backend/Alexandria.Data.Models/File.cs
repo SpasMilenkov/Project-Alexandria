@@ -30,6 +30,8 @@ public class File : IBase, ISearchableByName
 
     public DateTime? DeletedAt { get; set; }
 
+    public bool IsStarred { get; set; }
+
     [StringLength(ValidationConstants.StringLengths.UserId)]
     public Guid? UpdatedBy { get; set; }
 

@@ -48,7 +48,7 @@ in place when you did not re-run that check.
     and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-05 (3114
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-08 (3214
   tests). Any failure is a regression.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`, observed 2026-12-05: 433 of 457
   pass. The 24 failures, by cause:

@@ -1,6 +1,6 @@
 import { type QueryCache, defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
-import { fileApi, type BulkUpdateFileMetadataRequest } from "@/api/file";
+import { type BulkUpdateFileMetadataRequest, type FileResult, fileApi } from "@/api/file";
 import { INTEGRATIONS_QUERY_KEYS } from "@/queries/audioAnalysis";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
@@ -66,6 +66,35 @@ export const removeTrackCover = defineMutation(() => {
     },
     onSettled(_data, _error, vars) {
       invalidateCoverQueries(queryCache, vars.fileId);
+    },
+  });
+});
+
+// Only what carries the star. The whole files root would also reload the open preview.
+export const invalidateFileFavorites = (queryCache: QueryCache, fileIds: string[]) => {
+  for (const fileId of fileIds) {
+    queryCache.invalidateQueries({ exact: true, key: FILES_QUERY_KEYS.getFile(fileId) });
+  }
+
+  queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "root-sub-files"] });
+  queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "sub-files"] });
+  queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "search-files"] });
+};
+
+export const setFileFavorite = defineMutation(() => {
+  const queryCache = useQueryCache();
+  return useMutation({
+    mutation: ({ fileId, isStarred }: { fileId: string; isStarred: boolean }) =>
+      fileApi.setFavorite(fileId, isStarred),
+    onSuccess(saved) {
+      // Written straight into the open details, so the star doesn't flip back until the refetch.
+      const key = FILES_QUERY_KEYS.getFile(saved.fileId);
+      const detail = queryCache.getQueryData<FileResult>(key);
+
+      if (detail) queryCache.setQueryData(key, { ...detail, isStarred: saved.isStarred });
+    },
+    onSettled(_data, _error, { fileId }) {
+      invalidateFileFavorites(queryCache, [fileId]);
     },
   });
 });

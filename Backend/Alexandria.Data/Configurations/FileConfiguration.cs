@@ -24,6 +24,9 @@ public class FileConfiguration : IEntityTypeConfiguration<File>
             .HasColumnType($"varchar({ValidationConstants.StringLengths.MediumString})")
             .IsRequired();
 
+        builder.Property(e => e.IsStarred)
+            .HasDefaultValue(false);
+
         builder.Property(e => e.UpdatedBy)
             .HasColumnType("uuid")
             .IsRequired(false);
