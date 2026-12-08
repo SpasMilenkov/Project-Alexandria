@@ -30,6 +30,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     private const string InitRoute = "/api/files/init-upload";
     private const string FinalizeRoute = "/api/files/finalize-upload";
     private const string DeleteRoute = "/api/files/";
+    private const string ContentType = "application/octet-stream";
 
     private static byte[] UniqueBytes()
     {
@@ -50,11 +51,11 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     private async Task<(Guid UploadId, string TempKey)> UploadBytesAsync(
         byte[] bytes, string fileName, CancellationToken ct)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        var hash = Convert.ToHexString(Blake3Digest(bytes));
 
         var initResponse = await Auth.PostAsJsonAsync(InitRoute, new InitializeFileUploadRequest
         {
-            ContentType = "application/octet-stream",
+            ContentType = ContentType,
             Hash = hash,
             ContentLength = bytes.Length
         }, ct);
@@ -64,10 +65,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
             .ReadFromJsonAsync<InitializeFileUploadResponse>(ct);
         initBody.Should().NotBeNull();
 
-        using var putContent = new ByteArrayContent(bytes);
-        using var http = new HttpClient();
-        var putResponse = await http.PutAsync(initBody!.UploadUrl, putContent, ct);
-        putResponse.IsSuccessStatusCode.Should().BeTrue();
+        await PutToUploadUrlAsync(initBody!.UploadUrl, bytes, ContentType, ct);
 
         var finalizeResponse = await Auth.PostAsJsonAsync(FinalizeRoute, new FinalizeFileUploadRequest
         {
@@ -166,7 +164,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     {
         var ct = TestContext.Current.CancellationToken;
         var bytes = UniqueBytes();
-        var hash = SHA256.HashData(bytes);
+        var hash = Blake3Digest(bytes);
 
         var (uploadA, tempA) = await UploadBytesAsync(bytes, "revive-a.bin", ct);
         var fileA = await GetFileIdByNameAsync("revive-a.bin", ct);
@@ -198,7 +196,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     {
         var ct = TestContext.Current.CancellationToken;
         var bytes = UniqueBytes();
-        var hash = SHA256.HashData(bytes);
+        var hash = Blake3Digest(bytes);
 
         using (var scope = Factory.Services.CreateScope())
         {
@@ -349,7 +347,9 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
                 BucketName = S3Config.TempBucket,
                 Key = $"content/{key}",
                 InputStream = new MemoryStream(UniqueBytes()),
-                ContentType = "application/octet-stream"
+                ContentType = ContentType,
+                // Garage answers "Invalid payload signature" to the SDK's default checksum.
+                DisableDefaultChecksumValidation = true
             }, ct);
         }
 

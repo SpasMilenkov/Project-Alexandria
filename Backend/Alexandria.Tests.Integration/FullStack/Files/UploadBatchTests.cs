@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Alexandria.Api.Features.Storage.Files.FinalizeFileUpload;
 using Alexandria.Api.Features.Storage.Files.FinalizeFileUploadBatch;
@@ -13,7 +12,6 @@ using Alexandria.Tests.Common.Fixtures;
 using Amazon.S3;
 using Amazon.S3.Model;
 using AwesomeAssertions;
-using Blake3;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -34,13 +32,6 @@ public class UploadBatchTests(AlexandriaFixture fixture) : FullStackTestBase(fix
 
     private static byte[] UniqueBytes() =>
         [.. Guid.NewGuid().ToByteArray(), .. Guid.NewGuid().ToByteArray()];
-
-    private static byte[] Blake3Digest(byte[] bytes)
-    {
-        using var hasher = Hasher.New();
-        hasher.Update(bytes);
-        return hasher.Finalize().AsSpan().ToArray();
-    }
 
     private static InitializeFileUploadRequest InitItem(byte[] bytes) => new()
     {
@@ -63,24 +54,8 @@ public class UploadBatchTests(AlexandriaFixture fixture) : FullStackTestBase(fix
         return body!.Results;
     }
 
-    // Signed URLs are always https, but the test Garage only speaks plain http. The signature
-    // covers the host rather than the scheme, so this keeps the URL valid.
-    private static async Task<HttpResponseMessage> PutAsync(string uploadUrl, byte[] bytes)
-    {
-        using var content = new ByteArrayContent(bytes);
-        content.Headers.ContentType = new MediaTypeHeaderValue(ContentType);
-
-        using var http = new HttpClient();
-
-        return await http.PutAsync(uploadUrl.Replace("https://", "http://"), content, Ct);
-    }
-
-    private static async Task PutOkAsync(string uploadUrl, byte[] bytes)
-    {
-        var response = await PutAsync(uploadUrl, bytes);
-
-        response.IsSuccessStatusCode.Should().BeTrue();
-    }
+    private static Task PutOkAsync(string uploadUrl, byte[] bytes) =>
+        PutToUploadUrlAsync(uploadUrl, bytes, ContentType, Ct);
 
     private static FinalizeFileUploadRequest FinalizeItem(Guid uploadId, string fileName) => new()
     {

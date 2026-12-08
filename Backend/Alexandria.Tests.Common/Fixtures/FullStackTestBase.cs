@@ -1,5 +1,8 @@
+using System.Net.Http.Headers;
 using Alexandria.Data.Context;
 using Alexandria.Tests.Common.Builders;
+using AwesomeAssertions;
+using Blake3;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using Directory = Alexandria.Data.Models.Directory;
@@ -126,5 +129,38 @@ public abstract class FullStackTestBase : IAsyncLifetime
         await db.SaveChangesAsync();
 
         return dir;
+    }
+
+    /// <summary>
+    /// The digest the server recomputes on finalize, so uploads have to declare this one.
+    /// </summary>
+    protected static byte[] Blake3Digest(byte[] bytes)
+    {
+        using var hasher = Hasher.New();
+        hasher.Update(bytes);
+        return hasher.Finalize().AsSpan().ToArray();
+    }
+
+    /// <summary>
+    /// Uploads bytes to a signed URL. The content type is part of the signature, so it has to be
+    /// the one the upload was initiated with.
+    /// </summary>
+    protected static async Task PutToUploadUrlAsync(
+        string uploadUrl,
+        byte[] bytes,
+        string contentType,
+        CancellationToken ct)
+    {
+        using var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
+
+        using var http = new HttpClient();
+
+        // Signed URLs are always https, but the test Garage only speaks plain http. The signature
+        // covers the host rather than the scheme, so this keeps the URL valid.
+        using var response = await http.PutAsync(uploadUrl.Replace("https://", "http://"), content, ct);
+
+        var body = await response.Content.ReadAsStringAsync(ct);
+        response.IsSuccessStatusCode.Should().BeTrue("Garage answered {0}: {1}", response.StatusCode, body);
     }
 }
