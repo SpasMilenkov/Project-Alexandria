@@ -55,7 +55,10 @@ public interface IPlaylistRepository : IRepository<Playlist>
     /// <summary>Soft-deletes the playlist and cascades the deletion to all its items atomically.</summary>
     Task SoftDeleteAsync(Guid playlistId, Guid userId, CancellationToken ct = default);
 
-    /// <summary>Updates each item's Position according to the provided ordered ID sequence.</summary>
+    /// <summary>
+    /// Updates each item's Position according to the provided ordered ID sequence and marks the
+    /// playlist as edited, which keeps the auto-playlist sync from deleting it.
+    /// </summary>
     Task ReorderItemsAsync(Guid playlistId, Guid[] orderedItemIds, CancellationToken ct = default);
 
     /// <summary>
@@ -84,6 +87,21 @@ public interface IPlaylistRepository : IRepository<Playlist>
         string? genreKey,
         int? decade,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Live auto album playlists with the given album title, whichever artist they are
+    /// filed under.
+    /// </summary>
+    Task<IReadOnlyList<Playlist>> GetAutoAlbumPlaylistsAsync(
+        Guid ownerId, string albumKey, CancellationToken ct = default);
+
+    /// <summary>
+    /// Files an auto album playlist under another artist, and renames it when
+    /// <paramref name="newName"/> is given. Does nothing when another live playlist already has
+    /// that artist and album. Leaves UpdatedAt alone, since that marks edits by the user.
+    /// </summary>
+    Task SetAutoAlbumArtistAsync(
+        Guid playlistId, string artistKey, string? newName, CancellationToken ct = default);
 
     /// <summary>
     /// Every item of every given playlist including soft-deleted rows, keyed by
