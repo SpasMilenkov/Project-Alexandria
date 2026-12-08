@@ -30,6 +30,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     private const string InitRoute = "/api/files/init-upload";
     private const string FinalizeRoute = "/api/files/finalize-upload";
     private const string DeleteRoute = "/api/files/";
+    private const string ContentType = "application/octet-stream";
 
     private static byte[] UniqueBytes()
     {
@@ -50,11 +51,11 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     private async Task<(Guid UploadId, string TempKey)> UploadBytesAsync(
         byte[] bytes, string fileName, CancellationToken ct)
     {
-        var hash = Convert.ToHexString(SHA256.HashData(bytes));
+        var hash = Convert.ToHexString(Blake3Digest(bytes));
 
         var initResponse = await Auth.PostAsJsonAsync(InitRoute, new InitializeFileUploadRequest
         {
-            ContentType = "application/octet-stream",
+            ContentType = ContentType,
             Hash = hash,
             ContentLength = bytes.Length
         }, ct);
@@ -64,10 +65,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
             .ReadFromJsonAsync<InitializeFileUploadResponse>(ct);
         initBody.Should().NotBeNull();
 
-        using var putContent = new ByteArrayContent(bytes);
-        using var http = new HttpClient();
-        var putResponse = await http.PutAsync(initBody!.UploadUrl, putContent, ct);
-        putResponse.IsSuccessStatusCode.Should().BeTrue();
+        await PutToUploadUrlAsync(initBody!.UploadUrl, bytes, ContentType, ct);
 
         var finalizeResponse = await Auth.PostAsJsonAsync(FinalizeRoute, new FinalizeFileUploadRequest
         {
@@ -166,7 +164,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     {
         var ct = TestContext.Current.CancellationToken;
         var bytes = UniqueBytes();
-        var hash = SHA256.HashData(bytes);
+        var hash = Blake3Digest(bytes);
 
         var (uploadA, tempA) = await UploadBytesAsync(bytes, "revive-a.bin", ct);
         var fileA = await GetFileIdByNameAsync("revive-a.bin", ct);
@@ -198,7 +196,7 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
     {
         var ct = TestContext.Current.CancellationToken;
         var bytes = UniqueBytes();
-        var hash = SHA256.HashData(bytes);
+        var hash = Blake3Digest(bytes);
 
         using (var scope = Factory.Services.CreateScope())
         {
@@ -349,7 +347,9 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
                 BucketName = S3Config.TempBucket,
                 Key = $"content/{key}",
                 InputStream = new MemoryStream(UniqueBytes()),
-                ContentType = "application/octet-stream"
+                ContentType = ContentType,
+                // Garage answers "Invalid payload signature" to the SDK's default checksum.
+                DisableDefaultChecksumValidation = true
             }, ct);
         }
 
@@ -407,56 +407,43 @@ public class ContentLifecycleRegressionTests(AlexandriaFixture fixture) : FullSt
             }
 
             var hash = SHA256.HashData(UniqueBytes());
-            Guid survivorId;
-            Guid firstVersionId;
-            Guid secondVersionId;
+            var userId = Guid.NewGuid();
+            var survivorId = Guid.NewGuid();
+            var orphanId = Guid.NewGuid();
+            var firstFileId = Guid.NewGuid();
+            var secondFileId = Guid.NewGuid();
+            var firstVersionId = Guid.NewGuid();
+            var secondVersionId = Guid.NewGuid();
 
+            // Plain SQL, because the entities describe today's schema and this database stops at
+            // an older one. CurrentVersionId is spelled out because its column default is an empty GUID.
             await using (var context = new AlexandriaDbContext(options))
             {
-                var user = new UserBuilder().Build();
-                context.Users.Add(user);
+                await context.Database.ExecuteSqlAsync($"""
+                    INSERT INTO "AspNetUsers" ("Id", "Name", "OnboardinStep", "StorageQuota", "EmailConfirmed",
+                                               "PhoneNumberConfirmed", "TwoFactorEnabled", "LockoutEnabled",
+                                               "AccessFailedCount")
+                    VALUES ({userId}, 'Migration Test', 0, 0, TRUE, FALSE, FALSE, FALSE, 0);
 
-                var survivor = new ContentObjectBuilder()
-                    .WithHash(hash)
-                    .WithIsPromoted(true)
-                    .WithPromotedAt(DateTime.UtcNow)
-                    .Build();
-                survivorId = survivor.Id;
+                    INSERT INTO "ContentObjects" ("Id", "Hash", "StorageKey", "IsPromoted", "PromotedAt",
+                                                  "OrphanedAt", "PromotionAttempts")
+                    VALUES ({survivorId}, {hash}, 'content/merge', TRUE, NOW(), NULL, 0),
+                           ({orphanId}, {hash}, 'content/merge', FALSE, NULL, NOW() - INTERVAL '31 days', 0);
 
-                var orphan = new ContentObjectBuilder()
-                    .WithHash(hash)
-                    .WithIsPromoted(false)
-                    .WithOrphanedAt(DateTime.UtcNow.AddDays(-31))
-                    .Build();
+                    INSERT INTO "Files" ("Id", "Name", "MimeType", "OwnerId", "CurrentVersionId")
+                    VALUES ({firstFileId}, 'm-a.bin', 'application/octet-stream', {userId}, NULL),
+                           ({secondFileId}, 'm-b.bin', 'application/octet-stream', {userId}, NULL);
 
-                context.ContentObjects.AddRange(survivor, orphan);
+                    INSERT INTO "FileVersions" ("Id", "FileId", "ContentObjectId", "ContentHash", "MimeType", "Size",
+                                                "VersionNumber", "CreatedBy")
+                    VALUES ({firstVersionId}, {firstFileId}, {survivorId}, {hash}, 'application/octet-stream', 32, 1,
+                            {userId}),
+                           ({secondVersionId}, {secondFileId}, {orphanId}, {hash}, 'application/octet-stream', 32, 1,
+                            {userId});
 
-                var firstFile = new FileBuilder().WithOwner(user.Id).WithName("m-a.bin").Build();
-                var firstVersion = new FileVersionBuilder()
-                    .WithContentObject(survivor)
-                    .WithContentHash(hash)
-                    .WithCreatedBy(user.Id)
-                    .Build();
-                firstVersion.File = firstFile;
-                firstVersionId = firstVersion.Id;
-
-                var secondFile = new FileBuilder().WithOwner(user.Id).WithName("m-b.bin").Build();
-                var secondVersion = new FileVersionBuilder()
-                    .WithContentObject(orphan)
-                    .WithContentHash(hash)
-                    .WithCreatedBy(user.Id)
-                    .Build();
-                secondVersion.File = secondFile;
-                secondVersionId = secondVersion.Id;
-
-                context.FileVersions.AddRange(firstVersion, secondVersion);
-                context.Files.AddRange(firstFile, secondFile);
-                await context.SaveChangesAsync(ct);
-
-                firstFile.CurrentVersionId = firstVersion.Id;
-                secondFile.CurrentVersionId = secondVersion.Id;
-                context.Files.UpdateRange(firstFile, secondFile);
-                await context.SaveChangesAsync(ct);
+                    UPDATE "Files" SET "CurrentVersionId" = {firstVersionId} WHERE "Id" = {firstFileId};
+                    UPDATE "Files" SET "CurrentVersionId" = {secondVersionId} WHERE "Id" = {secondFileId};
+                    """, ct);
             }
 
             await using (var context = new AlexandriaDbContext(options))

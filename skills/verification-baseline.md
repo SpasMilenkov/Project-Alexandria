@@ -50,23 +50,8 @@ in place when you did not re-run that check.
   mostly in app code; do not use it as evidence either way.
 - Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-08 (3214
   tests). Any failure is a regression.
-- Backend `dotnet test Backend/Alexandria.Tests.Integration`, observed 2026-12-05: 433 of 457
-  pass. The 24 failures, by cause:
-  - 12 S3/Garage container errors ("SSL connection could not be established", "Invalid payload
-    signature"): all 9 `FinalizeFileUploadTests` and 3 `ContentLifecycleRegressionTests`.
-  - `IncludeChainComparisonTests` (3, since 2026-12-05): a throwaway comparison test whose
-    `Record` helper writes to a hard-coded scratchpad path from one agent session, so every
-    other run fails with `DirectoryNotFoundException`. Not a behaviour failure.
-  - `ContentLifecycleRegressionTests.migration_merges_duplicate_hashes_onto_promoted_survivor`:
-    column `AvatarId` of `AspNetUsers` missing in that test's schema.
-  - `RestoreDirectoriesTests` (2): the endpoint returns -1, the raw SQL row count of the CTE.
-  - `CreateDirectoryTests.CreateRootDirectory_Returns200`: an empty-GUID value where none is
-    expected.
-  - `UpdateFileMetadataTests.NoFieldsProvided_Returns400` gets 200 (no validator rule).
-  - `UpdateFileMetadataTests.AnyUserCanUpdateAnyFile` is a `Bug`-trait test expecting 200; the
-    endpoint refuses a non-owner (404 since 2026-11-30, 403 before).
-  - `GetPreviewByIdTests` (2) and `DeleteFileTests.NonExistentFileId_Returns200` expect 200 for
-    a missing file; the endpoints answer 404 (401 for one preview case).
+- Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
+  tests). Any failure is a regression.
 - Builder `Builder.Tests`: 1034 passed, 15 skipped as of 2026-11-26. The skips are expected.
 - `pnpm test:e2e` (Chromium), observed 2026-11-02 (not re-run since): 265 of 268 pass. The
   three failures are real or unresolved, not stale tests, so do not weaken them:

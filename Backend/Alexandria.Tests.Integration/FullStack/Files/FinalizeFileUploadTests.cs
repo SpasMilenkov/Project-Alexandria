@@ -1,8 +1,6 @@
 using System.IO.Compression;
 using System.Net;
-using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text;
 using Alexandria.Api.Features.Storage.Files.FinalizeFileUpload;
 using Alexandria.Api.Features.Storage.Files.InitiateFileUpload;
@@ -24,12 +22,14 @@ public class FinalizeFileUploadTests(AlexandriaFixture fixture) : FullStackTestB
     [Fact]
     public async Task HappyPath_AuthenticatedUser_CreatesFileInDb()
     {
+        var bytes = "hello, world!"u8.ToArray();
+
         // First initiate an upload to get a valid UploadId
         var initReq = new InitializeFileUploadRequest
         {
             ContentType = "text/plain",
-            Hash = Convert.ToHexString(new byte[32]),
-            ContentLength = 13L
+            Hash = Convert.ToHexString(Blake3Digest(bytes)),
+            ContentLength = bytes.Length
         };
         var initResponse =
             await Auth.PostAsJsonAsync(InitRoute, initReq, cancellationToken: TestContext.Current.CancellationToken);
@@ -40,11 +40,8 @@ public class FinalizeFileUploadTests(AlexandriaFixture fixture) : FullStackTestB
         initBody.Should().NotBeNull();
 
         // PUT bytes to the S3 upload URL
-        var bytes = "hello, world!"u8.ToArray();
-        using var putContent = new ByteArrayContent(bytes);
-        var putResponse =
-            await new HttpClient().PutAsync(initBody.UploadUrl, putContent, TestContext.Current.CancellationToken);
-        putResponse.IsSuccessStatusCode.Should().BeTrue();
+        await PutToUploadUrlAsync(initBody.UploadUrl, bytes, initReq.ContentType,
+            TestContext.Current.CancellationToken);
 
         // Now finalize
         var finalizeReq = new FinalizeFileUploadRequest
@@ -226,7 +223,7 @@ public class FinalizeFileUploadTests(AlexandriaFixture fixture) : FullStackTestB
         var initRequest = new InitializeFileUploadRequest
         {
             ContentType = declaredContentType,
-            Hash = Convert.ToHexString(SHA256.HashData(bytes)),
+            Hash = Convert.ToHexString(Blake3Digest(bytes)),
             ContentLength = bytes.Length
         };
 
@@ -237,12 +234,7 @@ public class FinalizeFileUploadTests(AlexandriaFixture fixture) : FullStackTestB
             cancellationToken: ct);
         initBody.Should().NotBeNull();
 
-        using var putContent = new ByteArrayContent(bytes);
-        putContent.Headers.ContentType = new MediaTypeHeaderValue(declaredContentType);
-
-        using var plainClient = new HttpClient();
-        var putResponse = await plainClient.PutAsync(initBody!.UploadUrl, putContent, ct);
-        putResponse.IsSuccessStatusCode.Should().BeTrue();
+        await PutToUploadUrlAsync(initBody!.UploadUrl, bytes, declaredContentType, ct);
 
         var finalizeRequest = new FinalizeFileUploadRequest
         {
