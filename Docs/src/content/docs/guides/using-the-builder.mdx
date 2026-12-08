@@ -22,6 +22,7 @@ The Builder targets a single Linux x64 machine with a local Docker engine. It wa
 - Can be run again on the same settings folder to change features, the address or certificate, or to rebuild after a source update. It will not overwrite credentials or data.
 - Can test which GPUs can encode video for the transcoding worker.
 - Can save a tested [backup of the database](/operations/backup-and-restore/#back-up-the-database-with-builder), without uploaded files.
+- Can [move the database to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version).
 
 Setup writes nothing until you confirm the final summary screen.
 
@@ -75,7 +76,7 @@ The theme choice is saved in `alexandria-installer/theme.json` under your user c
 
 ## The setup flow
 
-The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers four choices: set up Alexandria, back up the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
+The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers five choices: set up Alexandria, back up the database, upgrade the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
 
 <Steps>
 
@@ -274,6 +275,7 @@ The `.env` file holds the generated database, broker, JWT, CSRF and storage secr
 Builder [--settings <installation-settings-folder>]
 Builder --diagnose gpu [--settings <installation-settings-folder>]
 Builder --backup database [--project <name>] [--name <text>] [--to <folder>]
+Builder --upgrade database [--project <name>]
 Builder --help
 ```
 
@@ -283,11 +285,12 @@ Builder --help
 | `--settings <folder>` | Preselects an existing installation (and the source folder saved in it). The wizard still walks every screen and asks for the final confirmation. Relative paths resolve from your current directory. |
 | `--diagnose gpu` | Prints the video GPU report as plain text and exits, without the wizard. Add `--settings` to name the installation to check. Without it, the current folder is used if it holds `alexandria-config.json`, otherwise the checkout the Builder runs from. |
 | `--backup database` | Saves a tested copy of the database and exits, without the wizard. The options are described in [Backup & Restore](/operations/backup-and-restore/#back-up-the-database-with-builder). |
+| `--upgrade database` | Moves the database to the Postgres version of the updated source, after a backup. Alexandria is stopped meanwhile. See [Upgrading to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version). |
 | `--help` or `-h` | Prints the usage text. |
 
 Any other arguments print the usage text to the error stream and exit with status 2.
 
-Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run, and for `--backup database`, if no backup was saved), `2` for bad arguments or an unreadable configuration, and `130` when you cancel.
+Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run, and for `--backup database` and `--upgrade database`, if they did not finish), `2` for bad arguments or an unreadable configuration, `129` if its terminal was closed, and `130` when you cancel or the machine shuts down.
 
 Examples:
 

@@ -143,7 +143,7 @@ public static class InstallationConfigurationResolver
 
         if (inspection.IsLegacy && confirmedIdentity is not null)
         {
-            foreach (var required in new[] { "postgres_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data" })
+            foreach (var required in new[] { "postgres_18_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data" })
             {
                 if (!confirmedIdentity.VolumeNames.TryGetValue(required, out var physicalName) || string.IsNullOrWhiteSpace(physicalName))
                     throw new InvalidOperationException($"The confirmed legacy identity has no physical '{required}' volume. Inspect its existing data attachments before adoption.");

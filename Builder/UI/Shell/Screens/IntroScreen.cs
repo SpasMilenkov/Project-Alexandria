@@ -14,6 +14,7 @@ public static class IntroScreen
 {
     private const string SetUp = "Set up Alexandria on this machine";
     private const string BackUp = "Back up the database";
+    private const string Upgrade = "Upgrade the database";
     private const string ChangeLook = "Change the installer's look";
     private const string Production = "Production deployment (coming soon)";
 
@@ -24,11 +25,15 @@ public static class IntroScreen
         Shell shell,
         Func<string, bool>? saveTheme = null,
         Action<Shell>? checkVideoGpu = null,
-        Action<Shell>? backUpDatabase = null)
+        Action<Shell>? backUpDatabase = null,
+        Action<Shell>? upgradeDatabase = null)
     {
-        string[] choices = backUpDatabase is null
-            ? [SetUp, ChangeLook, Production]
-            : [SetUp, BackUp, ChangeLook, Production];
+        var choices = new List<string> { SetUp };
+
+        if (backUpDatabase is not null) choices.Add(BackUp);
+        if (upgradeDatabase is not null) choices.Add(Upgrade);
+
+        choices.AddRange([ChangeLook, Production]);
 
         while (true)
         {
@@ -62,6 +67,10 @@ public static class IntroScreen
                     backUpDatabase!(shell);
                     break;
 
+                case Upgrade:
+                    upgradeDatabase!(shell);
+                    break;
+
                 case GpuCheck:
                     checkVideoGpu!(shell);
                     break;
@@ -84,6 +93,7 @@ public static class IntroScreen
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account.",
             BackUp => "Saves a tested copy of an existing installation's database. Uploaded files are not included.",
+            Upgrade => "Moves an existing installation to a newer Postgres after you update Alexandria's source.",
             ChangeLook => "Preview the color themes. T switches the look on any screen.",
             _ => "Server deployment from the installer is on the roadmap.",
         };

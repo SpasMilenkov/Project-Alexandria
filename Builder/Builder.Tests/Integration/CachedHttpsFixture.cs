@@ -24,11 +24,11 @@ namespace Builder.Tests.Integration;
 
 internal sealed class CachedHttpsFixture : IDisposable
 {
-    private static readonly string[] SourceServices = ["garage-init", "api", "media-worker", "playlist-worker", "frontend", "nginx"];
+    private static readonly string[] SourceServices = ["postgres", "garage-init", "api", "media-worker", "playlist-worker", "frontend", "nginx"];
 
     private static readonly string[] Images =
     [
-        "postgres:16-alpine", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
+        "alexandria-local-postgres:latest", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
         "alpine:3.20", "alexandria-local-garage-init:latest", "alexandria-local-api:latest",
         "alexandria-local-frontend:latest", "alexandria-local-nginx:latest",
         "alexandria-local-media-worker:latest", "alexandria-local-playlist-worker:latest",
@@ -447,6 +447,10 @@ internal sealed class CachedHttpsFixture : IDisposable
 
         ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), $$"""
             services:
+              postgres:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
               garage-init:
                 build: !reset null
                 image: alexandria-local-garage-init:latest

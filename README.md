@@ -86,7 +86,7 @@ Useful starting points:
 |-------|-----------|
 | Backend | .NET 10, ASP.NET Core, FastEndpoints, EF Core with Npgsql |
 | Frontend | Vue 3, TypeScript, Vite, Nuxt UI v4, Tailwind CSS v4, Pinia Colada |
-| Database | PostgreSQL 16 |
+| Database | PostgreSQL 18 |
 | Object storage | Garage (S3-compatible) |
 | Message broker | RabbitMQ 4 |
 | Workers | Six .NET workers: document, media, media metadata, media transpilation, playlist and lyrics |

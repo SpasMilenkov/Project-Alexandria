@@ -15,7 +15,7 @@ For getting your own files out through the web UI, see [Exporting Your Data](/gu
 
 | Data | Where | Back up? |
 |---|---|---|
-| Users, file index, versions, tags, playlists, audit history, note metadata | PostgreSQL, volume `postgres_local_data` | Always |
+| Users, file index, versions, tags, playlists, audit history, note metadata | PostgreSQL, volume `postgres_18_local_data` | Always |
 | File contents, previews, streams, images | Garage, volumes `garage_local_meta_data` and `garage_local_storage_data` | Always, both volumes |
 | Queued background jobs | RabbitMQ, volume `rabbitmq_local_data` | Yes, to keep pending work |
 | Credentials, certificates and configuration | The settings folder (see below) | Always |
@@ -93,7 +93,7 @@ umask 077
 mkdir -p "$alexandria_backup"
 ```
 
-Volume names carry the Compose project prefix, so `postgres_local_data` is really `<project>_postgres_local_data`. Installations adopted from older layouts can use other names, so list the real ones:
+Volume names carry the Compose project prefix, so `postgres_18_local_data` is really `<project>_postgres_18_local_data`. Installations adopted from older layouts can use other names, so list the real ones:
 
 ```bash
 docker volume ls \
@@ -138,17 +138,20 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
 
    ```bash
    alexandria_volume_backup() {
+     docker volume inspect "$1" > /dev/null || return
      docker run --rm \
        --volume "$1":/data:ro \
        --volume "$alexandria_backup":/backup \
        alpine:3.20 tar czf "/backup/$1.tar.gz" -C /data .
    }
 
-   alexandria_volume_backup "${alexandria_project}_postgres_local_data"
+   alexandria_volume_backup "${alexandria_project}_postgres_18_local_data"
    alexandria_volume_backup "${alexandria_project}_garage_local_meta_data"
    alexandria_volume_backup "${alexandria_project}_garage_local_storage_data"
    alexandria_volume_backup "${alexandria_project}_rabbitmq_local_data"
    ```
+
+   If it says there is no such volume, nothing was archived for that name. A database that has not been [upgraded to Postgres 18](#upgrading-to-a-newer-postgres-version) is in `${alexandria_project}_postgres_local_data` instead.
 
    Run it again for any optional volume you want to keep, using the exact names from `docker volume ls`.
 
@@ -203,7 +206,7 @@ This rolls the instance back to a backup, for example after a failed upgrade.
        alpine:3.20 sh -c 'find /data -mindepth 1 -delete && tar xzf "/backup/$0.tar.gz" -C /data' "$1"
    }
 
-   alexandria_volume_restore "${alexandria_project}_postgres_local_data"
+   alexandria_volume_restore "${alexandria_project}_postgres_18_local_data"
    alexandria_volume_restore "${alexandria_project}_garage_local_meta_data"
    alexandria_volume_restore "${alexandria_project}_garage_local_storage_data"
    alexandria_volume_restore "${alexandria_project}_rabbitmq_local_data"
@@ -288,6 +291,40 @@ Use this when the Garage volumes are intact and only the database is lost, damag
 The previous database stays on the server as `<name>_before_restore` and takes up space until you remove it with `dropdb`. Remove it before you restore another time, because the name is then taken.
 
 Files uploaded after the backup was taken exist in Garage but have no database record, so they will not appear in the app.
+
+## Upgrading to a newer Postgres version
+
+A new version of Alexandria can ask for a newer major version of Postgres, which cannot read the old version's files. Builder moves the data for you. Do this after updating the source and **before** you start the updated stack: started first, it would use a new, empty database. Your data would still be in the old volume.
+
+Choose **Upgrade the database** on the welcome screen, or run:
+
+```bash
+dotnet run --project Builder/Builder.csproj -- --upgrade database
+```
+
+Add `--project <name>` when the machine has more than one installation. The old database must be running. Builder then:
+
+<Steps>
+
+1. Builds the new database image. Alexandria stays available during this step.
+
+2. Stops everything in the project except the database, storage and message queue. If something outside the project is still connected, such as a development backend, it stops here and names it.
+
+3. Saves a tested [backup](#back-up-the-database-with-builder) named "Before Postgres" and the new version.
+
+4. Loads that backup into a new volume and compares the number of rows in every table.
+
+5. Switches the database container to the new version and starts Alexandria again.
+
+</Steps>
+
+If anything fails before step 5, you press Ctrl+C or your connection to the machine drops, Builder removes the unfinished volume and starts the old database again. Once step 5 has begun, it finishes the switch.
+
+The old volume is kept, and Builder prints the command that removes it. Until you run that command you can go back by returning to the previous source and starting the stack again, but anything saved since the upgrade is only in the new database.
+
+<Aside type="note">
+  This works for stacks started from `docker-compose.local.yml` or `docker-compose.dev.yml`. For an installation created by Builder, its generated Compose file still describes the old version, and a repair stops when it finds the old database. Moving one of those is not supported yet.
+</Aside>
 
 ## Keeping backups healthy
 

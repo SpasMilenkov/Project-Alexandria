@@ -51,7 +51,12 @@ public sealed class DatabaseBackup(IBackupDocker docker, BackupFolders folders, 
             }
 
             onStage?.Invoke(BackupStage.Testing);
-            RequireSameRows(snapshot, docker.TestRestore(database, dump, cancellationToken));
+            var restored = docker.TestRestore(database, dump, cancellationToken);
+
+            if (RowComparison.FindDifference(snapshot.Tables, restored.Tables) is { } difference)
+            {
+                throw new BackupException("The restored copy does not match the database, so the backup was not kept. " + difference);
+            }
 
             onStage?.Invoke(BackupStage.Saving);
             BackupFiles.WriteArchive(finished, dump, new BackupManifest
@@ -103,7 +108,10 @@ public sealed class DatabaseBackup(IBackupDocker docker, BackupFolders folders, 
         docker.RemoveLeftovers(cancellationToken);
         var partial = Directory.Exists(folder) ? Directory.GetDirectories(folder, PartialPrefix + "*") : [];
 
-        foreach (var leftover in Directory.GetDirectories(folders.Work, RunPrefix + "*").Concat(partial))
+        // Checking the rest of the name keeps "nas" away from what "nas-2" is still saving.
+        var own = partial.Where(path => Guid.TryParseExact(Path.GetFileName(path)[PartialPrefix.Length..], "N", out _));
+
+        foreach (var leftover in Directory.GetDirectories(folders.Work, RunPrefix + "*").Concat(own))
         {
             Directory.Delete(leftover, recursive: true);
         }
@@ -123,26 +131,6 @@ public sealed class DatabaseBackup(IBackupDocker docker, BackupFolders folders, 
             throw new BackupException($"Not enough free space for a backup on {place}: " +
                                       $"{BackupText.Size(needed)} needed, {BackupText.Size(free)} free.");
         }
-    }
-
-    private static void RequireSameRows(DatabaseSnapshot expected, DatabaseSnapshot restored)
-    {
-        var differences = expected.Tables.Keys.Union(restored.Tables.Keys)
-            .Where(table => Rows(expected, table) != Rows(restored, table))
-            .ToArray();
-
-        if (differences.Length == 0) return;
-
-        var first = differences[0];
-
-        throw new BackupException(
-            $"The restored copy does not match the database, so the backup was not kept. {differences.Length} table(s) differ, " +
-            $"starting with {first}: {Describe(Rows(expected, first))} in the database, {Describe(Rows(restored, first))} in the copy.");
-
-        static long? Rows(DatabaseSnapshot snapshot, string table) =>
-            snapshot.Tables.TryGetValue(table, out var rows) ? rows : null;
-
-        static string Describe(long? rows) => rows is null ? "missing" : $"{rows} rows";
     }
 
     private static string Save(string finished, string folder, string name)

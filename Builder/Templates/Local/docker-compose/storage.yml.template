@@ -1,5 +1,7 @@
   postgres:
-    image: postgres:16-alpine@sha256:4327b9fd295502f326f44153a1045a7170ddbfffed1c3829798328556cfd09e2
+    build:
+      context: {{SOURCE_ROOT}}
+      dockerfile: scripts/postgres/Dockerfile
     container_name: alexandria-local-postgres
     restart: unless-stopped
 
@@ -11,7 +13,7 @@
       POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?POSTGRES_EXPORTER_PASSWORD is required}
 
     volumes:
-      - postgres_local_data:/var/lib/postgresql/data
+      - postgres_18_local_data:/var/lib/postgresql
       - {{SOURCE_ROOT}}/scripts/postgres/init:/docker-entrypoint-initdb.d:ro
 
     networks:

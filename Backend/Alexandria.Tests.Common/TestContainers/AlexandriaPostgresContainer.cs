@@ -4,7 +4,7 @@ namespace Alexandria.Tests.Common.TestContainers;
 
 public sealed class AlexandriaPostgresContainer
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:18.7-alpine3.25")
         .WithDatabase("alexandria_test")
         .WithUsername("test_user")
         .WithPassword("test_password")

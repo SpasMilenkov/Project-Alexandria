@@ -9,7 +9,7 @@ namespace Builder.Tests.Docker;
 public class DockerOwnershipTests
 {
     private static readonly string[] CoreVolumes =
-        ["postgres_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data"];
+        ["postgres_18_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data"];
 
     private static DockerOwnershipInspector CreateSut(
         string target, string project = "legacy-project", bool missingWorkingDirectory = false,
@@ -31,8 +31,8 @@ public class DockerOwnershipTests
         var mounts = keys.Select(key => new
         {
             Type = "volume",
-            Name = "physical-" + (swappedDatabaseMount && key == "postgres_local_data" ? "rabbitmq_local_data" : key),
-            Destination = key == "postgres_local_data" ? "/var/lib/postgresql/data" : "/other/" + key,
+            Name = "physical-" + (swappedDatabaseMount && key == "postgres_18_local_data" ? "rabbitmq_local_data" : key),
+            Destination = key == "postgres_18_local_data" ? "/var/lib/postgresql" : "/other/" + key,
         }).ToList();
 
         if (unownedMount)
@@ -75,7 +75,7 @@ public class DockerOwnershipTests
 
         identity.ProjectName.Should().Be("legacy-project");
         identity.VolumeNames.Should().HaveCount(4);
-        identity.VolumeNames["postgres_local_data"].Should().Be("physical-postgres_local_data");
+        identity.VolumeNames["postgres_18_local_data"].Should().Be("physical-postgres_18_local_data");
         identity.PreserveFixedContainerNames.Should().BeTrue();
     }
 
@@ -111,7 +111,7 @@ public class DockerOwnershipTests
 
         Action discover = () => sut.Discover(target);
 
-        discover.Should().Throw<InvalidOperationException>().WithMessage("*actual postgres_local_data container attachment*");
+        discover.Should().Throw<InvalidOperationException>().WithMessage("*actual postgres_18_local_data container attachment*");
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class DockerOwnershipTests
         Action verify = () => sut.Verify(target, config);
 
         verify.Should().NotThrow();
-        config.VolumeNames["postgres_local_data"] = "different-empty-database";
+        config.VolumeNames["postgres_18_local_data"] = "different-empty-database";
         verify.Should().Throw<InvalidOperationException>().WithMessage("*does not match saved ownership*");
     }
 

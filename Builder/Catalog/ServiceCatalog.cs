@@ -95,8 +95,8 @@ public static class ServiceCatalog
     [
         S("postgres", "Database", "Core", 512, StorageTemplate,
             "Stores all your account info, tags and file details.",
-            sourceFiles: ["scripts/postgres/init/01-create-exporter-user.sh"],
-            volumes: ["postgres_local_data"], networks: ["data-net"], infrastructure: true, cpus: 2),
+            sourceFiles: ["scripts/postgres/Dockerfile", "scripts/postgres/init/01-create-exporter-user.sh"],
+            volumes: ["postgres_18_local_data"], networks: ["data-net"], infrastructure: true, cpus: 2),
         S("garage", "File storage", "Core", 256, StorageTemplate,
             "Keeps the actual files safe on disk, with version history.",
             volumes: ["garage_local_meta_data", "garage_local_storage_data"], networks: ["app-net", "data-net"],

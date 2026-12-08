@@ -147,6 +147,20 @@ public class InstallerArgumentsTests
     }
 
     [Fact]
+    public void Apply_upgradeDatabase_takesAnOptionalProjectOnly()
+    {
+        var context = new InstallationContext();
+
+        InstallerArguments.Apply(["--upgrade", "database", "--project", "alexandria-dev"], context).Should().BeTrue();
+        context.Upgrade!.Project.Should().Be("alexandria-dev");
+        context.Backup.Should().BeNull();
+
+        var unsupported = () => InstallerArguments.Apply(["--upgrade", "database", "--name", "x"], context);
+        unsupported.Should().Throw<ArgumentException>();
+        context.Cancellation.Dispose();
+    }
+
+    [Fact]
     public void Apply_help_doesNotSelectOrCreateSettings()
     {
         var context = new InstallationContext();

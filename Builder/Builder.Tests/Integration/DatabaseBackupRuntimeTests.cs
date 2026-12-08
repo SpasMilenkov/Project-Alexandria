@@ -91,7 +91,7 @@ public sealed class DatabaseBackupRuntimeTests : IDisposable
     private void Start()
     {
         Require("run", "--detach", "--pull", "never", "--network", "none", "--name", _container,
-            "--env", "POSTGRES_USER=owner", "--env", "POSTGRES_DB=library", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:16-alpine");
+            "--env", "POSTGRES_USER=owner", "--env", "POSTGRES_DB=library", "--env", "POSTGRES_HOST_AUTH_METHOD=trust", "alexandria-local-postgres:latest");
         var waited = Stopwatch.StartNew();
 
         while (!Docker(_token, "exec", _container, "pg_isready", "--quiet", "--host=127.0.0.1").Succeeded)

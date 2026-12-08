@@ -30,7 +30,9 @@ x-rabbitmq-connection: &rabbitmq-connection
 
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: scripts/postgres/Dockerfile
     container_name: alexandria-local-postgres
     restart: unless-stopped
     environment:
@@ -40,7 +42,7 @@ services:
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
       POSTGRES_EXPORTER_PASSWORD: ${POSTGRES_EXPORTER_PASSWORD:?POSTGRES_EXPORTER_PASSWORD is required}
     volumes:
-      - postgres_local_data:/var/lib/postgresql/data
+      - postgres_18_local_data:/var/lib/postgresql
       - ./scripts/postgres/init:/docker-entrypoint-initdb.d:ro
     networks:
       - data-net
@@ -866,7 +868,7 @@ services:
           memory: 2G
 
 volumes:
-  postgres_local_data:
+  postgres_18_local_data:
     driver: local
   garage_local_meta_data:
     driver: local

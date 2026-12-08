@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using Builder.Backups.Models;
 using Builder.Common;
@@ -23,6 +22,8 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
         "{{.Label \"com.docker.compose.oneoff\"}}",
         "{{.Label \"com.docker.compose.project.working_dir\"}}");
 
+    private readonly DockerCli _docker = new(runner);
+
     internal TimeSpan QueryTimeout { get; init; } = TimeSpan.FromSeconds(30);
     internal TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
@@ -38,7 +39,7 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
             .Where(fields => fields.Length == 7 && !fields[5].Equals("true", StringComparison.OrdinalIgnoreCase))
             .ToArray();
         var alexandria = containers.Where(fields => fields[4] == StorageService).Select(fields => fields[3]).ToHashSet(StringComparer.Ordinal);
-
+        
         return containers.Where(fields => fields[4] == DatabaseService && alexandria.Contains(fields[3]))
             .Select(fields => new AlexandriaDatabase
             {
@@ -50,6 +51,7 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
             })
             .OrderBy(database => database.Project, StringComparer.Ordinal)
             .ToArray();
+
     }
 
     public DatabaseFacts ReadFacts(AlexandriaDatabase database, CancellationToken cancellationToken)
@@ -81,8 +83,8 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
 
     public DatabaseSnapshot Dump(AlexandriaDatabase database, Stream output, CancellationToken cancellationToken)
     {
-        var info = Command(["exec", database.ContainerId, .. SnapshotScript.Command(SnapshotScript.DumpAndReport)]);
-        var result = runner.RunToStream(info, output, TransferTimeout, cancellationToken);
+        var result = _docker.RunToStream(["exec", database.ContainerId, .. SnapshotScript.Command(SnapshotScript.DumpAndReport)],
+            output, TransferTimeout, cancellationToken);
 
         return SnapshotScript.Parse(Require(result, "The database could not be dumped.").StandardError);
     }
@@ -98,7 +100,7 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
         try
         {
             Require(Run(StartArguments(container, image), StartTimeout, cancellationToken), "The temporary test database could not be started.");
-            WaitUntilReady(container, cancellationToken);
+            _docker.WaitForDatabase(container, "The temporary test database", StartTimeout, cancellationToken);
             Require(Run(["cp", "--quiet", dumpPath, $"{container}:{DumpInContainer}"], TransferTimeout, cancellationToken),
                 "The dump could not be copied into the temporary test database.");
             Require(Run(
@@ -143,52 +145,8 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
         "-c", "max_parallel_maintenance_workers=0", "-c", "max_parallel_workers_per_gather=0",
     ];
 
-    // Asked over TCP because the image first runs a setup server that only listens on its socket.
-    private void WaitUntilReady(string container, CancellationToken cancellationToken)
-    {
-        var waited = Stopwatch.StartNew();
-
-        while (!Run(["exec", container, "pg_isready", "--quiet", "--host=127.0.0.1", "--username=" + CheckName],
-                   QueryTimeout, cancellationToken).Succeeded)
-        {
-            if (waited.Elapsed > StartTimeout)
-            {
-                throw new BackupException("The temporary test database did not become ready.");
-            }
-
-            cancellationToken.WaitHandle.WaitOne(TimeSpan.FromMilliseconds(250));
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-    }
-
     private ProcessResult Run(IReadOnlyList<string> arguments, TimeSpan timeout, CancellationToken cancellationToken) =>
-        runner.Run(Command(arguments), timeout, cancellationToken);
+        _docker.Run(arguments, timeout, cancellationToken);
 
-    private static ProcessResult Require(ProcessResult result, string problem)
-    {
-        if (result.TimedOut) throw new BackupException(problem + " Docker took too long to answer.");
-
-        if (!result.Succeeded) throw new BackupException(problem + SnapshotScript.Detail(result.StandardError));
-
-        return result;
-    }
-
-    private static ProcessStartInfo Command(IReadOnlyList<string> arguments)
-    {
-        var info = new ProcessStartInfo
-        {
-            FileName = "docker",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        foreach (var argument in arguments)
-        {
-            info.ArgumentList.Add(argument);
-        }
-
-        return info;
-    }
+    private static ProcessResult Require(ProcessResult result, string problem) => DockerCli.Require(result, problem);
 }

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using AwesomeAssertions;
 using Builder.Backups;
 using Builder.Backups.Services;
@@ -45,17 +44,4 @@ public class BackupDockerTests
 
     private static string Row(string id, string state, string project, string service, string oneOff = "False") =>
         string.Join('\t', id, $"{project}-{service}", state, project, service, oneOff, "/srv/" + project);
-
-    private sealed class ScriptedRunner(Func<List<string>, ProcessResult> answer) : IProcessRunner
-    {
-        public List<List<string>> Commands { get; } = [];
-
-        public ProcessResult Run(ProcessStartInfo startInfo, TimeSpan timeout, CancellationToken cancellationToken,
-            Action<string>? onStandardOutput = null, Action<string>? onStandardError = null, bool captureOutput = true)
-        {
-            Commands.Add([.. startInfo.ArgumentList]);
-
-            return answer(Commands[^1]);
-        }
-    }
 }

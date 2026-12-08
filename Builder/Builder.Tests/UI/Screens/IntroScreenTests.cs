@@ -84,6 +84,18 @@ public class IntroScreenTests : IDisposable
         opened.Should().Be(1);
     }
 
+    [Fact]
+    public void Run_upgradeSelected_opensIt_belowTheBackup()
+    {
+        var opened = 0;
+        using var h = new ShellHarness(new FakeKeys().Down().Down().Enter().Enter());
+
+        IntroScreen.Run(h.Shell, UiPreferencesStore.Save, backUpDatabase: _ => { }, upgradeDatabase: _ => opened++)
+            .Should().Be(ScreenOutcome.Continue);
+
+        opened.Should().Be(1);
+    }
+
     public void Dispose()
     {
         try

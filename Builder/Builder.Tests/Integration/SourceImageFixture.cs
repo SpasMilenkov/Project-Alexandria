@@ -12,7 +12,7 @@ internal sealed class SourceImageFixture
     private static readonly HashSet<string> ImageNames =
     [
         "api", "document-worker", "media-worker", "transpilation-worker", "media-metadata-worker",
-        "playlist-worker", "lyrics-worker", "frontend", "nginx", "garage-init", "essentia",
+        "playlist-worker", "lyrics-worker", "frontend", "nginx", "garage-init", "postgres", "essentia",
     ];
 
     private readonly Dictionary<string, (string Name, string Id)> _images = new(StringComparer.Ordinal);

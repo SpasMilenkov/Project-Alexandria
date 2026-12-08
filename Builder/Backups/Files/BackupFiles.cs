@@ -60,6 +60,22 @@ internal static class BackupFiles
         file.Flush(flushToDisk: true);
     }
 
+    public static BackupManifest ReadManifest(string folder)
+    {
+        using var file = File.OpenRead(Path.Combine(folder, Archive));
+        using var archive = new TarReader(file);
+
+        while (archive.GetNextEntry() is { } entry)
+        {
+            if (entry.Name == ManifestEntry && entry.DataStream is { } content)
+            {
+                return JsonSerializer.Deserialize(content, BackupJsonContext.Default.BackupManifest)!;
+            }
+        }
+
+        throw new BackupException($"The backup in {folder} has no {ManifestEntry}.");
+    }
+
     public static void WriteReadme(string folder) => WriteText(Path.Combine(folder, Readme), ReadmeText);
 
     // The format sha256sum reads, so a backup can be checked without Alexandria.

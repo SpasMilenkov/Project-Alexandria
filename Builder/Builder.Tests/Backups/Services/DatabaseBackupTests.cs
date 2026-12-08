@@ -102,8 +102,8 @@ public sealed class DatabaseBackupTests : IDisposable
     public void Run_afterAKilledRun_removesOnlyItsLeftovers()
     {
         var work = Directory.CreateDirectory(Path.Combine(Work, "run-killed")).FullName;
-        var partial = Directory.CreateDirectory(Path.Combine(Destination, $".alexandria-partial-{Environment.MachineName}-killed")).FullName;
-        var otherMachine = Directory.CreateDirectory(Path.Combine(Destination, ".alexandria-partial-other.host-busy")).FullName;
+        var partial = Directory.CreateDirectory(Path.Combine(Destination, $".alexandria-partial-{Environment.MachineName}-{Guid.NewGuid():N}")).FullName;
+        var otherMachine = Directory.CreateDirectory(Path.Combine(Destination, $".alexandria-partial-{Environment.MachineName}-2-{Guid.NewGuid():N}")).FullName;
         var earlier = Directory.CreateDirectory(Path.Combine(Destination, "alexandria-local-20260101T000000Z")).FullName;
 
         Run();

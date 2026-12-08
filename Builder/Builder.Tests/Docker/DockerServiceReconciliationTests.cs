@@ -158,7 +158,7 @@ public class DockerServiceReconciliationTests
     {
         private static readonly string[] VolumeKeys =
         [
-            "postgres_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data",
+            "postgres_18_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data",
             "document_worker_scratch", "prometheus_local_data",
         ];
 

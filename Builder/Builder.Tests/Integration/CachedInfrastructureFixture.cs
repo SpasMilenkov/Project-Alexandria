@@ -17,7 +17,7 @@ internal sealed class CachedInfrastructureFixture : IDisposable
 
     private static readonly string[] Images =
     [
-        "postgres:16-alpine", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
+        "alexandria-local-postgres:latest", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
         "alpine:3.20", "alexandria-local-garage-init:latest",
     ];
 
@@ -65,13 +65,13 @@ internal sealed class CachedInfrastructureFixture : IDisposable
     {
         foreach (var image in Images)
         {
-            if (SourceImages is not null && image == "alexandria-local-garage-init:latest") continue;
+            if (SourceImages is not null && image.StartsWith("alexandria-local-", StringComparison.Ordinal)) continue;
 
             var result = Docker(["image", "inspect", "--format", "{{.Id}}", image]);
             Require(result.Succeeded, $"Required cached image '{image}' is unavailable. This suite never pulls or builds images.");
         }
 
-        SourceImages?.ValidateImages(["garage-init"], arguments => Docker(arguments));
+        SourceImages?.ValidateImages(["postgres", "garage-init"], arguments => Docker(arguments));
 
         foreach (var arguments in new[]
         {
@@ -112,7 +112,7 @@ internal sealed class CachedInfrastructureFixture : IDisposable
 
         Require(!services.GetProperty("garage-init").TryGetProperty("build", out _),
             "The cached helper override must remove its source build definition.");
-        SourceImages?.ValidateCompose(services, ["garage-init"]);
+        SourceImages?.ValidateCompose(services, ["postgres", "garage-init"]);
 
         foreach (var kind in new[] { "volumes", "networks" })
         {
@@ -360,6 +360,7 @@ internal sealed class CachedInfrastructureFixture : IDisposable
         if (SourceImages is not null)
         {
             var text = new System.Text.StringBuilder("services:\n");
+            SourceImages.AppendOverride(text, "postgres");
             SourceImages.AppendOverride(text, "garage-init");
             ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), text.ToString());
             return;
@@ -369,6 +370,10 @@ internal sealed class CachedInfrastructureFixture : IDisposable
             .Replace(Path.DirectorySeparatorChar, '/').Replace("$", "$$", StringComparison.Ordinal).Replace("'", "''", StringComparison.Ordinal);
         ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), $$"""
             services:
+              postgres:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
               garage-init:
                 build: !reset null
                 image: alexandria-local-garage-init:latest

@@ -42,7 +42,8 @@ test publishes exactly one ephemeral TCP port on `127.0.0.1`; it does not deploy
 
 Required cached images:
 
-- `postgres:16-alpine`
+- `alexandria-local-postgres:latest`, built from `scripts/postgres/Dockerfile`
+- `postgres:16-alpine`, only for the upgrade checks
 - `rabbitmq:4.2.5-management-alpine`
 - `dxflrs/garage:v2.2.0`
 - `alpine:3.20`
@@ -182,15 +183,16 @@ These checks validate current model preparation, inference and broker integratio
 runtimes. Building the source Dockerfiles and completing an installer lifecycle remain separate
 acceptance gates. Recorded memory peaks are fixture measurements, not universal maxima.
 
-## Database backup checks
+## Database backup and upgrade checks
 
-`DatabaseBackupRuntimeTests` backs up a disposable `postgres:16-alpine` container while rows are
-being added, and checks that a damaged dump is refused. It needs no other image, publishes no
-ports and never touches an installation's database.
+`DatabaseBackupRuntimeTests` backs up a disposable Postgres container while rows are being added,
+and checks that a damaged dump is refused. `DatabaseUpgradeRuntimeTests` moves a disposable
+Compose stack from Postgres 16 to the current image, and cancels a second one halfway. Neither
+publishes ports or touches an installation's database.
 
 ```bash
 ALEXANDRIA_BUILDER_DOCKER_TESTS=1 dotnet test Builder/Builder.Tests --no-restore -m:1 \
-  --filter FullyQualifiedName~DatabaseBackupRuntimeTests
+  --filter 'FullyQualifiedName~DatabaseBackupRuntimeTests|FullyQualifiedName~DatabaseUpgradeRuntimeTests'
 ```
 
 ## Garage capacity and lyrics checks
@@ -265,7 +267,7 @@ The manifest is an array with one record per successful build:
 ]
 ```
 
-Supported names are `api`, `frontend`, `nginx`, `garage-init`, `media-worker`, `document-worker`,
+Supported names are `api`, `frontend`, `nginx`, `garage-init`, `postgres`, `media-worker`, `document-worker`,
 `transpilation-worker`, `media-metadata-worker`, `playlist-worker`, `lyrics-worker` and
 `essentia`. The common `essentia` image serves either selected inference backbone. Obtain each
 immutable ID with `docker image inspect --format '{{.Id}}' <built-image>`; the fixture checks

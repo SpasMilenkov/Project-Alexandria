@@ -6,8 +6,10 @@ public sealed class BackupFolders
     public string Default { get; init; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "alexandria-backups");
 
-    public string Work { get; init; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "alexandria-installer", "backups");
+    // Not verified, because a folder that does not exist yet would come back as an empty path.
+    public string Work { get; init; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "alexandria-installer", "backups");
 
     internal Func<string, long> FreeBytes { get; init; } = path => new DriveInfo(path).AvailableFreeSpace;
 
