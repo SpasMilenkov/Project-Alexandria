@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    build:
+      context: .
+      dockerfile: scripts/postgres/Dockerfile
     container_name: alexandria-postgres-dev
     restart: unless-stopped
     environment:
@@ -9,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_password_123}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
     volumes:
-      - postgres_dev_data:/var/lib/postgresql/data
+      - postgres_18_dev_data:/var/lib/postgresql
     ports:
       - "5432:5432"
     networks:
@@ -166,7 +168,7 @@ services:
       - alexandria-network
 
 volumes:
-  postgres_dev_data:
+  postgres_18_dev_data:
     driver: local
   garage_meta_data:
     driver: local

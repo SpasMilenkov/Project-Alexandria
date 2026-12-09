@@ -53,6 +53,9 @@ in place when you did not re-run that check.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
   tests). Any failure is a regression.
 - Builder `Builder.Tests`: 1034 passed, 15 skipped as of 2026-11-26. The skips are expected.
+- Builder opt-in Docker tests, observed 2026-12-08: `GarageCapacityRuntimeTests` and
+  `InfrastructureBootstrapTests` fail because they call `aws` in the `garage-init` image, which no
+  longer contains it. The other opt-in fixtures were not all run.
 - `pnpm test:e2e` (Chromium), observed 2026-11-02 (not re-run since): 265 of 268 pass. The
   three failures are real or unresolved, not stale tests, so do not weaken them:
   - `home/widgets/library-reorder` touch reorder on a phone: inside the mobile editing drawer the

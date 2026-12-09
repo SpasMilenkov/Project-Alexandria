@@ -15,7 +15,7 @@ public sealed class ComposeImageParityTests
         var generated = Directory.EnumerateFiles(templates, "*.template")
             .SelectMany(path => Images(File.ReadAllText(path))).ToArray();
 
-        generated.Should().HaveCount(10);
+        generated.Should().HaveCount(9);
 
         foreach (var image in generated)
         {

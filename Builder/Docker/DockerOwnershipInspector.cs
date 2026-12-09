@@ -9,7 +9,7 @@ namespace Builder.Docker;
 internal sealed class DockerOwnershipInspector(Func<IReadOnlyList<string>, ProcessResult> query)
 {
     private static readonly string[] CoreVolumes =
-        ["postgres_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data"];
+        ["postgres_18_local_data", "rabbitmq_local_data", "garage_local_meta_data", "garage_local_storage_data"];
     private sealed record OwnedMount(string Name, string Destination);
     private sealed record OwnedContainer(string Id, Dictionary<string, string> Labels, IReadOnlyList<OwnedMount> Volumes);
     private sealed record OwnedVolume(string Name, Dictionary<string, string> Labels);
@@ -235,7 +235,7 @@ internal sealed class DockerOwnershipInspector(Func<IReadOnlyList<string>, Proce
 
             var attachments = Label(container.Labels, "com.docker.compose.service") switch
             {
-                "postgres" => new[] { ("postgres_local_data", "/var/lib/postgresql/data") },
+                "postgres" => new[] { ("postgres_18_local_data", "/var/lib/postgresql") },
                 "rabbitmq" => [("rabbitmq_local_data", "/var/lib/rabbitmq")],
                 "garage" => [("garage_local_meta_data", "/var/lib/garage/meta"), ("garage_local_storage_data", "/var/lib/garage/data")],
                 _ => [],

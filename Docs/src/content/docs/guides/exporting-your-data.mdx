@@ -154,7 +154,7 @@ The in-app exports above work per user and per file. To keep a copy of the entir
 - **Garage storage**, which holds the file contents, previews and streams.
 - **The settings folder**, which holds `.env`, certificates and the credentials that match the stored data.
 
-Builder, the installer, does not create or schedule backups, and there is no backup script in the repository, so this is a manual procedure built on Docker. The step-by-step commands, the list of volumes and the restore procedure are in [Backup & Restore](/operations/backup-and-restore/).
+Builder, the installer, can back up the database, but not the files or the settings folder, so a complete copy is a manual procedure built on Docker. The step-by-step commands, the list of volumes and the restore procedure are in [Backup & Restore](/operations/backup-and-restore/).
 
 ---
 

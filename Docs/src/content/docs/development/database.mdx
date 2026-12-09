@@ -5,7 +5,7 @@ description: PostgreSQL schema — entity catalog, core relationships, and data-
 
 import { Aside } from '@astrojs/starlight/components';
 
-PostgreSQL 16 accessed through EF Core 10 + Npgsql. The context (`AlexandriaDbContext` in `Alexandria.Data`) extends Identity's `DbContext<ApplicationUser, ApplicationRole, Guid>`, so ASP.NET Core Identity tables live alongside domain tables. Fluent configuration classes sit in `Alexandria.Data/Configurations/` — one per aggregate.
+PostgreSQL 18 accessed through EF Core 10 + Npgsql. The context (`AlexandriaDbContext` in `Alexandria.Data`) extends Identity's `DbContext<ApplicationUser, ApplicationRole, Guid>`, so ASP.NET Core Identity tables live alongside domain tables. Fluent configuration classes sit in `Alexandria.Data/Configurations/` — one per aggregate.
 
 ## Key Patterns
 

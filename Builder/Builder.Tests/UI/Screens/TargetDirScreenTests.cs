@@ -220,6 +220,7 @@ public class TargetDirScreenTests : IDisposable
             "nginx/gpg/pluknet.key",
             "scripts/garage-init/Dockerfile",
             "scripts/garage-init/init.sh",
+            "scripts/postgres/Dockerfile",
             "scripts/postgres/init/01-create-exporter-user.sh",
             "rabbitmq/definitions.template.json",
             "rabbitmq/rabbitmq.template.conf",

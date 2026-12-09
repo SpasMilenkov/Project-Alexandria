@@ -6,7 +6,7 @@ description: What to back up, how to take a consistent copy of an Alexandria ins
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Aside type="caution">
-  Alexandria has **no built-in backup**. Builder does not create, schedule or restore backups, and the repository ships no backup script. Everything below is a manual procedure on top of Docker. Rehearse a restore on a spare machine before you depend on it.
+  Builder can [back up the database](#back-up-the-database-with-builder), but **not your uploaded files or settings**. It does not schedule or restore backups either. A complete backup is still the manual procedure on this page. Rehearse a restore on a spare machine before you depend on it.
 </Aside>
 
 For getting your own files out through the web UI, see [Exporting Your Data](/guides/exporting-your-data/). This page is for the person running the server.
@@ -15,7 +15,7 @@ For getting your own files out through the web UI, see [Exporting Your Data](/gu
 
 | Data | Where | Back up? |
 |---|---|---|
-| Users, file index, versions, tags, playlists, audit history, note metadata | PostgreSQL, volume `postgres_local_data` | Always |
+| Users, file index, versions, tags, playlists, audit history, note metadata | PostgreSQL, volume `postgres_18_local_data` | Always |
 | File contents, previews, streams, images | Garage, volumes `garage_local_meta_data` and `garage_local_storage_data` | Always, both volumes |
 | Queued background jobs | RabbitMQ, volume `rabbitmq_local_data` | Yes, to keep pending work |
 | Credentials, certificates and configuration | The settings folder (see below) | Always |
@@ -48,6 +48,38 @@ Losing the local CA or the server key also means every device must trust a new c
   Client-side encryption keys are never on the server. They come from each user's password, so no server backup can recover a lost encryption password. See [Encryption](/guides/encryption/).
 </Aside>
 
+## Back up the database with Builder
+
+Builder saves a copy of the database while Alexandria stays in use. Before it keeps the copy, it restores it into a temporary database and compares the number of rows in every table. Take one before an upgrade or any other change you might want to undo.
+
+Choose **Back up the database** on the welcome screen, or run it as a single command from the source checkout:
+
+```bash
+dotnet run --project Builder/Builder.csproj -- --backup database --name 'Before the upgrade'
+```
+
+| Option | Effect |
+|---|---|
+| `--project <name>` | The Docker project to back up. Only needed when the machine has more than one Alexandria installation. |
+| `--name <text>` | An optional label. It becomes part of the folder name, so leave out anything private. |
+| `--to <folder>` | Where to save the backup. The default is `~/alexandria-backups`. Any other folder must already exist, so a drive that is not connected is reported instead of replaced by an empty folder. |
+
+It works for every Alexandria stack on the machine, including ones started from `docker-compose.local.yml`. The database has to be running. Builder needs free space of about three times the database's size, plus 512 MB, for the test.
+
+Each backup is a folder with three files:
+
+| File | Content |
+|---|---|
+| `database.tar` | `database.dump`, a `pg_dump` archive, and `manifest.json` with the date, Postgres version and row counts |
+| `SHA256SUMS` | Checksums. Run `sha256sum -c SHA256SUMS` in the folder to check that nothing is damaged. |
+| `README.txt` | How to check and open the backup without Alexandria |
+
+<Aside type="caution">
+  The backup is not encrypted and contains password hashes and file names. Only your user can read it where Builder saves it, so keep copies private too. Builder never deletes old backups.
+</Aside>
+
+To load one, see [Restoring only the database](#restoring-only-the-database).
+
 ## Before you start
 
 For an installer-generated project, use the project name and settings path recorded in `INSTALLATION.txt` and `alexandria-config.json`, together with the `alexandria_compose` helper defined in [Operations](/guides/operations/#address-the-correct-installation). Set these variables once per shell:
@@ -61,7 +93,7 @@ umask 077
 mkdir -p "$alexandria_backup"
 ```
 
-Volume names carry the Compose project prefix, so `postgres_local_data` is really `<project>_postgres_local_data`. Installations adopted from older layouts can use other names, so list the real ones:
+Volume names carry the Compose project prefix, so `postgres_18_local_data` is really `<project>_postgres_18_local_data`. Installations adopted from older layouts can use other names, so list the real ones:
 
 ```bash
 docker volume ls \
@@ -75,7 +107,7 @@ The `Volumes:` line in `INSTALLATION.txt` shows the same names.
   If you run the reference stack from `docker-compose.local.yml` instead, use `-f docker-compose.local.yml -p <project>` in place of the helper, and take `.env`, `garage.local.toml`, `init-output/`, `rabbitmq/` and `nginx/certs/` from the source folder as your settings. The container names are fixed: `alexandria-local-postgres`, `alexandria-local-garage` and `alexandria-local-rabbitmq`.
 </Aside>
 
-## Back up
+## Back up everything
 
 A consistent copy needs the stack stopped, so that the database, Garage and RabbitMQ describe the same moment.
 
@@ -106,17 +138,20 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
 
    ```bash
    alexandria_volume_backup() {
+     docker volume inspect "$1" > /dev/null || return
      docker run --rm \
        --volume "$1":/data:ro \
        --volume "$alexandria_backup":/backup \
        alpine:3.20 tar czf "/backup/$1.tar.gz" -C /data .
    }
 
-   alexandria_volume_backup "${alexandria_project}_postgres_local_data"
+   alexandria_volume_backup "${alexandria_project}_postgres_18_local_data"
    alexandria_volume_backup "${alexandria_project}_garage_local_meta_data"
    alexandria_volume_backup "${alexandria_project}_garage_local_storage_data"
    alexandria_volume_backup "${alexandria_project}_rabbitmq_local_data"
    ```
+
+   If it says there is no such volume, nothing was archived for that name. A database that has not been [upgraded to Postgres 18](#upgrading-to-a-newer-postgres-version) is in `${alexandria_project}_postgres_local_data` instead.
 
    Run it again for any optional volume you want to keep, using the exact names from `docker volume ls`.
 
@@ -137,17 +172,9 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
 
 Also record the source revision and installer version (both in `INSTALLATION.txt`). Keep the backup somewhere other than the machine it came from, and keep it private.
 
-### A database dump (optional, but handy before upgrades)
+### Matching a database backup with the files
 
-A plain SQL dump is smaller and portable, and it is the better safety net before a version upgrade, since the API can apply database migrations on startup. It does not replace the volume archives. The command reads the database name and user from the container's own environment, so you do not need the values from `.env`:
-
-```bash
-docker exec alexandria-local-postgres \
-  sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' \
-  | gzip > "$alexandria_backup/alexandria-db.sql.gz"
-```
-
-The dump is consistent on its own, but it only matches the file storage if nothing was uploaded meanwhile. For a matching pair, stop the project, start only the database with `alexandria_compose start postgres`, dump, then stop it again before taking the volume archives.
+A Builder backup is consistent on its own, but it only matches the file storage if nothing was uploaded meanwhile. The volume archives above already contain the database, so you do not need both. A Builder backup is the better safety net before a version upgrade, since the API can apply database migrations on startup and loading the backup undoes them.
 
 ## Restore
 
@@ -179,7 +206,7 @@ This rolls the instance back to a backup, for example after a failed upgrade.
        alpine:3.20 sh -c 'find /data -mindepth 1 -delete && tar xzf "/backup/$0.tar.gz" -C /data' "$1"
    }
 
-   alexandria_volume_restore "${alexandria_project}_postgres_local_data"
+   alexandria_volume_restore "${alexandria_project}_postgres_18_local_data"
    alexandria_volume_restore "${alexandria_project}_garage_local_meta_data"
    alexandria_volume_restore "${alexandria_project}_garage_local_storage_data"
    alexandria_volume_restore "${alexandria_project}_rabbitmq_local_data"
@@ -220,37 +247,90 @@ Use the same source revision and installer version recorded in the backup, so th
 
 </Steps>
 
-### Restoring only the database from a dump
+### Restoring only the database
 
-Use this when you have the Garage volumes intact and only the database is lost or damaged.
+Use this when the Garage volumes are intact and only the database is lost, damaged or migrated too far. It loads a [Builder backup](#back-up-the-database-with-builder) into a new database and keeps the current one under another name.
 
 <Steps>
 
-1. Start only the database, leaving the API stopped:
+1. Check the backup:
 
    ```bash
+   cd ~/alexandria-backups/replace-with-backup-folder
+   sha256sum -c SHA256SUMS
+   ```
+
+2. Stop the project, then start only the database:
+
+   ```bash
+   alexandria_compose stop
    alexandria_compose up -d postgres
    ```
 
-2. Load the dump:
+3. Set the current database aside and create an empty one:
 
    ```bash
-   gunzip -c "$alexandria_backup/alexandria-db.sql.gz" \
-     | docker exec -i alexandria-local-postgres \
-       sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'
+   docker exec alexandria-local-postgres sh -c '
+     psql -U "$POSTGRES_USER" -d postgres -v ON_ERROR_STOP=1 \
+       -c "ALTER DATABASE \"$POSTGRES_DB\" RENAME TO \"${POSTGRES_DB}_before_restore\"" &&
+     createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
    ```
 
-3. Start the rest of the project and verify as above.
+4. Load the backup:
+
+   ```bash
+   tar xOf database.tar database.dump \
+     | docker exec -i alexandria-local-postgres sh -c '
+       pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --exit-on-error --no-owner --no-privileges'
+   ```
+
+5. Start the rest of the project and verify as above. If you are undoing an upgrade, go back to the matching source and images first, or the API will migrate the database again.
 
 </Steps>
 
-Files uploaded after the dump was taken exist in Garage but have no database record, so they will not appear in the app.
+The previous database stays on the server as `<name>_before_restore` and takes up space until you remove it with `dropdb`. Remove it before you restore another time, because the name is then taken.
+
+Files uploaded after the backup was taken exist in Garage but have no database record, so they will not appear in the app.
+
+## Upgrading to a newer Postgres version
+
+A new version of Alexandria can ask for a newer major version of Postgres, which cannot read the old version's files. Builder moves the data for you. Do this after updating the source and **before** you start the updated stack: started first, it would use a new, empty database. Your data would still be in the old volume.
+
+Choose **Upgrade the database** on the welcome screen, or run:
+
+```bash
+dotnet run --project Builder/Builder.csproj -- --upgrade database
+```
+
+Add `--project <name>` when the machine has more than one installation. The old database must be running. Builder then:
+
+<Steps>
+
+1. Builds the new database image. Alexandria stays available during this step.
+
+2. Stops everything in the project except the database, storage and message queue. If something outside the project is still connected, such as a development backend, it stops here and names it.
+
+3. Saves a tested [backup](#back-up-the-database-with-builder) named "Before Postgres" and the new version.
+
+4. Loads that backup into a new volume and compares the number of rows in every table.
+
+5. Switches the database container to the new version and starts Alexandria again.
+
+</Steps>
+
+If anything fails before step 5, you press Ctrl+C or your connection to the machine drops, Builder removes the unfinished volume and starts the old database again. Once step 5 has begun, it finishes the switch.
+
+The old volume is kept, and Builder prints the command that removes it. Until you run that command you can go back by returning to the previous source and starting the stack again, but anything saved since the upgrade is only in the new database.
+
+<Aside type="note">
+  This works for stacks started from `docker-compose.local.yml` or `docker-compose.dev.yml`. For an installation created by Builder, its generated Compose file still describes the old version, and a repair stops when it finds the old database. Moving one of those is not supported yet.
+</Aside>
 
 ## Keeping backups healthy
 
 - Take a backup before any change of source or image versions. Builder has no upgrade rollback and does not downgrade the database schema, so restoring a backup is the way back.
 - Repair does not restore missing data and does not reset an established administrator password.
-- Schedule backups yourself, for example with cron on the host, and plan for the downtime that a stopped-stack copy needs.
+- Schedule backups yourself, for example with cron on the host, and plan for the downtime that a stopped-stack copy needs. Builder's `--backup database` command asks no questions and exits with `0` only when a tested backup was saved, so cron can run it too.
 - Keep at least one copy off the machine, and check that an archive extracts.
 
 ---

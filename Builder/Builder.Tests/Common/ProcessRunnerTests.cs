@@ -35,6 +35,19 @@ public class ProcessRunnerTests
     }
 
     [Fact]
+    public void RunToStream_binaryOutput_arrivesUnchangedBesideErrors()
+    {
+        using var output = new MemoryStream();
+
+        var result = new ProcessRunner().RunToStream(Shell(@"printf '\000\r\n\377\n\r'; echo note >&2; exit 3"),
+            output, TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+
+        output.ToArray().Should().Equal(0, 13, 10, 255, 10, 13);
+        result.StandardError.Trim().Should().Be("note");
+        result.ExitCode.Should().Be(3);
+    }
+
+    [Fact]
     public void Run_cancellationDuringOutput_killsChildAndPropagatesCancellation()
     {
         var childId = 0;

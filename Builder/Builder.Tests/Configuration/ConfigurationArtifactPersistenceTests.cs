@@ -261,7 +261,7 @@ public class ConfigurationArtifactPersistenceTests
         var config = fixture.Resolve();
         config.VolumeNames = new Dictionary<string, string>
         {
-            ["postgres_local_data"] = "legacy_postgres",
+            ["postgres_18_local_data"] = "legacy_postgres",
             ["rabbitmq_local_data"] = "legacy_rabbitmq",
             ["garage_local_meta_data"] = "legacy_garage_meta",
             ["garage_local_storage_data"] = "legacy_garage_data",

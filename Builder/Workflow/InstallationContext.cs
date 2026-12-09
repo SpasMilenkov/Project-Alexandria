@@ -1,8 +1,10 @@
+using Builder.Backups.Models;
 using Builder.Catalog;
 using Builder.Configuration;
 using Builder.Credentials;
 using Builder.Network;
 using Builder.SystemCheck;
+using Builder.Upgrades.Models;
 
 namespace Builder.Workflow;
 
@@ -32,6 +34,15 @@ public class InstallationContext
 
     // Started as `--diagnose gpu`: report on the installation instead of running the wizard.
     public bool DiagnoseGpu { get; set; }
+
+    // Started as `--backup database`: make one backup instead of running the wizard.
+    public BackupRequest? Backup { get; set; }
+
+    // Started as `--upgrade database`: move the database to a newer Postgres instead.
+    public UpgradeRequest? Upgrade { get; set; }
+
+    // Said on the way out after Ctrl+C, when the usual message about the installation does not fit.
+    public string? CancelledMessage { get; set; }
 
     // The render node picked on the GPU screen, and the one the existing installation is wired
     // to. Setup tries them first, in that order, so a choice survives later repairs.

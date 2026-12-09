@@ -344,6 +344,10 @@ internal sealed class CachedWorkerProcessingFixture : IDisposable
 
         var text = new StringBuilder($$"""
             services:
+              postgres:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
               garage-init:
                 build: !reset null
                 image: alexandria-local-garage-init:latest
@@ -393,7 +397,8 @@ internal sealed class CachedWorkerProcessingFixture : IDisposable
     private void WriteSourceOverride()
     {
         var text = new StringBuilder("services:\n");
-        SourceImages!.AppendOverride(text, "garage-init");
+        SourceImages!.AppendOverride(text, "postgres");
+        SourceImages.AppendOverride(text, "garage-init");
         text.AppendLine($$"""
                 environment:
                   AWS_DEFAULT_REGION: garage

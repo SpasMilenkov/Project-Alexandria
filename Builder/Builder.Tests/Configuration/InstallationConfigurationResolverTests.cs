@@ -325,7 +325,7 @@ public class InstallationConfigurationResolverTests : IDisposable
 
         var identity = new LegacyInstallationIdentity("legacy-project", new Dictionary<string, string>
         {
-            ["postgres_local_data"] = "old_project_postgres_local_data",
+            ["postgres_18_local_data"] = "old_project_postgres_18_local_data",
             ["rabbitmq_local_data"] = "old_project_rabbitmq_local_data",
             ["garage_local_meta_data"] = "old_project_garage_local_meta_data",
             ["garage_local_storage_data"] = "old_project_garage_local_storage_data",
@@ -334,7 +334,7 @@ public class InstallationConfigurationResolverTests : IDisposable
 
         effective.ProjectName.Should().Be("legacy-project");
         effective.PreserveFixedContainerNames.Should().BeTrue();
-        effective.VolumeNames["postgres_local_data"].Should().Be("old_project_postgres_local_data");
+        effective.VolumeNames["postgres_18_local_data"].Should().Be("old_project_postgres_18_local_data");
         effective.EnvironmentValues["DB_PASSWORD"].Should().Be(legacy["DB_PASSWORD"]);
         effective.EnvironmentValues["DB_NAME"].Should().Be("alexandria_dev");
         effective.EnvironmentValues["GARAGE_S3_METRICS_TOKEN"].Should().Be(legacy["GARAGE_METRICS_TOKEN"]);
@@ -354,7 +354,7 @@ public class InstallationConfigurationResolverTests : IDisposable
 
         var action = () => InstallationConfigurationResolver.Resolve(context, _credentials, identity);
 
-        action.Should().Throw<InvalidOperationException>().WithMessage("*physical 'postgres_local_data' volume*");
+        action.Should().Throw<InvalidOperationException>().WithMessage("*physical 'postgres_18_local_data' volume*");
         File.ReadAllText(metadataPath).Should().Be(original);
         _credentials.DidNotReceive().GenerateAllCredentials(Arg.Any<FeatureSelection>());
     }
