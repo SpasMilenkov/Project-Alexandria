@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using Builder.Backups;
 using Builder.Backups.Files;
 using Builder.Backups.Services;
 using Builder.Tests.Backups;
@@ -26,10 +27,39 @@ public sealed class DatabaseUpgradeTests : IDisposable
     {
         var result = Run(_token);
 
-        _docker.Steps.Should().Equal("stop api nginx", "stop 1", "restore", "switch", "start api nginx");
+        _docker.Steps.Should().Equal("read passwords", "stop api nginx", "stop 1", "restore", "switch", "start api nginx");
         result.Should().BeEquivalentTo(new { FromVersion = 16, ToVersion = 18, Rows = 3L, Tables = 2, OldVolume = "old-volume" });
         Path.GetFileName(result.BackupFolder).Should().EndWith("-before-postgres-18");
         Directory.Exists(result.BackupFolder).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Run_oldDatabaseHasPasswords_givesThemToTheNewOne()
+    {
+        Run(_token);
+
+        _docker.RestoredPasswordHashes.Should().Be("""{"owner": "SCRAM-SHA-256$old"}""");
+    }
+
+    [Fact]
+    public void Run_noRoleHasAPassword_keepsTheNewDatabasesOwn()
+    {
+        _docker.PasswordHashes = null;
+
+        Run(_token);
+
+        _docker.RestoredPasswordHashes.Should().BeNull();
+    }
+
+    [Fact]
+    public void Run_passwordsCannotBeRead_stopsBeforeTouchingAnything()
+    {
+        _docker.FailOn = "read passwords";
+
+        var run = () => Run(_token);
+
+        run.Should().Throw<BackupException>();
+        _docker.Steps.Should().Equal("read passwords");
     }
 
     [Fact]

@@ -17,14 +17,19 @@ public interface IUpgradeDocker
     // Who is connected to the database, described for its user.
     IReadOnlyList<string> FindConnections(AlexandriaDatabase database, CancellationToken cancellationToken);
 
+    // The stored password hashes of every role that can log in, as a JSON object from role name to
+    // hash, or null when none has a password. Kept as text, since only the new database reads it.
+    string? ReadPasswordHashes(AlexandriaDatabase database, CancellationToken cancellationToken);
+
     void Stop(IReadOnlyList<string> containers, CancellationToken cancellationToken);
 
     void Start(IReadOnlyList<string> containers, CancellationToken cancellationToken);
 
     void StartDatabase(AlexandriaDatabase database, CancellationToken cancellationToken);
 
-    // Creates the new volume, loads the backup into it and returns what arrived there.
-    DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, CancellationToken cancellationToken);
+    // Creates the new volume, loads the backup into it, gives its roles their old passwords and
+    // returns what arrived there.
+    DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, string? passwordHashes, CancellationToken cancellationToken);
 
     void RemoveNewVolume(UpgradeTarget target, CancellationToken cancellationToken);
 

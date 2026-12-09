@@ -14,6 +14,7 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
     private const string Service = "postgres";
     private const string DataRoot = "/var/lib/postgresql";
     private const string ArchiveInContainer = "/tmp/database.tar";
+    private const string PasswordHashesVariable = "ALEXANDRIA_PASSWORD_HASHES";
 
     // The rest of the stack may write to the database. These two never connect to it.
     private static readonly string[] KeptRunning = [Service, "garage", "rabbitmq"];
@@ -123,6 +124,19 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
             .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
+    public string? ReadPasswordHashes(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        const string query = "SELECT json_object_agg(rolname, rolpassword) FROM pg_authid WHERE rolcanlogin AND rolpassword IS NOT NULL";
+        var hashes = Require(
+            [
+                "exec", database.ContainerId, "sh", "-c",
+                "psql --no-psqlrc --no-align --tuples-only --username=\"${POSTGRES_USER:-postgres}\" " +
+                "--dbname=\"${POSTGRES_DB:-${POSTGRES_USER:-postgres}}\" --command=\"$1\"", "sh", query,
+            ], QueryTimeout, "The database did not say how its users log in.", cancellationToken).Trim();
+
+        return hashes.Length > 0 ? hashes : null;
+    }
+
     public void Stop(IReadOnlyList<string> containers, CancellationToken cancellationToken)
     {
         if (containers.Count == 0) return;
@@ -158,7 +172,7 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
 
     // A one-off container of the same service, so it gets the settings, users and volume of the real
     // one while the old container still exists to go back to.
-    public DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, CancellationToken cancellationToken)
+    public DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, string? passwordHashes, CancellationToken cancellationToken)
     {
         const string load =
             "tar xOf " + ArchiveInContainer + " " + BackupFiles.DumpEntry + " | pg_restore --exit-on-error --no-owner --no-privileges " +
@@ -175,6 +189,9 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
             Require(["cp", "--quiet", archivePath, $"{container}:{ArchiveInContainer}"], TransferTimeout,
                 "The backup could not be copied into the new database.", cancellationToken);
             Require(["exec", container, "sh", "-c", load], TransferTimeout, "The backup could not be loaded into the new version.", cancellationToken);
+
+            if (passwordHashes is not null) SetPasswordHashes(container, passwordHashes, cancellationToken);
+
             var report = DockerCli.Require(_docker.Run(["exec", container, .. SnapshotScript.Command(SnapshotScript.Report)], TransferTimeout, cancellationToken),
                 "The new database could not be read.");
 
@@ -200,6 +217,25 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
             "The new database container could not be found.", cancellationToken).Trim();
 
         _docker.WaitForDatabase(container, "The new database", StartTimeout, cancellationToken);
+    }
+
+    // The new database sets up its roles with the passwords its Compose file has now, which can differ
+    // from the ones the old database was created with and the apps still use. Roles the new database
+    // does not have are skipped, since the restore gave them no rights. The hashes reach psql through
+    // the environment, because Docker records the arguments of every exec.
+    private void SetPasswordHashes(string container, string passwordHashes, CancellationToken cancellationToken)
+    {
+        const string script =
+            "\\getenv hashes " + PasswordHashesVariable + "\n" +
+            "SELECT format('ALTER ROLE %I PASSWORD %L', role.rolname, hash.value) " +
+            "FROM json_each_text(:'hashes'::json) AS hash JOIN pg_roles AS role ON role.rolname = hash.key \\gexec\n";
+        var result = _docker.Run(["exec", "--env", PasswordHashesVariable, container, .. SnapshotScript.Command(script)], QueryTimeout, cancellationToken,
+            new Dictionary<string, string> { [PasswordHashesVariable] = passwordHashes });
+
+        if (result.TimedOut) throw new BackupException("The passwords could not be given to the new database. Docker took too long to answer.");
+
+        // Without the detail, because psql quotes a failed statement and with it a hash.
+        if (!result.Succeeded) throw new BackupException("The new database did not accept the passwords of the old one.");
     }
 
     // The full description contains passwords, so only the one volume name leaves this method.
