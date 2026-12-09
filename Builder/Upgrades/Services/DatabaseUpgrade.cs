@@ -28,12 +28,13 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
         }
 
         var apps = docker.FindApps(database, cancellationToken);
+        var passwordHashes = docker.ReadPasswordHashes(database, cancellationToken);
         var stopped = new List<string>();
         BackupResult saved;
 
         try
         {
-            saved = Move(database, target, version, apps, stopped, onStage, cancellationToken);
+            saved = Move(database, target, version, apps, passwordHashes, stopped, onStage, cancellationToken);
         }
         catch (Exception error)
         {
@@ -70,7 +71,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
     }
 
     private BackupResult Move(AlexandriaDatabase database, UpgradeTarget target, int version, IReadOnlyList<string> apps,
-        List<string> stopped, Action<UpgradeStage>? onStage, CancellationToken cancellationToken)
+        string? passwordHashes, List<string> stopped, Action<UpgradeStage>? onStage, CancellationToken cancellationToken)
     {
         Report(onStage, UpgradeStage.Stopping);
         stopped.AddRange(apps);
@@ -87,7 +88,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
 
         Report(onStage, UpgradeStage.Restoring);
         var expected = BackupFiles.ReadManifest(saved.Folder).Tables;
-        var restored = docker.Restore(target, Path.Combine(saved.Folder, BackupFiles.Archive), cancellationToken);
+        var restored = docker.Restore(target, Path.Combine(saved.Folder, BackupFiles.Archive), passwordHashes, cancellationToken);
 
         if (RowComparison.FindDifference(expected, restored.Tables) is { } difference)
         {

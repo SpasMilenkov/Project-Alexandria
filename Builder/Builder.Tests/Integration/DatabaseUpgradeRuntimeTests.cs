@@ -14,8 +14,8 @@ namespace Builder.Tests.Integration;
 [Trait("Category", "Docker")]
 public sealed class DatabaseUpgradeRuntimeTests : IDisposable
 {
-    private const string OldDatabase = "image: postgres:16-alpine\n    volumes: [old_data:/var/lib/postgresql/data]";
-    private const string NewDatabase = "image: alexandria-local-postgres:latest\n    volumes: [new_data:/var/lib/postgresql]";
+    private const string OldDatabase = "image: postgres:16-alpine\n    volumes: [old_data:/var/lib/postgresql/data, ./init:/docker-entrypoint-initdb.d:ro]";
+    private const string NewDatabase = "image: alexandria-local-postgres:latest\n    volumes: [new_data:/var/lib/postgresql, ./init:/docker-entrypoint-initdb.d:ro]";
 
     private readonly string _root = Directory.CreateTempSubdirectory("builder-upgrade-runtime-").FullName;
     private readonly string _project = "builder-upgrade-" + Guid.NewGuid().ToString("N");
@@ -50,6 +50,23 @@ public sealed class DatabaseUpgradeRuntimeTests : IDisposable
         WaitUntil(() => Rows() > moved);
         Require("volume", "ls", "--quiet", "--filter", "name=" + _project).Should().Contain("_old_data").And.Contain("_new_data");
         Require("ps", "--all", "--quiet", "--filter", "name=alexandria-upgrade-").Should().BeEmpty();
+    }
+
+    // The new database is created with the Compose file's current passwords, while the apps keep the
+    // ones the old database was created with. The second role comes from an init script, like the
+    // metrics exporter's.
+    [DockerFact]
+    public void Run_composePasswordsChangedSinceTheOldDatabase_everyRoleKeepsItsLogin()
+    {
+        var database = StartOnPostgres16();
+        WriteCompose(NewDatabase, password: "changed");
+
+        Upgrade(database, _token);
+
+        var moved = Rows();
+        WaitUntil(() => Rows() > moved);
+        Compose("exec", "-T", "--env", "PGPASSWORD=fixture", "api", "psql", "-h", "postgres", "-U", "reader", "-d", "library", "-Atc", "SELECT 1")
+            .Trim().Should().Be("1");
     }
 
     [DockerFact]
@@ -101,11 +118,14 @@ public sealed class DatabaseUpgradeRuntimeTests : IDisposable
         return new AlexandriaDatabase { ContainerId = container, ContainerName = container, Project = _project, Running = true };
     }
 
-    private void WriteCompose(string database) => File.WriteAllText(ComposeFile, $$"""
+    private void WriteCompose(string database, string password = "fixture")
+    {
+        WriteInitScript();
+        File.WriteAllText(ComposeFile, $$"""
         services:
           postgres:
             {{database}}
-            environment: { POSTGRES_USER: owner, POSTGRES_DB: library, POSTGRES_PASSWORD: fixture }
+            environment: { POSTGRES_USER: owner, POSTGRES_DB: library, POSTGRES_PASSWORD: {{password}}, READER_PASSWORD: {{password}} }
           api:
             image: postgres:16-alpine
             stop_grace_period: 1s
@@ -120,6 +140,23 @@ public sealed class DatabaseUpgradeRuntimeTests : IDisposable
         networks:
           default: { internal: true }
         """);
+    }
+
+    // Readable by Postgres's user in the container, which the private temporary folder is not.
+    private void WriteInitScript()
+    {
+        var folder = Path.Combine(_root, "init");
+        var script = Path.Combine(folder, "reader.sh");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(script, "psql -v ON_ERROR_STOP=1 -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -c \"CREATE ROLE reader LOGIN PASSWORD '$READER_PASSWORD'\"\n");
+
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute |
+                                         UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+        }
+    }
 
     private int Rows() => int.Parse(Sql("SELECT count(*) FROM rows"));
 

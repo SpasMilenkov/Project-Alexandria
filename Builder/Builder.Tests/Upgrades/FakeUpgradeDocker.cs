@@ -13,6 +13,8 @@ internal sealed class FakeUpgradeDocker(FakeBackupDocker backup) : IUpgradeDocke
     public int ImageVersion { get; set; } = 18;
     public IReadOnlyList<string> Connections { get; set; } = [];
     public DatabaseSnapshot? Restored { get; set; }
+    public string? PasswordHashes { get; set; } = """{"owner": "SCRAM-SHA-256$old"}""";
+    public string? RestoredPasswordHashes { get; private set; }
     public Action<string>? OnStep { get; set; }
     public string? FailOn { get; set; }
     public Exception? Failure { get; set; }
@@ -31,14 +33,22 @@ internal sealed class FakeUpgradeDocker(FakeBackupDocker backup) : IUpgradeDocke
 
     public IReadOnlyList<string> FindConnections(AlexandriaDatabase database, CancellationToken cancellationToken) => Connections;
 
+    public string? ReadPasswordHashes(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        Record("read passwords", cancellationToken);
+
+        return PasswordHashes;
+    }
+
     public void Stop(IReadOnlyList<string> containers, CancellationToken cancellationToken) => Record("stop " + string.Join(' ', containers), cancellationToken);
 
     public void Start(IReadOnlyList<string> containers, CancellationToken cancellationToken) => Record("start " + string.Join(' ', containers), cancellationToken);
 
     public void StartDatabase(AlexandriaDatabase database, CancellationToken cancellationToken) => Record("start old database", cancellationToken);
 
-    public DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, CancellationToken cancellationToken)
+    public DatabaseSnapshot Restore(UpgradeTarget target, string archivePath, string? passwordHashes, CancellationToken cancellationToken)
     {
+        RestoredPasswordHashes = passwordHashes;
         Record(File.Exists(archivePath) ? "restore" : "restore without a backup", cancellationToken);
 
         return Restored ?? backup.Snapshot;
