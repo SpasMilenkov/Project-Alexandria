@@ -1,10 +1,15 @@
+using System.Diagnostics;
 using Builder.Backups;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest;
+using Builder.Backups.PgBackRest.Models;
+using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Theming;
 using Builder.Workflow;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -17,7 +22,12 @@ public static class DatabaseBackupScreen
 {
     private const string Title = "Back up the database";
 
-    public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time)
+    private const string Copy = "A tested copy in a folder of its own";
+    private const string Full = "A full regular backup";
+    private const string Incremental = "An incremental regular backup";
+
+    public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time,
+        RegularBackup? regular = null)
     {
         try
         {
@@ -25,7 +35,21 @@ public static class DatabaseBackupScreen
 
             if (DatabaseTaskPage.Choose(shell, Title, notes, checker, docker) is not { } database) return;
 
-            if (AskName(shell) is not { } name) return;
+            var kind = Copy;
+
+            if (regular is not null && shell.RunResponsive(() => HasRegularBackups(regular, database, shell.Context.Cancellation.Token)))
+            {
+                kind = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "Which backup?", [Copy, Full, Incremental], Describe);
+            }
+
+            if (kind is Full or Incremental)
+            {
+                RunRegular(shell, regular!, database, kind == Full ? BackupKind.Full : BackupKind.Incremental);
+
+                return;
+            }
+
+            if (kind is null || AskName(shell) is not { } name) return;
 
             if (AskFolder(shell, folders) is not { } folder) return;
 
@@ -35,6 +59,44 @@ public static class DatabaseBackupScreen
         {
             DatabaseTaskPage.Show(shell, Views.Heading(Title), Views.ErrorPanel("No backup was made", Markup.Escape(error.Message)));
         }
+    }
+
+    private static string Describe(string kind) => kind switch
+    {
+        Copy => "A dump with its own checksums, for keeping or moving elsewhere, such as before an upgrade.",
+        Full => "A complete copy into the regular backups. Later incremental ones build on it.",
+        _ => "Only what changed since the last regular backup, so it is small and quick.",
+    };
+
+    private static bool HasRegularBackups(RegularBackup regular, AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return regular.Settings(database, cancellationToken) is not null;
+        }
+        catch (BackupException error)
+        {
+            Trace.TraceInformation($"Only copies can be made of {database.Project}: {error.Message}");
+
+            return false;
+        }
+    }
+
+    private static void RunRegular(Shell shell, RegularBackup regular, AlexandriaDatabase database, BackupKind kind)
+    {
+        var heading = Views.Heading(Title, database.Project);
+
+        shell.SetMain(() => new Rows(
+            heading,
+            new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] {Markup.Escape(PgBackRestText.Describe(kind))}…")), [], animated: true);
+
+        var result = shell.RunResponsive(() => regular.Run(database, kind, null, shell.Context.Cancellation.Token));
+
+        DatabaseTaskPage.Show(shell,
+            heading,
+            Views.SuccessPanel("Backup saved", Markup.Escape(string.Join("\n", result.Backups.Select(PgBackRestText.Describe)))),
+            Views.Blank(),
+            Views.InfoPointsPanel("Good to know", [BackupText.FilesNotIncluded]));
     }
 
     private static string? AskName(Shell shell)

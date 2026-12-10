@@ -1,6 +1,7 @@
 using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.Certificates;
 using Builder.Common;
@@ -32,6 +33,7 @@ public class MainFlow
     private readonly IBackupDocker _backupDocker;
     private readonly BackupFolders _backupFolders = new();
     private readonly DatabaseUpgrade _databaseUpgrade;
+    private readonly RegularBackup _regularBackup;
 
     public InstallationContext Context { get; } = new();
 
@@ -47,8 +49,10 @@ public class MainFlow
         _dockerService = new DockerService(runner);
         _configService = new ConfigurationService(new TemplateService("Local"));
         _backupDocker = new BackupDocker(runner);
+        var pgBackRestDocker = new PgBackRestDocker(runner);
         _databaseUpgrade = new DatabaseUpgrade(new UpgradeDocker(runner),
             new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders);
+        _regularBackup = new RegularBackup(pgBackRestDocker);
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -68,7 +72,7 @@ public class MainFlow
         [
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
                 open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
-                open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System),
+                open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup),
                 open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade))),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
@@ -100,7 +104,7 @@ public class MainFlow
     }
 
     public int BackUpDatabase(BackupRequest request, TextWriter output, TextWriter errors) =>
-        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System)
+        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup)
             .Run(request, output, errors, Context.Cancellation.Token);
 
     public int UpgradeDatabase(UpgradeRequest request, TextWriter output, TextWriter errors) =>

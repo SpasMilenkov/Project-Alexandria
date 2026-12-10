@@ -1,5 +1,6 @@
 using Builder.Backups;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Models;
 using Builder.Configuration;
 using Builder.Upgrades.Models;
 
@@ -10,12 +11,14 @@ public static class InstallerArguments
     public const string Usage = "Usage: Builder [--settings <installation-settings-folder>]\n" +
                                 "       Builder --diagnose gpu [--settings <installation-settings-folder>]\n" +
                                 "       Builder --backup database [--project <name>] [--name <text>] [--to <folder>]\n" +
+                                "       Builder --backup database --type full|incremental [--project <name>]\n" +
                                 "       Builder --upgrade database [--project <name>]\n" +
                                 "Select an existing settings folder to review and repair the same installation.\n" +
                                 "--diagnose gpu tests which GPUs the transcoding worker can encode video on,\n" +
                                 "building a temporary worker image from source when none is installed.\n" +
                                 "--backup database saves a tested copy of the database, without uploaded files. --project\n" +
-                                "chooses between several installations and --name labels the backup.\n" +
+                                "chooses between several installations and --name labels the backup. With --type it makes a\n" +
+                                "regular backup instead, into every repository set up on the welcome screen.\n" +
                                 "--upgrade database moves the database to the Postgres version of the updated source, after a\n" +
                                 "backup. Alexandria is stopped meanwhile.";
 
@@ -69,7 +72,16 @@ public static class InstallerArguments
 
     private static BackupRequest ParseBackup(string[] options, InstallationContext context)
     {
-        var values = ReadOptions(options, "--project", "--name", "--to");
+        var values = ReadOptions(options, "--project", "--name", "--to", "--type");
+
+        if (values.TryGetValue("--type", out var type))
+        {
+            // A regular backup goes where setup put the repository, and pgBackRest names it.
+            if (values.ContainsKey("--name") || values.ContainsKey("--to")) throw new ArgumentException(Usage);
+
+            return new BackupRequest { Project = values.GetValueOrDefault("--project"), Kind = ParseKind(type) };
+        }
+
         var name = values.GetValueOrDefault("--name");
 
         if (BackupName.Validate(name) is { } error) throw new ArgumentException(error);
@@ -81,6 +93,13 @@ public static class InstallerArguments
             Folder = values.TryGetValue("--to", out var folder) ? Resolve(folder, context) : null,
         };
     }
+
+    private static BackupKind ParseKind(string type) => type switch
+    {
+        "full" => BackupKind.Full,
+        "incremental" => BackupKind.Incremental,
+        _ => throw new ArgumentException(Usage),
+    };
 
     private static Dictionary<string, string> ReadOptions(string[] options, params string[] allowed)
     {

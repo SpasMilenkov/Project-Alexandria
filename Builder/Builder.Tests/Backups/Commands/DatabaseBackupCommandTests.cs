@@ -2,7 +2,10 @@ using AwesomeAssertions;
 using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Models;
+using Builder.Backups.PgBackRest.Services;
 using Builder.SystemCheck;
+using Builder.Tests.Backups.PgBackRest;
 using NSubstitute;
 
 namespace Builder.Tests.Backups.Commands;
@@ -14,6 +17,7 @@ public sealed class DatabaseBackupCommandTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("builder-backup-command-").FullName;
     private readonly ISystemChecker _checker = Substitute.For<ISystemChecker>();
     private readonly FakeBackupDocker _docker = new();
+    private readonly FakePgBackRestDocker _pgBackRest = new();
     private readonly StringWriter _output = new();
     private readonly StringWriter _errors = new();
 
@@ -53,6 +57,14 @@ public sealed class DatabaseBackupCommandTests : IDisposable
     }
 
     [Fact]
+    public void Run_regularBackupNotSetUp_saysWhere()
+    {
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(1);
+
+        _errors.ToString().Should().Contain("not set up");
+    }
+
+    [Fact]
     public void Run_stoppedDatabase_failsWithItsReason()
     {
         _docker.Databases = [FakeBackupDocker.Local with { Running = false }];
@@ -71,7 +83,7 @@ public sealed class DatabaseBackupCommandTests : IDisposable
             FreeBytes = _ => long.MaxValue,
         };
 
-        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System)
+        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, new RegularBackup(_pgBackRest))
             .Run(request, _output, _errors, TestContext.Current.CancellationToken);
     }
 }

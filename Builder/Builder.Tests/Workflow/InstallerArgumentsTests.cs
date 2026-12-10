@@ -1,6 +1,7 @@
 using System.Text.Json;
 using AwesomeAssertions;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Models;
 using Builder.Configuration;
 using Builder.Workflow;
 
@@ -130,12 +131,28 @@ public class InstallerArgumentsTests
     }
 
     [Theory]
+    [InlineData("full", BackupKind.Full)]
+    [InlineData("incremental", BackupKind.Incremental)]
+    public void Apply_backupDatabaseType_asksForARegularBackup(string type, BackupKind kind)
+    {
+        var context = new InstallationContext();
+
+        InstallerArguments.Apply(["--backup", "database", "--type", type, "--project", "alexandria-local"], context).Should().BeTrue();
+
+        context.Backup.Should().Be(new BackupRequest { Project = "alexandria-local", Kind = kind });
+        context.Cancellation.Dispose();
+    }
+
+    [Theory]
     [InlineData("--backup")]
     [InlineData("--backup", "files")]
     [InlineData("--backup", "database", "--name")]
     [InlineData("--backup", "database", "--name", "!!!")]
     [InlineData("--backup", "database", "--name", "one", "--name", "two")]
     [InlineData("--backup", "database", "--settings", "folder")]
+    [InlineData("--backup", "database", "--type", "differential")]
+    [InlineData("--backup", "database", "--type", "full", "--to", "folder")]
+    [InlineData("--backup", "database", "--type", "full", "--name", "weekly")]
     public void Apply_unusableBackupOptions_areRefused(params string[] arguments)
     {
         var context = new InstallationContext();
