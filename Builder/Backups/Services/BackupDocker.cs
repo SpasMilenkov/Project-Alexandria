@@ -36,7 +36,10 @@ public sealed class BackupDocker(IProcessRunner runner) : IBackupDocker
             QueryTimeout, cancellationToken), "Docker could not list its containers.");
         var containers = result.StandardOutput.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.TrimEnd('\r').Split('\t'))
-            .Where(fields => fields.Length == 7 && !fields[5].Equals("true", StringComparison.OrdinalIgnoreCase))
+            // Compose stamps its project and service on the images it builds, so a plain docker run of
+            // one, such as a backup helper, carries them too. Only Compose's own containers have a
+            // working directory.
+            .Where(fields => fields.Length == 7 && !fields[5].Equals("true", StringComparison.OrdinalIgnoreCase) && fields[6].Length > 0)
             .ToArray();
         var alexandria = containers.Where(fields => fields[4] == StorageService).Select(fields => fields[3]).ToHashSet(StringComparer.Ordinal);
         

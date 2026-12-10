@@ -10,7 +10,7 @@ public class BackupDockerTests
     private readonly CancellationToken _token = TestContext.Current.CancellationToken;
 
     [Fact]
-    public void FindDatabases_listsOnlyAlexandriaStacks_andMarksStoppedOnes()
+    public void FindDatabases_listsOnlyAlexandriaStacksComposeCreated_andMarksStoppedOnes()
     {
         var runner = new ScriptedRunner(_ => new ProcessResult(0, string.Join('\n',
             Row("a", "running", "alexandria-local", "postgres"),
@@ -18,7 +18,8 @@ public class BackupDockerTests
             Row("c", "exited", "alexandria-dev", "postgres"),
             Row("d", "exited", "alexandria-dev", "garage"),
             Row("e", "running", "some-blog", "postgres"),
-            Row("f", "running", "alexandria-local", "postgres", oneOff: "True")), string.Empty));
+            Row("f", "running", "alexandria-local", "postgres", oneOff: "True"),
+            Row("g", "exited", "alexandria-local", "postgres", folder: "")), string.Empty));
 
         var databases = new BackupDocker(runner).FindDatabases(_token);
 
@@ -42,6 +43,7 @@ public class BackupDockerTests
         started.Should().ContainInConsecutiveOrder("--network", "none");
     }
 
-    private static string Row(string id, string state, string project, string service, string oneOff = "False") =>
-        string.Join('\t', id, $"{project}-{service}", state, project, service, oneOff, "/srv/" + project);
+    // An empty folder is how a plain docker run of a Compose-built image looks, labels and all.
+    private static string Row(string id, string state, string project, string service, string oneOff = "False", string? folder = null) =>
+        string.Join('\t', id, $"{project}-{service}", state, project, service, oneOff, folder ?? "/srv/" + project);
 }
