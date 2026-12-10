@@ -3,6 +3,7 @@ using Builder.Backups.Files;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Restores.Services;
 using Builder.Certificates;
 using Builder.Common;
 using Builder.Configuration;
@@ -34,6 +35,9 @@ public class MainFlow
     private readonly BackupFolders _backupFolders = new();
     private readonly DatabaseUpgrade _databaseUpgrade;
     private readonly RegularBackup _regularBackup;
+    private readonly BackupSetup _backupSetup;
+    private readonly DatabaseRestore _databaseRestore;
+    private readonly BackupRecovery _backupRecovery;
 
     public InstallationContext Context { get; } = new();
 
@@ -49,10 +53,14 @@ public class MainFlow
         _dockerService = new DockerService(runner);
         _configService = new ConfigurationService(new TemplateService("Local"));
         _backupDocker = new BackupDocker(runner);
+        var upgradeDocker = new UpgradeDocker(runner);
         var pgBackRestDocker = new PgBackRestDocker(runner);
         _databaseUpgrade = new DatabaseUpgrade(new UpgradeDocker(runner),
             new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders);
         _regularBackup = new RegularBackup(pgBackRestDocker);
+        _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);
+        _databaseRestore = new DatabaseRestore(pgBackRestDocker, new RestoreDocker(runner), upgradeDocker, TimeProvider.System);
+        _backupRecovery = new BackupRecovery(pgBackRestDocker, _backupSetup, _databaseRestore, TimeProvider.System);
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -73,7 +81,9 @@ public class MainFlow
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
                 open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
                 open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup),
-                open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade))),
+                open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade),
+                open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery),
+                open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore))),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
             ("System check", s => SystemCheckScreen.Run(s, _systemChecker, _resourceCalculator)),

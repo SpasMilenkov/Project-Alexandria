@@ -13,8 +13,10 @@ namespace Builder.UI.Shell.Screens;
 // What the backup and the upgrade have in common: choosing a database, progress and the last page.
 internal static class DatabaseTaskPage
 {
-    // Null when the user pressed Esc.
-    public static AlexandriaDatabase? Choose(Shell shell, string title, string[] notes, ISystemChecker checker, IBackupDocker docker)
+    // Null when the user pressed Esc. A stopped database is listed either way, so a broken one is not
+    // mistaken for a missing one, and can only be chosen when whenStopped says what still works.
+    public static AlexandriaDatabase? Choose(Shell shell, string title, string[] notes, ISystemChecker checker, IBackupDocker docker,
+        string? whenStopped = null)
     {
         shell.SetMain(() => new Rows(
             Views.Heading(title),
@@ -35,7 +37,7 @@ internal static class DatabaseTaskPage
             "Which database?",
             databases,
             BackupText.Describe,
-            detailFor: database => Views.Facts([("Container", database.ContainerName), ("Folder", database.Folder)]));
+            detailFor: database => Detail(database, whenStopped));
 
         if (choice is null)
         {
@@ -44,9 +46,18 @@ internal static class DatabaseTaskPage
             return null;
         }
 
-        if (!choice.Running) throw new BackupException($"The database of {choice.Project} is not running. Start it first.");
+        if (!choice.Running && whenStopped is null) throw new BackupException($"The database of {choice.Project} is not running. Start it first.");
 
         return choice;
+    }
+
+    private static IRenderable Detail(AlexandriaDatabase database, string? whenStopped)
+    {
+        var facts = Views.Facts([("Container", database.ContainerName), ("Folder", database.Folder)]);
+
+        if (database.Running) return facts;
+
+        return new Rows(facts, Views.Blank(), Views.Note(whenStopped ?? "Not running, so this cannot be done. Start the database first."));
     }
 
     public static TResult RunStages<TStage, TResult>(Shell shell, IRenderable heading, Func<TStage, string> describe, Func<Action<TStage>, TResult> work)
