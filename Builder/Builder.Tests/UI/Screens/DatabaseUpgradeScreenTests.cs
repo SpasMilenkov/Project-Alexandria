@@ -1,8 +1,10 @@
 using AwesomeAssertions;
 using Builder.Backups.Files;
+using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.Services;
 using Builder.SystemCheck;
 using Builder.Tests.Backups;
+using Builder.Tests.Backups.PgBackRest;
 using Builder.Tests.Support;
 using Builder.Tests.Upgrades;
 using Builder.UI.Shell.Screens;
@@ -18,6 +20,7 @@ public sealed class DatabaseUpgradeScreenTests : IDisposable
     private readonly ISystemChecker _checker = Substitute.For<ISystemChecker>();
     private readonly FakeBackupDocker _backup = new();
     private readonly FakeUpgradeDocker _docker;
+    private readonly FakePgBackRestDocker _backups = new();
 
     public DatabaseUpgradeScreenTests()
     {
@@ -52,13 +55,26 @@ public sealed class DatabaseUpgradeScreenTests : IDisposable
         Run(new FakeKeys().Enter().Enter().Enter()).Should().Contain("The upgrade did not finish").And.Contain("restore failed");
     }
 
+    [Fact]
+    public void Run_backupsLeftOnTheOldVersion_offersToMoveThemInsteadOfUpgrading()
+    {
+        _backups.Settings = new BackupSettings { Stanza = "alexandria-local", LocalEncrypted = false, S3 = false, SetUpAt = DateTimeOffset.UnixEpoch };
+        _backups.Archiving = false;
+
+        var output = Run(new FakeKeys().Enter().Enter().Enter());
+
+        _docker.Steps.Should().BeEmpty();
+        _backups.Steps.Should().Contain("upgrade stanza");
+        output.Should().Contain("Regular backups moved");
+    }
+
     private string Run(FakeKeys keys)
     {
         using var h = new ShellHarness(new WaitOnlyKeys(keys));
         var folders = new BackupFolders { Default = Path.Combine(_root, "backups"), Work = Path.Combine(_root, "work"), FreeBytes = _ => long.MaxValue };
 
         DatabaseUpgradeScreen.Run(h.Shell, _checker, _backup,
-            new DatabaseUpgrade(_docker, new DatabaseBackup(_backup, folders, TimeProvider.System), folders));
+            new DatabaseUpgrade(_docker, _backups, new DatabaseBackup(_backup, folders, TimeProvider.System), folders));
         h.Shell.Context.CancelledMessage.Should().BeNull();
 
         return h.Output;

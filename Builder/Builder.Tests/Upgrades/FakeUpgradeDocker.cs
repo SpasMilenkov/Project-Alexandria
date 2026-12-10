@@ -9,6 +9,8 @@ namespace Builder.Tests.Upgrades;
 // Records what was done to the stack, in order.
 internal sealed class FakeUpgradeDocker(FakeBackupDocker backup) : IUpgradeDocker
 {
+    public const string NewDatabase = "db-2";
+
     public List<string> Steps { get; } = [];
     public int ImageVersion { get; set; } = 18;
     public IReadOnlyList<string> Connections { get; set; } = [];
@@ -56,7 +58,12 @@ internal sealed class FakeUpgradeDocker(FakeBackupDocker backup) : IUpgradeDocke
 
     public void RemoveNewVolume(UpgradeTarget target, CancellationToken cancellationToken) => Record("remove " + target.NewVolume, cancellationToken);
 
-    public void Switch(UpgradeTarget target, CancellationToken cancellationToken) => Record("switch", cancellationToken);
+    public string Switch(UpgradeTarget target, CancellationToken cancellationToken)
+    {
+        Record("switch", cancellationToken);
+
+        return NewDatabase;
+    }
 
     private void Record(string step, CancellationToken cancellationToken)
     {

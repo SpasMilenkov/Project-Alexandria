@@ -7,5 +7,7 @@ public enum UpgradeStage
     BackingUp,
     Restoring,
     Switching,
+    MovingBackups,
     Starting,
+    FullBackup,
 }

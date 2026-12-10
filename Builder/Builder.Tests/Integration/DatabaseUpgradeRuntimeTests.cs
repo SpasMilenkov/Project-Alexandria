@@ -2,6 +2,7 @@ using System.Diagnostics;
 using AwesomeAssertions;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.Common;
 using Builder.Upgrades;
@@ -105,7 +106,7 @@ public sealed class DatabaseUpgradeRuntimeTests : IDisposable
         var folders = new BackupFolders { Default = Path.Combine(_root, "backups"), Work = Path.Combine(_root, "work") };
         var backup = new DatabaseBackup(new BackupDocker(_runner), folders, TimeProvider.System);
 
-        return new DatabaseUpgrade(new UpgradeDocker(_runner), backup, folders).Run(database, onStage, cancellationToken);
+        return new DatabaseUpgrade(new UpgradeDocker(_runner), new PgBackRestDocker(_runner), backup, folders).Run(database, onStage, cancellationToken);
     }
 
     private AlexandriaDatabase StartOnPostgres16()

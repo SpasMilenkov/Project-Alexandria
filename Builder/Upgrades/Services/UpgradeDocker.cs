@@ -208,7 +208,7 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
     public void RemoveNewVolume(UpgradeTarget target, CancellationToken cancellationToken) =>
         Require(["volume", "rm", "--force", target.NewVolume], QueryTimeout, "The unfinished new volume could not be removed.", cancellationToken);
 
-    public void Switch(UpgradeTarget target, CancellationToken cancellationToken)
+    public string Switch(UpgradeTarget target, CancellationToken cancellationToken)
     {
         Require([.. target.ComposeArguments, "up", "--detach", "--no-deps", "--no-build", "--pull", "never", Service], StartTimeout,
             "The new database container could not be started.", cancellationToken);
@@ -216,6 +216,8 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
             "The new database container could not be found.", cancellationToken).Trim();
 
         _docker.WaitForDatabase(container, "The new database", StartTimeout, cancellationToken);
+
+        return container;
     }
 
     // The full description contains passwords, so only the one volume name leaves this method.

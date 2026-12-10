@@ -33,6 +33,6 @@ public interface IUpgradeDocker
 
     void RemoveNewVolume(UpgradeTarget target, CancellationToken cancellationToken);
 
-    // Replaces the database container with the one its Compose file describes.
-    void Switch(UpgradeTarget target, CancellationToken cancellationToken);
+    // Replaces the database container with the one its Compose file describes, and returns its ID.
+    string Switch(UpgradeTarget target, CancellationToken cancellationToken);
 }

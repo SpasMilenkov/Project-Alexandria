@@ -55,7 +55,7 @@ public class MainFlow
         _backupDocker = new BackupDocker(runner);
         var upgradeDocker = new UpgradeDocker(runner);
         var pgBackRestDocker = new PgBackRestDocker(runner);
-        _databaseUpgrade = new DatabaseUpgrade(new UpgradeDocker(runner),
+        _databaseUpgrade = new DatabaseUpgrade(upgradeDocker, pgBackRestDocker,
             new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders);
         _regularBackup = new RegularBackup(pgBackRestDocker);
         _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);

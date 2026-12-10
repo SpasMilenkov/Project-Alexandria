@@ -8,4 +8,5 @@ public sealed record UpgradeResult
     public required long Rows { get; init; }
     public required string BackupFolder { get; init; }
     public required string OldVolume { get; init; }
+    public required IReadOnlyList<string> Warnings { get; init; }
 }
