@@ -1,0 +1,74 @@
+using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Models;
+
+namespace Builder.Backups.PgBackRest.Services;
+
+// A full or incremental backup into every repository the stack was set up with.
+public sealed class RegularBackup(IPgBackRestDocker docker)
+{
+    public static IReadOnlyList<BackupRepository> Repositories(BackupSettings settings) => settings.S3
+        ? [BackupRepository.Folder, BackupRepository.Bucket]
+        : [BackupRepository.Folder];
+
+    // Null when regular backups are not set up. Fails for a stack whose Compose file has no backup container.
+    public BackupSettings? Settings(AlexandriaDatabase database, CancellationToken cancellationToken) =>
+        docker.ReadSettings(docker.ReadStack(database, cancellationToken), cancellationToken);
+
+    // The settings, the running backup container and what it holds. Fails when backups are not set up.
+    public (BackupStack Stack, BackupSettings Settings, string Container) Open(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        if (!database.Running) throw new BackupException($"The database of {database.Project} is not running. Start it first.");
+
+        return OpenForRestore(database, cancellationToken);
+    }
+
+    // The same without the database, since restoring is how a broken one comes back. The backup
+    // container keeps running when only the database stopped.
+    public (BackupStack Stack, BackupSettings Settings, string Container) OpenForRestore(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        var stack = docker.ReadStack(database, cancellationToken);
+        var settings = docker.ReadSettings(stack, cancellationToken)
+                       ?? throw new BackupException($"Regular backups are not set up for {database.Project}. Set them up in the Builder first.");
+        var container = docker.FindBackupContainer(stack, cancellationToken)
+                        ?? throw new BackupException($"The backup container of {database.Project} is not running. Start the stack with docker compose up.");
+
+        return (stack, settings, container);
+    }
+
+    public IReadOnlyList<RepositoryBackup> List(string container, BackupSettings settings, CancellationToken cancellationToken) =>
+        PgBackRestInfo.Backups(docker.Info(container, settings.Stanza, cancellationToken), settings.Stanza);
+
+    // Each repository is tried even when another fails, since one copy is better than none.
+    public RegularBackupResult Run(AlexandriaDatabase database, BackupKind kind, Action<BackupRepository>? onRepository, CancellationToken cancellationToken)
+    {
+        var (_, settings, container) = Open(database, cancellationToken);
+        var migration = docker.ReadMigration(database.ContainerId, cancellationToken);
+        var before = List(container, settings, cancellationToken).Select(backup => (backup.Label, backup.Repository)).ToHashSet();
+        var problems = new List<string>();
+
+        foreach (var repository in Repositories(settings))
+        {
+            onRepository?.Invoke(repository);
+
+            try
+            {
+                docker.Backup(container, settings.Stanza, kind, repository, migration, cancellationToken);
+            }
+            catch (BackupException error)
+            {
+                problems.Add($"{PgBackRestText.Repository(repository)}: {error.Message}");
+            }
+        }
+
+        var made = List(container, settings, cancellationToken).Where(backup => !before.Contains((backup.Label, backup.Repository))).ToArray();
+
+        if (problems.Count > 0)
+        {
+            var saved = made.Length == 0 ? "No backup was saved." : "Saved: " + string.Join(", ", made.Select(PgBackRestText.Describe)) + ".";
+
+            throw new BackupException($"{saved} Failed: {string.Join(" ", problems)}");
+        }
+
+        return new RegularBackupResult { Backups = made };
+    }
+}
