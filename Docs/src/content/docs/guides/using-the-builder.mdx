@@ -276,6 +276,7 @@ The `.env` file holds the generated database, broker, JWT, CSRF and storage secr
 Builder [--settings <installation-settings-folder>]
 Builder --diagnose gpu [--settings <installation-settings-folder>]
 Builder --backup database [--project <name>] [--name <text>] [--to <folder>]
+Builder --backup database --type full|incremental [--project <name>]
 Builder --upgrade database [--project <name>]
 Builder --help
 ```
@@ -286,7 +287,8 @@ Builder --help
 | `--settings <folder>` | Preselects an existing installation (and the source folder saved in it). The wizard still walks every screen and asks for the final confirmation. Relative paths resolve from your current directory. |
 | `--diagnose gpu` | Prints the video GPU report as plain text and exits, without the wizard. Add `--settings` to name the installation to check. Without it, the current folder is used if it holds `alexandria-config.json`, otherwise the checkout the Builder runs from. |
 | `--backup database` | Saves a tested copy of the database and exits, without the wizard. The options are described in [Backup & Restore](/operations/backup-and-restore/#back-up-the-database-with-builder). |
-| `--upgrade database` | Moves the database to the Postgres version of the updated source, after a backup. Alexandria is stopped meanwhile. See [Upgrading to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version). |
+| `--backup database --type full\|incremental` | Takes a full or incremental regular backup into every backup location and exits. Needs [regular backups](/operations/backup-and-restore/#regular-backups-with-builder) to be set up, and cannot be combined with `--name` or `--to`. |
+| `--upgrade database` | Moves the database to the Postgres version of the updated source, after a backup. Regular backups are moved along with it. Alexandria is stopped meanwhile. See [Upgrading to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version). |
 | `--help` or `-h` | Prints the usage text. |
 
 Any other arguments print the usage text to the error stream and exit with status 2.
