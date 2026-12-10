@@ -18,8 +18,8 @@ internal static class BackupCertificateFactory
         var notBefore = now.AddMinutes(-5);
         var notAfter = now.AddYears(ValidYears);
 
-        using var authorityKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var authorityRequest = new CertificateRequest("CN=Alexandria backups", authorityKey, HashAlgorithmName.SHA256);
+        using var authorityKey = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var authorityRequest = new CertificateRequest("CN=Alexandria backups", authorityKey, HashAlgorithmName.SHA384);
         authorityRequest.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
         authorityRequest.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
         authorityRequest.CertificateExtensions.Add(new X509SubjectKeyIdentifierExtension(authorityRequest.PublicKey, false));
@@ -41,8 +41,8 @@ internal static class BackupCertificateFactory
     private static (string Certificate, string Key) Leaf(X509Certificate2 authority, string subject, string usage, string? dnsName,
         DateTimeOffset notBefore, DateTimeOffset notAfter)
     {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA256);
+        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP384);
+        var request = new CertificateRequest(subject, key, HashAlgorithmName.SHA384);
         request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
         request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
         request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(usage)], false));
