@@ -44,14 +44,47 @@ services:
     volumes:
       - postgres_18_local_data:/var/lib/postgresql
       - ./scripts/postgres/init:/docker-entrypoint-initdb.d:ro
+      # Only the certificate that lets Postgres send its changes to the backup container.
+      - pgbackrest_local_client:/etc/pgbackrest:ro
+      - postgres_local_socket:/var/run/postgresql
     networks:
       - data-net
+    # Started first and stopped last, so archiving always has somewhere to go.
+    depends_on:
+      pgbackrest:
+        condition: service_started
+    # With the backup container gone, archiving retries for about 50 seconds before Postgres stops.
+    stop_grace_period: 1m
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U alexandria_user -d alexandria_dev"]
       interval: 5s
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  # Database backups with pgBackRest, set up by the Builder. Postgres sends its changes here over TLS,
+  # so the database needs no route out and holds no backup keys. Until it is set up it only waits.
+  pgbackrest:
+    build:
+      context: .
+      dockerfile: scripts/postgres/Dockerfile
+    container_name: alexandria-local-pgbackrest
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["sh", "-c", "if [ -s /etc/pgbackrest/pgbackrest.conf ]; then exec pgbackrest server; fi; exec tail -f /dev/null"]
+    volumes:
+      - pgbackrest_local_server:/etc/pgbackrest:ro
+      - ${PGBACKREST_REPOSITORY:-pgbackrest_local_repository}:/var/lib/pgbackrest
+      # Backups read the data files and reach Postgres through its socket, never over the network.
+      - postgres_18_local_data:/var/lib/postgresql:ro
+      - postgres_local_socket:/var/run/postgresql
+    networks:
+      - data-net
+      - backup-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
   garage:
     image: dxflrs/garage:v2.2.0
@@ -870,6 +903,14 @@ services:
 volumes:
   postgres_18_local_data:
     driver: local
+  postgres_local_socket:
+    driver: local
+  pgbackrest_local_client:
+    driver: local
+  pgbackrest_local_server:
+    driver: local
+  pgbackrest_local_repository:
+    driver: local
   garage_local_meta_data:
     driver: local
   garage_local_storage_data:
@@ -903,6 +944,9 @@ networks:
   app-net:
     driver: bridge
   data-net:
+    driver: bridge
+  # The backup container's way to an S3 bucket, kept apart from the database's network.
+  backup-net:
     driver: bridge
   essentia-net:
     driver: bridge
