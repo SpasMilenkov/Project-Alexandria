@@ -80,4 +80,24 @@ public sealed class PgBackRestInfoTests
 
         read.Should().Throw<BackupException>().WithMessage("*repository 3*");
     }
+
+    // pgBackRest 2.60.1's own answer for a stanza no repository holds.
+    private const string Missing =
+        """
+        [{"archive":[],"backup":[],"cipher":"aes-256-cbc","db":[],"name":"alexandria",
+          "repo":[{"cipher":"aes-256-cbc","key":1,"status":{"code":1,"message":"missing stanza path"}}],
+          "status":{"code":1,"lock":{"backup":{"held":false},"restore":{"held":false}},"message":"missing stanza path"}}]
+        """;
+
+    [Fact]
+    public void IsNew_missingFromEveryRepository_isNew() => PgBackRestInfo.IsNew(Missing, "alexandria").Should().BeTrue();
+
+    [Fact]
+    public void IsNew_heldByOneRepository_isNotNew() => PgBackRestInfo.IsNew(NewMachine, "alexandria").Should().BeFalse();
+
+    [Fact]
+    public void IsNew_aRepositoryThatCannotBeRead_isNotNew() => PgBackRestInfo.IsNew(NewMachine, "other").Should().BeFalse();
+
+    [Fact]
+    public void IsNew_stanzaNotInTheReport_isNotNew() => PgBackRestInfo.IsNew(Missing, "another").Should().BeFalse();
 }

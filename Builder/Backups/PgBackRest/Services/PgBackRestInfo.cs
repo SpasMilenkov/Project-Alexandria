@@ -64,6 +64,20 @@ internal static class PgBackRestInfo
             .ToArray();
     }
 
+    // True only when every repository says the stanza is missing. Anything else counts as holding it,
+    // a repository that could not be read included, so undoing a failed setup never deletes what was there.
+    public static bool IsNew(string json, string stanza)
+    {
+        const int missingStanzaPath = 1;
+        using var document = Parse(json);
+        var entry = document.RootElement.EnumerateArray().FirstOrDefault(item => item.GetProperty("name").GetString() == stanza);
+
+        return entry.ValueKind != JsonValueKind.Undefined
+            && entry.TryGetProperty("repo", out var repositories)
+            && repositories.GetArrayLength() > 0
+            && repositories.EnumerateArray().All(repository => repository.GetProperty("status").GetProperty("code").GetInt32() == missingStanzaPath);
+    }
+
     private static RepositoryBackup Read(JsonElement backup)
     {
         var info = backup.GetProperty("info");
