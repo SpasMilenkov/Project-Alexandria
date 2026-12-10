@@ -233,6 +233,18 @@ public class TextEditingTests
     }
 
     [Fact]
+    public void TextEditor_secretRevealed_showsTheTextUntilHiddenAgain()
+    {
+        var editor = new TextEditor("ab12-cd", secret: true);
+
+        Render(editor, 40).Should().Be("•••••••▏");
+        editor.Revealed = true;
+        Render(editor, 40).Should().Be("ab12-cd▏");
+        editor.Revealed = false;
+        Render(editor, 40).Should().Be("•••••••▏");
+    }
+
+    [Fact]
     public void TextEditor_cursorMovesAndWidthChanges_viewportFollowsCursor()
     {
         var editor = new TextEditor("0123456789abcdefghijklmnop", secret: false);
