@@ -43,198 +43,205 @@
       </button>
     </div>
 
-    <!-- Sheet scrim. Layer scale: page chrome 20 or below, player scrim 30,
+    <!-- The navbar's backdrop-filter makes it the containing block for fixed descendants,
+      which would pin the scrim and sheet to the navbar instead of the viewport. -->
+    <Teleport to="body">
+      <!-- Sheet scrim. Layer scale: page chrome 20 or below, player scrim 30,
       player surfaces 40, dialogs and drawers 50. -->
-    <Transition
-      enter-active-class="transition-opacity duration-200 ease-out"
-      leave-active-class="transition-opacity duration-150 ease-in"
-      enter-from-class="opacity-0"
-      leave-to-class="opacity-0"
-    >
-      <div
-        v-show="presentation === 'sheet'"
-        class="fixed inset-0 z-30 bg-black/30"
-        aria-hidden="true"
-        @click="presentation = 'pill'"
-      />
-    </Transition>
-
-    <!-- Expanded card and sheet -->
-    <Transition
-      enter-active-class="transition-all duration-200 ease-out"
-      leave-active-class="transition-all duration-150 ease-in"
-      enter-from-class="opacity-0 translate-y-4"
-      leave-to-class="opacity-0 translate-y-4"
-    >
-      <div
-        v-show="presentation !== 'pill'"
-        class="fixed inset-x-2 bottom-0 z-40 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+      <Transition
+        enter-active-class="transition-opacity duration-200 ease-out"
+        leave-active-class="transition-opacity duration-150 ease-in"
+        enter-from-class="opacity-0"
+        leave-to-class="opacity-0"
       >
         <div
-          ref="sheetRef"
-          class="frosted-glass glass-surface-strong border border-gray-200/70 dark:border-gray-700/70 rounded-3xl overflow-hidden flex flex-col"
-          role="dialog"
-          aria-label="Now playing"
-          @keydown="onSheetKeydown"
+          v-show="presentation === 'sheet'"
+          class="fixed inset-0 z-30 bg-black/30"
+          aria-hidden="true"
+          @click="presentation = 'pill'"
+        />
+      </Transition>
+
+      <!-- Expanded card and sheet -->
+      <Transition
+        enter-active-class="transition-all duration-200 ease-out"
+        leave-active-class="transition-all duration-150 ease-in"
+        enter-from-class="opacity-0 translate-y-4"
+        leave-to-class="opacity-0 translate-y-4"
+      >
+        <div
+          v-show="presentation !== 'pill'"
+          class="fixed inset-x-2 bottom-0 z-40 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
         >
-          <div class="flex items-center gap-4 p-4 pb-2">
-            <div
-              class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0"
-            >
-              <PlayerArtwork
-                :file="activeFile"
-                :alt="trackTitle"
-                icon-class="w-6 h-6 text-gray-400 dark:text-white/30"
-              />
-            </div>
-            <div class="flex-1 min-w-0">
-              <RouterLink
-                v-if="trackDetailsTo"
-                :to="trackDetailsTo"
-                class="block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 m-0"
-                :title="trackTitle"
-                @click="goToTrackDetails"
+          <div
+            ref="sheetRef"
+            class="frosted-glass glass-surface-strong border border-gray-200/70 dark:border-gray-700/70 rounded-3xl overflow-hidden flex flex-col"
+            role="dialog"
+            aria-label="Now playing"
+            @keydown="onSheetKeydown"
+          >
+            <div class="flex items-center gap-4 p-4 pb-2">
+              <div
+                class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 dark:bg-gray-800 flex-shrink-0"
               >
-                {{ trackTitle }}
-              </RouterLink>
-              <p v-else class="text-sm font-semibold truncate text-gray-900 dark:text-gray-100 m-0">
-                {{ trackTitle }}
-              </p>
-              <p
-                v-if="trackArtist"
-                class="text-xs truncate text-gray-600 dark:text-gray-400 m-0"
-                :title="trackArtist"
+                <PlayerArtwork
+                  :file="activeFile"
+                  :alt="trackTitle"
+                  icon-class="w-6 h-6 text-gray-400 dark:text-white/30"
+                />
+              </div>
+              <div class="flex-1 min-w-0">
+                <RouterLink
+                  v-if="trackDetailsTo"
+                  :to="trackDetailsTo"
+                  class="block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 m-0"
+                  :title="trackTitle"
+                  @click="goToTrackDetails"
+                >
+                  {{ trackTitle }}
+                </RouterLink>
+                <p
+                  v-else
+                  class="text-sm font-semibold truncate text-gray-900 dark:text-gray-100 m-0"
+                >
+                  {{ trackTitle }}
+                </p>
+                <p
+                  v-if="trackArtist"
+                  class="text-xs truncate text-gray-600 dark:text-gray-400 m-0"
+                  :title="trackArtist"
+                >
+                  {{ trackArtist }}
+                </p>
+              </div>
+              <button
+                ref="collapseRef"
+                class="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+                title="Collapse"
+                aria-label="Collapse player"
+                @click="collapse"
               >
-                {{ trackArtist }}
-              </p>
+                <UIcon name="i-lucide-chevron-down" class="w-5 h-5" />
+              </button>
             </div>
-            <button
-              ref="collapseRef"
-              class="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
-              title="Collapse"
-              aria-label="Collapse player"
-              @click="collapse"
-            >
-              <UIcon name="i-lucide-chevron-down" class="w-5 h-5" />
-            </button>
-          </div>
 
-          <div class="flex flex-col gap-1 px-4 py-1">
-            <div>
-              <input
-                type="range"
-                class="audio-player-range w-full"
-                :style="{ '--player-range-fill': `${progress}%` }"
-                :max="duration || 0"
-                :step="0.5"
-                :value="currentTime"
-                aria-label="Seek"
-                :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
-                @input="onSeekInput"
-              />
+            <div class="flex flex-col gap-1 px-4 py-1">
+              <div>
+                <input
+                  type="range"
+                  class="audio-player-range w-full"
+                  :style="{ '--player-range-fill': `${progress}%` }"
+                  :max="duration || 0"
+                  :step="0.5"
+                  :value="currentTime"
+                  aria-label="Seek"
+                  :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
+                  @input="onSeekInput"
+                />
 
-              <div class="flex justify-between">
-                <span class="seek-time text-gray-500 dark:text-gray-500">{{
-                  formatPlaybackTime(currentTime)
-                }}</span>
-                <span class="seek-time text-gray-500 dark:text-gray-500">{{
-                  formatPlaybackTime(duration)
-                }}</span>
+                <div class="flex justify-between">
+                  <span class="seek-time text-gray-500 dark:text-gray-500">{{
+                    formatPlaybackTime(currentTime)
+                  }}</span>
+                  <span class="seek-time text-gray-500 dark:text-gray-500">{{
+                    formatPlaybackTime(duration)
+                  }}</span>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-center gap-2">
+                <button
+                  class="w-10 h-10 rounded-lg flex items-center justify-center transition-colors"
+                  :class="shuffleToggleClass"
+                  :disabled="orderBusy"
+                  :title="shuffleTitle"
+                  :aria-label="shuffleTitle"
+                  @click="store.toggleShuffle()"
+                >
+                  <BlockSpinner v-if="orderBusy" :size="20" />
+                  <UIcon v-else name="i-lucide-shuffle" class="w-5 h-5" />
+                </button>
+                <button
+                  class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-700 dark:text-white/85 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  :disabled="!hasPrevious"
+                  title="Previous"
+                  aria-label="Previous"
+                  @click="store.previous()"
+                >
+                  <UIcon name="i-lucide-skip-back" class="w-6 h-6 icon-solid" />
+                </button>
+                <button
+                  class="w-12 h-12 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
+                  :disabled="!activeFile"
+                  :title="playPauseLabel"
+                  :aria-label="playPauseLabel"
+                  @click="store.togglePlay()"
+                >
+                  <BlockSpinner v-if="isBuffering" :size="24" />
+                  <UIcon v-else :name="playPauseIcon" class="w-6 h-6 icon-solid" />
+                </button>
+                <button
+                  class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-700 dark:text-white/85 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                  :disabled="!hasNext"
+                  title="Next"
+                  aria-label="Next"
+                  @click="store.next()"
+                >
+                  <UIcon name="i-lucide-skip-forward" class="w-6 h-6 icon-solid" />
+                </button>
+                <button
+                  class="w-10 h-10 rounded-lg flex items-center justify-center transition-colors"
+                  :class="repeatToggleClass"
+                  title="Repeat"
+                  aria-label="Repeat"
+                  @click="store.toggleLoop()"
+                >
+                  <UIcon :name="repeatIcon" class="w-5 h-5" />
+                </button>
               </div>
             </div>
 
-            <div class="flex items-center justify-center gap-2">
+            <div class="flex items-center gap-1 px-4">
               <button
-                class="w-10 h-10 rounded-lg flex items-center justify-center transition-colors"
-                :class="shuffleToggleClass"
-                :disabled="orderBusy"
-                :title="shuffleTitle"
-                :aria-label="shuffleTitle"
-                @click="store.toggleShuffle()"
+                v-for="tab in tabs"
+                :key="tab.id"
+                class="flex-1 min-w-0 h-10 rounded-lg flex items-center justify-center gap-2 text-[13px] transition-colors"
+                :class="tabButtonClass(tab.id)"
+                :aria-label="tab.label"
+                :aria-pressed="presentation === 'sheet' && pane === tab.id"
+                @click="openSheet(tab.id)"
               >
-                <BlockSpinner v-if="orderBusy" :size="20" />
-                <UIcon v-else name="i-lucide-shuffle" class="w-5 h-5" />
+                <UIcon :name="tab.icon" class="w-4 h-4 shrink-0" />
+                <span class="truncate max-[360px]:hidden">{{ tab.label }}</span>
               </button>
+
               <button
-                class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-700 dark:text-white/85 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                :disabled="!hasPrevious"
-                title="Previous"
-                aria-label="Previous"
-                @click="store.previous()"
+                class="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center text-gray-400 dark:text-white/40 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                title="Close player"
+                aria-label="Close player"
+                @click="closeIsland"
               >
-                <UIcon name="i-lucide-skip-back" class="w-6 h-6 icon-solid" />
-              </button>
-              <button
-                class="w-12 h-12 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
-                :disabled="!activeFile"
-                :title="playPauseLabel"
-                :aria-label="playPauseLabel"
-                @click="store.togglePlay()"
-              >
-                <BlockSpinner v-if="isBuffering" :size="24" />
-                <UIcon v-else :name="playPauseIcon" class="w-6 h-6 icon-solid" />
-              </button>
-              <button
-                class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-700 dark:text-white/85 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                :disabled="!hasNext"
-                title="Next"
-                aria-label="Next"
-                @click="store.next()"
-              >
-                <UIcon name="i-lucide-skip-forward" class="w-6 h-6 icon-solid" />
-              </button>
-              <button
-                class="w-10 h-10 rounded-lg flex items-center justify-center transition-colors"
-                :class="repeatToggleClass"
-                title="Repeat"
-                aria-label="Repeat"
-                @click="store.toggleLoop()"
-              >
-                <UIcon :name="repeatIcon" class="w-5 h-5" />
+                <UIcon name="i-lucide-x" class="w-5 h-5" />
               </button>
             </div>
-          </div>
 
-          <div class="flex items-center gap-1 px-4">
-            <button
-              v-for="tab in tabs"
-              :key="tab.id"
-              class="flex-1 min-w-0 h-10 rounded-lg flex items-center justify-center gap-2 text-[13px] transition-colors"
-              :class="tabButtonClass(tab.id)"
-              :aria-label="tab.label"
-              :aria-pressed="presentation === 'sheet' && pane === tab.id"
-              @click="openSheet(tab.id)"
-            >
-              <UIcon :name="tab.icon" class="w-4 h-4 shrink-0" />
-              <span class="truncate max-[360px]:hidden">{{ tab.label }}</span>
-            </button>
-
-            <button
-              class="w-10 h-10 rounded-lg flex-shrink-0 flex items-center justify-center text-gray-400 dark:text-white/40 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-              title="Close player"
-              aria-label="Close player"
-              @click="closeIsland"
-            >
-              <UIcon name="i-lucide-x" class="w-5 h-5" />
-            </button>
-          </div>
-
-          <div v-show="presentation === 'sheet'" class="px-2 pb-2">
-            <div class="h-[min(52dvh,480px)] min-h-0 overflow-hidden flex flex-col">
-              <div v-if="lyricsEnabled" v-show="pane === 'lyrics'" class="h-full min-h-0">
-                <LyricsContent @close="collapseToCard" />
-              </div>
-              <div v-show="pane === 'queue'" class="h-full min-h-0">
-                <QueueContent @close="collapseToCard" />
-              </div>
-              <div v-show="pane === 'settings'" class="h-full min-h-0 overflow-y-auto">
-                <SettingsContent />
+            <div v-show="presentation === 'sheet'" class="px-2 pb-2">
+              <div class="h-[min(52dvh,480px)] min-h-0 overflow-hidden flex flex-col">
+                <div v-if="lyricsEnabled" v-show="pane === 'lyrics'" class="h-full min-h-0">
+                  <LyricsContent @close="collapseToCard" />
+                </div>
+                <div v-show="pane === 'queue'" class="h-full min-h-0">
+                  <QueueContent @close="collapseToCard" />
+                </div>
+                <div v-show="pane === 'settings'" class="h-full min-h-0 overflow-y-auto">
+                  <SettingsContent />
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </Transition>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -406,16 +413,23 @@ const onDocumentKeydown = (e: KeyboardEvent) => {
   collapse();
 };
 
+// The sheet is teleported out of the root, so the pill and the sheet are checked separately.
+const isInsideIsland = (target: EventTarget | null) => {
+  if (!(target instanceof Node)) return false;
+  if (rootRef.value?.contains(target)) return true;
+  return sheetRef.value?.contains(target) ?? false;
+};
+
 const onOutsideClick = (e: MouseEvent) => {
   if (presentation.value === "pill" || !rootRef.value) return;
-  if (!rootRef.value.contains(e.target as Node)) presentation.value = "pill";
+  if (!isInsideIsland(e.target)) presentation.value = "pill";
 };
 
 const onPageScroll = (e: Event) => {
   if (presentation.value === "pill" || !rootRef.value) return;
   // Scrolls inside the island (lyrics auto-scroll, queue and settings panes)
   // must never collapse it. Only page-level scrolling collapses.
-  if (rootRef.value.contains(e.target as Node)) return;
+  if (isInsideIsland(e.target)) return;
   presentation.value = "pill";
 };
 

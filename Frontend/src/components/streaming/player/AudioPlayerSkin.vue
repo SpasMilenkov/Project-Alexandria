@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useElementSize } from "@vueuse/core";
 import { storeToRefs } from "pinia";
 import { computed, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
@@ -149,6 +150,14 @@ const onVolumeInput = (e: Event) => {
   store.setVolume(Number((e.target as HTMLInputElement).value));
 };
 
+// The compact slider lives in a portal that closes when the mute button loses focus,
+// so the button itself takes the arrow keys.
+const VOLUME_KEY_STEP = 0.05;
+
+const nudgeVolume = (delta: number) => {
+  store.setVolume(volume.value + delta);
+};
+
 const activeFileName = computed(
   () => activeFile.value?.title ?? activeFile.value?.fileName ?? null,
 );
@@ -160,6 +169,23 @@ type PlayerMode = "pip" | "strip";
 const playerMode = ref<PlayerMode>("strip");
 const isMinimized = computed(() => playerMode.value === "pip");
 const isStrip = computed(() => playerMode.value === "strip");
+
+// A narrow strip has no room for the horizontal slider, so it moves into a vertical
+// popover above the mute button.
+const COMPACT_VOLUME_WIDTH = 1024;
+const { width: cardContentWidth } = useElementSize(cardRef);
+const isCompactVolume = computed(
+  () => isStrip.value && cardContentWidth.value < COMPACT_VOLUME_WIDTH,
+);
+const volumePopoverOpen = ref(false);
+
+const onVolumePopoverOpen = (open: boolean) => {
+  volumePopoverOpen.value = open && isCompactVolume.value;
+};
+
+watch(isCompactVolume, (compact) => {
+  if (!compact) volumePopoverOpen.value = false;
+});
 
 // Drag / snap (pip mode)
 
@@ -609,18 +635,58 @@ onUnmounted(() => {
 
           <div class="flex items-center justify-end gap-2">
             <div class="flex items-center gap-0.5 rounded-full bg-gray-500/10 px-1">
-              <div class="flex items-center flex-shrink-0 @min-[1024px]:pr-1">
-                <button
-                  class="w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
-                  :title="muteLabel"
-                  :aria-label="muteLabel"
-                  @click="toggleMute"
+              <div class="flex items-center flex-shrink-0" :class="{ 'pr-1': !isCompactVolume }">
+                <UPopover
+                  mode="hover"
+                  :open="volumePopoverOpen"
+                  :open-delay="100"
+                  :close-delay="200"
+                  :content="{ side: 'top', sideOffset: 12 }"
+                  :ui="{
+                    content:
+                      'frosted-glass glass-surface-strong rounded-full border border-gray-200/70 dark:border-gray-700/70 shadow-xl ring-0',
+                  }"
+                  @update:open="onVolumePopoverOpen"
                 >
-                  <UIcon :name="volumeIcon" class="w-5 h-5" />
-                </button>
+                  <button
+                    class="w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+                    :title="muteLabel"
+                    :aria-label="muteLabel"
+                    @click="toggleMute"
+                    @keydown.up.prevent="nudgeVolume(VOLUME_KEY_STEP)"
+                    @keydown.down.prevent="nudgeVolume(-VOLUME_KEY_STEP)"
+                  >
+                    <UIcon :name="volumeIcon" class="w-5 h-5" />
+                  </button>
+
+                  <template #content>
+                    <div class="flex flex-col items-center gap-2 px-2 pt-4 pb-3">
+                      <!-- Rotated rather than writing-mode, so the shared track and thumb styles apply as-is. -->
+                      <div class="relative w-6 h-28">
+                        <input
+                          type="range"
+                          class="audio-player-range absolute top-1/2 left-1/2 w-28 -translate-x-1/2 -translate-y-1/2 -rotate-90"
+                          :style="{ '--player-range-fill': `${volume * 100}%` }"
+                          :min="0"
+                          :max="1"
+                          :step="0.02"
+                          :value="volume"
+                          aria-label="Volume"
+                          aria-orientation="vertical"
+                          :aria-valuetext="`${Math.round(volume * 100)} percent`"
+                          @input="onVolumeInput"
+                        />
+                      </div>
+                      <span class="text-xs tabular-nums text-gray-600 dark:text-gray-400">
+                        {{ Math.round(volume * 100) }}
+                      </span>
+                    </div>
+                  </template>
+                </UPopover>
                 <input
+                  v-if="!isCompactVolume"
                   type="range"
-                  class="audio-player-range volume-slider hidden @min-[1024px]:block w-24 flex-shrink-0"
+                  class="audio-player-range volume-slider w-24 flex-shrink-0"
                   :style="{ '--player-range-fill': `${volume * 100}%` }"
                   :min="0"
                   :max="1"
