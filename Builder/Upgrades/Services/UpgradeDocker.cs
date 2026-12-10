@@ -15,8 +15,9 @@ public sealed class UpgradeDocker(IProcessRunner runner) : IUpgradeDocker
     private const string DataRoot = "/var/lib/postgresql";
     private const string ArchiveInContainer = "/tmp/database.tar";
 
-    // The rest of the stack may write to the database. These two never connect to it.
-    private static readonly string[] KeptRunning = [Service, "garage", "rabbitmq"];
+    // The rest of the stack may write to the database. These never connect to it, and the backup
+    // container is where the database sends its changes while it runs.
+    private static readonly string[] KeptRunning = [Service, "garage", "rabbitmq", "pgbackrest"];
 
     private static readonly string InspectFormat =
         Line("index .Config.Labels \"com.docker.compose.project.config_files\"") +
