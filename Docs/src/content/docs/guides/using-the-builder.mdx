@@ -31,7 +31,7 @@ Setup writes nothing until you confirm the final summary screen.
 | Need | Detail |
 | --- | --- |
 | Linux x64 with glibc | Ubuntu 24.04 is the tested target. |
-| Docker Engine and the `docker compose` plugin | Local daemon, usable by your account without `sudo`. The standalone `docker-compose` command is not accepted. A remote context (`DOCKER_HOST` or a Docker context pointing at SSH or TCP) is refused, because the generated stack mounts local folders. The daemon must report Linux and amd64. |
+| Docker Engine with the `docker compose` and `docker buildx` plugins | Local daemon, usable by your account without `sudo`. The standalone `docker-compose` command is not accepted. Buildx is a separate package on some distributions (`docker-buildx` on Arch Linux and Ubuntu, `docker-buildx-plugin` from Docker's repository). A remote context (`DOCKER_HOST` or a Docker context pointing at SSH or TCP) is refused, because the generated stack mounts local folders. The daemon must report Linux and amd64. |
 | .NET 10 SDK | Needed to run the Builder from source. The pinned SDK in `Builder/global.json` is 10.0.0 and rolls forward to newer major versions. The first run restores the Spectre.Console package from NuGet, so it needs network access unless the packages are already restored. |
 | The complete source checkout | `Backend/`, `Frontend/`, `Builder/`, `nginx/`, `rabbitmq/`, `classificators/`, `scripts/` and the rest. Keep it after installing: the generated Compose file mounts some files from it. |
 | A stable address | A LAN IPv4 address or a DNS name that resolves on every client. IPv6, `localhost` and loopback addresses are rejected. |
@@ -101,7 +101,7 @@ The wizard has twelve steps, shown in a sidebar next to a live memory estimate. 
 
 4. **System check**
 
-   The Builder checks the host platform, Docker, the Compose plugin, the daemon connection, the daemon's platform, then measures CPU, memory, free disk on Docker's data filesystem and looks for a usable video GPU. A failed Docker check offers `R` to check again, `Esc` to go back or Enter to exit. Low memory is a warning, and you can continue anyway. See [Resource limits](#resource-limits).
+   The Builder checks the host platform, Docker, the Compose plugin, the Buildx plugin, the daemon connection, the daemon's platform, then measures CPU, memory, free disk on Docker's data filesystem and looks for a usable video GPU. A failed Docker check offers `R` to check again, `Esc` to go back or Enter to exit. Low memory is a warning, and you can continue anyway. See [Resource limits](#resource-limits).
 
 5. **File storage**
 
@@ -366,6 +366,7 @@ In the wizard, when more than one GPU encodes you can choose which the next setu
 | --- | --- |
 | "This installer supports glibc-based Linux x64 hosts only" | Run it on Linux x64 with glibc. Alpine and other musl systems are refused. |
 | "Docker is not installed or cannot run" | Install Docker Engine and the Compose plugin, start the service and make sure your account can use it without `sudo`. Press R to check again. |
+| "Docker Buildx plugin unavailable" | Install the Buildx plugin (`docker-buildx` on Arch Linux and Ubuntu, `docker-buildx-plugin` from Docker's repository) and press R. Without it, Compose builds with Docker's legacy builder and the database image fails with "Not a directory". |
 | "Docker connection cannot use local folders" | `DOCKER_HOST` or the selected Docker context points to a remote daemon. Unset it or switch to the local context (`docker context ls`). |
 | "Missing required source asset" or "installer template" | The source folder is incomplete, or a native build lacks its `Templates/Local` folder. Use the full checkout. |
 | The source folder or folder path is rejected | Use a real directory, not a symlink, and check that you can write to it. |

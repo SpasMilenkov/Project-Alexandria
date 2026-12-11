@@ -77,6 +77,8 @@ internal static class TerminalSmokeHarness
 
         public bool IsDockerComposeInstalled() => true;
 
+        public bool IsDockerBuildxInstalled() => true;
+
         public bool IsDockerDaemonRunning() => true;
 
         public bool IsGitInstalled() => true;
@@ -84,6 +86,8 @@ internal static class TerminalSmokeHarness
         public string GetDockerVersion() => "synthetic";
 
         public string GetDockerComposeVersion() => "synthetic";
+
+        public string GetDockerBuildxVersion() => "synthetic";
 
         public string GetGitVersion() => "synthetic";
 

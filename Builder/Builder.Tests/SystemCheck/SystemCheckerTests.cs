@@ -184,6 +184,24 @@ public class SystemCheckerTests
         sut.GetDockerFailureDetails().Should().Contain("plugin-unavailable");
     }
 
+    [Fact]
+    public void IsDockerBuildxInstalled_pluginMissing_asksTheDockerCliForBuildx()
+    {
+        var invocations = new List<ProcessStartInfo>();
+        var sut = CreateSut(info =>
+        {
+            invocations.Add(info);
+            return StartShell("echo \"unknown command: docker buildx\" >&2; exit 1");
+        });
+
+        sut.IsDockerBuildxInstalled().Should().BeFalse();
+
+        invocations.Should().ContainSingle();
+        invocations[0].FileName.Should().Be("docker");
+        invocations[0].ArgumentList.Should().Equal("buildx", "version");
+        sut.GetDockerFailureDetails().Should().Contain("unknown command");
+    }
+
     [Theory]
     [InlineData("permission denied while trying to connect to the Docker API", "denied access")]
     [InlineData("Cannot connect to the Docker daemon", "daemon is unavailable")]
@@ -341,6 +359,7 @@ public class SystemCheckerTests
         checker.GetOperatingSystem().Returns(System.Runtime.InteropServices.OSPlatform.Linux);
         checker.IsDockerInstalled().Returns(false, true);
         checker.IsDockerComposeInstalled().Returns(true);
+        checker.IsDockerBuildxInstalled().Returns(true);
         checker.IsDockerDaemonRunning().Returns(true);
         checker.GetDockerVersion().Returns("Docker version 27.0.1");
         checker.GetDockerComposeVersion().Returns("Docker Compose version v2.29.0");
