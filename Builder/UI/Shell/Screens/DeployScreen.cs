@@ -179,7 +179,7 @@ public static class DeployScreen
                 }
 
                 if (label is "Writing configuration files" or "Preparing and verifying audio models" or "Building Alexandria"
-                    or VideoGpuTest.StageLabel)
+                    or "Downloading images" or VideoGpuTest.StageLabel)
                 {
                     completedPreparation.Add(label);
                 }
@@ -307,6 +307,7 @@ public static class DeployScreen
         var retryLabel = stage switch
         {
             "Building Alexandria" => "Retry image build",
+            "Downloading images" => "Retry image download",
             "Preparing and verifying audio models" => "Retry model preparation",
             "Writing configuration files" or "Validating the deployment" => "Retry configuration",
             _ => "Resume bootstrap and readiness checks",
@@ -389,7 +390,12 @@ public static class DeployScreen
             if (roomy)
             {
                 facts.Add(("Last output", last));
-                facts.Add(("Next attempt", stage == "Building Alexandria" ? "Runs docker compose build again." : "Uses the saved project and settings."));
+                facts.Add(("Next attempt", stage switch
+                {
+                    "Building Alexandria" => "Runs docker compose build again.",
+                    "Downloading images" => "Downloads the remaining images again.",
+                    _ => "Uses the saved project and settings.",
+                }));
             }
 
             facts.Add(("Log", logPath));

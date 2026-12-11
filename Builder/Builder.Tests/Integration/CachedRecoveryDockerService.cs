@@ -42,6 +42,14 @@ internal sealed class CachedRecoveryDockerService(CachedHttpsFixture fixture) : 
         return true;
     }
 
+    public bool ComposePullImages(string target, Action<string>? onOutput = null)
+    {
+        RequireTarget(target);
+        onOutput?.Invoke("Cached runtime images were verified by the build step; this acceptance test downloads nothing.");
+
+        return true;
+    }
+
     public bool ComposeUpCore(string target, Action<string>? onOutput = null) =>
         Up(target, CachedInfrastructureFixture.CoreServices, onOutput);
 

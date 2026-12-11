@@ -59,6 +59,12 @@ public class InstallationOrchestratorTests : IDisposable
 
             return true;
         });
+        _docker.ComposePullImages(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(_ =>
+        {
+            _events.Add("pull");
+
+            return true;
+        });
         _docker.ComposeUpCore(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(true);
         _docker.ComposeUpApi(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(_ =>
         {
@@ -526,6 +532,29 @@ public class InstallationOrchestratorTests : IDisposable
                 return new ProcessResult(answers.Any(entry => entry.Contains("\"usable\":true")) ? 0 : 1,
                     "[" + string.Join(",", answers) + "]", string.Empty);
             });
+
+    [Fact]
+    public void Execute_imagesDownloadAfterTheBuildAndBeforeAnythingStarts()
+    {
+        WriteHandoff();
+
+        Execute();
+
+        _events.IndexOf("build").Should().BeLessThan(_events.IndexOf("pull"));
+        _events.IndexOf("pull").Should().BeLessThan(_events.IndexOf("Starting storage and messaging"));
+    }
+
+    [Fact]
+    public void Execute_imageDownloadFails_startsNothing()
+    {
+        WriteHandoff();
+        _docker.ComposePullImages(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(false);
+
+        var run = () => Execute();
+
+        run.Should().Throw<InvalidOperationException>().WithMessage("*could not be downloaded*");
+        _docker.DidNotReceive().ComposeUpCore(Arg.Any<string>(), Arg.Any<Action<string>?>());
+    }
 
     [Fact]
     public void Execute_gpuPassesItsTest_keepsItBetweenBuildAndInfrastructure()

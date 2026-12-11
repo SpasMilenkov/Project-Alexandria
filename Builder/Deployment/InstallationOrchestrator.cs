@@ -18,7 +18,7 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
 
     // Stages run for every install, plus one each for audio models, the GPU test and
     // monitoring checks when those apply; Execute must stay in step
-    private const int AlwaysRunStages = 12;
+    private const int AlwaysRunStages = 13;
 
     // How many stages a full run reports, so progress can be shown as a share
     public static int StageCount(ResolvedCapabilities capabilities, IReadOnlyDictionary<string, string> environment)
@@ -101,6 +101,9 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
         // TODO: offer pulling pre-built images once they are published, instead of always
         // compiling from source.
         runStage("Building Alexandria", output => Require(docker.ComposeBuild(target, output), "The image build failed. Retry with the same installation folder after resolving the reported build error."));
+
+        runStage("Downloading images", output => Require(docker.ComposePullImages(target, output),
+            "The images that are not built from source could not be downloaded. Check the network and the image registries, then retry."));
 
         // Only the built worker image shows whether its drivers can encode on this GPU.
         if (VideoEncodingEnvironment.UsesGpu(config.EnvironmentValues))

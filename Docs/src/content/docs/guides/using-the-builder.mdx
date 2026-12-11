@@ -223,18 +223,19 @@ After you confirm the summary, the installing screen runs these stages and shows
 3. Validate the generated Compose file against the services you reviewed.
 4. Prepare and verify the audio models (when analysis is on).
 5. Build the images from source. The first run takes a while.
-6. Test the video GPU in the built worker image (only when a GPU was detected).
-7. Start storage and messaging.
-8. Persist the generated storage keys into `.env`.
-9. Start the API, initialise the database and create the administrator account.
-10. Start the remaining services.
-11. Check every selected service is ready. Containers without a healthcheck are judged by their running state.
-12. Check metrics and logs (monitoring only).
-13. Check the HTTPS address.
-14. Check the administrator account: a fresh install signs in over HTTPS to prove it. A repair keeps the existing account and asks you to sign in yourself.
-15. Save the completed installation.
+6. Download the images that are not built from source: storage, the message broker and, when selected, monitoring.
+7. Test the video GPU in the built worker image (only when a GPU was detected).
+8. Start storage and messaging.
+9. Persist the generated storage keys into `.env`.
+10. Start the API, initialise the database and create the administrator account.
+11. Start the remaining services.
+12. Check every selected service is ready. Containers without a healthcheck are judged by their running state.
+13. Check metrics and logs (monitoring only).
+14. Check the HTTPS address.
+15. Check the administrator account: a fresh install signs in over HTTPS to prove it. A repair keeps the existing account and asks you to sign in yourself.
+16. Save the completed installation.
 
-Each readiness wait gives up after five minutes. Ctrl+C stops the Builder's own child commands, but containers that already started keep running.
+Building and downloading may each take up to an hour. Starting services never downloads anything and gives up after five minutes, as does each readiness wait. Ctrl+C stops the Builder's own child commands, but containers that already started keep running.
 
 ### If a stage fails
 

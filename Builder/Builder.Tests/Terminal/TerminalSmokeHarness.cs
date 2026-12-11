@@ -141,6 +141,8 @@ internal static class TerminalSmokeHarness
             return result.Succeeded;
         }
 
+        public bool ComposePullImages(string target, Action<string>? onOutput = null) => throw Unexpected();
+
         public bool ComposeUpCore(string target, Action<string>? onOutput = null) => throw Unexpected();
 
         public bool ComposeUpAll(string target, Action<string>? onOutput = null) => throw Unexpected();
