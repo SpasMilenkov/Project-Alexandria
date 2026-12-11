@@ -17,6 +17,22 @@ public sealed class ScheduleUnitsTests
     }
 
     [Fact]
+    public void ReadCommand_writtenService_givesBackTheBuilderCommand()
+    {
+        string[] command = ["/usr/bin/dotnet", "/home/me/100% \"tools\"/Builder$1.dll"];
+
+        ScheduleUnits.ReadCommand("dev", ScheduleUnits.Service("dev", command)).Should().Equal(command);
+    }
+
+    // An edited unit gives no telling which part is the Builder, so it is not judged at all
+    [Theory]
+    [InlineData("ExecStart=/opt/Builder --backup database --type auto --project dev")]
+    [InlineData("ExecStart=\"/opt/Builder\" \"--backup\" \"database\" \"--type\" \"full\" \"--project\" \"dev\"")]
+    [InlineData("ExecStart=\"/opt/Builder")]
+    public void ReadCommand_editedService_isNull(string line) =>
+        ScheduleUnits.ReadCommand("dev", "[Service]\n" + line + "\n").Should().BeNull();
+
+    [Fact]
     public void Timer_writtenTime_isReadBack()
     {
         var timer = ScheduleUnits.Timer("alexandria-local", new TimeOnly(4, 5));

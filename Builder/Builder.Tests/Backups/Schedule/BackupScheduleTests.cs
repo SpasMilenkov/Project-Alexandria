@@ -52,8 +52,52 @@ public sealed class BackupScheduleTests : IDisposable
         var schedule = Schedule();
         schedule.Install("dev", new TimeOnly(3, 0), CancellationToken.None);
 
-        schedule.Read("dev", CancellationToken.None).Should().Be(new ScheduledBackup { Time = new TimeOnly(3, 0), NextRun = "Sat 2026-12-12 03:00:00 CET" });
+        schedule.Read("dev", CancellationToken.None).Should().Be(new ScheduledBackup
+        {
+            Time = new TimeOnly(3, 0),
+            NextRun = "Sat 2026-12-12 03:00:00 CET",
+            Starts = "/opt/Builder",
+            Target = ScheduleTarget.ThisBuilder,
+        });
         schedule.Read("local", CancellationToken.None).Should().BeNull();
+    }
+
+    // A downloaded release that was deleted leaves every run failing before it can report anything
+    [Fact]
+    public void Read_scheduledBuilderDeleted_isMissing()
+    {
+        _answers["loginctl show-user"] = new ProcessResult(0, "yes\n", string.Empty);
+        var gone = Path.Combine(_folder, "Builder-0.3");
+        Schedule([gone]).Install("dev", new TimeOnly(3, 0), CancellationToken.None);
+
+        var current = Schedule().Read("dev", CancellationToken.None);
+
+        current!.Target.Should().Be(ScheduleTarget.Missing);
+        current.Starts.Should().Be(gone);
+    }
+
+    [Fact]
+    public void Read_anotherBuilderThatExists_isOtherBuilder()
+    {
+        _answers["loginctl show-user"] = new ProcessResult(0, "yes\n", string.Empty);
+        var other = Path.Combine(_folder, "Builder-0.3");
+        File.WriteAllText(other, string.Empty);
+        Schedule([other]).Install("dev", new TimeOnly(3, 0), CancellationToken.None);
+
+        Schedule().Read("dev", CancellationToken.None)!.Target.Should().Be(ScheduleTarget.OtherBuilder);
+    }
+
+    [Fact]
+    public void Install_fromThisBuilder_pointsAMissingScheduleBackAtIt()
+    {
+        _answers["loginctl show-user"] = new ProcessResult(0, "yes\n", string.Empty);
+        Schedule([Path.Combine(_folder, "Builder-0.3")]).Install("dev", new TimeOnly(4, 30), CancellationToken.None);
+        var schedule = Schedule();
+
+        schedule.Install("dev", schedule.Read("dev", CancellationToken.None)!.Time, CancellationToken.None);
+
+        schedule.Read("dev", CancellationToken.None).Should().Match<ScheduledBackup>(current =>
+            current.Target == ScheduleTarget.ThisBuilder && current.Time == new TimeOnly(4, 30));
     }
 
     [Fact]
@@ -69,7 +113,7 @@ public sealed class BackupScheduleTests : IDisposable
         _commands.Should().Contain("systemctl --user disable --now alexandria-backup-dev.timer");
     }
 
-    private BackupSchedule Schedule() => new(new Runner(this), _folder, ["/opt/Builder"]);
+    private BackupSchedule Schedule(IReadOnlyList<string>? command = null) => new(new Runner(this), _folder, command ?? ["/opt/Builder"]);
 
     private sealed class Runner(BackupScheduleTests test) : IProcessRunner
     {

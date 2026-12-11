@@ -60,6 +60,22 @@ internal static partial class ScheduleUnits
             int.Parse(match.Groups["minute"].Value, CultureInfo.InvariantCulture));
     }
 
+    // The Builder command a service starts, without the backup arguments. Null when the unit was
+    // changed by hand, since then there is no telling which part is the Builder.
+    public static IReadOnlyList<string>? ReadCommand(string project, string service)
+    {
+        var match = ExecStartLine().Match(service);
+
+        if (!match.Success || Unquote(match.Groups["line"].Value) is not { } arguments) return null;
+
+        var backup = Arguments(project);
+        var builder = arguments.Count - backup.Count;
+
+        if (builder < 1 || !arguments.Skip(builder).SequenceEqual(backup, StringComparer.Ordinal)) return null;
+
+        return arguments[..builder];
+    }
+
     public static string? ValidateTime(string value) =>
         ParseTime(value) is null ? "Enter a time from 00:00 to 23:59, for example 03:00." : null;
 
@@ -88,10 +104,52 @@ internal static partial class ScheduleUnits
         return quoted.Append('"').ToString();
     }
 
+    // Reads back only what Quote writes: double-quoted arguments separated by spaces.
+    private static List<string>? Unquote(string line)
+    {
+        var arguments = new List<string>();
+        var index = 0;
+
+        while (index < line.Length)
+        {
+            if (line[index] == ' ')
+            {
+                index++;
+
+                continue;
+            }
+
+            if (line[index] != '"') return null;
+
+            var argument = new StringBuilder();
+            index++;
+
+            while (index < line.Length && line[index] != '"')
+            {
+                var character = line[index];
+                var escaped = index + 1 < line.Length &&
+                    (character == '\\' || (character is '%' or '$' && line[index + 1] == character));
+
+                argument.Append(escaped ? line[index + 1] : character);
+                index += escaped ? 2 : 1;
+            }
+
+            if (index >= line.Length) return null;
+
+            arguments.Add(argument.ToString());
+            index++;
+        }
+
+        return arguments;
+    }
+
     // cron runs the line through sh, which treats % as a line break unless escaped.
     private static string ShellQuote(string argument) =>
         "'" + argument.Replace("'", "'\\''", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal) + "'";
 
     [GeneratedRegex(@"(?m)^OnCalendar=\*-\*-\* (?<hour>[0-9]{2}):(?<minute>[0-9]{2}):00$")]
     private static partial Regex CalendarLine();
+
+    [GeneratedRegex(@"(?m)^ExecStart=(?<line>[^\r\n]*)")]
+    private static partial Regex ExecStartLine();
 }

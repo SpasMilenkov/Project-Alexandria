@@ -28,10 +28,30 @@ public sealed class BackupSchedule(IProcessRunner runner, string? unitFolder = n
         var next = Systemctl(["show", Unit(project, ".timer"), "--property=NextElapseUSecRealtime", "--value"], cancellationToken);
         var nextRun = next.Succeeded ? next.StandardOutput.Trim() : string.Empty;
 
-        return new ScheduledBackup { Time = time, NextRun = nextRun.Length > 0 && nextRun != "n/a" ? nextRun : null };
+        var service = ServicePath(project);
+        var starts = File.Exists(service) ? ScheduleUnits.ReadCommand(project, File.ReadAllText(service)) : null;
+
+        return new ScheduledBackup
+        {
+            Time = time,
+            NextRun = nextRun.Length > 0 && nextRun != "n/a" ? nextRun : null,
+            Starts = starts is null ? null : string.Join(' ', starts),
+            Target = Compare(starts),
+        };
     }
 
-    // Also replaces an existing schedule. The warnings say what still keeps backups from running.
+    // A release copied over the old one keeps working; one kept under a new name, or a Builder
+    // run once from a download folder and then deleted, leaves the timer pointing at nothing.
+    private ScheduleTarget Compare(IReadOnlyList<string>? starts)
+    {
+        if (starts is null || starts.SequenceEqual(Command, StringComparer.Ordinal)) return ScheduleTarget.ThisBuilder;
+
+        if (starts.Any(part => Path.IsPathRooted(part) && !File.Exists(part))) return ScheduleTarget.Missing;
+
+        return ScheduleTarget.OtherBuilder;
+    }
+
+    // Also replaces an existing schedule, which then starts this Builder. The warnings say what still keeps backups from running.
     public IReadOnlyList<string> Install(string project, TimeOnly time, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_unitFolder);
