@@ -29,11 +29,15 @@ export const useTagSearch = ({ excludeFileId, enabled }: TagSearchOptions) => {
 
   // Tag edits don't invalidate this search, so every opening fetches it fresh; otherwise a tag
   // removed a moment ago would be missing from the choices.
-  const { data, isPending: isSearching } = useQuery(() => ({
+  const { data, isPending } = useQuery(() => ({
     ...searchTag(filters.value),
     enabled: toValue(enabled),
     staleTime: 0,
   }));
+
+  // A disabled query stays pending until its first fetch, so a picker that is mounted but
+  // closed would spin forever without the enabled check.
+  const isSearching = computed(() => toValue(enabled) && isPending.value);
 
   const tagOptions = computed(() =>
     (data.value?.items ?? []).map((tag) => ({
