@@ -165,7 +165,20 @@ public class DockerReadinessTests
         runner.Calls.Should().ContainSingle();
         var arguments = runner.Calls[0].ArgumentList.ToArray();
         var start = Array.IndexOf(arguments, "up");
-        arguments.Skip(start + 2).Should().BeEquivalentTo("postgres", "garage", "garage-init", "rabbitmq-config", "rabbitmq");
+        arguments.Skip(start).Take(5).Should().Equal("up", "-d", "--no-build", "--pull", "never");
+        arguments.Skip(start + 5).Should().BeEquivalentTo("postgres", "garage", "garage-init", "rabbitmq-config", "rabbitmq");
+    }
+
+    [Fact]
+    public void ComposePullImages_downloadsOnlyImagesThatAreNotBuilt()
+    {
+        var runner = new FakeRunner(_ => new ProcessResult(0, "", ""));
+        var sut = CreateSut(runner, TestContext.Current.CancellationToken);
+
+        sut.ComposePullImages(Path.GetTempPath()).Should().BeTrue();
+
+        runner.Calls.Should().ContainSingle();
+        runner.Calls[0].ArgumentList.TakeLast(2).Should().Equal("pull", "--ignore-buildable");
     }
 
     [Fact]

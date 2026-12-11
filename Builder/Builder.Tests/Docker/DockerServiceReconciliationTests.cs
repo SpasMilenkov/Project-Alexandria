@@ -31,7 +31,7 @@ public class DockerServiceReconciliationTests
         fixture.Mutations.Should().HaveCount(3);
         fixture.Mutations[0].Should().Equal("stop", "--time", "30", "--", DisabledWorkerId, DisabledMonitoringId);
         fixture.Mutations[1].Should().Equal("rm", "--", DisabledWorkerId, DisabledMonitoringId);
-        fixture.Mutations[2].TakeLast(2).Should().Equal("up", "-d");
+        fixture.Mutations[2].TakeLast(5).Should().Equal("up", "-d", "--no-build", "--pull", "never");
         fixture.Mutations.SelectMany(arguments => arguments).Should().NotContain(SelectedId).And.NotContain(UnrelatedId)
             .And.NotContain("--volumes").And.NotContain("-v").And.NotContain("--remove-orphans").And.NotContain("--force");
         fixture.Calls.Where(arguments => arguments[0] == "volume").Should()
@@ -50,7 +50,7 @@ public class DockerServiceReconciliationTests
         fixture.Service.ComposeUpAll(fixture.Target).Should().BeTrue();
 
         fixture.Mutations.Should().ContainSingle();
-        fixture.Mutations[0].TakeLast(2).Should().Equal("up", "-d");
+        fixture.Mutations[0].TakeLast(5).Should().Equal("up", "-d", "--no-build", "--pull", "never");
     }
 
     [Theory]
@@ -190,7 +190,7 @@ public class DockerServiceReconciliationTests
             var output = arguments[0] switch
             {
                 "compose" when arguments[^1] == "--services" => string.Join('\n', InventoryOverride ?? ServiceCatalog.Resolve(Config.Features).ServiceIds),
-                "compose" when arguments[^2] == "up" => string.Empty,
+                "compose" when arguments.Contains("up", StringComparer.Ordinal) => string.Empty,
                 "ps" => string.Join('\n', Containers.Select(container => container.Id)),
                 "inspect" => ContainerJson(),
                 "volume" when arguments[1] == "ls" => string.Join('\n', VolumeKeys.Select(VolumeName)),

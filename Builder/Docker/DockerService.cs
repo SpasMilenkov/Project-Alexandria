@@ -12,6 +12,7 @@ namespace Builder.Docker;
 public interface IDockerService
 {
     bool ComposeBuild(string workingDirectory, Action<string>? onOutput = null);
+    bool ComposePullImages(string workingDirectory, Action<string>? onOutput = null);
     bool ComposeUpCore(string workingDirectory, Action<string>? onOutput = null);
     bool ComposeUpAll(string workingDirectory, Action<string>? onOutput = null);
     bool ComposeDown(string workingDirectory);
@@ -71,6 +72,12 @@ public class DockerService : IDockerService
 
     internal TimeSpan QueryTimeout { get; init; } = TimeSpan.FromSeconds(30);
     internal TimeSpan BuildTimeout { get; init; } = TimeSpan.FromHours(1);
+
+    // Images arrive in their own step, so a start only creates containers and waits for the
+    // health checks its dependencies declare, which can outlast a query on a slow machine.
+    internal TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(5);
+
+    private static readonly string[] StartArguments = ["up", "-d", "--no-build", "--pull", "never"];
     internal TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2);
 
     public DockerService(string? launchDirectory = null)
@@ -102,11 +109,17 @@ public class DockerService : IDockerService
     public bool ComposeBuild(string target, Action<string>? onOutput = null) =>
         RunCompose(target, ["build"], onOutput, BuildTimeout).Succeeded;
 
+    // Images that are not built from source, such as storage, the broker and monitoring, are
+    // downloaded here with the build's time limit instead of inside a start.
+    public bool ComposePullImages(string target, Action<string>? onOutput = null) =>
+        RunCompose(target, ["pull", "--ignore-buildable"], onOutput, BuildTimeout).Succeeded;
+
     public bool ComposeUpCore(string target, Action<string>? onOutput = null) =>
-        RunCompose(target, ["up", "-d", .. ServiceCatalog.All.Where(service => service.Infrastructure).Select(service => service.Id)], onOutput).Succeeded;
+        RunCompose(target, [.. StartArguments, .. ServiceCatalog.All.Where(service => service.Infrastructure).Select(service => service.Id)],
+            onOutput, StartTimeout).Succeeded;
 
     public bool ComposeUpApi(string target, Action<string>? onOutput = null) =>
-        RunCompose(target, ["up", "-d", "api"], onOutput).Succeeded;
+        RunCompose(target, [.. StartArguments, "api"], onOutput, StartTimeout).Succeeded;
 
     public bool ComposeUpAll(string target, Action<string>? onOutput = null)
     {
@@ -142,7 +155,7 @@ public class DockerService : IDockerService
             }
         }
 
-        return RunCompose(target, ["up", "-d"], onOutput).Succeeded;
+        return RunCompose(target, StartArguments, onOutput, StartTimeout).Succeeded;
     }
 
     public bool WaitForMonitoring(string target, TimeSpan timeout, Action<string>? onOutput = null)
