@@ -100,18 +100,20 @@ def run(arguments):
                 if waited:
                     exit_status = os.waitstatus_to_exitcode(status)
 
-        def wait_for(label, timeout=30):
+        # Accepts several labels for a screen whose wording depends on the machine, such as
+        # the system check verdict with or without warnings.
+        def wait_for(*labels, timeout=30):
             deadline = time.monotonic() + timeout
-            needle = label.encode()
+            needles = [label.encode() for label in labels]
             while time.monotonic() < deadline:
                 pump()
                 plain = ANSI.sub(b"", output[max(checkpoint, len(output) - 262144):])
-                if needle in plain:
+                if any(needle in plain for needle in needles):
                     return
-                if exit_status is not None or b"What now?" in plain or b"Fix the issue, then press R" in plain:
+                if exit_status is not None or b"What now?" in plain or b"Fix the issue, then check again" in plain:
                     break
             tail = ANSI.sub(b"", output[-10000:]).decode("utf-8", errors="replace").replace(password, "[REDACTED]")
-            raise RuntimeError(f"Native wizard did not reach {label!r}; exit={exit_status}. Terminal tail:\n{tail}")
+            raise RuntimeError(f"Native wizard did not reach {' or '.join(map(repr, labels))}; exit={exit_status}. Terminal tail:\n{tail}")
 
         def send(value=b"\r"):
             nonlocal checkpoint
@@ -122,7 +124,9 @@ def run(arguments):
             send(b"\x15" + str(value).encode() + b"\r")
 
         try:
-            wait_for("Main menu")
+            wait_for("press any key to begin")
+            send(b" ")
+            wait_for("Set up Alexandria on this machine")
             send()
             wait_for("Alexandria source folder")
             text(source)
@@ -130,7 +134,7 @@ def run(arguments):
             text(target)
             wait_for("Review the resolved folders")
             send()
-            wait_for("Space toggles, Enter confirms")
+            wait_for("Space toggle")
             toggle_ids = ("media-processing", "document-previews", "adaptive-streaming", "autotagging", "lyrics", "monitoring")
             current = set(saved["Features"]["Enabled"]) if saved else set(toggle_ids[:5]) | {"audio-tagging-fast"}
             desired = set() if arguments.selection == "core" else set(toggle_ids if arguments.selection.startswith("max-") else toggle_ids[:5])
@@ -145,7 +149,7 @@ def run(arguments):
             old_model = 1 if "audio-tagging-fast" in current else 2 if "audio-tagging-deep" in current else 0
             new_model = 0 if arguments.selection == "core" else 2 if arguments.selection == "max-maest" else 1
             send((b"\x1b[B" if new_model >= old_model else b"\x1b[A") * abs(new_model - old_model) + b"\r")
-            wait_for("All good? Press Enter", timeout=90)
+            wait_for("Ready to continue", "Ready, with", timeout=90)
             send()
             wait_for("Storage for your files" if saved else "Garage capacity in GB")
             send()
@@ -155,11 +159,13 @@ def run(arguments):
             send(b"\x1b[B\r")
             wait_for("Choose the port your devices will use")
             text(arguments.port)
-            wait_for("Press Enter to continue; Esc returns")
+            wait_for("Your devices will use this HTTPS address")
             send()
-            wait_for("Generated certificates use a local CA")
+            wait_for("Setup creates a local CA")
             send()
             if arguments.selection != "core":
+                wait_for("How should setup obtain the models?")
+                send()
                 wait_for("Existing model folder")
                 text(arguments.model_source.resolve())
             if saved:
