@@ -11,14 +11,15 @@ public static class InstallerArguments
     public const string Usage = "Usage: Builder [--settings <installation-settings-folder>]\n" +
                                 "       Builder --diagnose gpu [--settings <installation-settings-folder>]\n" +
                                 "       Builder --backup database [--project <name>] [--name <text>] [--to <folder>]\n" +
-                                "       Builder --backup database --type full|incremental [--project <name>]\n" +
+                                "       Builder --backup database --type full|incremental|auto [--project <name>]\n" +
                                 "       Builder --upgrade database [--project <name>]\n" +
                                 "Select an existing settings folder to review and repair the same installation.\n" +
                                 "--diagnose gpu tests which GPUs the transcoding worker can encode video on,\n" +
                                 "building a temporary worker image from source when none is installed.\n" +
                                 "--backup database saves a tested copy of the database, without uploaded files. --project\n" +
                                 "chooses between several installations and --name labels the backup. With --type it makes a\n" +
-                                "regular backup instead, into every repository set up on the welcome screen.\n" +
+                                "regular backup instead, into every repository set up on the welcome screen; auto takes a full\n" +
+                                "one when the last full one is a week old and an incremental one otherwise, as the schedule does.\n" +
                                 "--upgrade database moves the database to the Postgres version of the updated source, after a\n" +
                                 "backup. Alexandria is stopped meanwhile.";
 
@@ -79,7 +80,11 @@ public static class InstallerArguments
             // A regular backup goes where setup put the repository, and pgBackRest names it.
             if (values.ContainsKey("--name") || values.ContainsKey("--to")) throw new ArgumentException(Usage);
 
-            return new BackupRequest { Project = values.GetValueOrDefault("--project"), Kind = ParseKind(type) };
+            var project = values.GetValueOrDefault("--project");
+
+            if (type == "auto") return new BackupRequest { Project = project, Automatic = true };
+
+            return new BackupRequest { Project = project, Kind = ParseKind(type) };
         }
 
         var name = values.GetValueOrDefault("--name");

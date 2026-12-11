@@ -30,7 +30,7 @@ Builder offers two kinds of database backup. They do different jobs, and you can
 |---|---|---|
 | Users, file index, versions, tags, playlists, audit history, note metadata | PostgreSQL, volume `postgres_18_local_data` | Always |
 | File contents, previews, streams, images | Garage, volumes `garage_local_meta_data` and `garage_local_storage_data` | Always, both volumes |
-| Regular database backups, if you set them up | The backup folder and S3 bucket you chose. The passphrase and S3 keys are kept in volume `pgbackrest_local_server` | The backups are the copy. Keep the passphrase somewhere else too. |
+| Regular database backups, if you set them up | The backup folder and S3 bucket you chose. Their settings are kept in volumes `pgbackrest_local_server` (with the passphrase and S3 keys) and `pgbackrest_local_client` | No. The backups are the copy, and a manual restore needs [its own steps](#restoring-with-regular-backups). Keep the passphrase somewhere else too. |
 | Queued background jobs | RabbitMQ, volume `rabbitmq_local_data` | Yes, to keep pending work |
 | Credentials, certificates and configuration | The settings folder (see below) | Always |
 | Grafana, Prometheus, Loki and Alloy state | `grafana_local_data`, `prometheus_local_data`, `loki_local_data`, `alloy_local_data` (only when monitoring is enabled) | Optional |
@@ -105,37 +105,32 @@ They need a backup container in the stack's Compose file. Installations generate
 Once regular backups are set up:
 
 - **Every change is sent on its own.** The database hands each change to the backup container continuously, and at the latest within about a minute (the database is told to send its change log at least every 60 seconds). You do not start this and cannot forget it.
-- **Full and incremental backups are started by you.** They are not scheduled. Builder has no built-in schedule yet, so nothing takes them unless you do or unless you set up a schedule yourself, for example with cron or a systemd timer.
+- **Full and incremental backups run on the schedule you choose.** Right after setup, Builder offers to back up every day at a time you pick: a full backup once a week and an incremental one on the other days. See [Scheduling](#scheduling). Without a schedule, nothing takes them unless you start them.
 - **Builder takes a full backup itself** right after setup, after a restore and after a Postgres upgrade.
 
 The stream of changes plus the first full backup already allow a restore to any moment since setup. Regular full and incremental backups add restore points you can choose from, and a new full backup is what lets old backups expire.
 
-A good rhythm is a full backup weekly and an incremental one daily. Start either from the welcome screen (**Back up the database**, then choose the full or incremental regular backup), or as a command that asks no questions:
+You can also start a backup yourself, from the welcome screen (**Back up the database**, then choose the full or incremental regular backup), or as a command that asks no questions:
 
 ```bash
 dotnet run --project Builder/Builder.csproj -- --backup database --type full
 dotnet run --project Builder/Builder.csproj -- --backup database --type incremental
+dotnet run --project Builder/Builder.csproj -- --backup database --type auto
 ```
 
 | Option | Effect |
 |---|---|
 | `--type full\|incremental` | Makes a regular backup instead of a tested copy. It goes into the backup folder and, if you set one up, the S3 bucket. |
+| `--type auto` | What the schedule runs: a full backup when a backup location has no full backup from the past week, otherwise an incremental one. |
 | `--project <name>` | The Docker project to back up. Only needed when the machine has more than one Alexandria installation. |
 
 `--name` and `--to` belong to tested copies and cannot be combined with `--type`. The command exits with `0` only when every backup location received its backup. If one fails, the others are still tried, and the message says what was saved and what failed.
-
-For example, with cron (replace the path with your checkout, and add `--project <name>` if you have several installations):
-
-```text
-0 3 * * 0    dotnet run --project /path/to/Alexandria/Builder/Builder.csproj -- --backup database --type full
-30 3 * * 1-6 dotnet run --project /path/to/Alexandria/Builder/Builder.csproj -- --backup database --type incremental
-```
 
 Old backups are removed only when a new full backup is taken, and only those older than 21 days. Without regular full backups nothing is cleaned up, and the backups only grow. The database must be running for a backup.
 
 ### Setting up
 
-Choose **Set up regular backups** on the welcome screen. It is a screen only, with no command, because it shows you a passphrase that you have to save and type back. The database of the stack has to be running, and a stack that already has regular backups is refused.
+Choose **Set up regular backups** on the welcome screen. It is a screen only, with no command, because it shows you a passphrase that you have to save and type back. The database of the stack has to be running. For a stack that already has regular backups, the same entry only offers its [schedule](#scheduling).
 
 <Steps>
 
@@ -160,6 +155,19 @@ About the backup folder:
 - Builder hands it to the user that Postgres runs as inside its container, with access for that user only. You cannot browse it without `sudo`, which is intended: restores go through Builder. A network share that refuses changes of ownership can make this step fail.
 - Its path is written as `PGBACKREST_REPOSITORY` into the stack's env file. Stacks that share an env file, such as the dev and local stacks, share that folder, each in a subfolder of its own. A second setup reuses the folder instead of moving the first stack's backups.
 - If it is on the same disk as the database and you did not add a bucket, Builder warns you that one failing disk loses both.
+
+### Scheduling
+
+After setup, and later from **Set up regular backups** for a stack that already has backups, Builder asks whether to back up every day and at what time (03:00 unless you change it). Each daily run takes a full backup when the last one is a week old and an incremental one otherwise. For a stack that is already scheduled, the same screen shows the time and the next run, and lets you change the time or turn the schedule off.
+
+The schedule is a systemd timer of your own user, so it needs no `sudo` and runs with your access to Docker:
+
+- **A missed time is caught up.** If the machine is off or asleep at that time, the backup runs as soon as it is back. A run that fails, for example because Docker is still starting after boot, is tried again after 10 minutes, up to three more times.
+- **It keeps running after you log out.** Builder turns on lingering for your user (`loginctl enable-linger`), which systemd allows for yourself by default. Where a stricter policy refuses that, Builder says so, and backups run only while you are logged in until an administrator runs `sudo loginctl enable-linger <user>`.
+- **It runs the Builder from where it is now**, which with `dotnet run` is the build in `Builder/bin`. Updating the source and running Builder again keeps it current. If you move or delete the Builder, schedule backups again.
+- **To see what each run did:** `journalctl --user --unit alexandria-backup-<project>.service`. `systemctl --user list-timers` shows the next run.
+
+The units are `alexandria-backup-<project>.service` and `.timer` in `~/.config/systemd/user`, one pair per stack. On a machine without systemd, Builder shows a cron line to add with `crontab -e` instead. cron does not catch up on a time the machine was off, so a machine that is often off at that time can go days without a backup.
 
 ### The passphrase
 
@@ -307,7 +315,7 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
 
    If it says there is no such volume, nothing was archived for that name. A database that has not been [upgraded to Postgres 18](#upgrading-to-a-newer-postgres-version) is in `${alexandria_project}_postgres_local_data` instead.
 
-   Run it again for any optional volume you want to keep, using the exact names from `docker volume ls`.
+   Run it again for any optional volume you want to keep, using the exact names from `docker volume ls`. Leave out `pgbackrest_local_client` and `pgbackrest_local_server`: a restore sets regular backups up again instead, as described in [Restoring with regular backups](#restoring-with-regular-backups).
 
 5. Check the archives, and record their checksums:
 
@@ -335,6 +343,13 @@ A Builder backup is consistent on its own, but it only matches the file storage 
 <Aside type="caution">
   Restore with the application stopped, preferably onto a spare host first. Do not start an empty stack to "initialize" it before restoring: the API can apply migrations and the setup jobs change service state on first start.
 </Aside>
+
+### Restoring with regular backups
+
+If the stack has [regular backups](#regular-backups-with-builder), unpacking the database volume as it is breaks them. Builder turns archiving on inside the database's own files, so the volume archive carries that setting along, while the backup settings stay behind in the two `pgbackrest_local_*` volumes. The database then fails to send its changes, without any error in the app, and keeps every unsent change on its disk until the disk is full.
+
+- **Over the same installation**, do not unpack the database volume. An older copy of the database writes its changes under names the backups already hold with other contents, and the backups refuse those for good. Let Builder roll the database back instead, as step 4 of the next procedure describes.
+- **Onto a new host**, the backup volumes start empty. Set up regular backups again right after the first start, as step 4 of [Restoring onto a new host](#restoring-onto-a-new-host) describes.
 
 ### Restoring over the same installation
 
@@ -366,7 +381,23 @@ This rolls the instance back to a backup, for example after a failed upgrade.
    alexandria_volume_restore "${alexandria_project}_rabbitmq_local_data"
    ```
 
-4. Validate the settings and start with the saved images:
+   With [regular backups](#restoring-with-regular-backups), leave out the `postgres_18_local_data` line. The next step restores the database.
+
+4. With regular backups only, start the database and its backup container, and nothing else:
+
+   ```bash
+   alexandria_compose up -d postgres pgbackrest
+   ```
+
+   Then choose **Restore the database** in Builder and **A moment in time**. Enter a minute after you stopped the stack for the backup and before you started it again. The archives were written in that window, so their times show it:
+
+   ```bash
+   ls -l --time-style='+%F %H:%M' "$alexandria_backup"
+   ```
+
+   Builder starts again only what was running before, so the rest of the stack stays stopped. An archive older than the regular backups cannot be reached this way, and Builder cannot yet restore one over a stack that has them.
+
+5. Validate the settings and start with the saved images:
 
    ```bash
    alexandria_compose config --quiet
@@ -374,7 +405,7 @@ This rolls the instance back to a backup, for example after a failed upgrade.
    alexandria_compose ps --all
    ```
 
-5. Verify: sign in, check that the file list looks right, and download one file and open one preview. If you use encryption, decrypt one file.
+6. Verify: sign in, check that the file list looks right, and download one file and open one preview. If you use encryption, decrypt one file.
 
 </Steps>
 
@@ -397,7 +428,9 @@ Use the same source revision and installer version recorded in the backup, so th
 
 3. Unpack the volume archives with the restore helper from the previous procedure, then start the project.
 
-4. Run the verification from step 5 above. If clients saw a certificate warning, check that `nginx/certs/` was restored, not regenerated.
+4. If the old host had [regular backups](#restoring-with-regular-backups), choose **Set up regular backups** in Builder right away. Until then the database keeps every change on its disk. If you kept the old S3 bucket, **Recover a lost machine from its S3 bucket** brings back a newer database than the archive instead, but files uploaded after the archive was made are then listed and cannot be opened.
+
+5. Run the verification from step 6 above. If clients saw a certificate warning, check that `nginx/certs/` was restored, not regenerated.
 
 </Steps>
 

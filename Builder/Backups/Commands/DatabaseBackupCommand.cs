@@ -20,6 +20,8 @@ public sealed class DatabaseBackupCommand(ISystemChecker checker, IBackupDocker 
 
             var database = Choose(docker.FindDatabases(cancellationToken), request.Project);
 
+            if (request.Automatic) return RunRegular(database, regular.Due(database, time.GetUtcNow(), cancellationToken), output);
+
             if (request.Kind is { } kind) return RunRegular(database, kind, output);
 
             output.WriteLine($"Backing up the database of {database.Project}. Alexandria can stay in use.");

@@ -2,6 +2,7 @@ using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Services;
+using Builder.Backups.Schedule;
 using Builder.Backups.Services;
 using Builder.Restores.Services;
 using Builder.Certificates;
@@ -38,6 +39,7 @@ public class MainFlow
     private readonly BackupSetup _backupSetup;
     private readonly DatabaseRestore _databaseRestore;
     private readonly BackupRecovery _backupRecovery;
+    private readonly BackupSchedule _backupSchedule;
 
     public InstallationContext Context { get; } = new();
 
@@ -61,6 +63,7 @@ public class MainFlow
         _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);
         _databaseRestore = new DatabaseRestore(pgBackRestDocker, new RestoreDocker(runner), upgradeDocker, TimeProvider.System);
         _backupRecovery = new BackupRecovery(pgBackRestDocker, _backupSetup, _databaseRestore, TimeProvider.System);
+        _backupSchedule = new BackupSchedule(runner);
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -82,7 +85,8 @@ public class MainFlow
                 open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
                 open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup),
                 open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade),
-                open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery),
+                open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery,
+                    _backupSchedule),
                 open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore))),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),

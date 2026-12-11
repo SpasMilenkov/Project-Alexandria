@@ -85,8 +85,14 @@ public sealed class GeneratedComposeBackupTests : IDisposable
         File.ReadAllText(Path.Combine(_folder, ".env")).Should().Contain($"{BackupSetup.RepositoryVariable}='{setup.Folder}'");
 
         database = database with { ContainerId = Compose("ps", "--quiet", "--no-trunc", "postgres").Trim() };
-        new RegularBackup(pg).Run(database, BackupKind.Incremental, null, _token).Backups.Should().ContainSingle()
-            .Which.Kind.Should().Be(BackupKind.Incremental);
+        var regular = new RegularBackup(pg);
+
+        // What the schedule's daily run decides right after setup's full backup.
+        var due = regular.Due(database, DateTimeOffset.UtcNow, _token);
+
+        due.Should().Be(BackupKind.Incremental);
+        regular.Run(database, due, null, _token).Backups.Should().ContainSingle().Which.Kind.Should().Be(BackupKind.Incremental);
+        regular.Due(database, DateTimeOffset.UtcNow.AddDays(7), _token).Should().Be(BackupKind.Full);
     }
 
     public void Dispose()

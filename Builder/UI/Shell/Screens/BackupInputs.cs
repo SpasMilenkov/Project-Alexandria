@@ -63,7 +63,7 @@ internal static class BackupInputs
     }
 
     public static string? Text(Shell shell, string title, string[] notes, string label, string? hint, Func<string, string?> validate,
-        bool secret = false)
+        bool secret = false, string? initial = null)
     {
         var value = Widgets.AskText(shell, Views.Heading(title, notes), new TextFieldSpec
         {
@@ -71,6 +71,7 @@ internal static class BackupInputs
             Hint = hint,
             Secret = secret,
             Validator = validate,
+            Initial = initial ?? string.Empty,
         });
 
         return shell.TakeEscape() ? null : value;

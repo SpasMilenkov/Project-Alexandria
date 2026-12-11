@@ -6,6 +6,11 @@ namespace Builder.Backups.PgBackRest.Services;
 // A full or incremental backup into every repository the stack was set up with.
 public sealed class RegularBackup(IPgBackRestDocker docker)
 {
+    // Weekly fulls keep every restore point within the 21 days of retention. The half day of slack
+    // lets a daily run at the same hour count a full from a week ago, even when it starts a little
+    // earlier than that one did.
+    private static readonly TimeSpan FullAfter = TimeSpan.FromDays(7) - TimeSpan.FromHours(12);
+
     public static IReadOnlyList<BackupRepository> Repositories(BackupSettings settings) => settings.S3
         ? [BackupRepository.Folder, BackupRepository.Bucket]
         : [BackupRepository.Folder];
@@ -37,6 +42,26 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
 
     public IReadOnlyList<RepositoryBackup> List(string container, BackupSettings settings, CancellationToken cancellationToken) =>
         PgBackRestInfo.Backups(docker.Info(container, settings.Stanza, cancellationToken), settings.Stanza);
+
+    // What a scheduled run takes: full when a repository has no full backup from the last week.
+    public BackupKind Due(AlexandriaDatabase database, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var (_, settings, container) = Open(database, cancellationToken);
+
+        return Due(List(container, settings, cancellationToken), Repositories(settings), now);
+    }
+
+    internal static BackupKind Due(IReadOnlyList<RepositoryBackup> backups, IReadOnlyList<BackupRepository> repositories, DateTimeOffset now)
+    {
+        foreach (var repository in repositories)
+        {
+            var fulls = backups.Where(backup => backup.Repository == repository && backup.Kind == BackupKind.Full).ToArray();
+
+            if (fulls.Length == 0 || now - fulls.Max(backup => backup.StartedAt) >= FullAfter) return BackupKind.Full;
+        }
+
+        return BackupKind.Incremental;
+    }
 
     // Each repository is tried even when another fails, since one copy is better than none.
     public RegularBackupResult Run(AlexandriaDatabase database, BackupKind kind, Action<BackupRepository>? onRepository, CancellationToken cancellationToken)

@@ -107,7 +107,7 @@ public static class IntroScreen
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account.",
             BackUp => "Saves a tested copy of an existing installation's database. Uploaded files are not included.",
-            SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3.",
+            SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
             Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",
             Upgrade => "Moves an existing installation to a newer Postgres after you update Alexandria's source.",
             ChangeLook => "Preview the color themes. T switches the look on any screen.",

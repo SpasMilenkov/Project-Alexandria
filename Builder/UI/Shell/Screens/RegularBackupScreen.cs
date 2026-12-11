@@ -4,6 +4,7 @@ using Builder.Backups.Models;
 using Builder.Backups.PgBackRest;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
+using Builder.Backups.Schedule;
 using Builder.Backups.Services;
 using Builder.Restores;
 using Builder.Restores.Models;
@@ -29,7 +30,8 @@ public static class RegularBackupScreen
     private const string Proceed = "Go ahead";
     private const string Leave = "Go back";
 
-    public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, BackupSetup setup, BackupRecovery recovery)
+    public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, BackupSetup setup, BackupRecovery recovery,
+        BackupSchedule schedule)
     {
         try
         {
@@ -37,12 +39,25 @@ public static class RegularBackupScreen
 
             if (DatabaseTaskPage.Choose(shell, Title, notes, checker, docker) is not { } database) return;
 
-            var stack = shell.RunResponsive(() => setup.Inspect(database, shell.Context.Cancellation.Token));
+            var token = shell.Context.Cancellation.Token;
+
+            // A stack set up before has nothing left to set up here but when its backups run.
+            if (shell.RunResponsive(() => setup.IsSetUp(database, token)))
+            {
+                BackupScheduleScreen.Run(shell, schedule, database.Project);
+
+                return;
+            }
+
+            var stack = shell.RunResponsive(() => setup.Inspect(database, token));
             var mode = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "What would you like to do?", [StartNew, Recover], Describe);
+            var finished = false;
 
-            if (mode == StartNew) SetUp(shell, folders, setup, database, stack);
+            if (mode == StartNew) finished = SetUp(shell, folders, setup, database, stack);
 
-            if (mode == Recover) RecoverMachine(shell, folders, recovery, database, stack);
+            if (mode == Recover) finished = RecoverMachine(shell, folders, recovery, database, stack);
+
+            if (finished) BackupScheduleScreen.Run(shell, schedule, database.Project);
         }
         catch (Exception error) when (RestoreException.Explains(error))
         {
@@ -58,38 +73,39 @@ public static class RegularBackupScreen
         ? "For a stack that has never been backed up this way, or whose old backups you no longer need."
         : "For a new machine: restores the newest backup from the bucket and continues those backups. Needs the passphrase.";
 
-    private static void SetUp(Shell shell, BackupFolders folders, BackupSetup setup, AlexandriaDatabase database, BackupStack stack)
+    // True once backups are set up.
+    private static bool SetUp(Shell shell, BackupFolders folders, BackupSetup setup, AlexandriaDatabase database, BackupStack stack)
     {
         var heading = Views.Heading(Title, database.Project);
 
-        if (AskFolder(shell, folders, stack) is not { } folder) return;
+        if (AskFolder(shell, folders, stack) is not { } folder) return false;
 
         var where = BackupInputs.Choose(shell, heading, "Where should backups go?", [FolderOnly, WithBucket], option => option == FolderOnly
             ? "Fine against mistakes and a broken database. A dead disk or a stolen machine takes the backups too."
             : "A second copy away from this machine, always encrypted.");
 
-        if (where is null) return;
+        if (where is null) return false;
 
         S3Repository? bucket = null;
 
-        if (where == WithBucket && (bucket = BackupInputs.Bucket(shell, Title)) is null) return;
+        if (where == WithBucket && (bucket = BackupInputs.Bucket(shell, Title)) is null) return false;
 
         var encryption = BackupInputs.Choose(shell, heading, "Encrypt the backup folder?", [EncryptFolder, PlainFolder], option => option == EncryptFolder
             ? "Anyone who gets the folder, such as a lost external drive, can read nothing without the passphrase."
             : "Anyone who can read the folder can read the database. Fine on a disk only you can reach.");
 
-        if (encryption is null) return;
+        if (encryption is null) return false;
 
         var request = new BackupSetupRequest { Folder = folder, EncryptLocal = encryption == EncryptFolder, S3 = bucket };
 
         if (request.NeedsPassphrase)
         {
-            if (AgreePassphrase(shell) is not { } passphrase) return;
+            if (AgreePassphrase(shell) is not { } passphrase) return false;
 
             request = request with { Passphrase = passphrase };
         }
 
-        if (!Confirm(shell, database, "The database restarts once to turn on archiving, which takes a few seconds. Let uploads finish first.")) return;
+        if (!Confirm(shell, database, "The database restarts once to turn on archiving, which takes a few seconds. Let uploads finish first.")) return false;
 
         var context = shell.Context;
         context.CancelledMessage = "Setup cancelled. Archiving is off again and nothing was kept.";
@@ -105,7 +121,7 @@ public static class RegularBackupScreen
             Views.InfoPointsPanel("Good to know",
             [
                 "Every change now reaches the backups within a minute.",
-                "Take a full backup weekly and an incremental one daily, from this screen or with: Builder --backup database --type full|incremental",
+                "Next, choose when full and incremental backups run by themselves.",
                 BackupText.FilesNotIncluded,
             ]),
         };
@@ -113,23 +129,26 @@ public static class RegularBackupScreen
         if (result.Warnings.Count > 0) parts.Add(Views.AttentionPanel("Keep in mind", result.Warnings, severe: false));
 
         DatabaseTaskPage.Show(shell, [.. parts]);
+
+        return true;
     }
 
-    private static void RecoverMachine(Shell shell, BackupFolders folders, BackupRecovery recovery, AlexandriaDatabase database, BackupStack stack)
+    // True once the lost machine's backups continue here.
+    private static bool RecoverMachine(Shell shell, BackupFolders folders, BackupRecovery recovery, AlexandriaDatabase database, BackupStack stack)
     {
         var heading = Views.Heading(Title, database.Project);
 
-        if (AskFolder(shell, folders, stack) is not { } folder) return;
-        if (BackupInputs.Bucket(shell, Title) is not { } bucket) return;
+        if (AskFolder(shell, folders, stack) is not { } folder) return false;
+        if (BackupInputs.Bucket(shell, Title) is not { } bucket) return false;
 
         var passphrase = BackupInputs.Text(shell, Title, ["The passphrase you saved when the lost machine's backups were set up."],
             "Passphrase", null, BackupPassphrase.Validate, secret: true);
 
-        if (passphrase is null) return;
+        if (passphrase is null) return false;
 
         var encryption = BackupInputs.Choose(shell, heading, "Encrypt the new backup folder?", [EncryptFolder, PlainFolder]);
 
-        if (encryption is null) return;
+        if (encryption is null) return false;
 
         var request = new BackupSetupRequest { Folder = folder, EncryptLocal = encryption == EncryptFolder, S3 = bucket, Passphrase = passphrase };
         var token = shell.Context.Cancellation.Token;
@@ -169,7 +188,7 @@ public static class RegularBackupScreen
                 return true;
             });
 
-            return;
+            return false;
         }
 
         shell.Context.CancelledMessage = "Recovery cancelled. The previous database is running again.";
@@ -178,6 +197,8 @@ public static class RegularBackupScreen
             onStage => recovery.Recover(database, stack, request, connection, stanza, onStage, token));
 
         DatabaseRestoreScreen.ShowResult(shell, heading, result);
+
+        return true;
     }
 
     // A second stack on the same env file keeps the folder of the first.

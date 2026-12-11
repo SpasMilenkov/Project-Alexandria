@@ -143,6 +143,17 @@ public class InstallerArgumentsTests
         context.Cancellation.Dispose();
     }
 
+    [Fact]
+    public void Apply_backupDatabaseTypeAuto_leavesTheKindToTheSchedule()
+    {
+        var context = new InstallationContext();
+
+        InstallerArguments.Apply(["--backup", "database", "--type", "auto", "--project", "alexandria-local"], context).Should().BeTrue();
+
+        context.Backup.Should().Be(new BackupRequest { Project = "alexandria-local", Automatic = true });
+        context.Cancellation.Dispose();
+    }
+
     [Theory]
     [InlineData("--backup")]
     [InlineData("--backup", "files")]

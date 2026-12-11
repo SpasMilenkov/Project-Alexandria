@@ -30,6 +30,10 @@ public sealed class BackupSetup(IPgBackRestDocker docker, BackupFolders folders,
         return stack;
     }
 
+    // Works on a stopped database too, since only the backup container's settings are read.
+    public bool IsSetUp(AlexandriaDatabase database, CancellationToken cancellationToken) =>
+        docker.ReadSettings(docker.ReadStack(database, cancellationToken), cancellationToken) is not null;
+
     // Stacks that share an env file share the backup folder, and moving it would strand the other
     // stack's backups, so a folder chosen before is used again.
     public static string? SharedFolder(BackupStack stack) => EnvironmentFile.Read(stack.EnvironmentFile, RepositoryVariable);

@@ -11,4 +11,7 @@ public sealed record BackupRequest
 
     // A regular backup with pgBackRest instead of a dump.
     public BackupKind? Kind { get; init; }
+
+    // A regular backup whose kind follows the weekly full rule, for the schedule.
+    public bool Automatic { get; init; }
 }
