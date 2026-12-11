@@ -20,8 +20,10 @@ public class SystemCheckScreenTests
         checker.IsDockerInstalled().Returns(true);
         checker.IsDockerDaemonRunning().Returns(true);
         checker.IsDockerComposeInstalled().Returns(true);
+        checker.IsDockerBuildxInstalled().Returns(true);
         checker.GetDockerVersion().Returns("Docker version 27.0.1, build abc");
         checker.GetDockerComposeVersion().Returns("Docker Compose version v2.29.0");
+        checker.GetDockerBuildxVersion().Returns("github.com/docker/buildx v0.39.0 360040a");
 
         checker.GetSystemResources().Returns(new SystemResources
         {
@@ -208,6 +210,31 @@ public class SystemCheckScreenTests
 
         harness.Output.Should().Contain("Docker Compose plugin unavailable").And.Contain("skipped");
         checker.DidNotReceive().GetSystemResources();
+    }
+
+    [Fact]
+    public void Run_buildxMissing_stopsBeforeTheDaemonCheck()
+    {
+        var checker = HealthyChecker();
+        checker.IsDockerBuildxInstalled().Returns(false);
+        using var harness = new ShellHarness(new FakeKeys().Enter());
+
+        var outcome = SystemCheckScreen.Run(harness.Shell, checker, new ResourceCalculator());
+
+        outcome.Should().Be(ScreenOutcome.Abort);
+        harness.Output.Should().Contain("Docker Buildx plugin unavailable").And.Contain("docker-buildx");
+        checker.DidNotReceive().IsDockerDaemonRunning();
+    }
+
+    [Fact]
+    public void Run_buildxPresent_showsItsVersion()
+    {
+        using var harness = new ShellHarness(new FakeKeys().Enter());
+        harness.Context.Features = FeatureSelection.FromDefaults();
+
+        SystemCheckScreen.Run(harness.Shell, HealthyChecker(), new ResourceCalculator());
+
+        harness.Output.Should().Contain("Buildx plugin").And.Contain("v0.39.0");
     }
 
     [Theory]

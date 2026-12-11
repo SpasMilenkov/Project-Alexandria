@@ -16,16 +16,17 @@ public static class SystemCheckScreen
     private const int HostRow = 0;
     private const int DockerRow = 1;
     private const int ComposeRow = 2;
-    private const int DaemonRow = 3;
-    private const int PlatformRow = 4;
-    private const int CpuRow = 5;
-    private const int MemoryRow = 6;
-    private const int DiskRow = 7;
-    private const int GpuRow = 8;
-    private const int DockerRowCount = 5;
+    private const int BuildxRow = 3;
+    private const int DaemonRow = 4;
+    private const int PlatformRow = 5;
+    private const int CpuRow = 6;
+    private const int MemoryRow = 7;
+    private const int DiskRow = 8;
+    private const int GpuRow = 9;
+    private const int DockerRowCount = 6;
 
     private static readonly string[] Labels =
-        ["Host platform", "Docker", "Compose plugin", "Daemon", "Platform", "CPU", "Memory", "Disk", "Video GPU"];
+        ["Host platform", "Docker", "Compose plugin", "Buildx plugin", "Daemon", "Platform", "CPU", "Memory", "Disk", "Video GPU"];
 
     private static readonly int LabelWidth = Labels.Max(label => label.Length);
 
@@ -119,8 +120,20 @@ public static class SystemCheckScreen
         }
 
         Pass(ComposeRow, ShortVersion(checker.GetDockerComposeVersion()));
-        Start(DaemonRow);
+        Start(BuildxRow);
 
+        if (!checker.IsDockerBuildxInstalled())
+        {
+            return Fail(BuildxRow, "not found", "Docker Buildx plugin unavailable",
+                FailureDetails(checker, "Alexandria's images need BuildKit, which Docker Compose uses through the " +
+                                        "buildx plugin. Without it the image build fails part way. Install the Docker " +
+                                        "Buildx plugin (docker-buildx on Arch Linux and Ubuntu, docker-buildx-plugin " +
+                                        "from Docker's own repository), then check again."));
+        }
+
+        Pass(BuildxRow, BuildxVersion(checker.GetDockerBuildxVersion()));
+        Start(DaemonRow);
+        
         var contextError = checker.GetDockerContextError();
 
         if (!string.IsNullOrWhiteSpace(contextError))
@@ -400,5 +413,13 @@ public static class SystemCheckScreen
         var version = line[(start + marker.Length)..].Split(',')[0].Trim();
 
         return version.Length == 0 ? line : version;
+    }
+
+    // Buildx prints "github.com/docker/buildx v0.29.1 <commit>" rather than a "version" phrase.
+    internal static string BuildxVersion(string versionLine)
+    {
+        var parts = versionLine.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+        return parts.Length >= 2 ? parts[1] : versionLine.Trim();
     }
 }

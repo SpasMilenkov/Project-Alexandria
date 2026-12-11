@@ -13,10 +13,12 @@ public interface ISystemChecker
     OSPlatform GetOperatingSystem();
     bool IsDockerInstalled();
     bool IsDockerComposeInstalled();
+    bool IsDockerBuildxInstalled();
     bool IsDockerDaemonRunning();
     bool IsGitInstalled();
     string GetDockerVersion();
     string GetDockerComposeVersion();
+    string GetDockerBuildxVersion();
 
     string GetGitVersion();
 
@@ -162,6 +164,13 @@ public class SystemChecker : ISystemChecker
         return ExecuteCommand("docker", ["compose", "version"], out _);
     }
 
+    // Without buildx, Compose falls back to the legacy builder, which cannot run the
+    // BuildKit-only steps some images use, such as ADD of a git repository.
+    public bool IsDockerBuildxInstalled()
+    {
+        return ExecuteCommand("docker", ["buildx", "version"], out _);
+    }
+
     public bool IsDockerDaemonRunning()
     {
         return ExecuteCommand("docker", ["info", "--format", "{{.ServerVersion}}"], out _);
@@ -181,6 +190,12 @@ public class SystemChecker : ISystemChecker
     public string GetDockerComposeVersion()
     {
         ExecuteCommand("docker", ["compose", "version"], out var output);
+        return output.Trim();
+    }
+
+    public string GetDockerBuildxVersion()
+    {
+        ExecuteCommand("docker", ["buildx", "version"], out var output);
         return output.Trim();
     }
 
