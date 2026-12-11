@@ -58,7 +58,7 @@ public class DeployFailureTests : IDisposable
         docker.GetContainerStatuses(Arg.Any<string>()).Returns([]);
         docker.ValidateConfiguration(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(true);
         docker.GetExpectedServices(Arg.Any<string>(), Arg.Any<Action<string>?>()).Returns(
-            ["postgres", "rabbitmq-config", "rabbitmq", "garage", "garage-init", "api", "frontend", "nginx",
+            ["postgres", "pgbackrest", "rabbitmq-config", "rabbitmq", "garage", "garage-init", "api", "frontend", "nginx",
                 "playlist-worker", "document-worker", "media-worker", "transpilation-worker", "lyrics-worker"]);
 
         var configService = Substitute.For<IConfigurationService>();

@@ -34,8 +34,8 @@ public class SummaryAndSuccessScreenTests
 
         SummaryScreen.Run(harness.Shell, new ResourceCalculator()).Should().Be(ScreenOutcome.Continue);
 
-        harness.Output.Should().Contain("8 ongoing").And.Contain("2 setup jobs");
-        harness.Output.Should().Contain("4 GB");
+        harness.Output.Should().Contain("9 ongoing").And.Contain("2 setup jobs");
+        harness.Output.Should().Contain("4.3 GB");
         harness.Output.Should().NotContain("Audio analysis models");
     }
 

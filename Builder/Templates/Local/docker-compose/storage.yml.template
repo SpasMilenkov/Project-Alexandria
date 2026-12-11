@@ -15,9 +15,20 @@
     volumes:
       - postgres_18_local_data:/var/lib/postgresql
       - {{SOURCE_ROOT}}/scripts/postgres/init:/docker-entrypoint-initdb.d:ro
+      # Only the certificate that lets Postgres send its changes to the backup container.
+      - pgbackrest_local_client:/etc/pgbackrest:ro
+      - postgres_local_socket:/var/run/postgresql
 
     networks:
       - data-net
+
+    # Started first and stopped last, so archiving always has somewhere to go.
+    depends_on:
+      pgbackrest:
+        condition: service_started
+
+    # With the backup container gone, archiving retries for about 50 seconds before Postgres stops.
+    stop_grace_period: 1m
 
     # Swap capped at the memory cap, so hitting it restarts the container instead of
     # pushing the host into swap.
@@ -34,6 +45,36 @@
       timeout: 3s
       retries: 3
       start_period: 10s
+
+  # Database backups with pgBackRest, set up by the Builder. Postgres sends its changes here over TLS,
+  # so the database needs no route out and holds no backup keys. Until it is set up it only waits.
+  pgbackrest:
+    build:
+      context: {{SOURCE_ROOT}}
+      dockerfile: scripts/postgres/Dockerfile
+    container_name: alexandria-local-pgbackrest
+    restart: unless-stopped
+    user: postgres
+    entrypoint: ["sh", "-c", "if [ -s /etc/pgbackrest/pgbackrest.conf ]; then exec pgbackrest server; fi; exec tail -f /dev/null"]
+
+    volumes:
+      - pgbackrest_local_server:/etc/pgbackrest:ro
+      # The Builder's backup setup names a folder here; until then a volume stands in.
+      - ${PGBACKREST_REPOSITORY:-pgbackrest_local_repository}:/var/lib/pgbackrest
+      # Backups read the data files and reach Postgres through its socket, never over the network.
+      - postgres_18_local_data:/var/lib/postgresql:ro
+      - postgres_local_socket:/var/run/postgresql
+
+    networks:
+      - data-net
+      - backup-net
+
+    memswap_limit: ${LIMIT_PGBACKREST_MEMORY:-256M}
+    deploy:
+      resources:
+        limits:
+          cpus: "${LIMIT_PGBACKREST_CPUS:-1}"
+          memory: ${LIMIT_PGBACKREST_MEMORY:-256M}
 
   garage:
     image: dxflrs/garage:v2.2.0@sha256:45a61ce3f7c9c24fc23d9ed2b09b27ed560ab87b34605d175d5c588f539c24e4

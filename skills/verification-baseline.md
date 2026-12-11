@@ -55,7 +55,8 @@ in place when you did not re-run that check.
 - Builder `Builder.Tests`: 1186 passed, 24 skipped as of 2026-12-10. The skips are expected.
 - Builder opt-in Docker tests, observed 2026-12-08: `GarageCapacityRuntimeTests` and
   `InfrastructureBootstrapTests` fail because they call `aws` in the `garage-init` image, which no
-  longer contains it. The other opt-in fixtures were not all run. On 2026-12-10
+  longer contains it (`InfrastructureBootstrapTests` seen again 2026-12-11, same cause). The other
+  opt-in fixtures were not all run. On 2026-12-10
   `RegularBackupRuntimeTests` (3) and `DatabaseUpgradeRuntimeTests` (4) passed, using the cached
   `alexandria-local-postgres:latest` image.
 - `pnpm test:e2e` (Chromium), observed 2026-11-02 (not re-run since): 265 of 268 pass. The

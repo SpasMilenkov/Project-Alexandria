@@ -125,7 +125,12 @@ internal sealed class SourceImageFixture
 
     private (string Name, string Id) RequiredImage(string service)
     {
-        var name = service is "essentia-effnet-worker" or "essentia-maest-worker" ? "essentia" : service;
+        var name = service switch
+        {
+            "essentia-effnet-worker" or "essentia-maest-worker" => "essentia",
+            "pgbackrest" => "postgres",
+            _ => service,
+        };
 
         if (!_images.TryGetValue(name, out var image))
             throw new InvalidOperationException("The source-image manifest is missing selected service '" + service + "'. Source mode never falls back to cached images.");

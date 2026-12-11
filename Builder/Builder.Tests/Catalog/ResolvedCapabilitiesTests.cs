@@ -11,7 +11,7 @@ namespace Builder.Tests.Catalog;
 public sealed class ResolvedCapabilitiesTests
 {
     private static readonly string[] CoreServices =
-        ["postgres", "garage", "garage-init", "rabbitmq-config", "rabbitmq", "api", "frontend", "nginx", "media-worker", "playlist-worker"];
+        ["postgres", "pgbackrest", "garage", "garage-init", "rabbitmq-config", "rabbitmq", "api", "frontend", "nginx", "media-worker", "playlist-worker"];
 
     public static IEnumerable<object[]> AllSelections => Enumerable.Range(0, (1 << FeatureCatalog.ToggleFeatures.Count) * 3).Select(mask => new object[] { mask });
 
@@ -33,7 +33,7 @@ public sealed class ResolvedCapabilitiesTests
     {
         var features = Selection(mask);
         var expected = new List<string>(CoreServices);
-        var expectedRam = 4096L;
+        var expectedRam = 4352L;
 
         void Include(string feature, long memoryMb, params string[] services)
         {

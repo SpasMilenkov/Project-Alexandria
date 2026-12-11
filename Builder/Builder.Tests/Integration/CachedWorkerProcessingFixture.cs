@@ -348,6 +348,10 @@ internal sealed class CachedWorkerProcessingFixture : IDisposable
                 build: !reset null
                 image: alexandria-local-postgres:latest
                 pull_policy: never
+              pgbackrest:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
               garage-init:
                 build: !reset null
                 image: alexandria-local-garage-init:latest
@@ -398,6 +402,7 @@ internal sealed class CachedWorkerProcessingFixture : IDisposable
     {
         var text = new StringBuilder("services:\n");
         SourceImages!.AppendOverride(text, "postgres");
+        SourceImages.AppendOverride(text, "pgbackrest");
         SourceImages.AppendOverride(text, "garage-init");
         text.AppendLine($$"""
                 environment:
