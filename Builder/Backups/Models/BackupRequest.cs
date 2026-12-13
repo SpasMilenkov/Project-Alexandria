@@ -14,4 +14,7 @@ public sealed record BackupRequest
 
     // A regular backup whose kind follows the weekly full rule, for the schedule.
     public bool Automatic { get; init; }
+
+    // A test restore of the regular backups instead of a backup.
+    public bool TestRestore { get; init; }
 }

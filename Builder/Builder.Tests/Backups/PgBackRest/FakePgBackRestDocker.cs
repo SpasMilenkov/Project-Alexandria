@@ -116,6 +116,16 @@ internal sealed class FakePgBackRestDocker : IPgBackRestDocker
         ChangeFileMegabytes = 1;
     }
 
+    public RestoredCopy Restored { get; set; } = new() { ReplayedThrough = "0000000000000010", Migration = "20261201000000_Latest" };
+
+    public RestoredCopy TestRestore(BackupStack stack, string backupContainer, string stanza, BackupRepository repository,
+        CancellationToken cancellationToken)
+    {
+        Record($"test restore from {(int)repository}", cancellationToken);
+
+        return Restored;
+    }
+
     public bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken)
     {
         Record("create stanza", cancellationToken);

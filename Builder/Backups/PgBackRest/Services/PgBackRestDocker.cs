@@ -293,6 +293,111 @@ public sealed class PgBackRestDocker(IProcessRunner runner) : IPgBackRestDocker
         if (failed is not null) throw failed;
     }
 
+    public RestoredCopy TestRestore(BackupStack stack, string backupContainer, string stanza, BackupRepository repository,
+        CancellationToken cancellationToken)
+    {
+        var name = "alexandria-test-restore-" + Guid.NewGuid().ToString("N");
+        var label = $"{PgBackRestCli.HelperLabel}={Environment.UserName}";
+
+        // The folder needs no network. The bucket is reached the way the backup container reaches it,
+        // and the copy listens on no port there.
+        var network = repository == BackupRepository.Folder ? "none" : "container:" + backupContainer;
+
+        Require(["volume", "create", "--label", label, name], QueryTimeout, "Docker could not create a volume for the test restore.", cancellationToken);
+
+        try
+        {
+            // A new volume starts with the image's folder, which Postgres's user may write into.
+            var output = Require(
+            [
+                "run", "--rm", "--pull", "never", "--name", name, "--label", label, "--user", "postgres", "--network", network,
+                "--volume", $"{name}:{DataRoot}",
+                "--volume", $"{stack.ServerVolume}:{PgBackRestConfig.ConfigFolder}:ro",
+                "--volume", $"{stack.RepositorySource}:{PgBackRestConfig.RepositoryRoot}:ro",
+                "--entrypoint", "sh", stack.Image, "-c", TestRestoreScript, "sh",
+                stanza, PgBackRestConfig.Number(repository), stack.DataPath, stack.DatabaseUser,
+            ], BackupTimeout, "The copy could not be restored or checked.", cancellationToken);
+
+            return ReadRestoredCopy(output);
+        }
+        finally
+        {
+            // Not cancellable, since this is what removes the copy after a cancel or a timeout.
+            RemoveQuietly(["rm", "--force", name], name);
+            RemoveQuietly(["volume", "rm", "--force", name], name);
+        }
+    }
+
+    // Recovery ends without an error at a missing change file, so the script reports which file it
+    // ended in for a comparison with the repository's newest. Settings from the copy's real
+    // configuration still apply, except that it archives nothing and listens on no port.
+    private const string TestRestoreScript =
+        """
+        set -eu
+        stanza=$1 repo=$2 data=$3 user=$4
+        pgbackrest --stanza="$stanza" --repo="$repo" --archive-mode=off \
+          --recovery-option="restore_command=pgbackrest --stanza=$stanza --repo=$repo archive-get %f \"%p\"" restore
+        log=/tmp/postgres.log
+        if ! pg_ctl --pgdata="$data" --log="$log" --wait --timeout=600 \
+          --options="-c listen_addresses='' -c unix_socket_directories=/tmp -c archive_mode=off" start > /dev/null; then
+          tail -n 3 "$log" >&2
+          exit 1
+        fi
+        q() { psql --no-psqlrc --no-align --tuples-only --set=ON_ERROR_STOP=1 --host=/tmp --username="$user" --dbname="$1" --command="$2"; }
+        while [ "$(q postgres 'SELECT pg_is_in_recovery()')" != f ]; do
+          if ! pg_ctl --pgdata="$data" status > /dev/null; then
+            tail -n 3 "$log" >&2
+            exit 1
+          fi
+          sleep 1
+        done
+        echo "alexandria-replayed:$(q postgres 'SELECT pg_walfile_name(pg_last_wal_replay_lsn())')"
+        for database in $(q postgres 'SELECT datname FROM pg_database WHERE datallowconn'); do
+          if [ "$(q "$database" "SELECT to_regclass('public.\"__EFMigrationsHistory\"') IS NOT NULL")" = t ]; then
+            echo "alexandria-migration:$(q "$database" 'SELECT max("MigrationId") FROM public."__EFMigrationsHistory"')"
+          fi
+        done
+        if ! pg_amcheck --host=/tmp --username="$user" --all --install-missing > /tmp/amcheck.log 2>&1; then
+          tail -n 3 /tmp/amcheck.log >&2
+          echo "pg_amcheck found damaged tables or indexes in the restored copy." >&2
+          exit 1
+        fi
+        """;
+
+    private const string ReplayedMarker = "alexandria-replayed:";
+    private const string MigrationMarker = "alexandria-migration:";
+
+    // Change file names are the timeline, then the position, in eight hex digits each.
+    internal static RestoredCopy ReadRestoredCopy(string output)
+    {
+        const int nameLength = 24;
+        const int timelineLength = 8;
+        var lines = output.Split('\n', StringSplitOptions.TrimEntries);
+        var replayed = lines.Where(line => line.StartsWith(ReplayedMarker, StringComparison.Ordinal)).Select(line => line[ReplayedMarker.Length..]).LastOrDefault();
+
+        if (replayed is not { Length: nameLength })
+        {
+            throw new BackupException("The test restore did not say how far its copy got.");
+        }
+
+        var migration = lines.Where(line => line.StartsWith(MigrationMarker, StringComparison.Ordinal))
+            .Select(line => line[MigrationMarker.Length..])
+            .Where(value => value.Length > 0)
+            .Max(StringComparer.Ordinal);
+
+        return new RestoredCopy { ReplayedThrough = replayed[timelineLength..], Migration = migration };
+    }
+
+    private void RemoveQuietly(IReadOnlyList<string> arguments, string name)
+    {
+        var removed = _docker.Run(arguments, QueryTimeout, CancellationToken.None);
+
+        if (!removed.Succeeded && !removed.StandardError.Contains("No such", StringComparison.Ordinal))
+        {
+            System.Diagnostics.Trace.TraceWarning($"The test restore's {name} could not be removed: {removed.StandardError.Trim()}");
+        }
+    }
+
     public bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken)
     {
         // Asked before, from the report, since the command's own wording could change between versions.

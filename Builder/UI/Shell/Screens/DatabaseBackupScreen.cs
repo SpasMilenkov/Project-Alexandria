@@ -7,6 +7,7 @@ using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.Backups.Status;
+using Builder.Restores.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
@@ -26,9 +27,10 @@ public static class DatabaseBackupScreen
     private const string Copy = "A tested copy in a folder of its own";
     private const string Full = "A full regular backup";
     private const string Incremental = "An incremental regular backup";
+    private const string Test = "A test restore of the regular backups";
 
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time,
-        RegularBackup? regular = null, BackupStatusReporter? reporter = null)
+        RegularBackup? regular = null, BackupStatusReporter? reporter = null, TestRestore? test = null)
     {
         try
         {
@@ -40,7 +42,15 @@ public static class DatabaseBackupScreen
 
             if (regular is not null && shell.RunResponsive(() => HasRegularBackups(regular, database, shell.Context.Cancellation.Token)))
             {
-                kind = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "Which backup?", [Copy, Full, Incremental], Describe);
+                string[] kinds = test is null ? [Copy, Full, Incremental] : [Copy, Full, Incremental, Test];
+                kind = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "Which backup?", kinds, Describe);
+            }
+
+            if (kind is Test)
+            {
+                RunTest(shell, test!, reporter, database);
+
+                return;
             }
 
             if (kind is Full or Incremental)
@@ -66,6 +76,7 @@ public static class DatabaseBackupScreen
     {
         Copy => "A dump with its own checksums, for keeping or moving elsewhere, such as before an upgrade.",
         Full => "A complete copy into the regular backups. Later incremental ones build on it.",
+        Test => "Restores each copy's newest backup with every change after it into a throwaway database and checks it. Changes nothing.",
         _ => "Only what changed since the last regular backup, so it is small and quick.",
     };
 
@@ -104,6 +115,48 @@ public static class DatabaseBackupScreen
             Views.SuccessPanel("Backup saved", Markup.Escape(string.Join("\n", result.Backups.Select(PgBackRestText.Describe)))),
             Views.Blank(),
             Views.InfoPointsPanel("Good to know", [BackupText.FilesNotIncluded]),
+        };
+
+        if (warnings.Count > 0) parts.Add(Views.AttentionPanel("Keep in mind", warnings, severe: false));
+
+        DatabaseTaskPage.Show(shell, [.. parts]);
+    }
+
+    private static void RunTest(Shell shell, TestRestore test, BackupStatusReporter? reporter, AlexandriaDatabase database)
+    {
+        var heading = Views.Heading(Title, database.Project);
+        var token = shell.Context.Cancellation.Token;
+        var warnings = new List<string>();
+
+        shell.SetMain(() => new Rows(
+            heading,
+            new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] Restoring the newest backups into a throwaway database and checking them…")),
+            [], animated: true);
+
+        IReadOnlyList<RepositoryBackup> restored;
+
+        try
+        {
+            restored = shell.RunResponsive(() => reporter is null
+                ? test.Run(database, null, token)
+                : reporter.TestReported(database, () => test.Run(database, null, token), warnings, token));
+        }
+        catch (Exception error) when (BackupException.Explains(error))
+        {
+            IRenderable[] failed = [heading, Views.ErrorPanel("The test restore failed", Markup.Escape(error.Message))];
+            DatabaseTaskPage.Show(shell, warnings.Count > 0 ? [.. failed, Views.AttentionPanel("Keep in mind", warnings, severe: false)] : failed);
+
+            return;
+        }
+
+        var lines = restored.Select(backup => $"{PgBackRestText.Describe(backup)}, with every change after it");
+
+        var parts = new List<IRenderable>
+        {
+            heading,
+            Views.SuccessPanel("The backups restore", Markup.Escape(string.Join("\n", lines))),
+            Views.Blank(),
+            Views.InfoPointsPanel("Good to know", ["The copies were checked for damaged tables and indexes, then removed. The backups were only read."]),
         };
 
         if (warnings.Count > 0) parts.Add(Views.AttentionPanel("Keep in mind", warnings, severe: false));

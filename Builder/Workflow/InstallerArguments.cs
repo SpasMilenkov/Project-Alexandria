@@ -11,7 +11,7 @@ public static class InstallerArguments
     public const string Usage = "Usage: Builder [--settings <installation-settings-folder>]\n" +
                                 "       Builder --diagnose gpu [--settings <installation-settings-folder>]\n" +
                                 "       Builder --backup database [--project <name>] [--name <text>] [--to <folder>]\n" +
-                                "       Builder --backup database --type full|incremental|auto [--project <name>]\n" +
+                                "       Builder --backup database --type full|incremental|auto|test [--project <name>]\n" +
                                 "       Builder --upgrade database [--project <name>]\n" +
                                 "Select an existing settings folder to review and repair the same installation.\n" +
                                 "--diagnose gpu tests which GPUs the transcoding worker can encode video on,\n" +
@@ -19,7 +19,9 @@ public static class InstallerArguments
                                 "--backup database saves a tested copy of the database, without uploaded files. --project\n" +
                                 "chooses between several installations and --name labels the backup. With --type it makes a\n" +
                                 "regular backup instead, into every repository set up on the welcome screen; auto takes a full\n" +
-                                "one when the last full one is a week old and an incremental one otherwise, as the schedule does.\n" +
+                                "one when the last full one is a week old and an incremental one otherwise, as the schedule does,\n" +
+                                "which also runs a test restore every two weeks. test restores every repository's newest backup\n" +
+                                "with all later changes into a throwaway database and checks it, changing nothing.\n" +
                                 "--upgrade database moves the database to the Postgres version of the updated source, after a\n" +
                                 "backup. Alexandria is stopped meanwhile.";
 
@@ -83,6 +85,8 @@ public static class InstallerArguments
             var project = values.GetValueOrDefault("--project");
 
             if (type == "auto") return new BackupRequest { Project = project, Automatic = true };
+
+            if (type == "test") return new BackupRequest { Project = project, TestRestore = true };
 
             return new BackupRequest { Project = project, Kind = ParseKind(type) };
         }

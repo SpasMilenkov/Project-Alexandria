@@ -45,6 +45,34 @@ internal static class PgBackRestInfo
             : null;
     }
 
+    // The newest change file one repository holds for the Postgres version the stanza is at now,
+    // without its timeline, or null when it holds none.
+    public static string? NewestChangeFile(string json, string stanza, BackupRepository repository)
+    {
+        const int nameLength = 24;
+        const int timelineLength = 8;
+        using var document = Parse(json);
+        var entry = document.RootElement.EnumerateArray().FirstOrDefault(item => item.GetProperty("name").GetString() == stanza);
+
+        if (entry.ValueKind == JsonValueKind.Undefined || NewestVersion(entry) is not { } newest) return null;
+
+        if (!entry.TryGetProperty("archive", out var archives)) return null;
+
+        var current = entry.GetProperty("db").EnumerateArray()
+            .Where(db => db.GetProperty("version").GetString() == newest && db.GetProperty("repo-key").GetInt32() == (int)repository)
+            .Select(db => db.GetProperty("id").GetInt32())
+            .ToHashSet();
+
+        return archives.EnumerateArray()
+            .Where(archive => archive.GetProperty("database").GetProperty("repo-key").GetInt32() == (int)repository
+                              && current.Contains(archive.GetProperty("database").GetProperty("id").GetInt32()))
+            .Select(archive => archive.TryGetProperty("max", out var max) && max.ValueKind == JsonValueKind.String ? max.GetString() : null)
+            .OfType<string>()
+            .Where(name => name.Length == nameLength)
+            .Select(name => name[timelineLength..])
+            .Max(StringComparer.Ordinal);
+    }
+
     private static string? NewestVersion(JsonElement entry) => entry.GetProperty("db").GetArrayLength() == 0
         ? null
         : entry.GetProperty("db").EnumerateArray().MaxBy(db => db.GetProperty("id").GetInt32()).GetProperty("version").GetString();

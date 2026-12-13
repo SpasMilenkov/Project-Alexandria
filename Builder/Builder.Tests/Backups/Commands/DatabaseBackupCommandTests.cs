@@ -8,8 +8,10 @@ using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Schedule;
 using Builder.Backups.Status;
 using Builder.Common;
+using Builder.Restores.Services;
 using Builder.SystemCheck;
 using Builder.Tests.Backups.PgBackRest;
+using Builder.Tests.Restores;
 using NSubstitute;
 
 namespace Builder.Tests.Backups.Commands;
@@ -162,6 +164,49 @@ public sealed class DatabaseBackupCommandTests : IDisposable
         warnings.Should().BeEmpty();
     }
 
+    [Fact]
+    public void Run_scheduledBackup_testsTheRestoreOnlyEveryTwoWeeks()
+    {
+        SetUpRegularBackups();
+
+        Run(new BackupRequest { Automatic = true }).Should().Be(0);
+        Run(new BackupRequest { Automatic = true }).Should().Be(0);
+
+        _pgBackRest.Steps.Count(step => step.StartsWith("test restore", StringComparison.Ordinal)).Should().Be(1);
+        Status()!.LastTestRestoreAt.Should().BeCloseTo(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+    }
+
+    // A nonzero exit would make the timer retry, which backs up again instead of only testing
+    [Fact]
+    public void Run_scheduledTestFails_keepsTheBackupAndReportsTheTestOnItsOwn()
+    {
+        SetUpRegularBackups();
+        _pgBackRest.FailOn = "test restore from 1";
+
+        Run(new BackupRequest { Automatic = true }).Should().Be(0);
+
+        var status = Status()!;
+        status.LastRun!.Outcome.Should().Be(BackupOutcome.Succeeded);
+        status.TestRestoreFailedAt.Should().NotBeNull();
+        status.LastTestRestoreAt.Should().BeNull();
+        _output.ToString().Should().Contain("The test restore failed");
+    }
+
+    [Fact]
+    public void Run_testAfterAFailure_clearsIt()
+    {
+        SetUpRegularBackups();
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(0);
+        _pgBackRest.FailOn = "test restore from 1";
+        Run(new BackupRequest { TestRestore = true }).Should().Be(1);
+        _pgBackRest.FailOn = null;
+
+        Run(new BackupRequest { TestRestore = true }).Should().Be(0);
+
+        Status()!.TestRestoreFailedAt.Should().BeNull();
+        _errors.ToString().Should().Contain("The test restore failed");
+    }
+
     private void SetUpRegularBackups(DateTimeOffset? setUpAt = null)
     {
         _pgBackRest.WorkingDirectory = _root;
@@ -187,8 +232,9 @@ public sealed class DatabaseBackupCommandTests : IDisposable
         };
 
         var regular = new RegularBackup(_pgBackRest);
+        var test = new TestRestore(_pgBackRest, new FakeRestoreDocker([]), regular);
 
-        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, regular, Reporter())
+        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, regular, Reporter(), test)
             .Run(request, _output, _errors, TestContext.Current.CancellationToken);
     }
 

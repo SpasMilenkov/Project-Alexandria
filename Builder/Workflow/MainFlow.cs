@@ -42,6 +42,7 @@ public class MainFlow
     private readonly BackupRecovery _backupRecovery;
     private readonly BackupSchedule _backupSchedule;
     private readonly BackupStatusReporter _backupStatus;
+    private readonly TestRestore _testRestore;
     private readonly ChangeFileSwitch _changeFileSwitch;
 
     public InstallationContext Context { get; } = new();
@@ -68,6 +69,7 @@ public class MainFlow
         _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);
         var restoreDocker = new RestoreDocker(runner);
         _databaseRestore = new DatabaseRestore(pgBackRestDocker, restoreDocker, upgradeDocker, TimeProvider.System, _backupStatus);
+        _testRestore = new TestRestore(pgBackRestDocker, restoreDocker, _regularBackup);
         _changeFileSwitch = new ChangeFileSwitch(pgBackRestDocker, _regularBackup, _backupStatus);
         _backupRecovery = new BackupRecovery(pgBackRestDocker, _backupSetup, _databaseRestore, TimeProvider.System);
     }
@@ -90,7 +92,7 @@ public class MainFlow
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
                 open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
                 open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup,
-                    _backupStatus),
+                    _backupStatus, _testRestore),
                 open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade),
                 open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery,
                     _backupSchedule, _backupStatus, _changeFileSwitch),
@@ -125,7 +127,7 @@ public class MainFlow
     }
 
     public int BackUpDatabase(BackupRequest request, TextWriter output, TextWriter errors) =>
-        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup, _backupStatus)
+        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup, _backupStatus, _testRestore)
             .Run(request, output, errors, Context.Cancellation.Token);
 
     public int UpgradeDatabase(UpgradeRequest request, TextWriter output, TextWriter errors) =>

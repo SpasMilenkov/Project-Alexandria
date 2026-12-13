@@ -53,6 +53,11 @@ public interface IPgBackRestDocker
     // again, which also applies settings waiting for a restart.
     void ShrinkChangeFiles(BackupStack stack, string databaseContainer, CancellationToken cancellationToken);
 
+    // Restores the repository's latest point into a volume of its own and checks it. Nothing it
+    // starts can write to the backups, and the volume is removed afterwards.
+    RestoredCopy TestRestore(BackupStack stack, string backupContainer, string stanza, BackupRepository repository,
+        CancellationToken cancellationToken);
+
     // True only when no repository held the stanza before, so it was created now.
     bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken);
 
