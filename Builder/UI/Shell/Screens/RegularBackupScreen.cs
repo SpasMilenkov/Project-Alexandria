@@ -13,6 +13,7 @@ using Builder.Restores.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Shell.Sidebar;
 using Builder.UI.Theming;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -34,35 +35,82 @@ public static class RegularBackupScreen
     private const string SwitchNow = "Switch now";
     private const string SwitchLater = "Not now";
 
+    private const string ModeStep = "Start or recover";
+    private const string FolderStep = "Folder";
+    private const string CopiesStep = "Copies";
+    private const string BucketStep = "Bucket";
+    private const string EncryptionStep = "Encryption";
+    private const string PassphraseStep = "Passphrase";
+    private const string ConfirmStep = "Confirm";
+    private const string SetUpStep = "Set up";
+    private const string RecoverStep = "Recover";
+    private const string ChangeFilesStep = "Change files";
+    private const string ScheduleStep = "Schedule";
+
+    private const string DatabaseStep = DatabaseTaskPage.DatabaseStep;
+
+    private static readonly string[] SetUpSteps =
+        [DatabaseStep, ModeStep, FolderStep, CopiesStep, EncryptionStep, PassphraseStep, ConfirmStep, SetUpStep, ScheduleStep];
+
+    private static readonly string[] RecoverSteps =
+        [DatabaseStep, ModeStep, FolderStep, BucketStep, PassphraseStep, EncryptionStep, ConfirmStep, RecoverStep, ScheduleStep];
+
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, BackupSetup setup, BackupRecovery recovery,
         BackupSchedule schedule, BackupStatusReporter reporter, ChangeFileSwitch changeFiles)
     {
+        using var task = shell.BeginTask(Title, SetUpSteps);
+
         try
         {
             string[] notes = ["Backs the database up into a folder, and optionally an S3 bucket, with every change in between."];
 
-            if (DatabaseTaskPage.Choose(shell, Title, notes, checker, docker) is not { } database) return;
+            if (DatabaseTaskPage.Choose(shell, task, Title, notes, checker, docker) is not { } database) return;
 
             var token = shell.Context.Cancellation.Token;
 
             // A stack set up before has nothing left to set up here but when its backups run.
             if (shell.RunResponsive(() => setup.IsSetUp(database, token)))
             {
-                OfferSmallerChangeFiles(shell, changeFiles, database);
-                BackupScheduleScreen.Run(shell, schedule, reporter, database);
+                task.Fact(DatabaseTaskPage.RegularFact, "Set up");
+
+                if (shell.RunResponsive(() => changeFiles.IsNeeded(database, token)))
+                {
+                    task.Steps([DatabaseStep, ChangeFilesStep, ScheduleStep]);
+                    task.Fact(ChangeFilesStep, "16 MB", StatTone.Warning);
+                    task.Step(ChangeFilesStep);
+                    OfferSmallerChangeFiles(shell, task, changeFiles, database);
+                }
+                else
+                {
+                    task.Steps([DatabaseStep, ScheduleStep]);
+                }
+
+                task.Step(ScheduleStep);
+                BackupScheduleScreen.Run(shell, task, schedule, reporter, database);
 
                 return;
             }
+
+            task.Fact(DatabaseTaskPage.RegularFact, "Not set up");
+            task.Step(ModeStep);
 
             var stack = shell.RunResponsive(() => setup.Inspect(database, token));
             var mode = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "What would you like to do?", [StartNew, Recover], Describe);
             var finished = false;
 
-            if (mode == StartNew) finished = SetUp(shell, folders, setup, database, stack);
+            if (mode == StartNew) finished = SetUp(shell, task, folders, setup, database, stack);
 
-            if (mode == Recover) finished = RecoverMachine(shell, folders, recovery, database, stack);
+            if (mode == Recover)
+            {
+                task.Steps(RecoverSteps);
+                finished = RecoverMachine(shell, task, folders, recovery, database, stack);
+            }
 
-            if (finished) BackupScheduleScreen.Run(shell, schedule, reporter, database);
+            if (!finished) return;
+
+            task.Fact(DatabaseTaskPage.RegularFact, "Set up");
+            task.Step(ScheduleStep);
+            BackupScheduleScreen.Run(shell, task, schedule, reporter, database);
         }
         catch (Exception error) when (RestoreException.Explains(error))
         {
@@ -79,11 +127,16 @@ public static class RegularBackupScreen
         : "For a new machine: restores the newest backup from the bucket and continues those backups. Needs the passphrase.";
 
     // True once backups are set up.
-    private static bool SetUp(Shell shell, BackupFolders folders, BackupSetup setup, AlexandriaDatabase database, BackupStack stack)
+    private static bool SetUp(Shell shell, ShellTask task, BackupFolders folders, BackupSetup setup, AlexandriaDatabase database, BackupStack stack)
     {
         var heading = Views.Heading(Title, database.Project);
 
+        task.Step(FolderStep);
+
         if (AskFolder(shell, folders, stack) is not { } folder) return false;
+
+        task.Fact(DatabaseTaskPage.FolderFact, folder);
+        task.Step(CopiesStep);
 
         var where = BackupInputs.Choose(shell, heading, "Where should backups go?", [FolderOnly, WithBucket], option => option == FolderOnly
             ? "Fine against mistakes and a broken database. A dead disk or a stolen machine takes the backups too."
@@ -95,6 +148,12 @@ public static class RegularBackupScreen
 
         if (where == WithBucket && (bucket = BackupInputs.Bucket(shell, Title)) is null) return false;
 
+        task.Fact(CopiesStep, bucket is null ? "Folder" : "Folder and S3");
+
+        if (bucket is not null) task.Fact(BucketStep, bucket.Bucket);
+
+        task.Step(EncryptionStep);
+
         var encryption = BackupInputs.Choose(shell, heading, "Encrypt the backup folder?", [EncryptFolder, PlainFolder], option => option == EncryptFolder
             ? "Anyone who gets the folder, such as a lost external drive, can read nothing without the passphrase."
             : "Anyone who can read the folder can read the database. Fine on a disk only you can reach.");
@@ -103,17 +162,29 @@ public static class RegularBackupScreen
 
         var request = new BackupSetupRequest { Folder = folder, EncryptLocal = encryption == EncryptFolder, S3 = bucket };
 
+        task.Fact("Encrypted", Encrypted(request));
+
         if (request.NeedsPassphrase)
         {
+            task.Step(PassphraseStep);
+
             if (AgreePassphrase(shell) is not { } passphrase) return false;
 
             request = request with { Passphrase = passphrase };
         }
+        else
+        {
+            task.Steps(SetUpSteps.Where(step => step != PassphraseStep).ToArray());
+        }
+
+        task.Step(ConfirmStep);
 
         if (!Confirm(shell, database, "The database restarts once to turn on archiving, which takes a few seconds. Let uploads finish first.")) return false;
 
         var context = shell.Context;
         context.CancelledMessage = "Setup cancelled. Archiving is off again and nothing was kept.";
+
+        task.Step(SetUpStep);
 
         var result = DatabaseTaskPage.RunStages<BackupSetupStage, BackupSetupResult>(shell, heading, PgBackRestText.Describe,
             onStage => setup.Run(stack, request, onStage, context.Cancellation.Token));
@@ -139,17 +210,29 @@ public static class RegularBackupScreen
     }
 
     // True once the lost machine's backups continue here.
-    private static bool RecoverMachine(Shell shell, BackupFolders folders, BackupRecovery recovery, AlexandriaDatabase database, BackupStack stack)
+    private static bool RecoverMachine(Shell shell, ShellTask task, BackupFolders folders, BackupRecovery recovery, AlexandriaDatabase database,
+        BackupStack stack)
     {
         var heading = Views.Heading(Title, database.Project);
 
+        task.Step(FolderStep);
+
         if (AskFolder(shell, folders, stack) is not { } folder) return false;
+
+        task.Fact(DatabaseTaskPage.FolderFact, folder);
+        task.Step(BucketStep);
+
         if (BackupInputs.Bucket(shell, Title) is not { } bucket) return false;
+
+        task.Fact(BucketStep, bucket.Bucket);
+        task.Step(PassphraseStep);
 
         var passphrase = BackupInputs.Text(shell, Title, ["The passphrase you saved when the lost machine's backups were set up."],
             "Passphrase", null, BackupPassphrase.Validate, secret: true);
 
         if (passphrase is null) return false;
+
+        task.Step(EncryptionStep);
 
         var encryption = BackupInputs.Choose(shell, heading, "Encrypt the new backup folder?", [EncryptFolder, PlainFolder]);
 
@@ -157,6 +240,9 @@ public static class RegularBackupScreen
 
         var request = new BackupSetupRequest { Folder = folder, EncryptLocal = encryption == EncryptFolder, S3 = bucket, Passphrase = passphrase };
         var token = shell.Context.Cancellation.Token;
+
+        task.Fact("Encrypted", Encrypted(request));
+        task.Step(ConfirmStep);
         var connection = shell.RunResponsive(() => recovery.Connect(stack, request, token));
         string? stanza;
         bool confirmed;
@@ -197,6 +283,8 @@ public static class RegularBackupScreen
         }
 
         shell.Context.CancelledMessage = "Recovery cancelled. The previous database is running again.";
+        task.Fact("Backups of", stanza);
+        task.Step(RecoverStep);
 
         var result = DatabaseTaskPage.RunStages<RestoreStage, RestoreResult>(shell, heading, RestoreText.Describe,
             onStage => recovery.Recover(database, stack, request, connection, stanza, onStage, token));
@@ -208,12 +296,9 @@ public static class RegularBackupScreen
 
     // Databases made before the switch keep their large change files until someone agrees to the
     // short stop here, so it is offered every time until then.
-    private static void OfferSmallerChangeFiles(Shell shell, ChangeFileSwitch changeFiles, AlexandriaDatabase database)
+    private static void OfferSmallerChangeFiles(Shell shell, ShellTask task, ChangeFileSwitch changeFiles, AlexandriaDatabase database)
     {
         var token = shell.Context.Cancellation.Token;
-
-        if (!shell.RunResponsive(() => changeFiles.IsNeeded(database, token))) return;
-
         var heading = Views.Heading(Title, database.Project,
             "This database still writes its changes in 16 MB files, and each one the hourly send closes early is written in full. " +
             "Smaller files cut that to a fraction.");
@@ -230,6 +315,9 @@ public static class RegularBackupScreen
         try
         {
             var result = shell.RunResponsive(() => changeFiles.Run(database, token));
+
+            task.Fact(ChangeFilesStep, "1 MB");
+
             var parts = new List<IRenderable>
             {
                 Views.Heading(Title, database.Project),
@@ -329,6 +417,15 @@ public static class RegularBackupScreen
                     return false;
             }
         }
+    }
+
+    private static string Encrypted(BackupSetupRequest request)
+    {
+        if (request.EncryptLocal && request.S3 is not null) return "Folder and bucket";
+
+        if (request.EncryptLocal) return "Folder";
+
+        return request.S3 is not null ? "Bucket only" : "No";
     }
 
     private static bool Confirm(Shell shell, AlexandriaDatabase database, string note) =>

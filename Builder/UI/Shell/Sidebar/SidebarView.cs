@@ -31,7 +31,7 @@ internal static class SidebarView
             budget -= Height(rail, width);
         }
 
-        foreach (var optional in new[] { Stats(model), Features(context, width) })
+        foreach (var optional in new[] { Stats(model, width), model.ShowFeatures ? Features(context, width) : null })
         {
             if (optional is null)
             {
@@ -107,7 +107,7 @@ internal static class SidebarView
         return new Markup(string.Join("\n", lines));
     }
 
-    private static IRenderable? Stats(SidebarModel model)
+    private static IRenderable? Stats(SidebarModel model, int width)
     {
         if (model.Stats.Count == 0)
         {
@@ -118,17 +118,19 @@ internal static class SidebarView
             .AddColumn(new GridColumn().NoWrap().PadRight(2))
             .AddColumn(new GridColumn().NoWrap());
 
+        var room = Math.Max(4, width - model.Stats.Max(stat => stat.Label.GetCellWidth()) - 2);
+
         foreach (var stat in model.Stats)
         {
-            grid.AddRow(new Markup(Ui.Muted(stat.Label)), new Markup(StatValue(stat)));
+            grid.AddRow(new Markup(Ui.Muted(stat.Label)), new Markup(StatValue(stat, room)));
         }
 
         return grid;
     }
 
-    private static string StatValue(SidebarStat stat)
+    private static string StatValue(SidebarStat stat, int room)
     {
-        var value = Markup.Escape(stat.Value);
+        var value = Markup.Escape(KeepEnd(stat.Value, room));
 
         return stat.Tone switch
         {
@@ -190,5 +192,11 @@ internal static class SidebarView
     private static string Truncate(string label, int max)
     {
         return label.Length <= max ? label : label[..(max - 1)] + "…";
+    }
+
+    // Long values are mostly paths, whose last folders say the most
+    private static string KeepEnd(string value, int max)
+    {
+        return value.Length <= max ? value : "…" + value[^(max - 1)..];
     }
 }

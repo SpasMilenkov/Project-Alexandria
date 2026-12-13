@@ -4,6 +4,7 @@ using Builder.Backups.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Shell.Sidebar;
 using Builder.UI.Theming;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -13,10 +14,17 @@ namespace Builder.UI.Shell.Screens;
 // What the backup and the upgrade have in common: choosing a database, progress and the last page.
 internal static class DatabaseTaskPage
 {
+    // Step and fact names the database tools share
+    public const string DatabaseStep = "Database";
+    public const string DoneStep = "Done";
+    public const string StackFact = "Stack";
+    public const string RegularFact = "Regular backups";
+    public const string FolderFact = "Folder";
+
     // Null when the user pressed Esc. A stopped database is listed either way, so a broken one is not
     // mistaken for a missing one, and can only be chosen when whenStopped says what still works.
-    public static AlexandriaDatabase? Choose(Shell shell, string title, string[] notes, ISystemChecker checker, IBackupDocker docker,
-        string? whenStopped = null)
+    public static AlexandriaDatabase? Choose(Shell shell, ShellTask task, string title, string[] notes, ISystemChecker checker,
+        IBackupDocker docker, string? whenStopped = null)
     {
         shell.SetMain(() => new Rows(
             Views.Heading(title),
@@ -45,6 +53,9 @@ internal static class DatabaseTaskPage
 
             return null;
         }
+
+        task.Fact(StackFact, choice.Project);
+        task.Fact("Database", choice.Running ? "Running" : "Stopped", choice.Running ? StatTone.Normal : StatTone.Warning);
 
         if (!choice.Running && whenStopped is null) throw new BackupException($"The database of {choice.Project} is not running. Start it first.");
 

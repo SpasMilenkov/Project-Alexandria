@@ -13,6 +13,7 @@ using Builder.Restores.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Shell.Sidebar;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -30,17 +31,26 @@ public static class DatabaseRestoreScreen
     private const string Leave = "Go back";
     private const string TimeFormat = "yyyy-MM-dd HH:mm";
 
+    private const string PointStep = "What comes back";
+    private const string ConfirmStep = "Confirm";
+    private const string RestoreStep = "Restore";
+    private const string PointFact = "Restore to";
+
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, RegularBackup regular,
         DatabaseRestore restore)
     {
+        using var task = shell.BeginTask(Title, [DatabaseTaskPage.DatabaseStep, PointStep, ConfirmStep, RestoreStep, DatabaseTaskPage.DoneStep]);
+
         try
         {
             string[] notes = ["Alexandria is stopped while the database is replaced. The current database is kept, so the restore can be undone."];
 
-            if (DatabaseTaskPage.Choose(shell, Title, notes, checker, docker, RestoreText.WhenStopped) is not { } database) return;
+            if (DatabaseTaskPage.Choose(shell, task, Title, notes, checker, docker, RestoreText.WhenStopped) is not { } database) return;
 
             var heading = Views.Heading(Title, database.Project);
             var (backups, problem) = shell.RunResponsive(() => ListBackups(regular, database, shell.Context.Cancellation.Token));
+
+            ShowBackups(task, backups, problem);
 
             // What a stopped database or unreadable backups leave out is said where the choice is made.
             var limits = new List<string> { database.Project };
@@ -48,10 +58,18 @@ public static class DatabaseRestoreScreen
             if (!database.Running) limits.Add(RestoreText.WhenStopped);
             if (problem is not null) limits.Add(problem);
 
-            if (AskPoint(shell, Views.Heading(Title, [.. limits]), folders, backups) is not { } point || !Confirm(shell, database, point)) return;
+            task.Step(PointStep);
+
+            if (AskPoint(shell, task, Views.Heading(Title, [.. limits]), folders, backups) is not { } point) return;
+
+            task.Step(ConfirmStep);
+
+            if (!Confirm(shell, database, point)) return;
 
             var context = shell.Context;
             context.CancelledMessage = "Restore cancelled. The previous database is running again.";
+
+            task.Step(RestoreStep);
 
             var result = DatabaseTaskPage.RunStages<RestoreStage, RestoreResult>(shell, heading, RestoreText.Describe, onStage =>
             {
@@ -71,6 +89,7 @@ public static class DatabaseRestoreScreen
                 }
             });
 
+            task.Step(DatabaseTaskPage.DoneStep);
             ShowResult(shell, heading, result);
         }
         catch (Exception error) when (RestoreException.Explains(error))
@@ -120,7 +139,28 @@ public static class DatabaseRestoreScreen
         }
     }
 
-    private static RestorePoint? AskPoint(Shell shell, IRenderable heading, BackupFolders folders, IReadOnlyList<RepositoryBackup>? backups)
+    private static void ShowBackups(ShellTask task, IReadOnlyList<RepositoryBackup>? backups, string? problem)
+    {
+        if (problem is not null)
+        {
+            task.Fact(DatabaseTaskPage.RegularFact, "Unreadable", StatTone.Warning);
+
+            return;
+        }
+
+        if (backups is null)
+        {
+            task.Fact(DatabaseTaskPage.RegularFact, "Not set up");
+
+            return;
+        }
+
+        task.Fact(DatabaseTaskPage.RegularFact, backups.Count == 1 ? "1 backup" : $"{backups.Count} backups");
+
+        if (backups.Count > 0) task.Fact("Newest", PgBackRestText.When(backups.Max(backup => backup.FinishedAt)));
+    }
+
+    private static RestorePoint? AskPoint(Shell shell, ShellTask task, IRenderable heading, BackupFolders folders, IReadOnlyList<RepositoryBackup>? backups)
     {
         var kind = Dump;
 
@@ -129,14 +169,20 @@ public static class DatabaseRestoreScreen
             kind = BackupInputs.Choose(shell, heading, "What should come back?", [Latest, OneBackup, Moment, Dump], Describe);
         }
 
-        return kind switch
+        var point = kind switch
         {
             Latest => new RestorePoint { Kind = RestorePointKind.Latest },
-            OneBackup => AskBackup(shell, heading, backups!),
+            OneBackup => AskBackup(shell, task, heading, backups!),
             Moment => AskMoment(shell, backups!),
             Dump => AskDump(shell, folders),
             _ => null,
         };
+
+        if (point?.Kind == RestorePointKind.Latest) task.Fact(PointFact, "Newest state");
+        if (point?.Kind == RestorePointKind.Time) task.Fact(PointFact, PgBackRestText.When(point.Time!.Value));
+        if (point?.Kind == RestorePointKind.Dump) task.Fact(PointFact, point.DumpFolder!);
+
+        return point;
     }
 
     private static string Describe(string kind) => kind switch
@@ -147,16 +193,18 @@ public static class DatabaseRestoreScreen
         _ => "A folder made with Back up the database, such as the one an upgrade made.",
     };
 
-    private static RestorePoint? AskBackup(Shell shell, IRenderable heading, IReadOnlyList<RepositoryBackup> backups)
+    private static RestorePoint? AskBackup(Shell shell, ShellTask task, IRenderable heading, IReadOnlyList<RepositoryBackup> backups)
     {
         var newestFirst = backups.OrderByDescending(backup => backup.FinishedAt).ToArray();
         var choice = Widgets.AskSingleSelect(shell, heading, "Which backup?", newestFirst,
             backup => $"{PgBackRestText.When(backup.FinishedAt)}  {PgBackRestText.Describe(backup)}");
         shell.TakeEscape();
 
-        return choice is null
-            ? null
-            : new RestorePoint { Kind = RestorePointKind.Backup, Label = choice.Label, Repository = choice.Repository };
+        if (choice is null) return null;
+
+        task.Fact(PointFact, PgBackRestText.When(choice.FinishedAt));
+
+        return new RestorePoint { Kind = RestorePointKind.Backup, Label = choice.Label, Repository = choice.Repository };
     }
 
     private static RestorePoint? AskMoment(Shell shell, IReadOnlyList<RepositoryBackup> backups)
