@@ -41,11 +41,6 @@ export interface EnrichmentBatchRow {
   filesTotal: number;
 }
 
-export interface EnrichmentVolumePoint {
-  hour: string;
-  count: number;
-}
-
 export type EnrichmentBucket = "hour" | "day";
 
 export interface EnrichmentRowDto {
@@ -92,11 +87,6 @@ export const audioAnalysisApi = {
   getBatches: (limit?: number): Promise<EnrichmentBatchRow[]> =>
     api.get<EnrichmentBatchRow[]>("/admin/enrichment/batches", {
       params: limit === undefined ? {} : { limit },
-    }),
-
-  getVolumeByHour: (from: string, to: string): Promise<EnrichmentVolumePoint[]> =>
-    api.get<EnrichmentVolumePoint[]>("/admin/enrichment/volume-by-hour", {
-      params: { from, to },
     }),
 
   getFileAudioAnalysis: (fileId: string): Promise<GetFileAudioAnalysisResponse> =>
