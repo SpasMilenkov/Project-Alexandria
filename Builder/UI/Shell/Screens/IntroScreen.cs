@@ -14,6 +14,8 @@ public static class IntroScreen
 {
     private const string SetUp = "Set up Alexandria on this machine";
     private const string BackUp = "Back up the database";
+    private const string SetUpBackups = "Set up regular backups";
+    private const string Restore = "Restore the database";
     private const string Upgrade = "Upgrade the database";
     private const string ChangeLook = "Change the installer's look";
     private const string Production = "Production deployment (coming soon)";
@@ -26,11 +28,15 @@ public static class IntroScreen
         Func<string, bool>? saveTheme = null,
         Action<Shell>? checkVideoGpu = null,
         Action<Shell>? backUpDatabase = null,
-        Action<Shell>? upgradeDatabase = null)
+        Action<Shell>? upgradeDatabase = null,
+        Action<Shell>? setUpBackups = null,
+        Action<Shell>? restoreDatabase = null)
     {
         var choices = new List<string> { SetUp };
 
         if (backUpDatabase is not null) choices.Add(BackUp);
+        if (setUpBackups is not null) choices.Add(SetUpBackups);
+        if (restoreDatabase is not null) choices.Add(Restore);
         if (upgradeDatabase is not null) choices.Add(Upgrade);
 
         choices.AddRange([ChangeLook, Production]);
@@ -67,6 +73,14 @@ public static class IntroScreen
                     backUpDatabase!(shell);
                     break;
 
+                case SetUpBackups:
+                    setUpBackups!(shell);
+                    break;
+
+                case Restore:
+                    restoreDatabase!(shell);
+                    break;
+
                 case Upgrade:
                     upgradeDatabase!(shell);
                     break;
@@ -93,6 +107,8 @@ public static class IntroScreen
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account.",
             BackUp => "Saves a tested copy of an existing installation's database. Uploaded files are not included.",
+            SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
+            Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",
             Upgrade => "Moves an existing installation to a newer Postgres after you update Alexandria's source.",
             ChangeLook => "Preview the color themes. T switches the look on any screen.",
             _ => "Server deployment from the installer is on the roadmap.",

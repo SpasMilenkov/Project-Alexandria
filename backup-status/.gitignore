@@ -1,0 +1,4 @@
+# The Builder writes one backup status file per stack here. Only this file is tracked, so the
+# folder exists in every checkout and belongs to its user, not to Docker's root.
+*
+!.gitignore

@@ -2,17 +2,65 @@ using System.Diagnostics;
 using Builder.Backups;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Models;
+using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.Upgrades.Models;
 
 namespace Builder.Upgrades.Services;
 
 // Moves a database to the Postgres version its Compose file asks for, through a tested backup. The
 // old container and volume are left alone until the new one holds the same rows, so any failure
-// before that point is undone by starting them again.
-public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup, BackupFolders folders)
+// before that point is undone by starting them again. Regular backups move along to the new version.
+public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker backups, DatabaseBackup backup, BackupFolders folders,
+    BackupStatusReporter? status = null)
 {
+    private readonly RegularBackup _regular = new(backups);
+
     internal TimeSpan DisconnectTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
+    // The regular backups an upgrade could not move to the Postgres version that runs now, or null
+    // when there is nothing to move. Changes nothing.
+    public BackupSettings? PendingBackups(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        if (!database.Running) return null;
+
+        if (backups.FindStack(database, cancellationToken) is not { } stack || backups.ReadSettings(stack, cancellationToken) is not { } settings)
+        {
+            return null;
+        }
+
+        // A move that failed early can leave the backup container gone, and then only the database's
+        // archiving tells.
+        var behind = backups.FindBackupContainer(stack, cancellationToken) is { } container &&
+                     PgBackRestInfo.PostgresMajor(backups.Info(container, settings.Stanza, cancellationToken), settings.Stanza) is { } major &&
+                     major != stack.PostgresMajor;
+
+        return behind || !backups.IsArchiving(database.ContainerId, cancellationToken) ? settings : null;
+    }
+
+    // Tries again what an upgrade could not finish. Every step is safe to repeat. The database
+    // restarts once to turn archiving on.
+    public RegularBackupResult MoveBackups(AlexandriaDatabase database, BackupSettings settings, Action<BackupMoveStage>? onStage,
+        CancellationToken cancellationToken)
+    {
+        Report(onStage, BackupMoveStage.Moving);
+        MoveBackupsTo(database, settings, cancellationToken);
+        Report(onStage, BackupMoveStage.BackingUp);
+        var warnings = new List<string>();
+
+        return FullBackup(database, warnings, cancellationToken) with { Warnings = warnings };
+    }
+
+    // Told to the admin page, whose card otherwise keeps showing the backups of the version before.
+    private RegularBackupResult FullBackup(AlexandriaDatabase database, List<string> warnings, CancellationToken cancellationToken)
+    {
+        if (status is null) return _regular.Run(database, BackupKind.Full, null, cancellationToken);
+
+        return status.RunReported(database, BackupKind.Full, () => _regular.Run(database, BackupKind.Full, null, cancellationToken), warnings,
+            cancellationToken);
+    }
 
     public UpgradeResult Run(AlexandriaDatabase database, Action<UpgradeStage>? onStage, CancellationToken cancellationToken)
     {
@@ -27,6 +75,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
             throw new UpgradeException($"The Compose file asks for Postgres {version}, and {database.Project} already runs {target.CurrentVersion}.");
         }
 
+        var regular = RequireWorkingBackups(database, cancellationToken);
         var apps = docker.FindApps(database, cancellationToken);
         var passwordHashes = docker.ReadPasswordHashes(database, cancellationToken);
         var stopped = new List<string>();
@@ -45,11 +94,21 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
             throw new UpgradeException($"Something unexpected went wrong, so the previous database was started again. {error.Message}");
         }
 
+        var warnings = new List<string>();
+        AlexandriaDatabase upgraded;
+        var backupsMoved = false;
+
         // Not cancellable, because stopping halfway through the switch would leave no database running.
         try
         {
             Report(onStage, UpgradeStage.Switching);
-            docker.Switch(target, CancellationToken.None);
+            upgraded = database with { ContainerId = docker.Switch(target, CancellationToken.None) };
+
+            // Before the apps start, so the restart that turns archiving on interrupts nobody.
+            Report(onStage, UpgradeStage.MovingBackups);
+
+            if (regular is not null) backupsMoved = TryMoveBackups(upgraded, regular, version, warnings);
+
             Report(onStage, UpgradeStage.Starting);
             docker.Start(apps, CancellationToken.None);
         }
@@ -59,6 +118,10 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
                                        $"The old database is still in the volume {target.CurrentVolume}, and the backup is in {saved.Folder}.");
         }
 
+        Report(onStage, UpgradeStage.FullBackup);
+
+        if (backupsMoved) BackUpNewVersion(upgraded, version, warnings, cancellationToken);
+
         return new UpgradeResult
         {
             FromVersion = target.CurrentVersion,
@@ -67,7 +130,83 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
             Rows = saved.Rows,
             BackupFolder = saved.Folder,
             OldVolume = target.CurrentVolume,
+            Warnings = warnings,
         };
+    }
+
+    // Backups can only move to the new version after the switch, when nothing can be undone, so they
+    // have to work before anything changes. Null for a stack without regular backups.
+    private BackupSettings? RequireWorkingBackups(AlexandriaDatabase database, CancellationToken cancellationToken)
+    {
+        if (backups.FindStack(database, cancellationToken) is not { } stack || backups.ReadSettings(stack, cancellationToken) is not { } settings)
+        {
+            return null;
+        }
+
+        var container = backups.FindBackupContainer(stack, cancellationToken)
+                        ?? throw new UpgradeException($"The backup container of {database.Project} is not running. Start the stack with docker compose up, then upgrade.");
+
+        try
+        {
+            backups.Check(container, settings.Stanza, cancellationToken);
+        }
+        catch (BackupException error)
+        {
+            throw new UpgradeException($"Regular backups do not work right now, and they have to for the upgrade to take them along. {error.Message} " +
+                                       "Nothing was changed.");
+        }
+
+        return settings;
+    }
+
+    // A new version starts with archiving off and a new data folder, while the backups still describe
+    // the old one.
+    private void MoveBackupsTo(AlexandriaDatabase database, BackupSettings settings, CancellationToken cancellationToken)
+    {
+        var stack = backups.ReadStack(database, cancellationToken);
+        backups.SetDataPath(stack, stack.ServerVolume, cancellationToken);
+        backups.SetDataPath(stack, stack.ClientVolume, cancellationToken);
+        var container = backups.RecreateBackupContainer(stack, cancellationToken);
+
+        backups.UpgradeStanza(container, settings.Stanza, cancellationToken);
+        backups.SetArchiving(database.ContainerId, settings.Stanza, cancellationToken);
+        backups.RestartDatabase(database.ContainerId, cancellationToken);
+        backups.Check(container, settings.Stanza, cancellationToken);
+    }
+
+    // Any failure is reported instead of thrown, because the new database runs either way and the
+    // apps still have to start.
+    private bool TryMoveBackups(AlexandriaDatabase upgraded, BackupSettings settings, int version, List<string> warnings)
+    {
+        try
+        {
+            MoveBackupsTo(upgraded, settings, CancellationToken.None);
+
+            return true;
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"Regular backups did not move to Postgres {version}: {error}");
+            warnings.Add($"Postgres {version} runs, but regular backups did not move to it, so its changes are not backed up. {error.Message} " +
+                         UpgradeText.TryMoveAgain);
+
+            return false;
+        }
+    }
+
+    // Backups of the old version cannot be restored into the new one, so this is the first that can.
+    private void BackUpNewVersion(AlexandriaDatabase upgraded, int version, List<string> warnings, CancellationToken cancellationToken)
+    {
+        try
+        {
+            FullBackup(upgraded, warnings, cancellationToken);
+        }
+        catch (Exception error) when (BackupException.Explains(error) || error is OperationCanceledException)
+        {
+            var reason = error is OperationCanceledException ? "was cancelled." : "failed: " + error.Message;
+
+            warnings.Add($"Regular backups continue on Postgres {version}, but the first full backup of it {reason} Take one from the welcome screen.");
+        }
     }
 
     private BackupResult Move(AlexandriaDatabase database, UpgradeTarget target, int version, IReadOnlyList<string> apps,
@@ -101,7 +240,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, DatabaseBackup backup
     }
 
     // A dropped connection takes the terminal with it, and that must not end the upgrade halfway.
-    private static void Report(Action<UpgradeStage>? onStage, UpgradeStage stage)
+    private static void Report<TStage>(Action<TStage>? onStage, TStage stage)
     {
         try
         {

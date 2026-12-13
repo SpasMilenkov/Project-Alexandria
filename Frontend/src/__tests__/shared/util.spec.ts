@@ -51,6 +51,18 @@ describe("formatTimeAgo", () => {
     expect(formatTimeAgo(ago(1100 * DAY), { now: NOW })).toBe("3 years ago");
   });
 
+  it("rounds to the nearest unit when asked, rolling over into the next one", () => {
+    const nearest = { now: NOW, rounding: "nearest" } as const;
+
+    expect(formatTimeAgo(ago(12 * HOUR + 59 * MINUTE), nearest)).toBe("13 hours ago");
+    expect(formatTimeAgo(ago(12 * HOUR + 29 * MINUTE), nearest)).toBe("12 hours ago");
+    expect(formatTimeAgo(ago(-(12 * HOUR + 59 * MINUTE)), nearest)).toBe("in 13 hours");
+    expect(formatTimeAgo(ago(59 * MINUTE + 40_000), nearest)).toBe("1 hour ago");
+    expect(formatTimeAgo(ago(23 * HOUR + 40 * MINUTE), nearest)).toBe("1 day ago");
+    expect(formatTimeAgo(ago(6 * DAY + 13 * HOUR), nearest)).toBe("1 week ago");
+    expect(formatTimeAgo(ago(363 * DAY), nearest)).toBe("1 year ago");
+  });
+
   it("reads future moments forward instead of as a negative age", () => {
     expect(formatTimeAgo(ago(-3 * DAY), { now: NOW })).toBe("in 3 days");
   });

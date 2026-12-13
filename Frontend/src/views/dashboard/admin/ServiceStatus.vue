@@ -6,6 +6,7 @@ import type { HealthCheckEntry, HealthStatus } from "@/api/status";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import InfoHint from "@/components/common/InfoHint.vue";
+import BackupStatusCard from "@/components/dashboard/admin/BackupStatusCard.vue";
 import { serverResourceUsage, serverStatus } from "@/queries/status";
 import { formatClockTime, formatDuration } from "@/utils/date-formatters";
 
@@ -485,6 +486,8 @@ const formatMb = (mb: number) =>
             >
               No checks reported.
             </div>
+
+            <BackupStatusCard />
           </div>
         </div>
 

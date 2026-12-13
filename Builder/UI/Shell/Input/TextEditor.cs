@@ -13,6 +13,9 @@ internal sealed class TextEditor(string initial, bool secret) : IRenderable
     public string Value { get; private set; } = initial;
     public int Position { get; private set; } = initial.Length;
 
+    // Shows a secret as typed, so a paste that went wrong can be seen.
+    public bool Revealed { get; set; }
+
     public bool HandleKey(ConsoleKeyInfo key)
     {
         var pending = _pendingHighSurrogate;
@@ -149,9 +152,10 @@ internal sealed class TextEditor(string initial, bool secret) : IRenderable
                 cursorIndex++;
             }
 
-            var shown = secret ? "•" : rune.ToString();
+            var hidden = secret && !Revealed;
+            var shown = hidden ? "•" : rune.ToString();
 
-            if (!secret && Rune.IsControl(rune))
+            if (!hidden && Rune.IsControl(rune))
             {
                 shown = "�";
             }

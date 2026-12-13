@@ -45,7 +45,7 @@ public sealed class UpgradeDockerTests
 
         var restore = () => Restore(runner);
 
-        restore.Should().Throw<BackupException>().WithMessage("The new database did not accept the passwords of the old one.");
+        restore.Should().Throw<BackupException>().WithMessage("The database did not accept the earlier passwords.");
         runner.Commands.SelectMany(arguments => arguments).Should().NotContain(argument => argument.Contains(Hash));
         runner.Commands[^1].Take(2).Should().Equal("rm", "--force");
     }

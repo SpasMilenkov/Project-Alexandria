@@ -1,8 +1,10 @@
 using AwesomeAssertions;
 using Builder.Backups;
 using Builder.Backups.Files;
+using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.Services;
 using Builder.Tests.Backups;
+using Builder.Tests.Backups.PgBackRest;
 using Builder.Upgrades;
 using Builder.Upgrades.Models;
 using Builder.Upgrades.Services;
@@ -12,9 +14,11 @@ namespace Builder.Tests.Upgrades.Services;
 public sealed class DatabaseUpgradeTests : IDisposable
 {
     private static readonly string[] WentBack = ["remove new-volume", "start old database", "start api nginx"];
+    private static readonly BackupSettings Settings = new() { Stanza = "alexandria-local", LocalEncrypted = false, S3 = true, SetUpAt = DateTimeOffset.UnixEpoch };
 
     private readonly string _root = Directory.CreateTempSubdirectory("builder-upgrade-").FullName;
     private readonly FakeBackupDocker _backup = new();
+    private readonly FakePgBackRestDocker _backups = new();
     private readonly FakeUpgradeDocker _docker;
     private readonly CancellationToken _token = TestContext.Current.CancellationToken;
 
@@ -185,11 +189,133 @@ public sealed class DatabaseUpgradeTests : IDisposable
         _docker.Steps.Should().BeEmpty();
     }
 
-    private UpgradeResult Run(CancellationToken cancellationToken, Action<UpgradeStage>? onStage = null)
+    [Fact]
+    public void Run_regularBackups_continueOnTheNewVersionBeforeTheAppsStart()
+    {
+        _backups.Settings = Settings;
+        List<string>? beforeApps = null;
+        _docker.OnStep = step =>
+        {
+            if (step == "start api nginx") beforeApps = [.. _backups.Steps];
+        };
+
+        var result = Run(_token);
+
+        beforeApps.Should().Equal("check", "point server at db-2", "point client at db-2", "recreate backup container", "upgrade stanza",
+            "archiving on in db-2", "restart database", "check");
+        _backups.Steps.Should().EndWith(["full backup into 1", "full backup into 2", "info"]);
+        result.Warnings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void PendingBackups_stanzaStillOnTheOldVersion_isPending()
+    {
+        _backups.Settings = Settings;
+        _backups.BackupsPostgresMajor = 17;
+
+        Upgrade().PendingBackups(FakeBackupDocker.Local, _token).Should().Be(Settings);
+    }
+
+    // The move can fail after the stanza moved, before archiving was turned on
+    [Fact]
+    public void PendingBackups_archivingOff_isPending()
+    {
+        _backups.Settings = Settings;
+        _backups.Archiving = false;
+
+        Upgrade().PendingBackups(FakeBackupDocker.Local, _token).Should().Be(Settings);
+    }
+
+    [Fact]
+    public void PendingBackups_upToDate_isNothing()
+    {
+        _backups.Settings = Settings;
+
+        Upgrade().PendingBackups(FakeBackupDocker.Local, _token).Should().BeNull();
+    }
+
+    [Fact]
+    public void PendingBackups_noRegularBackups_isNothing() => Upgrade().PendingBackups(FakeBackupDocker.Local, _token).Should().BeNull();
+
+    [Fact]
+    public void MoveBackups_triesEveryStepAgainThenTakesAFullBackup()
+    {
+        _backups.Settings = Settings;
+
+        var result = Upgrade().MoveBackups(FakeBackupDocker.Local, Settings, null, _token);
+
+        _backups.Steps.Should().StartWith(["point server at 1", "point client at 1", "recreate backup container", "upgrade stanza",
+            "archiving on in 1", "restart database", "check"]);
+        result.Backups.Select(backup => backup.Repository).Should().Equal(BackupRepository.Folder, BackupRepository.Bucket);
+    }
+
+    [Fact]
+    public void MoveBackups_stepFails_throwsWithoutABackup()
+    {
+        _backups.Settings = Settings;
+        _backups.FailOn = "upgrade stanza";
+
+        var move = () => Upgrade().MoveBackups(FakeBackupDocker.Local, Settings, null, _token);
+
+        move.Should().Throw<BackupException>().WithMessage("upgrade stanza failed.");
+        _backups.Steps.Should().NotContain(step => step.StartsWith("full backup", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Run_regularBackupsBroken_stopsBeforeTouchingAnything()
+    {
+        _backups.Settings = Settings;
+        _backups.FailOn = "check";
+
+        var run = () => Run(_token);
+
+        run.Should().Throw<UpgradeException>().WithMessage("Regular backups do not work right now*check failed*Nothing was changed.");
+        _docker.Steps.Should().BeEmpty();
+    }
+
+    // The new database runs either way, so the apps have to start too
+    [Fact]
+    public void Run_backupsCannotMove_startsTheAppsAndWarns()
+    {
+        _backups.Settings = Settings;
+        _backups.FailOn = "upgrade stanza";
+
+        var result = Run(_token);
+
+        _docker.Steps[^1].Should().Be("start api nginx");
+        _backups.Steps.Should().NotContain(step => step.StartsWith("archiving on", StringComparison.Ordinal) || step.StartsWith("full backup", StringComparison.Ordinal));
+        result.Warnings.Should().ContainSingle().Which.Should().Match("Postgres 18 runs, but regular backups did not move*upgrade stanza failed*");
+    }
+
+    [Fact]
+    public void Run_fullBackupFails_keepsTheUpgradeAndWarns()
+    {
+        _backups.Settings = Settings;
+        _backups.FailOn = "full backup into 1";
+
+        var result = Run(_token);
+
+        result.ToVersion.Should().Be(18);
+        result.Warnings.Should().ContainSingle().Which.Should().Match("*first full backup of it failed*");
+    }
+
+    [Fact]
+    public void Run_composeFileWithoutBackupContainer_upgradesWithoutBackupSteps()
+    {
+        _backups.HasBackupContainer = false;
+
+        Run(_token).Warnings.Should().BeEmpty();
+
+        _backups.Steps.Should().BeEmpty();
+    }
+
+    private UpgradeResult Run(CancellationToken cancellationToken, Action<UpgradeStage>? onStage = null) =>
+        Upgrade().Run(FakeBackupDocker.Local, onStage, cancellationToken);
+
+    private DatabaseUpgrade Upgrade()
     {
         var folders = new BackupFolders { Default = Path.Combine(_root, "backups"), Work = Path.Combine(_root, "work"), FreeBytes = _ => long.MaxValue };
-        var upgrade = new DatabaseUpgrade(_docker, new DatabaseBackup(_backup, folders, TimeProvider.System), folders) { DisconnectTimeout = TimeSpan.Zero };
 
-        return upgrade.Run(FakeBackupDocker.Local, onStage, cancellationToken);
+        return new DatabaseUpgrade(_docker, _backups, new DatabaseBackup(_backup, folders, TimeProvider.System), folders) { DisconnectTimeout = TimeSpan.Zero };
     }
 }

@@ -1,7 +1,11 @@
 using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
+using Builder.Backups.PgBackRest.Services;
+using Builder.Backups.Schedule;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
+using Builder.Restores.Services;
 using Builder.Certificates;
 using Builder.Common;
 using Builder.Configuration;
@@ -32,6 +36,14 @@ public class MainFlow
     private readonly IBackupDocker _backupDocker;
     private readonly BackupFolders _backupFolders = new();
     private readonly DatabaseUpgrade _databaseUpgrade;
+    private readonly RegularBackup _regularBackup;
+    private readonly BackupSetup _backupSetup;
+    private readonly DatabaseRestore _databaseRestore;
+    private readonly BackupRecovery _backupRecovery;
+    private readonly BackupSchedule _backupSchedule;
+    private readonly BackupStatusReporter _backupStatus;
+    private readonly TestRestore _testRestore;
+    private readonly ChangeFileSwitch _changeFileSwitch;
 
     public InstallationContext Context { get; } = new();
 
@@ -47,8 +59,19 @@ public class MainFlow
         _dockerService = new DockerService(runner);
         _configService = new ConfigurationService(new TemplateService("Local"));
         _backupDocker = new BackupDocker(runner);
-        _databaseUpgrade = new DatabaseUpgrade(new UpgradeDocker(runner),
-            new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders);
+        var upgradeDocker = new UpgradeDocker(runner);
+        var pgBackRestDocker = new PgBackRestDocker(runner);
+        _backupSchedule = new BackupSchedule(runner);
+        _backupStatus = new BackupStatusReporter(pgBackRestDocker, _backupSchedule, TimeProvider.System);
+        _databaseUpgrade = new DatabaseUpgrade(upgradeDocker, pgBackRestDocker,
+            new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders, _backupStatus);
+        _regularBackup = new RegularBackup(pgBackRestDocker);
+        _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);
+        var restoreDocker = new RestoreDocker(runner);
+        _databaseRestore = new DatabaseRestore(pgBackRestDocker, restoreDocker, upgradeDocker, TimeProvider.System, _backupStatus);
+        _testRestore = new TestRestore(pgBackRestDocker, restoreDocker, _regularBackup);
+        _changeFileSwitch = new ChangeFileSwitch(pgBackRestDocker, _regularBackup, _backupStatus);
+        _backupRecovery = new BackupRecovery(pgBackRestDocker, _backupSetup, _databaseRestore, TimeProvider.System);
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -68,8 +91,12 @@ public class MainFlow
         [
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
                 open => VideoGpuScreen.Run(open, _systemChecker, _dockerService),
-                open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System),
-                open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade))),
+                open => DatabaseBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup,
+                    _backupStatus, _testRestore),
+                open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade),
+                open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery,
+                    _backupSchedule, _backupStatus, _changeFileSwitch),
+                open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore))),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
             ("System check", s => SystemCheckScreen.Run(s, _systemChecker, _resourceCalculator)),
@@ -100,7 +127,7 @@ public class MainFlow
     }
 
     public int BackUpDatabase(BackupRequest request, TextWriter output, TextWriter errors) =>
-        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System)
+        new DatabaseBackupCommand(_systemChecker, _backupDocker, _backupFolders, TimeProvider.System, _regularBackup, _backupStatus, _testRestore)
             .Run(request, output, errors, Context.Cancellation.Token);
 
     public int UpgradeDatabase(UpgradeRequest request, TextWriter output, TextWriter errors) =>

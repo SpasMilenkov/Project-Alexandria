@@ -4,8 +4,10 @@ using Alexandria.Common.Queues;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data;
+using Alexandria.Infrastructure.Backups;
 using Alexandria.Repositories;
 using Alexandria.Services.Monitoring;
+using Alexandria.Services.Monitoring.Backups;
 using Alexandria.Services.Preview;
 using Alexandria.Services.Preview.Archives;
 using Alexandria.Services.Preview.Text;
@@ -138,6 +140,9 @@ public static class ServiceExtensions
         services.AddScoped<IDocumentTextStatsService, DocumentTextStatsService>();
         // The sweep runs in the document worker; the API reads its section for the retry limit.
         services.AddOptions<DocumentTextSweepConfig>().BindConfiguration("DocumentTextSweep");
+        services.AddOptions<BackupStatusConfig>().BindConfiguration(BackupStatusConfig.SectionName);
+        services.AddScoped<IDatabaseArchivingProbe, DatabaseArchivingProbe>();
+        services.AddScoped<IBackupStatusService, BackupStatusService>();
         services.AddScoped<IJobRepository, JobRepository>();
         services.AddSingleton<PromotionQueueService>();
         services.AddSingleton<IPromotionQueue>(sp =>

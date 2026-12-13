@@ -36,6 +36,8 @@ public interface ISystemChecker
 
     string? GetDockerPlatformError() => null;
 
+    string? GetBootStartWarning() => null;
+
     void ConfigureCancellation(CancellationToken cancellationToken) { }
 }
 
@@ -135,6 +137,68 @@ public class SystemChecker : ISystemChecker
             return "Docker returned unrecognized daemon platform information. " +
                    "A local Linux amd64 Docker daemon is required; check docker info before retrying.";
         }
+    }
+
+    // Restart policies only bring Alexandria back after a reboot when the daemon itself starts
+    // with the computer, and package installs on distributions such as Arch leave it disabled.
+    // Only a definite "disabled" warns: hosts without systemd or with unusual unit states are
+    // left alone rather than guessed at.
+    public string? GetBootStartWarning()
+    {
+        const string format = "{\"OperatingSystem\":{{json .OperatingSystem}},\"SecurityOptions\":{{json .SecurityOptions}}}";
+
+        if (!ExecuteCommand("docker", ["info", "--format", format], out var info)) return null;
+
+        bool desktop;
+        bool rootless;
+
+        try
+        {
+            using var document = JsonDocument.Parse(info);
+            var root = document.RootElement;
+            desktop = DockerJson.Text(root, "OperatingSystem").Contains("Docker Desktop", StringComparison.OrdinalIgnoreCase);
+            rootless = SecurityOptionNames(root).Contains("name=rootless");
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException)
+        {
+            return "Docker's setup could not be read, so it is unknown whether Docker starts with this computer. " +
+                   "Check that it does, or Alexandria stays off after a restart.";
+        }
+
+        // Docker Desktop runs only while someone is signed in, and its own settings decide that.
+        if (desktop) return null;
+
+        if (!rootless)
+        {
+            return UnitState([], "docker.service") == "disabled"
+                ? "The Docker service does not start with this computer, so Alexandria stays off after a restart " +
+                  "until Docker is started by hand. Run: sudo systemctl enable docker.service"
+                : null;
+        }
+
+        if (UnitState(["--user"], "docker.service") == "disabled")
+        {
+            return "Rootless Docker does not start on its own, so Alexandria stays off after a restart " +
+                   "until Docker is started by hand. Run: systemctl --user enable docker.service";
+        }
+
+        var user = Environment.UserName;
+
+        if (ExecuteCommand("loginctl", ["show-user", user, "--property=Linger", "--value"], out var linger) &&
+            linger.Trim() == "no")
+        {
+            return "Rootless Docker runs only while you are signed in, so Alexandria stays off after a restart " +
+                   $"until you sign in. Run: sudo loginctl enable-linger {user}";
+        }
+
+        return null;
+    }
+
+    // systemctl exits non-zero for a disabled unit but still prints its state.
+    private string UnitState(IReadOnlyList<string> scope, string unit)
+    {
+        ExecuteCommand("systemctl", [.. scope, "is-enabled", unit], out var state);
+        return state.Trim();
     }
 
     private static bool HasGlibc()
@@ -373,14 +437,17 @@ public class SystemChecker : ISystemChecker
 
     // Docker lists these as "name=rootless" and "name=userns", other options as
     // "name=seccomp,profile=builtin", so only the part before the first comma is compared.
-    private static bool RunsInUserNamespace(JsonElement root)
+    private static bool RunsInUserNamespace(JsonElement root) =>
+        SecurityOptionNames(root).Any(name => name is "name=rootless" or "name=userns");
+
+    private static IReadOnlyList<string> SecurityOptionNames(JsonElement root)
     {
-        if (!root.TryGetProperty("SecurityOptions", out var options) || options.ValueKind != JsonValueKind.Array) return false;
+        if (!root.TryGetProperty("SecurityOptions", out var options) || options.ValueKind != JsonValueKind.Array) return [];
 
         return options.EnumerateArray()
             .Where(option => option.ValueKind == JsonValueKind.String)
             .Select(option => option.GetString()!.Split(',')[0])
-            .Any(name => name is "name=rootless" or "name=userns");
+            .ToList();
     }
 
     private long? MeasureFreeBytes(string directory)

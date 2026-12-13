@@ -426,6 +426,8 @@ internal sealed class CachedHttpsFixture : IDisposable
 
             foreach (var service in SourceServices) _sourceImages.AppendOverride(text, service);
 
+            _sourceImages.AppendOverride(text, "pgbackrest");
+
             text.AppendLine($$"""
                     ports: !override
                       - "{{_bindAddress}}:{{Context.Config.PublicEndpoint.HttpsPort}}:443"
@@ -448,6 +450,10 @@ internal sealed class CachedHttpsFixture : IDisposable
         ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), $$"""
             services:
               postgres:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
+              pgbackrest:
                 build: !reset null
                 image: alexandria-local-postgres:latest
                 pull_policy: never

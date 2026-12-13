@@ -44,6 +44,12 @@ public sealed partial class OutboxDispatcher(
             {
                 try
                 {
+                    // TODO: give each send a deadline. A broker that blocks after the claim (a disk
+                    // or memory alarm, or the gap after a reconnect before "blocked" arrives again)
+                    // never confirms, so this waits until the alarm clears while the transaction
+                    // stays open: the claimed rows stay locked, a pooled connection sits idle and
+                    // vacuum is held back. A timeout while the broker is unavailable already counts
+                    // as a lost connection below, so the cycle would end cleanly.
                     await publisher.PublishAsync(new OutgoingMessage
                     {
                         RoutingKey = message.RoutingKey,

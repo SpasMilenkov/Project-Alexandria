@@ -12,7 +12,7 @@ namespace Builder.Tests.Integration;
 
 internal sealed class CachedInfrastructureFixture : IDisposable
 {
-    internal static readonly string[] CoreServices = ["postgres", "rabbitmq-config", "rabbitmq", "garage", "garage-init"];
+    internal static readonly string[] CoreServices = ["postgres", "pgbackrest", "rabbitmq-config", "rabbitmq", "garage", "garage-init"];
     internal static readonly string[] OneShotServices = ["rabbitmq-config", "garage-init"];
 
     private static readonly string[] Images =
@@ -361,6 +361,7 @@ internal sealed class CachedInfrastructureFixture : IDisposable
         {
             var text = new System.Text.StringBuilder("services:\n");
             SourceImages.AppendOverride(text, "postgres");
+            SourceImages.AppendOverride(text, "pgbackrest");
             SourceImages.AppendOverride(text, "garage-init");
             ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), text.ToString());
             return;
@@ -371,6 +372,10 @@ internal sealed class CachedInfrastructureFixture : IDisposable
         ProtectedFile.WriteAtomic(Path.Combine(Target, "docker-compose.fixture.yml"), $$"""
             services:
               postgres:
+                build: !reset null
+                image: alexandria-local-postgres:latest
+                pull_policy: never
+              pgbackrest:
                 build: !reset null
                 image: alexandria-local-postgres:latest
                 pull_policy: never

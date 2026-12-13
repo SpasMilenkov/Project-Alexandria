@@ -165,6 +165,84 @@ public class SystemCheckerTests
         sut.GetDockerPlatformError().Should().Contain("could not be verified").And.Contain("denied access");
     }
 
+    private static SystemChecker BootStartSut(string dockerInfo, Func<ProcessStartInfo, ProcessResult> others)
+    {
+        var runner = Substitute.For<IProcessRunner>();
+        runner.Run(Arg.Any<ProcessStartInfo>(), Arg.Any<TimeSpan>(), Arg.Any<CancellationToken>(),
+                Arg.Any<Action<string>?>(), Arg.Any<Action<string>?>(), Arg.Any<bool>())
+            .Returns(call =>
+            {
+                var info = call.Arg<ProcessStartInfo>();
+                return info.FileName == "docker" ? new ProcessResult(0, dockerInfo, string.Empty) : others(info);
+            });
+
+        return new SystemChecker(runner);
+    }
+
+    private const string RootfulInfo = "{\"OperatingSystem\":\"Arch Linux\",\"SecurityOptions\":[\"name=seccomp,profile=builtin\"]}";
+    private const string RootlessInfo = "{\"OperatingSystem\":\"Ubuntu 24.04\",\"SecurityOptions\":[\"name=seccomp,profile=builtin\",\"name=rootless\"]}";
+
+    [Fact]
+    public void GetBootStartWarning_systemServiceDisabled_suggestsEnablingIt()
+    {
+        var sut = BootStartSut(RootfulInfo, info =>
+            info.ArgumentList.SequenceEqual(new[] { "is-enabled", "docker.service" })
+                ? new ProcessResult(1, "disabled\n", string.Empty)
+                : throw new InvalidOperationException("unexpected command"));
+
+        sut.GetBootStartWarning().Should().Contain("sudo systemctl enable docker.service");
+    }
+
+    [Theory]
+    [InlineData(0, "enabled\n")]
+    [InlineData(1, "not-found\n")]
+    [InlineData(1, "")]
+    public void GetBootStartWarning_systemServiceNotDefinitelyDisabled_staysQuiet(int exitCode, string state)
+    {
+        var sut = BootStartSut(RootfulInfo, _ => new ProcessResult(exitCode, state, string.Empty));
+
+        sut.GetBootStartWarning().Should().BeNull();
+    }
+
+    [Fact]
+    public void GetBootStartWarning_dockerDesktop_skipsSystemdProbes()
+    {
+        var sut = BootStartSut("{\"OperatingSystem\":\"Docker Desktop\",\"SecurityOptions\":[]}",
+            _ => throw new InvalidOperationException("must not probe systemd"));
+
+        sut.GetBootStartWarning().Should().BeNull();
+    }
+
+    [Fact]
+    public void GetBootStartWarning_rootlessUserServiceDisabled_suggestsUserUnit()
+    {
+        var sut = BootStartSut(RootlessInfo, info => info.ArgumentList.Contains("--user")
+            ? new ProcessResult(1, "disabled\n", string.Empty)
+            : throw new InvalidOperationException("system unit must not be probed for rootless Docker"));
+
+        sut.GetBootStartWarning().Should().Contain("systemctl --user enable docker.service");
+    }
+
+    [Fact]
+    public void GetBootStartWarning_rootlessWithoutLinger_suggestsLinger()
+    {
+        var sut = BootStartSut(RootlessInfo, info => info.FileName == "loginctl"
+            ? new ProcessResult(0, "no\n", string.Empty)
+            : new ProcessResult(0, "enabled\n", string.Empty));
+
+        sut.GetBootStartWarning().Should().Contain("sudo loginctl enable-linger");
+    }
+
+    [Fact]
+    public void GetBootStartWarning_rootlessEnabledWithLinger_staysQuiet()
+    {
+        var sut = BootStartSut(RootlessInfo, info => info.FileName == "loginctl"
+            ? new ProcessResult(0, "yes\n", string.Empty)
+            : new ProcessResult(0, "enabled\n", string.Empty));
+
+        sut.GetBootStartWarning().Should().BeNull();
+    }
+
     [Fact]
     public void IsDockerComposeInstalled_pluginMissing_doesNotTryStandaloneCompose()
     {
@@ -373,6 +451,34 @@ public class SystemCheckerTests
         outcome.Should().Be(ScreenOutcome.Continue);
         harness.Context.ShouldAbort.Should().BeFalse();
         checker.Received(2).IsDockerInstalled();
+    }
+
+    [Fact]
+    public void Run_dockerDoesNotStartAtBoot_listsWarningAndStillContinues()
+    {
+        var checker = Substitute.For<ISystemChecker>();
+        checker.GetOperatingSystem().Returns(System.Runtime.InteropServices.OSPlatform.Linux);
+        checker.IsDockerInstalled().Returns(true);
+        checker.IsDockerComposeInstalled().Returns(true);
+        checker.IsDockerBuildxInstalled().Returns(true);
+        checker.IsDockerDaemonRunning().Returns(true);
+        checker.GetDockerVersion().Returns("Docker version 27.0.1");
+        checker.GetDockerComposeVersion().Returns("Docker Compose version v2.29.0");
+        checker.GetSystemResources().Returns(new SystemResources
+        {
+            CpuCores = 8,
+            TotalMemoryMb = 65536,
+            DockerAvailableDiskMb = 512000,
+        });
+        checker.GetBootStartWarning().Returns("Docker does not start with this computer");
+
+        using var harness = new ShellHarness(new FakeKeys().Enter());
+        harness.Context.Features = FeatureSelection.FromDefaults();
+
+        var outcome = SystemCheckScreen.Run(harness.Shell, checker, new ResourceCalculator());
+
+        outcome.Should().Be(ScreenOutcome.Continue);
+        harness.Output.Should().Contain("Docker does not start with this computer");
     }
 
     [Fact]

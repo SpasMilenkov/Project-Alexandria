@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Builder.Backups.Status;
 using Builder.Catalog;
 using Builder.Certificates;
 using Builder.Common;
@@ -225,6 +226,10 @@ public class ConfigurationService : IConfigurationService
         }
 
         Directory.CreateDirectory(Path.Combine(outputPath, "init-output"));
+
+        // Made here so it belongs to the user who runs the Builder. Docker would make a missing one
+        // for the API's mount as root, and backups could not report into it.
+        Directory.CreateDirectory(Path.Combine(outputPath, BackupStatusFile.FolderName));
 
         if (config.Stage is "draft" or "configuration" or "generating") config.Stage = "artifacts-ready";
         SaveConfiguration(config, outputPath);

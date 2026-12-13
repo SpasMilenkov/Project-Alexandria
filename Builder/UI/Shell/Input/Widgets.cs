@@ -18,6 +18,8 @@ public static class Widgets
         new("Ctrl+U", "clear"),
     ];
 
+    private static KeyHint[] SecretHints(bool revealed) => [.. TextHints, new("Ctrl+R", revealed ? "hide" : "show")];
+
     private static readonly KeyHint[] SelectHints =
     [
         new("↑↓", "move"),
@@ -75,7 +77,7 @@ public static class Widgets
                     rows.Add(preview);
                 }
 
-                shell.SetMain(new Rows(rows), TextHints);
+                shell.SetMain(new Rows(rows), spec.Secret ? SecretHints(editor.Revealed) : TextHints);
 
                 var key = shell.Keys.Wait();
 
@@ -91,6 +93,10 @@ public static class Widgets
 
                 switch (key.Key)
                 {
+                    case ConsoleKey.R when spec.Secret && key.Modifiers.HasFlag(ConsoleModifiers.Control):
+                        editor.Revealed = !editor.Revealed;
+
+                        break;
                     case ConsoleKey.Enter:
                         error = spec.Validator?.Invoke(editor.Value);
 

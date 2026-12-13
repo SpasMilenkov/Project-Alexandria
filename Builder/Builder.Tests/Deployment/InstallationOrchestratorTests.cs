@@ -18,7 +18,7 @@ public class InstallationOrchestratorTests : IDisposable
 {
     private static readonly string[] Inventory =
     [
-        "postgres", "rabbitmq-config", "rabbitmq", "garage", "garage-init", "api", "frontend", "nginx",
+        "postgres", "pgbackrest", "rabbitmq-config", "rabbitmq", "garage", "garage-init", "api", "frontend", "nginx",
         "playlist-worker", "document-worker", "media-worker", "transpilation-worker", "media-metadata-worker", "lyrics-worker",
         "essentia-effnet-worker", "prometheus", "grafana", "cadvisor", "postgres-exporter", "alloy", "loki",
     ];

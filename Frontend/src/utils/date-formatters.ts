@@ -177,8 +177,10 @@ export const formatClockTime = (value: DateInput, options: TimeFormatOptions = {
 export const formatDateTime = (value: DateInput, options: TimeFormatOptions = {}): string =>
   formatWith({ ...calendarOptions(options), ...clockOptions(options) }, value);
 
+type ElapsedUnitName = "minute" | "hour" | "day" | "week" | "month" | "year";
+
 interface ElapsedUnit {
-  unit: Intl.RelativeTimeFormatUnit;
+  unit: ElapsedUnitName;
   value: number;
 }
 
@@ -196,6 +198,33 @@ const largestElapsedUnit = (elapsedMs: number): ElapsedUnit => {
   return { unit: "year", value: Math.max(1, Math.floor(days / YEAR_DAYS)) };
 };
 
+const UNIT_MS: Record<ElapsedUnitName, number> = {
+  minute: MINUTE_MS,
+  hour: HOUR_MS,
+  day: DAY_MS,
+  week: 7 * DAY_MS,
+  month: MONTH_DAYS * DAY_MS,
+  year: YEAR_DAYS * DAY_MS,
+};
+
+// A count that rounds up to a whole larger unit reads as that unit: 59.6 minutes is "1 hour".
+const ROLLOVERS: Partial<Record<ElapsedUnitName, { at: number; unit: ElapsedUnitName }>> = {
+  minute: { at: 60, unit: "hour" },
+  hour: { at: 24, unit: "day" },
+  day: { at: 7, unit: "week" },
+  month: { at: 12, unit: "year" },
+};
+
+const nearestElapsedUnit = (elapsedMs: number): ElapsedUnit => {
+  const { unit } = largestElapsedUnit(elapsedMs);
+  const value = Math.max(1, Math.round(elapsedMs / UNIT_MS[unit]));
+  const rollover = ROLLOVERS[unit];
+
+  if (rollover && value >= rollover.at) return { unit: rollover.unit, value: 1 };
+
+  return { unit, value };
+};
+
 // "1 day ago" rather than "yesterday", which would be wrong for 30 hours spanning two midnights.
 const RELATIVE_FORMATS = {
   long: new Intl.RelativeTimeFormat(undefined, { numeric: "always", style: "long" }),
@@ -209,6 +238,11 @@ export interface TimeAgoOptions {
   absoluteAfterDays?: number;
   /** Pins the clock, for tests and for rows formatted against one shared instant. */
   now?: number;
+  /**
+   * "down" by default. "nearest" suits a status read at a glance, where "in 12 hours" for
+   * 12 h 59 min looks wrong.
+   */
+  rounding?: "down" | "nearest";
 }
 
 /**
@@ -216,7 +250,7 @@ export interface TimeAgoOptions {
  * lowercase, so it reads the same alone and inside a sentence ("Deleted 3 days ago").
  */
 export const formatTimeAgo = (value: DateInput, options: TimeAgoOptions = {}): string => {
-  const { absoluteAfterDays, now = Date.now(), style = "long" } = options;
+  const { absoluteAfterDays, now = Date.now(), rounding = "down", style = "long" } = options;
   const time = new Date(value).getTime();
 
   if (Number.isNaN(time)) return "";
@@ -228,7 +262,8 @@ export const formatTimeAgo = (value: DateInput, options: TimeAgoOptions = {}): s
     return formatCalendarDate(time);
   if (elapsedMs < MINUTE_MS) return "just now";
 
-  const { unit, value: count } = largestElapsedUnit(elapsedMs);
+  const { unit, value: count } =
+    rounding === "nearest" ? nearestElapsedUnit(elapsedMs) : largestElapsedUnit(elapsedMs);
 
   return RELATIVE_FORMATS[style].format(offsetMs < 0 ? -count : count, unit);
 };

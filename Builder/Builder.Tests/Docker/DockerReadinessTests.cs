@@ -166,7 +166,7 @@ public class DockerReadinessTests
         var arguments = runner.Calls[0].ArgumentList.ToArray();
         var start = Array.IndexOf(arguments, "up");
         arguments.Skip(start).Take(5).Should().Equal("up", "-d", "--no-build", "--pull", "never");
-        arguments.Skip(start + 5).Should().BeEquivalentTo("postgres", "garage", "garage-init", "rabbitmq-config", "rabbitmq");
+        arguments.Skip(start + 5).Should().BeEquivalentTo("postgres", "pgbackrest", "garage", "garage-init", "rabbitmq-config", "rabbitmq");
     }
 
     [Fact]
