@@ -42,6 +42,14 @@ public class ThemesTests
         Themes.After(Themes.Sakura).Should().BeSameAs(Themes.Mint);
     }
 
+    [Fact]
+    public void DefaultFor_lightTerminal_startsInTheLightVariant()
+    {
+        Themes.DefaultFor(true).Should().BeSameAs(Themes.MintLight);
+        Themes.DefaultFor(false).Should().BeSameAs(Themes.Mint);
+        Themes.DefaultFor(null).Should().BeSameAs(Themes.Mint);
+    }
+
     private static double Contrast(Color a, Color b)
     {
         var first = Luminance(a);

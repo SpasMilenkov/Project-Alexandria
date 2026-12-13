@@ -181,7 +181,7 @@ public static class IntroScreen
                 Views.Banner(),
                 Views.WarningPanel(
                     "Your look is applied for this session, but it could not be saved. " +
-                    $"Next time you run the installer it will start as {Themes.Default.DisplayName} again.")));
+                    $"Next time you run the installer it will start as {Themes.Default.DisplayName} again, in its dark or light variant to suit the terminal.")));
 
             Widgets.WaitForEnter(shell);
             shell.TakeEscape();

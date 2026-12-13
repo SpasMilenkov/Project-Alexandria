@@ -228,6 +228,9 @@ public static class Themes
 
     public static ThemeDefinition Default => Mint;
 
+    // The look to start in when none was saved, from what the terminal says about its background
+    public static ThemeDefinition DefaultFor(bool? lightBackground) => lightBackground == true ? MintLight : Mint;
+
     public static ThemeDefinition Resolve(string? id)
     {
         return All.FirstOrDefault(t =>

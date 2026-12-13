@@ -5,7 +5,10 @@ using Builder.Preferences;
 using Builder.UI.Theming;
 using Builder.Workflow;
 
-Theme.Use(Themes.Resolve(UiPreferencesStore.Load()));
+// A saved look wins; until there is one, the look follows the terminal's background
+var savedLook = UiPreferencesStore.Load();
+
+Theme.Use(savedLook is null ? Themes.DefaultFor(TerminalBackground.IsLight()) : Themes.Resolve(savedLook));
 
 // A plain launch opens on the city; --settings repairs go straight to work
 var flow = new MainFlow { ShowSplash = args.Length == 0 };
