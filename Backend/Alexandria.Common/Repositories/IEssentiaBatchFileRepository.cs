@@ -65,10 +65,10 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     Task<IReadOnlyList<EnrichmentStuckDto>> GetStuckAsync(DateTime olderThan, CancellationToken ct = default);
 
     /// <summary>
-    /// Terminal batch-file outcomes between <paramref name="from"/> (inclusive) and
-    /// <paramref name="to"/> (exclusive), bucketed per backbone via Postgres
-    /// <c>date_trunc</c>. See <see cref="EnrichmentFailureRatePointDto"/> for the rate
-    /// definition.
+    /// Terminal batch-file outcomes whose job finished between <paramref name="from"/>
+    /// (inclusive) and <paramref name="to"/> (exclusive), bucketed per backbone by the job's
+    /// <c>CompletedAt</c> via Postgres <c>date_trunc</c>. See
+    /// <see cref="EnrichmentFailureRatePointDto"/> for the rate definition.
     /// </summary>
     Task<IReadOnlyList<EnrichmentFailureRatePointDto>> GetFailureRateAsync(
         DateTime from,
