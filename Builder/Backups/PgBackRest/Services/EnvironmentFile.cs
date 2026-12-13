@@ -1,3 +1,5 @@
+using Builder.Common;
+
 namespace Builder.Backups.PgBackRest.Services;
 
 // Reads, sets and removes one variable in a Compose env file, leaving every other line as it was.
@@ -46,15 +48,13 @@ internal static class EnvironmentFile
         if (kept.Count < lines.Length) Write(path, kept);
     }
 
-    // Written beside it and moved over it, so an interruption never leaves half a file.
+    // Written beside it and moved over it, so an interruption never leaves half a file. The copy is
+    // readable by its owner only from the start, since the file holds the stack's passwords.
     private static void Write(string path, List<string> lines)
     {
-        var pending = path + ".alexandria-pending";
-        File.WriteAllLines(pending, lines);
+        UnixFileMode? mode = !OperatingSystem.IsWindows() && File.Exists(path) ? File.GetUnixFileMode(path) : null;
 
-        if (!OperatingSystem.IsWindows() && File.Exists(path)) File.SetUnixFileMode(pending, File.GetUnixFileMode(path));
-
-        File.Move(pending, path, overwrite: true);
+        ProtectedFile.WriteAtomic(path, string.Concat(lines.Select(line => line + Environment.NewLine)), mode);
     }
 
     private static string Unquote(string value)
