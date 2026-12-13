@@ -438,7 +438,7 @@ services:
     container_name: alexandria-api
     labels:
       - "logs.collect=true"
-    restart: on-failure:3
+    restart: unless-stopped
     environment:
       <<: [*backend-logging, *garage-storage, *rabbitmq-connection]
       ConnectionStrings__AlexandriaPostgres: "Host=postgres;Port=${DB_PORT:?DB_PORT is required};Database=${DB_NAME:?DB_NAME is required};Username=${DB_USERNAME:?DB_USERNAME is required};Password=${DB_PASSWORD:?DB_PASSWORD is required}; GssEncryptionMode=Disable"

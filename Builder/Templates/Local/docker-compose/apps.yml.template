@@ -5,7 +5,7 @@
     container_name: alexandria-api
     labels:
       - "logs.collect=true"
-    restart: on-failure:3
+    restart: unless-stopped
 
     environment:
       Serilog__MinimumLevel__Default: Information

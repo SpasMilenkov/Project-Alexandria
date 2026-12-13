@@ -173,6 +173,13 @@ public static class SystemCheckScreen
         SidebarStats.Push(shell, calculator);
 
         var warnings = calculator.GetWarnings(resources, features);
+        var bootStartWarning = checker.GetBootStartWarning();
+
+        if (bootStartWarning is not null)
+        {
+            warnings.Add(bootStartWarning);
+        }
+
         var shortOnMemory = rows[MemoryRow].State == CheckState.Failed;
         var finished = rows.ToArray();
         KeyHint[] hints = shortOnMemory
