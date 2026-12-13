@@ -37,18 +37,19 @@ in place when you did not re-run that check.
   imports/params, shadowing, statement counts, sort rules, `preserve-caught-error`). Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
-- `pnpm test:unit`, observed 2026-11-26: 1729 tests in 178 tracked files, one known failure:
+- `pnpm test:unit`, observed 2026-12-13: 1822 tests in 190 tracked files (`vitest run src`), one
+  known failure:
   - `src/__tests__/home/landing.spec.ts` "uses Home for an unusable return URL:
     \"/missing-page\"". The `not-found` catch-all route (added 2026-11-14) matches every
     path, so `getHomeLandingDestination` in `features/home/landing.ts` no longer treats an
     unknown path as unusable and returns it instead of `/home`. A real bug, not a stale test.
-  - The maintainer's checkout also holds git-ignored scratch specs under
-    `Frontend/coverage/roundtrip/` that vitest picks up (29 tests, 2 failing in
-    `note-link-roundtrip.spec.ts`). They are not part of the suite; leave them out of counts
-    and verdicts.
+  - The maintainer's checkout also holds git-ignored scratch specs under `Frontend/coverage/`
+    that a plain `vitest run` picks up: `roundtrip/` (2 failing in `note-link-roundtrip.spec.ts`)
+    and, seen 2026-12-13, five `perf/*.spec.ts` files that fail to load with "TransformStream is
+    not defined". They are not part of the suite; leave them out of counts and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-08 (3214
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-13 (3236
   tests). Any failure is a regression.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
   tests). Any failure is a regression.
