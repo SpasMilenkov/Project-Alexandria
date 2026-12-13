@@ -72,6 +72,5 @@ public class PlaylistStatsServiceTests
         result.FailureRate.Should().HaveCount(2);
         result.FailureRate[0].Should().Be(new JobRatePoint(Utc(2026, 8, 21, 11), 1, 1));
         result.FailureRate[1].Should().Be(new JobRatePoint(Utc(2026, 8, 21, 12), 1, 0));
-        result.Volume.Select(v => v.Count).Should().Equal(1, 2);
     }
 }

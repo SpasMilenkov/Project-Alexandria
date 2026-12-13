@@ -29,6 +29,4 @@ public sealed record LyricsTrendResponse(
 
 public sealed record LyricsOverviewResponse(
     IReadOnlyList<LyricsStatusCount> StatusCounts,
-    IReadOnlyList<LyricsProviderBreakdownRow> Providers,
-    long FetchedTotal,
-    double? AvgConfidence);
+    IReadOnlyList<LyricsProviderBreakdownRow> Providers);

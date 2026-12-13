@@ -27,23 +27,6 @@ public class PreviewStatsService(
     public async Task<PreviewsOverviewResponse> GetOverviewAsync(CancellationToken ct) =>
         new(await previewRepository.GetKindTotalsAsync(ct));
 
-    public async Task<PreviewVolumeResponse> GetVolumeAsync(DateTime fromUtc, DateTime toUtc,
-        StatsBucket bucket, CancellationToken ct)
-    {
-        var previews = await previewRepository.GetCreatedBetweenAsync(fromUtc, toUtc, ct);
-
-        var points = previews
-            .GroupBy(p => StatsMath.BucketStart(p.CreatedAt, bucket))
-            .OrderBy(g => g.Key)
-            .Select(g => new PreviewVolumePoint(
-                g.Key,
-                g.Count(p => p.Kind == PreviewKind.Thumbnail),
-                g.Count(p => p.Kind == PreviewKind.Preview)))
-            .ToList();
-
-        return new PreviewVolumeResponse(fromUtc, toUtc, bucket, points);
-    }
-
     public async Task<PreviewJobOverviewResponse> GetJobOverviewAsync(
         JobType? type, int durationWindowDays, CancellationToken ct)
     {
@@ -73,8 +56,7 @@ public class PreviewStatsService(
         var jobs = await jobRepository.GetTimingsTouchingWindowAsync(types, fromUtc, toUtc, ct);
 
         var failureRate = StatsMath.FailureRate(jobs, TerminalStatuses, fromUtc, toUtc, bucket);
-        var volume = StatsMath.Volume(jobs.Select(j => j.CreatedAt), fromUtc, toUtc, bucket);
 
-        return new PreviewJobTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
+        return new PreviewJobTrendResponse(fromUtc, toUtc, bucket, failureRate);
     }
 }

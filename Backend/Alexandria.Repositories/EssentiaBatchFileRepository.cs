@@ -287,22 +287,4 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
                                                                        """)
             .ToListAsync(ct);
     }
-
-    public async Task<IReadOnlyList<EnrichmentVolumePointDto>> GetVolumeByHourAsync(
-        DateTime from,
-        DateTime to,
-        CancellationToken ct = default)
-    {
-        return await context.Database.SqlQuery<EnrichmentVolumePointDto>($"""
-                                                                          SELECT date_trunc('hour', "CreatedAt") AS "Hour",
-                                                                                 COUNT(*)::int AS "Count"
-                                                                          FROM "EssentiaBatchFiles"
-                                                                          WHERE "DeletedAt" IS NULL
-                                                                            AND "CreatedAt" >= {from}
-                                                                            AND "CreatedAt" < {to}
-                                                                          GROUP BY date_trunc('hour', "CreatedAt")
-                                                                          ORDER BY "Hour"
-                                                                          """)
-            .ToListAsync(ct);
-    }
 }

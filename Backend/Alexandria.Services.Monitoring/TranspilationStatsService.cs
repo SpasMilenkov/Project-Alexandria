@@ -40,8 +40,7 @@ public class TranspilationStatsService(
         var transpilations = await transpilationRepository.GetTimingsTouchingWindowAsync(fromUtc, toUtc, ct);
 
         var failureRate = StatsMath.FailureRate(transpilations, TerminalStatuses, fromUtc, toUtc, bucket);
-        var volume = StatsMath.Volume(transpilations.Select(t => t.CreatedAt), fromUtc, toUtc, bucket);
 
-        return new TranspilationTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
+        return new TranspilationTrendResponse(fromUtc, toUtc, bucket, failureRate);
     }
 }

@@ -67,11 +67,6 @@ public sealed record EnrichmentDurationDto(
     double MedianSeconds,
     double MaxSeconds);
 
-/// <summary>
-/// Job count per whole-hour bucket of <c>CreatedAt</c>.
-/// </summary>
-public sealed record EnrichmentVolumePointDto(DateTime Hour, int Count);
-
 public enum EnrichmentBucket
 {
     Hour,

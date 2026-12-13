@@ -81,13 +81,4 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     /// raw <c>PERCENTILE_CONT(0.5)</c> — interpolated SQL, never client-side eval.
     /// </summary>
     Task<IReadOnlyList<EnrichmentDurationDto>> GetDurationAsync(CancellationToken ct = default);
-
-    /// <summary>
-    /// Batch-file job counts per whole-hour bucket of <c>CreatedAt</c> between
-    /// <paramref name="from"/> (inclusive) and <paramref name="to"/> (exclusive).
-    /// </summary>
-    Task<IReadOnlyList<EnrichmentVolumePointDto>> GetVolumeByHourAsync(
-        DateTime from,
-        DateTime to,
-        CancellationToken ct = default);
 }

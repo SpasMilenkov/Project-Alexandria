@@ -23,7 +23,7 @@ public class TranspilationStatsServiceTests
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
     [Fact]
-    public async Task trend_counts_partial_as_finished_and_buckets_volume_by_creation()
+    public async Task trend_counts_partial_as_finished_and_leaves_out_cancelled()
     {
         var windowFrom = Utc(2026, 8, 21, 10);
         var windowTo = Utc(2026, 8, 21, 13);
@@ -43,9 +43,6 @@ public class TranspilationStatsServiceTests
             TestContext.Current.CancellationToken);
 
         result.FailureRate.Should().Equal(new JobRatePoint(Utc(2026, 8, 21, 12), 3, 1));
-        result.Volume.Should().Equal(
-            new JobVolumePoint(Utc(2026, 8, 21, 11), 1),
-            new JobVolumePoint(Utc(2026, 8, 21, 12), 3));
     }
 
     [Fact]
