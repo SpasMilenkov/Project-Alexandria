@@ -7,6 +7,8 @@ import { AuditEventCode } from "./audit-event-code";
 import { AuditExportFormat } from "./audit-export-format";
 import { AuditSortBy } from "./audit-sort-by";
 import { AutoGroupKind } from "./auto-group-kind";
+import { BackupHealth } from "./backup-health";
+import { BackupRunOutcome } from "./backup-run-outcome";
 import { DirectorySystemKind } from "./directory-system-kind";
 import { DocumentTextStatus } from "./document-text-status";
 import { EntityType } from "./entity-type";
@@ -59,6 +61,8 @@ export {
   AuditEventCode,
   AuditExportFormat,
   AuditSortBy,
+  BackupHealth,
+  BackupRunOutcome,
   DirectorySystemKind,
   DocumentTextStatus,
   EntityType,

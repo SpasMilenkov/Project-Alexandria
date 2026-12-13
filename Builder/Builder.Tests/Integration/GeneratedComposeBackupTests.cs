@@ -138,8 +138,9 @@ public sealed class GeneratedComposeBackupTests : IDisposable
         });
         File.WriteAllText(ComposeFile, compose);
 
+        // The project name in the env file names the project, as in a real installation.
         var values = Regex.Matches(compose, @"\$\{(?<name>[A-Z0-9_]+):\?").Select(match => match.Groups["name"].Value)
-            .Distinct().Select(name => name + "=placeholder");
+            .Distinct().Select(name => name == "COMPOSE_PROJECT_NAME" ? $"{name}={_project}" : name + "=placeholder");
         File.WriteAllLines(Path.Combine(_folder, ".env"), values);
     }
 

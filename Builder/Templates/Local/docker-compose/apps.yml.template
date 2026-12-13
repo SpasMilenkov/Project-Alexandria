@@ -72,6 +72,11 @@
       Cors__AllowedOrigins__0: ${CORS_ALLOWED_ORIGINS__0:?CORS_ALLOWED_ORIGINS__0 is required}
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      Backups__StatusFile: /backup-status/${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required}.json
+
+    # The Builder reports on database backups here; the admin page only reads it.
+    volumes:
+      - ./backup-status:/backup-status:ro
 
     depends_on:
       postgres:

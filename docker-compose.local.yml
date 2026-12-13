@@ -485,6 +485,11 @@ services:
       HealthChecks__Workers__5__Enabled: "true"
       ASPNETCORE_ENVIRONMENT: Production
       ASPNETCORE_URLS: http://+:8080
+      Backups__StatusFile: /backup-status/${COMPOSE_PROJECT_NAME}.json
+    # The Builder reports on database backups here, one file per stack; the admin page only reads it.
+    # The folder is in the repository so Docker never makes it as root.
+    volumes:
+      - ./backup-status:/backup-status:ro
     depends_on:
       postgres:
         condition: service_healthy
