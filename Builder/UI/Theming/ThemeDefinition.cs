@@ -10,6 +10,12 @@ public sealed class ThemeDefinition
     public required string DisplayName { get; init; }
     public required string Tagline { get; init; }
 
+    // Made for a light terminal background rather than a dark one
+    public bool Light { get; init; }
+
+    // The name where both variants could be meant, such as the sidebar
+    public string FullName => Light ? $"{DisplayName} light" : DisplayName;
+
     public required Color Accent { get; init; }
     public required Color AccentSecondary { get; init; }
     public required Color SuccessColor { get; init; }

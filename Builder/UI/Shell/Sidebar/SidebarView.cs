@@ -168,7 +168,7 @@ internal static class SidebarView
         var rows = new List<IRenderable>
         {
             Divider(),
-            new Markup($"[{active.Ac}]{Markup.Escape(active.DisplayName)}[/] {Ui.Muted("look")}  {swatches}"),
+            new Markup($"[{active.Ac}]{Markup.Escape(active.FullName)}[/] {Ui.Muted("look")}  {swatches}"),
         };
 
         if (model.SaveWarning is not null)

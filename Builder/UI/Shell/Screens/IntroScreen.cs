@@ -44,6 +44,19 @@ public static class IntroScreen
         Color = () => Theme.Active.Mu,
     };
 
+    // The terminal keeps its own background, so a look is made for one kind of it
+    private static readonly ChoiceSection DarkLooks = new()
+    {
+        Title = "For a dark terminal",
+        Color = () => Theme.Active.Ac,
+    };
+
+    private static readonly ChoiceSection LightLooks = new()
+    {
+        Title = "For a light terminal",
+        Color = () => Theme.Active.As,
+    };
+
     public static ScreenOutcome Run(
         Shell shell,
         Func<string, bool>? saveTheme = null,
@@ -150,7 +163,8 @@ public static class IntroScreen
             Themes.All,
             t => t.DisplayName,
             initialIndex: Themes.IndexOf(Theme.Active),
-            detailFor: Views.ThemeSample);
+            detailFor: Views.ThemeSample,
+            sectionFor: look => look.Light ? LightLooks : DarkLooks);
 
         // Esc here means "never mind": keep the current look and go back
         if (selected is null)
