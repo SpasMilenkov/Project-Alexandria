@@ -1,9 +1,8 @@
+import type { StatsBucket } from "@/enums";
+
 import { api } from "./client";
 
 // Backend enums serialize as numbers (no JsonStringEnumConverter)
-export const LYRICS_STATS_BUCKET = { Hour: 0, Day: 1 } as const;
-export type LyricsStatsBucket = (typeof LYRICS_STATS_BUCKET)[keyof typeof LYRICS_STATS_BUCKET];
-
 export const LYRICS_STATUS = {
   PendingFetch: 0,
   Fetching: 1,
@@ -41,7 +40,7 @@ export interface LyricsProviderBreakdownRow {
 export interface LyricsTrendParams {
   from: string;
   to: string;
-  bucket: LyricsStatsBucket;
+  bucket: StatsBucket;
 }
 
 export interface LyricsTrendResponse {
@@ -54,8 +53,6 @@ export interface LyricsTrendResponse {
 export interface LyricsOverviewResponse {
   statusCounts: LyricsStatusCount[];
   providers: LyricsProviderBreakdownRow[];
-  fetchedTotal: number;
-  avgConfidence: number | null;
 }
 
 export const lyricsStatsApi = {

@@ -7,380 +7,218 @@ import {
   Chart as ChartJS,
   type ChartOptions,
   Legend,
-  LineElement,
   LinearScale,
-  PointElement,
-  Title,
   Tooltip,
 } from "chart.js";
-import { computed, ref, watch } from "vue";
-import { Bar, Line } from "vue-chartjs";
-import { useRoute } from "vue-router";
+import { computed, ref } from "vue";
+import { Bar } from "vue-chartjs";
 
-import type { LyricsStatsBucket } from "@/api/lyricsStats";
-
-import { LYRICS_PROVIDER, LYRICS_STATS_BUCKET, LYRICS_STATUS } from "@/api/lyricsStats";
-import BlockSpinner from "@/components/common/BlockSpinner.vue";
-import EventsFeed from "@/components/dashboard/admin/monitoring/EventsFeed.vue";
 import JobRecoveryPanel from "@/components/dashboard/admin/monitoring/JobRecoveryPanel.vue";
 import ChartFrame from "@/components/dashboard/integrations/ChartFrame.vue";
 import IntegrationPageHeader from "@/components/dashboard/integrations/IntegrationPageHeader.vue";
 import IntegrationPanel from "@/components/dashboard/integrations/IntegrationPanel.vue";
+import LyricsLibraryCard from "@/components/dashboard/integrations/LyricsLibraryCard.vue";
+import OpenIncidentBanner from "@/components/dashboard/integrations/OpenIncidentBanner.vue";
 import SegmentedControl from "@/components/dashboard/integrations/SegmentedControl.vue";
-import StatTile from "@/components/dashboard/integrations/StatTile.vue";
+import WorkerJobCard from "@/components/dashboard/integrations/WorkerJobCard.vue";
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useRollingNow } from "@/composables/useRollingNow";
+import { useServiceStatus } from "@/composables/useServiceStatus";
 import { useTheme } from "@/composables/useTheme";
 import { JobType, ServiceType } from "@/enums";
-import { parseDeepLinkQuery } from "@/features/monitoring/service-routing";
+import {
+  DASHBOARD_WINDOWS,
+  DASHBOARD_WINDOW_LABELS,
+  DASHBOARD_WINDOW_OPTIONS,
+  type DashboardWindow,
+  bucketStarts,
+  windowTotals,
+} from "@/features/monitoring/job-dashboard";
+import {
+  lyricsColors,
+  lyricsLibrary,
+  lyricsQueue,
+  outcomeSeries,
+  providerRows,
+} from "@/features/monitoring/lyrics-dashboard";
 import { lyricsOverview, lyricsTrend } from "@/queries/lyricsStats";
 import { formatBucketLabel } from "@/utils/date-formatters";
 
-ChartJS.register(
-  Title,
-  Tooltip,
-  Legend,
-  LineElement,
-  PointElement,
-  BarElement,
-  CategoryScale,
-  LinearScale,
-);
+ChartJS.register(Tooltip, Legend, BarElement, CategoryScale, LinearScale);
 
-const route = useRoute();
-const { isDark } = useTheme();
+const SERVICES = [ServiceType.Lyrics];
 
-// Deep-link seeds (D12)
-const feedDateRange = ref<{ from: Date; to: Date } | null>(null);
-const initialSeverity = ref<number | null>(null);
-const highlightId = ref<string | null>(null);
-
-watch(
-  () => route.query,
-  () => {
-    const params = parseDeepLinkQuery(route.query);
-    feedDateRange.value = params.from && params.to ? { from: params.from, to: params.to } : null;
-    initialSeverity.value = params.severity ?? null;
-    highlightId.value = params.eventId ?? null;
-  },
-  { immediate: true },
-);
-
-// Range / bucket state
-const rangeOptions = [
-  { label: "24h", value: 24 * 60 * 60 * 1000 },
-  { label: "7d", value: 7 * 24 * 60 * 60 * 1000 },
-] as const;
-
-const bucketOptions: { label: string; value: LyricsStatsBucket }[] = [
-  { label: "Hourly", value: LYRICS_STATS_BUCKET.Hour },
-  { label: "Daily", value: LYRICS_STATS_BUCKET.Day },
-];
-
-const rangeMs = ref(rangeOptions[0].value);
-const bucket = ref<LyricsStatsBucket>(LYRICS_STATS_BUCKET.Hour);
+const windowChoice = ref<DashboardWindow>("day");
+const settings = computed(() => DASHBOARD_WINDOWS[windowChoice.value]);
 
 // Minute ticks move the trailing window forward, which refetches the trend under a new key.
 const { now } = useRollingNow();
 
-const trendParams = computed(() => {
-  const to = now.value;
-  return {
-    from: new Date(to - rangeMs.value).toISOString(),
-    to: new Date(to).toISOString(),
-    bucket: bucket.value,
-  };
-});
+const windowRange = computed(() => ({
+  from: now.value - settings.value.ms,
+  to: now.value,
+}));
 
-const {
-  data: overview,
-  isPending: overviewLoading,
-  refetch: refetchOverview,
-} = useQuery(lyricsOverview());
+const overview = useQuery(lyricsOverview());
+const trend = useQuery(() =>
+  lyricsTrend({
+    bucket: settings.value.bucket,
+    from: new Date(windowRange.value.from).toISOString(),
+    to: new Date(windowRange.value.to).toISOString(),
+  }),
+);
 
 // Overview counts have a fixed key, so they are polled explicitly.
-useLiveRefresh(refetchOverview, 60_000);
-const { data: trend, isPending: trendLoading } = useQuery(() => lyricsTrend(trendParams.value));
+useLiveRefresh(overview.refetch, 60_000);
 
-const statusCount = (status: number): number =>
-  overview.value?.statusCounts.find((entry) => entry.status === status)?.count ?? 0;
+// The page header already polls service health.
+const { healthOf, isLoading: healthLoading } = useServiceStatus({ poll: false });
 
-const fetchedTotal = computed(() => overview.value?.fetchedTotal ?? 0);
-const failedTotal = computed(() => statusCount(LYRICS_STATUS.FetchFailed));
+const statusCounts = computed(() => overview.data.value?.statusCounts ?? []);
+const trendPoints = computed(() => trend.data.value?.points ?? []);
 
-const windowFailureRate = computed(() => {
-  const points = trend.value?.points ?? [];
-  const total = points.reduce((sum, p) => sum + p.total, 0);
-  const failed = points.reduce((sum, p) => sum + p.failed, 0);
-  if (total === 0) return null;
-  return Math.round((failed / total) * 1000) / 10;
-});
+const lookups = computed(() => ({
+  health: healthLoading.value ? null : healthOf(ServiceType.Lyrics),
+  loading: overview.isPending.value || trend.data.value === undefined,
+  queue: lyricsQueue(statusCounts.value),
+  totals: windowTotals(trendPoints.value),
+}));
+
+const library = computed(() => lyricsLibrary(statusCounts.value));
+const providers = computed(() => providerRows(overview.data.value?.providers ?? []));
+
+const series = computed(() =>
+  outcomeSeries(
+    trendPoints.value,
+    bucketStarts(windowRange.value.from, windowRange.value.to, settings.value.unit),
+  ),
+);
+
+const chartLoading = computed(() => trend.data.value === undefined);
+
+const chartEmpty = computed(() =>
+  [...series.value.found, ...series.value.noMatch, ...series.value.failed].every(
+    (count) => count === 0,
+  ),
+);
+
+const { isDark } = useTheme();
 
 const gridColor = computed(() =>
   isDark.value ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)",
 );
 const tickColor = computed(() => (isDark.value ? "#9ca3af" : "#6b7280"));
 
-const bucketLabel = (iso: string): string =>
-  formatBucketLabel(iso, bucket.value === LYRICS_STATS_BUCKET.Hour ? "hour" : "day");
+const chartData = computed<ChartData<"bar">>(() => {
+  const colors = lyricsColors(isDark.value);
 
-// Attempts per bucket split by terminal outcome
-const activityChartData = computed<ChartData<"bar">>(() => ({
-  labels: (trend.value?.points ?? []).map((p) => bucketLabel(p.bucketStart)),
-  datasets: [
-    {
-      label: "Fetched",
-      data: (trend.value?.points ?? []).map((p) => p.fetched),
-      backgroundColor: "#10b981",
-      borderRadius: 3,
-    },
-    {
-      label: "No match",
-      data: (trend.value?.points ?? []).map((p) => Math.max(0, p.total - p.fetched - p.failed)),
-      backgroundColor: "#9ca3af",
-      borderRadius: 3,
-    },
-    {
-      label: "Failed",
-      data: (trend.value?.points ?? []).map((p) => p.failed),
-      backgroundColor: "#dc2626",
-      borderRadius: 3,
-    },
-  ],
-}));
+  return {
+    datasets: [
+      { backgroundColor: colors.found, borderRadius: 3, data: series.value.found, label: "Found" },
+      {
+        backgroundColor: colors.noMatch,
+        borderRadius: 3,
+        data: series.value.noMatch,
+        label: "No match",
+      },
+      {
+        backgroundColor: colors.failed,
+        borderRadius: 3,
+        data: series.value.failed,
+        label: "Failed",
+      },
+    ],
+    labels: series.value.starts.map((start) => formatBucketLabel(start, settings.value.unit)),
+  };
+});
 
-const PROVIDER_LABELS: Record<number, string> = {
-  [LYRICS_PROVIDER.None]: "Unknown / none",
-  [LYRICS_PROVIDER.LrclibPublic]: "LRCLIB (public)",
-  [LYRICS_PROVIDER.LrclibLocal]: "LRCLIB (local)",
-  [LYRICS_PROVIDER.Musicxmatch]: "Musixmatch",
-  [LYRICS_PROVIDER.Manual]: "Manual import",
-};
-
-interface ProviderRow {
-  failedPct: number;
-  label: string;
-  total: number;
-}
-
-const providerRows = computed<ProviderRow[]>(() =>
-  (overview.value?.providers ?? [])
-    .filter((row) => row.total > 0)
-    .sort((a, b) => b.total - a.total)
-    .map((row) => ({
-      failedPct: Math.round((row.failed / row.total) * 100),
-      label: PROVIDER_LABELS[row.provider] ?? String(row.provider),
-      total: row.total,
-    })),
-);
-
-const STATUS_DISTRIBUTION = [
-  { color: "bg-sky-500", label: "Fetched", value: statusCount(LYRICS_STATUS.Fetched) },
-  {
-    color: "bg-gray-400",
-    label: "No match",
-    value: statusCount(LYRICS_STATUS.NoMatch),
-  },
-  {
-    color: "bg-red-500",
-    label: "Failed",
-    value: statusCount(LYRICS_STATUS.FetchFailed),
-  },
-  {
-    color: "bg-amber-500",
-    label: "Pending",
-    value: statusCount(LYRICS_STATUS.PendingFetch),
-  },
-  {
-    color: "bg-indigo-500",
-    label: "Fetching",
-    value: statusCount(LYRICS_STATUS.Fetching),
-  },
-];
-
-const distributionTotal = computed(() =>
-  STATUS_DISTRIBUTION.reduce((sum, entry) => sum + entry.value, 0),
-);
-
-const activityOptions = computed<ChartOptions<"bar">>(() => ({
-  responsive: true,
+const chartOptions = computed<ChartOptions<"bar">>(() => ({
   maintainAspectRatio: false,
   plugins: {
     legend: { display: true, labels: { color: tickColor.value } },
     tooltip: { intersect: false, mode: "index" as const },
   },
+  responsive: true,
   scales: {
     x: {
+      grid: { display: false },
       stacked: true,
-      grid: { color: gridColor.value },
-      ticks: { color: tickColor.value, maxRotation: 0 },
+      ticks: { autoSkip: true, color: tickColor.value, maxRotation: 0 },
     },
     y: {
+      beginAtZero: true,
+      grid: { color: gridColor.value },
       stacked: true,
-      beginAtZero: true,
-      grid: { color: gridColor.value },
       ticks: { color: tickColor.value, precision: 0 },
     },
-  },
-}));
-
-const baseOptions = computed<ChartOptions<any>>(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  indexAxis: "y" as const,
-  plugins: { legend: { display: false } },
-  scales: {
-    x: {
-      beginAtZero: true,
-      grid: { color: gridColor.value },
-      ticks: { color: tickColor.value, precision: 0 },
-    },
-    y: { grid: { color: gridColor.value }, ticks: { color: tickColor.value } },
   },
 }));
 </script>
 
 <template>
   <div class="flex h-full w-full flex-1 flex-col gap-3 p-3">
-    <IntegrationPageHeader
-      title="Lyrics"
-      icon="i-lucide-scroll-text"
-      :services="[ServiceType.Lyrics]"
-    >
+    <IntegrationPageHeader title="Lyrics" icon="i-lucide-scroll-text" :services="SERVICES">
       <template #actions>
-        <SegmentedControl v-model="rangeMs" :options="rangeOptions" label="Time range" />
-        <SegmentedControl v-model="bucket" :options="bucketOptions" label="Bucket size" />
+        <SegmentedControl
+          v-model="windowChoice"
+          :options="DASHBOARD_WINDOW_OPTIONS"
+          label="Time range"
+        />
       </template>
     </IntegrationPageHeader>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
-      <div class="flex flex-col gap-3">
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatTile label="Fetched" :loading="overviewLoading">
-            {{ fetchedTotal.toLocaleString() }}
-          </StatTile>
-          <StatTile
-            label="Failed fetches"
-            :loading="overviewLoading"
-            :tone="failedTotal > 0 ? 'danger' : 'default'"
-          >
-            {{ failedTotal.toLocaleString() }}
-          </StatTile>
-          <StatTile label="Failure rate (window)" :loading="trendLoading">
-            {{ windowFailureRate === null ? "—" : `${windowFailureRate}%` }}
-          </StatTile>
-          <!-- ConfidenceScore is an arbitrary 1–10 scale, not a 0–1 ratio. -->
-          <StatTile label="Avg confidence" :loading="overviewLoading">
-            {{
-              overview?.avgConfidence == null ? "—" : `${overview.avgConfidence.toFixed(1)} / 10`
-            }}
-          </StatTile>
-        </div>
-
-        <IntegrationPanel title="Fetch attempts by outcome">
-          <ChartFrame :loading="trendLoading">
-            <Bar :data="activityChartData" :options="activityOptions" />
-          </ChartFrame>
-        </IntegrationPanel>
-
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <IntegrationPanel title="Status distribution">
-            <div v-if="overviewLoading" class="flex justify-center py-12">
-              <BlockSpinner
-                :size="24"
-                aria-label="Loading status distribution"
-                class="text-gray-500"
-              />
-            </div>
-            <div
-              v-else-if="distributionTotal === 0"
-              class="flex flex-col items-center justify-center gap-2 py-8 text-center"
-            >
-              <UIcon name="i-lucide-music" class="h-10 w-10 text-gray-400 dark:text-gray-600" />
-              <p class="text-sm text-gray-600 dark:text-gray-400">No lyrics tracked yet.</p>
-            </div>
-            <div v-else class="flex flex-col gap-2.5">
-              <div
-                v-for="entry in STATUS_DISTRIBUTION"
-                :key="entry.label"
-                class="flex items-center gap-3"
-              >
-                <span class="w-20 shrink-0 text-xs text-gray-600 dark:text-gray-400">
-                  {{ entry.label }}
-                </span>
-                <div class="h-2.5 flex-1 overflow-hidden rounded-full bg-gray-500/15">
-                  <div
-                    class="h-full rounded-full"
-                    :class="entry.color"
-                    :style="{ width: `${(entry.value / distributionTotal) * 100}%` }"
-                  />
-                </div>
-                <span
-                  class="w-12 shrink-0 text-right text-xs font-semibold tabular-nums text-gray-900 dark:text-gray-100"
-                >
-                  {{ entry.value.toLocaleString() }}
-                </span>
-              </div>
-            </div>
-          </IntegrationPanel>
-
-          <IntegrationPanel title="Providers">
-            <div v-if="overviewLoading" class="flex justify-center py-12">
-              <BlockSpinner :size="24" aria-label="Loading providers" class="text-gray-500" />
-            </div>
-            <div
-              v-else-if="providerRows.length === 0"
-              class="flex flex-col items-center justify-center gap-2 py-8 text-center"
-            >
-              <UIcon name="i-lucide-search" class="h-10 w-10 text-gray-400 dark:text-gray-600" />
-              <p class="text-sm text-gray-600 dark:text-gray-400">No fetch attempts yet.</p>
-            </div>
-            <div v-else class="flex flex-col gap-3">
-              <div v-for="row in providerRows" :key="row.label" class="flex flex-col gap-1">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-xs font-medium text-gray-900 dark:text-gray-100">
-                    {{ row.label }}
-                  </span>
-                  <span
-                    class="shrink-0 text-xs tabular-nums"
-                    :class="
-                      row.failedPct > 25
-                        ? 'text-red-600 dark:text-red-400'
-                        : 'text-gray-600 dark:text-gray-400'
-                    "
-                  >
-                    {{ row.failedPct }}% failed · {{ row.total }} attempts
-                  </span>
-                </div>
-                <div class="h-1.5 overflow-hidden rounded-full bg-gray-500/15">
-                  <div
-                    class="h-full rounded-full"
-                    :class="row.failedPct > 25 ? 'bg-red-500' : 'bg-emerald-500'"
-                    :style="{ width: `${row.failedPct}%` }"
-                  />
-                </div>
-              </div>
-            </div>
-          </IntegrationPanel>
-        </div>
-
-        <JobRecoveryPanel :type="JobType.LyricsFetch" title="Lyrics jobs" />
-
-        <section aria-labelledby="lyrics-incidents" class="flex flex-col gap-2">
-          <h2
-            id="lyrics-incidents"
-            class="px-1 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400"
-          >
-            Incidents
-          </h2>
-          <EventsFeed
-            :date-range="feedDateRange"
-            :initial-service-type="ServiceType.Lyrics"
-            :initial-severity="initialSeverity"
-            :highlight-id="highlightId"
-            locked-service
+    <!-- Same frame as the other service dashboards: lookups and the library in the side
+         column, the chart and the job list in the wide one. From lg up the page fits the
+         screen and the list scrolls inside its panel. -->
+    <div class="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+      <div
+        class="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]"
+      >
+        <div class="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
+          <WorkerJobCard
+            title="Lookups"
+            icon="i-lucide-search"
+            :health="lookups.health"
+            :queue="lookups.queue"
+            :totals="lookups.totals"
+            :window-label="DASHBOARD_WINDOW_LABELS[windowChoice]"
+            :loading="lookups.loading"
+            class="shrink-0"
           />
-        </section>
+
+          <LyricsLibraryCard
+            :library="library"
+            :providers="providers"
+            :loading="overview.isPending.value"
+            class="shrink-0"
+          />
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+          <OpenIncidentBanner :services="SERVICES" />
+
+          <IntegrationPanel
+            title="Finished lookups"
+            hint="Counted by when the lookup was queued"
+            class="shrink-0"
+          >
+            <ChartFrame
+              :loading="chartLoading"
+              :empty="chartEmpty"
+              empty-title="No lookups finished in this period"
+            >
+              <Bar :data="chartData" :options="chartOptions" />
+            </ChartFrame>
+          </IntegrationPanel>
+
+          <!-- Takes the rest of the column and scrolls inside, so any number of failures
+               leaves the page height alone. -->
+          <JobRecoveryPanel
+            :type="JobType.LyricsFetch"
+            title="Lyrics jobs"
+            class="flex-1 lg:min-h-0"
+          />
+        </div>
       </div>
     </div>
   </div>
