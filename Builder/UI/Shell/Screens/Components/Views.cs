@@ -247,7 +247,7 @@ public static class Views
         }.Select(color => $"[{color}]██[/]"));
 
         var content = new Rows(
-            new Markup($"[bold {definition.Ac}]{Markup.Escape(definition.DisplayName)}[/]  [{definition.Mu}]{Markup.Escape(definition.Tagline)}[/]"),
+            new Markup($"[bold {definition.Ac}]{Markup.Escape(definition.FullName)}[/]  [{definition.Mu}]{Markup.Escape(definition.Tagline)}[/]"),
             new Markup(swatches),
             new Markup($"[{definition.Ac}]❯ Selected item[/]  [{definition.Su}]✓ Ready[/]  [{definition.Wa}]! Close to the limit[/]"));
 

@@ -40,6 +40,29 @@ public sealed class DatabaseUpgradeScreenTests : IDisposable
     }
 
     [Fact]
+    public void Run_confirmed_walksItsOwnStepsAndHandsTheFrameBack()
+    {
+        using var h = new ShellHarness(new WaitOnlyKeys(new FakeKeys().Enter().Enter().Enter()));
+
+        RunIn(h);
+
+        h.Output.Should().Contain("Confirm  2/4").And.Contain("Upgrade  3/4").And.Contain("Done  4/4");
+        h.Shell.TotalSteps.Should().Be(0);
+        h.Shell.ScreenTitle.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Run_backupsLeftOnTheOldVersion_showsOnlyTheMoveSteps()
+    {
+        _backups.Settings = new BackupSettings { Stanza = "alexandria-local", LocalEncrypted = false, S3 = false, SetUpAt = DateTimeOffset.UnixEpoch };
+        _backups.Archiving = false;
+
+        var output = Run(new FakeKeys().Enter().Enter().Enter());
+
+        output.Should().Contain("Move backups  2/3").And.Contain("Done  3/3").And.NotContain("Confirm  2/");
+    }
+
+    [Fact]
     public void Run_notConfirmed_changesNothing()
     {
         Run(new FakeKeys().Enter().Down().Enter());
@@ -71,12 +94,18 @@ public sealed class DatabaseUpgradeScreenTests : IDisposable
     private string Run(FakeKeys keys)
     {
         using var h = new ShellHarness(new WaitOnlyKeys(keys));
+
+        RunIn(h);
+
+        return h.Output;
+    }
+
+    private void RunIn(ShellHarness h)
+    {
         var folders = new BackupFolders { Default = Path.Combine(_root, "backups"), Work = Path.Combine(_root, "work"), FreeBytes = _ => long.MaxValue };
 
         DatabaseUpgradeScreen.Run(h.Shell, _checker, _backup,
             new DatabaseUpgrade(_docker, _backups, new DatabaseBackup(_backup, folders, TimeProvider.System), folders));
         h.Shell.Context.CancelledMessage.Should().BeNull();
-
-        return h.Output;
     }
 }

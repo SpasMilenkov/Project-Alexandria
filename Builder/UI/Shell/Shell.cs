@@ -36,6 +36,8 @@ public sealed class Shell : IDisposable
     // How long the splash takes to fold away after a full build
     private const double SplashUnwindSeconds = 0.7;
 
+    private const string InstallerTitle = "Alexandria setup";
+
     private static readonly KeyHint[] DefaultHints = [new("Enter", "continue"), new("Esc", "back")];
 
     private readonly object _frameGate = new();
@@ -43,6 +45,7 @@ public sealed class Shell : IDisposable
     private readonly IKeySource _keys;
     private LiveDisplayContext? _liveContext;
     private SidebarModel _sidebar = new();
+    private string _frameTitle = InstallerTitle;
     private IRenderable _mainContent = new Text(string.Empty);
     private Func<IRenderable>? _mainBuilder;
     private IReadOnlyList<KeyHint> _hints = DefaultHints;
@@ -384,6 +387,41 @@ public sealed class Shell : IDisposable
         }
     }
 
+    // Hands the header and the sidebar to a tool until the returned task is disposed
+    public ShellTask BeginTask(string title, IReadOnlyList<string> steps) => new(this, title, steps);
+
+    internal ShellProgress CaptureProgress()
+    {
+        lock (_frameGate)
+        {
+            return new ShellProgress
+            {
+                Steps = StepTitles,
+                StepIndex = StepIndex,
+                ScreenTitle = ScreenTitle,
+                FrameTitle = _frameTitle,
+                Sidebar = _sidebar,
+            };
+        }
+    }
+
+    internal void ShowProgress(ShellProgress progress)
+    {
+        lock (_frameGate)
+        {
+            // A look that could not be saved is still worth knowing after the switch
+            progress.Sidebar.SaveWarning = _sidebar.SaveWarning;
+
+            StepTitles = progress.Steps;
+            TotalSteps = progress.Steps.Count;
+            StepIndex = progress.StepIndex;
+            ScreenTitle = progress.ScreenTitle;
+            _frameTitle = progress.FrameTitle;
+            _sidebar = progress.Sidebar;
+            Refresh();
+        }
+    }
+
     public void Refresh()
     {
         lock (_frameGate)
@@ -643,7 +681,9 @@ public sealed class Shell : IDisposable
             var sidebarInner = SidebarWidth - 2 - 2 * SidebarPadding;
             var sidebar = SidebarView.Build(_sidebar, Context, StepTitles, StepIndex, sidebarInner, rows - 2);
 
-            body = new Columns(mainPanel, Frame(sidebar, "[bold white]Alexandria setup[/]", SidebarWidth, SidebarPadding)).Collapse();
+            var frameTitle = $"[bold]{Markup.Escape(_frameTitle)}[/]";
+
+            body = new Columns(mainPanel, Frame(sidebar, frameTitle, SidebarWidth, SidebarPadding)).Collapse();
         }
 
         _layout.Update(new Rows(new Text(string.Empty), body));
@@ -754,7 +794,8 @@ public sealed class Shell : IDisposable
 
     private string Header()
     {
-        var title = $"[bold white]{Markup.Escape(ScreenTitle)}[/]";
+        // The terminal's own text color, which suits its background whether it is dark or light
+        var title = $"[bold]{Markup.Escape(ScreenTitle)}[/]";
 
         if (TotalSteps == 0)
         {

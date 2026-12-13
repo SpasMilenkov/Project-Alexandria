@@ -4,6 +4,7 @@ using Builder.Backups.Models;
 using Builder.Backups.Schedule;
 using Builder.Backups.Status;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Shell.Sidebar;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -20,12 +21,13 @@ public static class BackupScheduleScreen
     private const string TurnOff = "Turn the schedule off";
     private const string Keep = "Leave it as it is";
     private const string Repoint = "Point the schedule at this Builder";
+    private const string ScheduleFact = "Schedule";
 
     private static readonly TimeOnly DefaultTime = new(3, 0);
 
     // Ends by telling the admin page, also when nothing changed, because setup and recovery come
     // through here with a first backup the page has not heard of.
-    public static void Run(Shell shell, BackupSchedule schedule, BackupStatusReporter reporter, AlexandriaDatabase database)
+    public static void Run(Shell shell, ShellTask task, BackupSchedule schedule, BackupStatusReporter reporter, AlexandriaDatabase database)
     {
         var project = database.Project;
         var token = shell.Context.Cancellation.Token;
@@ -35,12 +37,16 @@ public static class BackupScheduleScreen
         {
             if (!shell.RunResponsive(() => schedule.Available(token)))
             {
+                task.Fact(ScheduleFact, "Needs cron", StatTone.Warning);
                 ShowCron(shell, schedule, project, Report());
 
                 return;
             }
 
             var current = shell.RunResponsive(() => schedule.Read(project, token));
+
+            ShowSchedule(task, current);
+
             var choice = current is null
                 ? BackupInputs.Choose(shell, Views.Heading(Title, project, "Nothing takes full or incremental backups yet unless you start them."),
                     "Back up automatically?", [Daily, NotNow], option => Describe(option, null))
@@ -49,14 +55,14 @@ public static class BackupScheduleScreen
 
             if (choice is Daily or ChangeTime && AskTime(current?.Time ?? DefaultTime) is { } time)
             {
-                Install(shell, schedule, project, time, Report);
+                Install(shell, task, schedule, project, time, Report);
 
                 return;
             }
 
             if (choice is Repoint && current is not null)
             {
-                Install(shell, schedule, project, current.Time, Report);
+                Install(shell, task, schedule, project, current.Time, Report);
 
                 return;
             }
@@ -69,6 +75,7 @@ public static class BackupScheduleScreen
 
                     return true;
                 });
+                ShowSchedule(task, null);
                 ShowWithReport(shell, Report(), Views.Heading(Title, project),
                     Views.SuccessPanel("The schedule is off", "Backups are taken only when you start them. Every change still reaches the backups."));
 
@@ -90,6 +97,20 @@ public static class BackupScheduleScreen
 
             return input is null ? null : ScheduleUnits.ParseTime(input);
         }
+    }
+
+    private static void ShowSchedule(ShellTask task, ScheduledBackup? current)
+    {
+        if (current is null)
+        {
+            task.Fact(ScheduleFact, "Off");
+
+            return;
+        }
+
+        var tone = current.Target == ScheduleTarget.Missing ? StatTone.Error : StatTone.Normal;
+
+        task.Fact(ScheduleFact, $"Daily at {Format(current.Time)}", tone);
     }
 
     private static void ShowWithReport(Shell shell, string? warning, params IRenderable[] parts)
@@ -149,7 +170,7 @@ public static class BackupScheduleScreen
         };
     }
 
-    private static void Install(Shell shell, BackupSchedule schedule, string project, TimeOnly time, Func<string?> report)
+    private static void Install(Shell shell, ShellTask task, BackupSchedule schedule, string project, TimeOnly time, Func<string?> report)
     {
         var token = shell.Context.Cancellation.Token;
         var warnings = shell.RunResponsive(() => schedule.Install(project, time, token)).ToList();
@@ -157,6 +178,8 @@ public static class BackupScheduleScreen
         if (report() is { } reportWarning) warnings.Add(reportWarning);
 
         var current = shell.RunResponsive(() => schedule.Read(project, token));
+
+        ShowSchedule(task, current ?? new ScheduledBackup { Time = time });
         var facts = new List<(string Label, string Value)> { ("Every day at", Format(time)) };
 
         if (current?.NextRun is { } next) facts.Add(("Next run", next));

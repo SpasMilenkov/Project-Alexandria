@@ -122,7 +122,9 @@ public static class Widgets
     // Returns null when the user pressed Esc; callers decide whether that
     // means "go back a screen" or "re-render this menu". The detail renderable
     // describes the highlighted item below the list. A shortcut returns its item,
-    // which need not be listed, as soon as its key is pressed.
+    // which need not be listed, as soon as its key is pressed. Sections group
+    // neighbouring items under a heading; items canPick refuses are shown dimmed
+    // and the cursor passes over them.
     public static T? AskSingleSelect<T>(
         Shell shell,
         IRenderable header,
@@ -131,9 +133,16 @@ public static class Widgets
         Func<T, string> convert,
         int initialIndex = 0,
         Func<T, IRenderable?>? detailFor = null,
-        (ConsoleKey Key, string Action, T Item)? shortcut = null) where T : class
+        (ConsoleKey Key, string Action, T Item)? shortcut = null,
+        Func<T, ChoiceSection?>? sectionFor = null,
+        Func<T, bool>? canPick = null) where T : class
     {
+        bool Pickable(int i) => canPick?.Invoke(items[i]) ?? true;
+
         var index = Math.Clamp(initialIndex, 0, items.Count - 1);
+
+        if (!Pickable(index)) index = NextPickable(index, 1, items.Count, Pickable);
+
         KeyHint[] hints = shortcut is { } extra
             ? [.. SelectHints, new KeyHint(extra.Key.ToString(), extra.Action)]
             : SelectHints;
@@ -141,10 +150,23 @@ public static class Widgets
         while (true)
         {
             var list = new Grid().AddColumn();
+            ChoiceSection? section = null;
 
             for (var i = 0; i < items.Count; i++)
             {
-                list.AddRow(new Markup(ChoiceLine(convert(items[i]), i == index, marker: null, enabled: true)));
+                var itemSection = sectionFor?.Invoke(items[i]);
+
+                if (itemSection is not null && !ReferenceEquals(itemSection, section))
+                {
+                    if (section is not null) list.AddRow(new Text(string.Empty));
+
+                    section = itemSection;
+                    AddSectionHeading(list, section);
+                }
+
+                var gutter = section is null ? string.Empty : SectionBar(section);
+
+                list.AddRow(new Markup(gutter + ChoiceLine(convert(items[i]), i == index, marker: null, enabled: Pickable(i))));
             }
 
             shell.SetMain(Compose(header, title, list, detailFor?.Invoke(items[index])), hints);
@@ -164,10 +186,10 @@ public static class Widgets
             switch (key.Key)
             {
                 case ConsoleKey.UpArrow:
-                    index = (index - 1 + items.Count) % items.Count;
+                    index = NextPickable(index, -1, items.Count, Pickable);
                     break;
                 case ConsoleKey.DownArrow:
-                    index = (index + 1) % items.Count;
+                    index = NextPickable(index, 1, items.Count, Pickable);
                     break;
                 case ConsoleKey.Escape:
                     shell.SignalEscape();
@@ -176,6 +198,33 @@ public static class Widgets
                 case ConsoleKey.Enter:
                     return items[index];
             }
+        }
+    }
+
+    // Wraps around the list; stays put when nothing else can be picked
+    private static int NextPickable(int from, int step, int count, Func<int, bool> pickable)
+    {
+        for (var moved = 1; moved <= count; moved++)
+        {
+            var candidate = ((from + step * moved) % count + count) % count;
+
+            if (pickable(candidate)) return candidate;
+        }
+
+        return from;
+    }
+
+    private static string SectionBar(ChoiceSection section) => $"[{section.Color()}]▌[/] ";
+
+    private static void AddSectionHeading(Grid list, ChoiceSection section)
+    {
+        var bar = SectionBar(section);
+
+        list.AddRow(new Markup($"{bar}[bold {section.Color()}]{Markup.Escape(section.Title)}[/]"));
+
+        if (section.Subtitle is not null)
+        {
+            list.AddRow(new Markup(bar + Ui.Muted(section.Subtitle)));
         }
     }
 

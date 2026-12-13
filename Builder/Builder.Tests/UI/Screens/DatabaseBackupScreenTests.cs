@@ -35,6 +35,15 @@ public sealed class DatabaseBackupScreenTests : IDisposable
     }
 
     [Fact]
+    public void Run_withoutRegularBackups_countsItsOwnStepsWithoutTheKind()
+    {
+        var output = Run(new FakeKeys().Enter().Enter().Enter().Enter());
+
+        output.Should().Contain("Name  2/5").And.Contain("Folder  3/5").And.Contain("Done  5/5");
+        output.Should().NotContain("Kind  ").And.NotContain("Welcome");
+    }
+
+    [Fact]
     public void Run_stoppedDatabase_isListedButNotBackedUp()
     {
         _docker.Databases = [FakeBackupDocker.Local with { Running = false }];

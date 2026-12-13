@@ -29,42 +29,77 @@ public static class DatabaseBackupScreen
     private const string Incremental = "An incremental regular backup";
     private const string Test = "A test restore of the regular backups";
 
+    private const string KindStep = "Kind";
+    private const string NameStep = "Name";
+    private const string FolderStep = "Folder";
+    private const string BackUpStep = "Back up";
+    private const string TestStep = "Test restore";
+
+    private static readonly string[] CopySteps = [DatabaseTaskPage.DatabaseStep, KindStep, NameStep, FolderStep, BackUpStep, DatabaseTaskPage.DoneStep];
+
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time,
         RegularBackup? regular = null, BackupStatusReporter? reporter = null, TestRestore? test = null)
     {
+        using var task = shell.BeginTask(Title, CopySteps);
+
         try
         {
             string[] notes = ["Alexandria can stay in use while the backup is made.", BackupText.FilesNotIncluded];
 
-            if (DatabaseTaskPage.Choose(shell, Title, notes, checker, docker) is not { } database) return;
+            if (DatabaseTaskPage.Choose(shell, task, Title, notes, checker, docker) is not { } database) return;
 
             var kind = Copy;
+            var hasRegular = regular is not null && shell.RunResponsive(() => HasRegularBackups(regular, database, shell.Context.Cancellation.Token));
 
-            if (regular is not null && shell.RunResponsive(() => HasRegularBackups(regular, database, shell.Context.Cancellation.Token)))
+            task.Fact(DatabaseTaskPage.RegularFact, hasRegular ? "Set up" : "Not set up");
+
+            if (hasRegular)
             {
+                task.Step(KindStep);
+
                 string[] kinds = test is null ? [Copy, Full, Incremental] : [Copy, Full, Incremental, Test];
                 kind = BackupInputs.Choose(shell, Views.Heading(Title, database.Project), "Which backup?", kinds, Describe);
             }
+            else
+            {
+                task.Steps(CopySteps.Where(step => step != KindStep).ToArray());
+            }
+
+            if (kind is not null) task.Fact(KindStep, ShortKind(kind));
 
             if (kind is Test)
             {
-                RunTest(shell, test!, reporter, database);
+                task.Steps([DatabaseTaskPage.DatabaseStep, KindStep, TestStep, DatabaseTaskPage.DoneStep]);
+                RunTest(shell, task, test!, reporter, database);
 
                 return;
             }
 
             if (kind is Full or Incremental)
             {
-                RunRegular(shell, regular!, reporter, database, kind == Full ? BackupKind.Full : BackupKind.Incremental);
+                task.Steps([DatabaseTaskPage.DatabaseStep, KindStep, BackUpStep, DatabaseTaskPage.DoneStep]);
+                RunRegular(shell, task, regular!, reporter, database, kind == Full ? BackupKind.Full : BackupKind.Incremental);
 
                 return;
             }
 
-            if (kind is null || AskName(shell) is not { } name) return;
+            if (kind is null) return;
+
+            task.Step(NameStep);
+
+            if (AskName(shell) is not { } name) return;
+
+            task.Step(FolderStep);
 
             if (AskFolder(shell, folders) is not { } folder) return;
 
-            ShowResult(shell, database, BackUp(shell, new DatabaseBackup(docker, folders, time), database, name, folder));
+            task.Fact(DatabaseTaskPage.FolderFact, folder);
+            task.Step(BackUpStep);
+
+            var result = BackUp(shell, new DatabaseBackup(docker, folders, time), database, name, folder);
+
+            task.Step(DatabaseTaskPage.DoneStep);
+            ShowResult(shell, database, result);
         }
         catch (Exception error) when (BackupException.Explains(error))
         {
@@ -78,6 +113,14 @@ public static class DatabaseBackupScreen
         Full => "A complete copy into the regular backups. Later incremental ones build on it.",
         Test => "Restores each copy's newest backup with every change after it into a throwaway database and checks it. Changes nothing.",
         _ => "Only what changed since the last regular backup, so it is small and quick.",
+    };
+
+    private static string ShortKind(string kind) => kind switch
+    {
+        Copy => "Tested copy",
+        Full => "Full",
+        Test => "Test restore",
+        _ => "Incremental",
     };
 
     private static bool HasRegularBackups(RegularBackup regular, AlexandriaDatabase database, CancellationToken cancellationToken)
@@ -94,13 +137,14 @@ public static class DatabaseBackupScreen
         }
     }
 
-    private static void RunRegular(Shell shell, RegularBackup regular, BackupStatusReporter? reporter, AlexandriaDatabase database,
+    private static void RunRegular(Shell shell, ShellTask task, RegularBackup regular, BackupStatusReporter? reporter, AlexandriaDatabase database,
         BackupKind kind)
     {
         var heading = Views.Heading(Title, database.Project);
         var token = shell.Context.Cancellation.Token;
         var warnings = new List<string>();
 
+        task.Step(BackUpStep);
         shell.SetMain(() => new Rows(
             heading,
             new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] {Markup.Escape(PgBackRestText.Describe(kind))}…")), [], animated: true);
@@ -108,6 +152,8 @@ public static class DatabaseBackupScreen
         var result = shell.RunResponsive(() => reporter is null
             ? regular.Run(database, kind, null, token)
             : reporter.RunReported(database, kind, () => regular.Run(database, kind, null, token), warnings, token));
+
+        task.Step(DatabaseTaskPage.DoneStep);
 
         var parts = new List<IRenderable>
         {
@@ -122,12 +168,13 @@ public static class DatabaseBackupScreen
         DatabaseTaskPage.Show(shell, [.. parts]);
     }
 
-    private static void RunTest(Shell shell, TestRestore test, BackupStatusReporter? reporter, AlexandriaDatabase database)
+    private static void RunTest(Shell shell, ShellTask task, TestRestore test, BackupStatusReporter? reporter, AlexandriaDatabase database)
     {
         var heading = Views.Heading(Title, database.Project);
         var token = shell.Context.Cancellation.Token;
         var warnings = new List<string>();
 
+        task.Step(TestStep);
         shell.SetMain(() => new Rows(
             heading,
             new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] Restoring the newest backups into a throwaway database and checking them…")),
@@ -149,6 +196,8 @@ public static class DatabaseBackupScreen
 
             return;
         }
+
+        task.Step(DatabaseTaskPage.DoneStep);
 
         var lines = restored.Select(backup => $"{PgBackRestText.Describe(backup)}, with every change after it");
 

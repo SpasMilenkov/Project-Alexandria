@@ -27,14 +27,46 @@ public class IntroScreenTests : IDisposable
     }
 
     [Fact]
-    public void Run_productionSelected_showsComingSoonAndAborts()
+    public void Run_production_isShownButTheCursorPassesOverIt()
     {
-        using var h = new ShellHarness(new FakeKeys().Down().Down().Enter().Enter());
+        string? savedId = null;
 
-        var outcome = IntroScreen.Run(h.Shell, UiPreferencesStore.Save);
+        // Down from setup skips the dimmed production line and lands on the look
+        using var h = new ShellHarness(new FakeKeys().Down().Enter().Press(ConsoleKey.Escape).Enter());
 
-        outcome.Should().Be(ScreenOutcome.Abort);
-        h.Output.Should().Contain("Coming soon");
+        var outcome = IntroScreen.Run(h.Shell, id => { savedId = id; return true; });
+
+        outcome.Should().Be(ScreenOutcome.Continue);
+        h.Output.Should().Contain("Production deployment · coming soon").And.Contain("Choose a look");
+        savedId.Should().BeNull();
+    }
+
+    [Fact]
+    public void Run_groupsTheChoicesByWhoTheyAreFor()
+    {
+        using var h = new ShellHarness(new FakeKeys().Enter());
+
+        IntroScreen.Run(h.Shell, UiPreferencesStore.Save, backUpDatabase: _ => { });
+
+        var output = h.Output;
+        var firstTime = output.IndexOf("First time here?", StringComparison.Ordinal);
+        var running = output.IndexOf("Already running Alexandria?", StringComparison.Ordinal);
+        var installer = output.IndexOf("This installer", StringComparison.Ordinal);
+
+        firstTime.Should().BeGreaterThan(-1);
+        running.Should().BeGreaterThan(firstTime);
+        output.IndexOf("Back up now", StringComparison.Ordinal).Should().BeGreaterThan(running);
+        installer.Should().BeGreaterThan(output.IndexOf("Back up now", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Run_withoutUpkeepTools_leavesOutTheirSection()
+    {
+        using var h = new ShellHarness(new FakeKeys().Enter());
+
+        IntroScreen.Run(h.Shell, UiPreferencesStore.Save);
+
+        h.Output.Should().NotContain("Already running Alexandria?");
     }
 
     [Fact]

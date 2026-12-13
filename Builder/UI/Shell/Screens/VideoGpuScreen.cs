@@ -21,6 +21,8 @@ public static class VideoGpuScreen
 
     public static void Run(Shell shell, ISystemChecker checker, IDockerService docker)
     {
+        using var task = shell.BeginTask(Title, []);
+
         var context = shell.Context;
         var initial = context.TargetPathDraft ?? context.InstallPath;
 
