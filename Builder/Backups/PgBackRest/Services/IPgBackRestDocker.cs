@@ -62,6 +62,10 @@ public interface IPgBackRestDocker
     // pgBackRest's JSON description of one stanza, or of every stanza when it is null.
     string Info(string backupContainer, string? stanza, CancellationToken cancellationToken);
 
+    // When pgBackRest last dropped waiting changes in the database container since then, or null.
+    // Only the container's log says so, since Postgres counts a dropped file as sent.
+    DateTimeOffset? LastDroppedChange(string databaseContainer, DateTimeOffset since, CancellationToken cancellationToken);
+
     // The newest migration the database has applied, or null when it has none.
     string? ReadMigration(string databaseContainer, CancellationToken cancellationToken);
 }

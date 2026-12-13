@@ -25,12 +25,15 @@ internal sealed class FakePgBackRestDocker : IPgBackRestDocker
     public string? FailOn { get; set; }
     public Exception? Failure { get; set; }
 
+    // Where the status report goes; a folder that cannot exist keeps tests that ignore it from writing anywhere.
+    public string WorkingDirectory { get; set; } = "/proc/no-such-source";
+
     public BackupStack Stack => new()
     {
         Project = "alexandria-local",
         DatabaseContainer = Database,
         ComposeArguments = ["compose"],
-        WorkingDirectory = "/source",
+        WorkingDirectory = WorkingDirectory,
         EnvironmentFile = EnvironmentFile,
         DataPath = "/var/lib/postgresql/18/docker",
         DatabaseUser = "alexandria",
@@ -147,6 +150,16 @@ internal sealed class FakePgBackRestDocker : IPgBackRestDocker
     }
 
     public string? ReadMigration(string databaseContainer, CancellationToken cancellationToken) => Migration;
+
+    public DateTimeOffset? DroppedChange { get; set; }
+    public bool LogsUnreadable { get; set; }
+
+    public DateTimeOffset? LastDroppedChange(string databaseContainer, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        if (LogsUnreadable) throw new BackupException("Docker could not read the database's log.");
+
+        return DroppedChange > since ? DroppedChange : null;
+    }
 
     private void Record(string step, CancellationToken cancellationToken)
     {

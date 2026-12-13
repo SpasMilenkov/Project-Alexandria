@@ -1,9 +1,13 @@
+using System.Diagnostics;
 using AwesomeAssertions;
 using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
+using Builder.Backups.Schedule;
+using Builder.Backups.Status;
+using Builder.Common;
 using Builder.SystemCheck;
 using Builder.Tests.Backups.PgBackRest;
 using NSubstitute;
@@ -74,6 +78,105 @@ public sealed class DatabaseBackupCommandTests : IDisposable
         _errors.ToString().Should().Contain("not running");
     }
 
+    [Fact]
+    public void Run_scheduledBackup_reportsItForTheAdminPage()
+    {
+        SetUpRegularBackups();
+
+        Run(new BackupRequest { Automatic = true }).Should().Be(0);
+
+        var status = Status()!;
+        status.LastRun.Should().Match<BackupStatusRun>(run => run.Outcome == BackupOutcome.Succeeded && run.Kind == BackupKind.Full && run.Automatic);
+        status.Copies.Should().ContainSingle().Which.LastBackupAt.Should().NotBeNull();
+        status.Schedule!.NextRunAt.Should().BeCloseTo(DateTimeOffset.UtcNow.AddDays(1), TimeSpan.FromMinutes(1));
+        _output.ToString().Should().NotContain("Warning");
+    }
+
+    // A failed scheduled backup is exactly what the admin page has to show
+    [Fact]
+    public void Run_failedBackup_isReportedWithItsOutcome()
+    {
+        SetUpRegularBackups();
+        _pgBackRest.FailOn = "full backup into 1";
+
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(1);
+
+        Status()!.LastRun!.Outcome.Should().Be(BackupOutcome.Failed);
+    }
+
+    [Fact]
+    public void Run_stoppedBackupContainer_isReportedAsAStoppedStack()
+    {
+        SetUpRegularBackups();
+        _docker.Databases = [FakeBackupDocker.Local with { Running = false }];
+
+        Run(new BackupRequest { Automatic = true }).Should().Be(1);
+
+        Status()!.LastRun!.Outcome.Should().Be(BackupOutcome.StackStopped);
+    }
+
+    // A drop in the window a failed log read missed must still be found by the next report
+    [Fact]
+    public void Report_logReadFailed_looksAgainFromTheSameStart()
+    {
+        SetUpRegularBackups(setUpAt: DateTimeOffset.UtcNow.AddHours(-2));
+        _pgBackRest.DroppedChange = DateTimeOffset.UtcNow.AddHours(-1);
+        _pgBackRest.LogsUnreadable = true;
+
+        Reporter().Report(FakeBackupDocker.Local, null, TestContext.Current.CancellationToken).Should().BeNull();
+        Status()!.ChangesDroppedAt.Should().BeNull();
+
+        _pgBackRest.LogsUnreadable = false;
+        Reporter().Report(FakeBackupDocker.Local, null, TestContext.Current.CancellationToken).Should().BeNull();
+
+        Status()!.ChangesDroppedAt.Should().Be(_pgBackRest.DroppedChange);
+    }
+
+    [Fact]
+    public void Report_reportInAnUnknownShape_isAWarningNotAFailure()
+    {
+        SetUpRegularBackups();
+        _pgBackRest.FailOn = "info";
+        _pgBackRest.Failure = new KeyNotFoundException("The given key 'stop' was not present.");
+
+        var warning = Reporter().Report(FakeBackupDocker.Local, null, TestContext.Current.CancellationToken);
+
+        warning.Should().Contain("admin page was not told").And.Contain("'stop'");
+    }
+
+    [Fact]
+    public void RunReported_backupStartedByHand_replacesAnEarlierFailure()
+    {
+        SetUpRegularBackups();
+        _pgBackRest.FailOn = "full backup into 1";
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(1);
+        _pgBackRest.FailOn = null;
+        var warnings = new List<string>();
+        var regular = new RegularBackup(_pgBackRest);
+
+        Reporter().RunReported(FakeBackupDocker.Local, BackupKind.Incremental,
+            () => regular.Run(FakeBackupDocker.Local, BackupKind.Incremental, null, TestContext.Current.CancellationToken), warnings,
+            TestContext.Current.CancellationToken);
+
+        Status()!.LastRun.Should().Match<BackupStatusRun>(run => run.Outcome == BackupOutcome.Succeeded && run.Kind == BackupKind.Incremental && !run.Automatic);
+        warnings.Should().BeEmpty();
+    }
+
+    private void SetUpRegularBackups(DateTimeOffset? setUpAt = null)
+    {
+        _pgBackRest.WorkingDirectory = _root;
+        _pgBackRest.Settings = new BackupSettings
+        {
+            Stanza = "alexandria-local",
+            LocalEncrypted = true,
+            S3 = false,
+            SetUpAt = setUpAt ?? DateTimeOffset.UtcNow,
+        };
+    }
+
+    private BackupStatusReporter Reporter() =>
+        new(_pgBackRest, new BackupSchedule(new NoSystemd(), _root, ["/opt/Builder"]), TimeProvider.System);
+
     private int Run(BackupRequest request)
     {
         var folders = new BackupFolders
@@ -83,7 +186,19 @@ public sealed class DatabaseBackupCommandTests : IDisposable
             FreeBytes = _ => long.MaxValue,
         };
 
-        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, new RegularBackup(_pgBackRest))
+        var regular = new RegularBackup(_pgBackRest);
+
+        return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, regular, Reporter())
             .Run(request, _output, _errors, TestContext.Current.CancellationToken);
+    }
+
+    private BackupStatus? Status() => BackupStatusFile.Read(BackupStatusFile.PathFor(_root, FakeBackupDocker.Local.Project));
+
+    // As on a machine with cron only, where an automatic run is the only sign of a schedule.
+    private sealed class NoSystemd : IProcessRunner
+    {
+        public ProcessResult Run(ProcessStartInfo startInfo, TimeSpan timeout, CancellationToken cancellationToken,
+            Action<string>? onStandardOutput = null, Action<string>? onStandardError = null, bool captureOutput = true) =>
+            new(1, string.Empty, "Failed to connect to bus");
     }
 }

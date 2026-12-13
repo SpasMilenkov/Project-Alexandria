@@ -1,5 +1,6 @@
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
+using Builder.Backups.Status;
 
 namespace Builder.Backups.PgBackRest.Services;
 
@@ -22,7 +23,10 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
     // The settings, the running backup container and what it holds. Fails when backups are not set up.
     public (BackupStack Stack, BackupSettings Settings, string Container) Open(AlexandriaDatabase database, CancellationToken cancellationToken)
     {
-        if (!database.Running) throw new BackupException($"The database of {database.Project} is not running. Start it first.");
+        if (!database.Running)
+        {
+            throw new BackupException($"The database of {database.Project} is not running. Start it first.") { Outcome = BackupOutcome.StackStopped };
+        }
 
         return OpenForRestore(database, cancellationToken);
     }
@@ -35,7 +39,10 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
         var settings = docker.ReadSettings(stack, cancellationToken)
                        ?? throw new BackupException($"Regular backups are not set up for {database.Project}. Set them up in the Builder first.");
         var container = docker.FindBackupContainer(stack, cancellationToken)
-                        ?? throw new BackupException($"The backup container of {database.Project} is not running. Start the stack with docker compose up.");
+                        ?? throw new BackupException($"The backup container of {database.Project} is not running. Start the stack with docker compose up.")
+                        {
+                            Outcome = BackupOutcome.StackStopped,
+                        };
 
         return (stack, settings, container);
     }
@@ -70,8 +77,10 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
         var migration = docker.ReadMigration(database.ContainerId, cancellationToken);
         var before = List(container, settings, cancellationToken).Select(backup => (backup.Label, backup.Repository)).ToHashSet();
         var problems = new List<string>();
+        var failed = new List<BackupRepository>();
+        var repositories = Repositories(settings);
 
-        foreach (var repository in Repositories(settings))
+        foreach (var repository in repositories)
         {
             onRepository?.Invoke(repository);
 
@@ -82,6 +91,7 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
             catch (BackupException error)
             {
                 problems.Add($"{PgBackRestText.Repository(repository)}: {error.Message}");
+                failed.Add(repository);
             }
         }
 
@@ -91,9 +101,17 @@ public sealed class RegularBackup(IPgBackRestDocker docker)
         {
             var saved = made.Length == 0 ? "No backup was saved." : "Saved: " + string.Join(", ", made.Select(PgBackRestText.Describe)) + ".";
 
-            throw new BackupException($"{saved} Failed: {string.Join(" ", problems)}");
+            throw new BackupException($"{saved} Failed: {string.Join(" ", problems)}") { Outcome = Outcome(failed, repositories.Count) };
         }
 
         return new RegularBackupResult { Backups = made };
+    }
+
+    // Naming the one copy that failed tells the admin the other one is still fresh.
+    private static BackupOutcome Outcome(IReadOnlyList<BackupRepository> failed, int repositories)
+    {
+        if (failed.Count != 1 || repositories == 1) return BackupOutcome.Failed;
+
+        return failed[0] == BackupRepository.Folder ? BackupOutcome.FolderFailed : BackupOutcome.BucketFailed;
     }
 }

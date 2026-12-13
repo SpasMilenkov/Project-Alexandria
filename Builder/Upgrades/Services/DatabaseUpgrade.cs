@@ -5,6 +5,7 @@ using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.Upgrades.Models;
 
 namespace Builder.Upgrades.Services;
@@ -12,7 +13,8 @@ namespace Builder.Upgrades.Services;
 // Moves a database to the Postgres version its Compose file asks for, through a tested backup. The
 // old container and volume are left alone until the new one holds the same rows, so any failure
 // before that point is undone by starting them again. Regular backups move along to the new version.
-public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker backups, DatabaseBackup backup, BackupFolders folders)
+public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker backups, DatabaseBackup backup, BackupFolders folders,
+    BackupStatusReporter? status = null)
 {
     private readonly RegularBackup _regular = new(backups);
 
@@ -46,8 +48,18 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker bac
         Report(onStage, BackupMoveStage.Moving);
         MoveBackupsTo(database, settings, cancellationToken);
         Report(onStage, BackupMoveStage.BackingUp);
+        var warnings = new List<string>();
 
-        return _regular.Run(database, BackupKind.Full, null, cancellationToken);
+        return FullBackup(database, warnings, cancellationToken) with { Warnings = warnings };
+    }
+
+    // Told to the admin page, whose card otherwise keeps showing the backups of the version before.
+    private RegularBackupResult FullBackup(AlexandriaDatabase database, List<string> warnings, CancellationToken cancellationToken)
+    {
+        if (status is null) return _regular.Run(database, BackupKind.Full, null, cancellationToken);
+
+        return status.RunReported(database, BackupKind.Full, () => _regular.Run(database, BackupKind.Full, null, cancellationToken), warnings,
+            cancellationToken);
     }
 
     public UpgradeResult Run(AlexandriaDatabase database, Action<UpgradeStage>? onStage, CancellationToken cancellationToken)
@@ -187,7 +199,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker bac
     {
         try
         {
-            _regular.Run(upgraded, BackupKind.Full, null, cancellationToken);
+            FullBackup(upgraded, warnings, cancellationToken);
         }
         catch (Exception error) when (BackupException.Explains(error) || error is OperationCanceledException)
         {

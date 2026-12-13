@@ -58,6 +58,11 @@ public sealed class DatabaseUpgradeCommand(ISystemChecker checker, IBackupDocker
             output.WriteLine();
             output.WriteLine(UpgradeText.Moved(moved));
 
+            foreach (var warning in moved.Warnings)
+            {
+                output.WriteLine("Warning: " + warning);
+            }
+
             return 0;
         }
         catch (Exception error) when (UpgradeException.Explains(error))

@@ -6,6 +6,7 @@ using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Schedule;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.Restores;
 using Builder.Restores.Models;
 using Builder.Restores.Services;
@@ -31,7 +32,7 @@ public static class RegularBackupScreen
     private const string Leave = "Go back";
 
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, BackupSetup setup, BackupRecovery recovery,
-        BackupSchedule schedule)
+        BackupSchedule schedule, BackupStatusReporter reporter)
     {
         try
         {
@@ -44,7 +45,7 @@ public static class RegularBackupScreen
             // A stack set up before has nothing left to set up here but when its backups run.
             if (shell.RunResponsive(() => setup.IsSetUp(database, token)))
             {
-                BackupScheduleScreen.Run(shell, schedule, database.Project);
+                BackupScheduleScreen.Run(shell, schedule, reporter, database);
 
                 return;
             }
@@ -57,7 +58,7 @@ public static class RegularBackupScreen
 
             if (mode == Recover) finished = RecoverMachine(shell, folders, recovery, database, stack);
 
-            if (finished) BackupScheduleScreen.Run(shell, schedule, database.Project);
+            if (finished) BackupScheduleScreen.Run(shell, schedule, reporter, database);
         }
         catch (Exception error) when (RestoreException.Explains(error))
         {

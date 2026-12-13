@@ -1,13 +1,19 @@
+using System.Text.Json;
 using AwesomeAssertions;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
+using Builder.Backups.Schedule;
+using Builder.Backups.Status;
+using Builder.Common;
+using Builder.Configuration;
 using Builder.Restores;
 using Builder.Restores.Models;
 using Builder.Restores.Services;
 using Builder.Tests.Backups;
 using Builder.Tests.Backups.PgBackRest;
 using Builder.Tests.Upgrades;
+using NSubstitute;
 
 namespace Builder.Tests.Restores;
 
@@ -111,6 +117,47 @@ public sealed class DatabaseRestoreTests : IDisposable
 
         result.Warnings.Should().Contain(warning => warning.Contains("full backup after it failed"));
         _steps.Should().NotContain("copy back");
+    }
+
+    // The restored database may already have sent changes, so putting the previous one back would clash with them
+    [Fact]
+    public void Run_archivingFailsToStartAgain_keepsTheRestoredDatabaseAndWarns()
+    {
+        _backups.FailOn = "restart database";
+
+        var result = Run(Latest);
+
+        _steps.Should().NotContain("copy back").And.EndWith("start api nginx");
+        _backups.Steps.Should().NotContain("full backup into 1");
+        result.Warnings.Should().Contain(warning => warning.Contains("did not start again"));
+    }
+
+    [Fact]
+    public void Run_backupAfterwards_isReportedForTheAdminPage()
+    {
+        _backups.WorkingDirectory = _root;
+        var runner = Substitute.For<IProcessRunner>();
+        runner.Run(default!, default, _token).ReturnsForAnyArgs(new ProcessResult(1, string.Empty, "Failed to connect to bus"));
+        var reporter = new BackupStatusReporter(_backups, new BackupSchedule(runner, _root, ["/opt/Builder"]), TimeProvider.System);
+
+        new DatabaseRestore(_backups, _docker, _stack, TimeProvider.System, reporter)
+            .Run(FakeBackupDocker.Local with { ContainerId = "db-1", Running = false }, Latest, null, _token);
+
+        BackupStatusFile.Read(BackupStatusFile.PathFor(_root, "alexandria-local"))!.LastRun
+            .Should().Match<BackupStatusRun>(run => run.Kind == BackupKind.Full && run.Outcome == BackupOutcome.Succeeded);
+    }
+
+    [Fact]
+    public void SourceFolder_builderInstallation_isTheSavedCheckout()
+    {
+        var source = Path.Combine(_root, "source");
+        var migrations = Directory.CreateDirectory(Path.Combine(source, "Backend", "Alexandria.Data", "Migrations")).FullName;
+        File.WriteAllText(Path.Combine(migrations, "20261201000000_Latest.cs"), string.Empty);
+        var config = new InstallationConfig { SchemaVersion = 2, ProjectName = "test", InstallPath = _root, SourceRoot = source };
+        File.WriteAllText(Path.Combine(_root, "alexandria-config.json"), JsonSerializer.Serialize(config, AlexandriaJsonContext.Default.InstallationConfig));
+
+        MigrationCheck.FromSource(MigrationCheck.SourceFolder(_root)).Should().Be("20261201000000_Latest");
+        MigrationCheck.SourceFolder(source).Should().Be(source);
     }
 
     [Fact]

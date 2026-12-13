@@ -6,6 +6,7 @@ using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.Restores.Models;
 using Builder.Upgrades.Services;
 
@@ -13,7 +14,8 @@ namespace Builder.Restores.Services;
 
 // Puts a backup in place of a stack's database. The database is copied to a volume of its own
 // first, so any failure before the apps start again copies it back and starts it as it was.
-public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker docker, IUpgradeDocker stack, TimeProvider time)
+public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker docker, IUpgradeDocker stack, TimeProvider time,
+    BackupStatusReporter? status = null)
 {
     private const long SpareBytes = 512L * 1000 * 1000;
 
@@ -25,7 +27,7 @@ public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker do
         var target = backups.ReadStack(database, cancellationToken);
         var settings = backups.ReadSettings(target, cancellationToken);
         var source = Prepare(target, settings, point, cancellationToken);
-        var known = MigrationCheck.FromSource(target.WorkingDirectory) ?? ReadMigration(database, target, cancellationToken);
+        var known = MigrationCheck.FromSource(MigrationCheck.SourceFolder(target.WorkingDirectory)) ?? ReadMigration(database, target, cancellationToken);
 
         if (point.Kind == RestorePointKind.Dump && MigrationCheck.IsNewer(source.Manifest!.LatestMigration, known))
         {
@@ -63,6 +65,9 @@ public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker do
             throw new RestoreException($"{cause} {state}");
         }
 
+        var warnings = new List<string> { RestoreText.FilesMayDiffer };
+        var archiving = progress.PausedArchiving && TryResumeArchiving(target, settings!.Stanza, point.Kind != RestorePointKind.Dump, warnings);
+
         try
         {
             Report(onStage, RestoreStage.Starting);
@@ -74,16 +79,14 @@ public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker do
                                        $"The previous database is in the volume {kept}.") { Restored = true };
         }
 
-        var warnings = new List<string> { RestoreText.FilesMayDiffer };
-
         // What the database wrote while it was not sending its changes is missing from the backups,
         // so a full backup becomes the start for everything after the restore.
-        if (progress.PausedArchiving && source.Container is { } container)
+        if (archiving && source.Container is { } container)
         {
             Report(onStage, RestoreStage.BackingUp);
-            warnings.AddRange(BackUpAfterwards(target, settings!, container, cancellationToken));
+            warnings.AddRange(BackUpAfterwards(database, target, settings!, container, cancellationToken));
         }
-        else if (progress.PausedArchiving)
+        else if (archiving)
         {
             warnings.Add("The database is restored, but the backup container is not running, so no full backup was taken after it. " +
                          "Take one from the welcome screen once it runs.");
@@ -185,42 +188,75 @@ public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker do
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (progress.PausedArchiving) ResumeArchiving(target, settings!.Stanza, newTimeline: point.Kind != RestorePointKind.Dump);
-
         return restored;
     }
 
-    // Not cancellable: once the database starts with archiving on, it may have sent its changes,
-    // and rolling back after that would leave them behind in the backups.
-    private void ResumeArchiving(BackupStack target, string stanza, bool newTimeline)
-    {
-        backups.SetArchiving(target.DatabaseContainer, stanza, CancellationToken.None);
-
-        if (newTimeline) docker.MarkTimelineForArchiving(target, CancellationToken.None);
-
-        backups.RestartDatabase(target.DatabaseContainer, CancellationToken.None);
-    }
-
-    // A full backup on the restored timeline, so the next incremental ones build on what runs now.
-    private List<string> BackUpAfterwards(BackupStack target, BackupSettings settings, string container, CancellationToken cancellationToken)
+    // Not cancellable, and outside the rollback: once the restored database starts with archiving
+    // on, it may have sent its changes, and putting the previous database back after that would
+    // leave them in the backups to clash with the ones it writes next. A failure is a warning.
+    private bool TryResumeArchiving(BackupStack target, string stanza, bool newTimeline, List<string> warnings)
     {
         try
         {
-            backups.CreateStanza(container, settings.Stanza, cancellationToken);
-            backups.Check(container, settings.Stanza, cancellationToken);
-            var migration = backups.ReadMigration(target.DatabaseContainer, cancellationToken);
+            backups.SetArchiving(target.DatabaseContainer, stanza, CancellationToken.None);
 
-            foreach (var repository in RegularBackup.Repositories(settings))
+            if (newTimeline) docker.MarkTimelineForArchiving(target, CancellationToken.None);
+
+            backups.RestartDatabase(target.DatabaseContainer, CancellationToken.None);
+
+            return true;
+        }
+        catch (Exception error)
+        {
+            Trace.TraceWarning($"Archiving of {target.Project} did not start again after the restore: {error}");
+            warnings.Add($"The database is restored, but sending its changes to the backups did not start again, so no full backup was taken after it. {error.Message} " +
+                         "Check the Backups card on the admin page, and take a full backup from the welcome screen once changes arrive.");
+
+            return false;
+        }
+    }
+
+    // A full backup on the restored timeline, so the next incremental ones build on what runs now.
+    private List<string> BackUpAfterwards(AlexandriaDatabase database, BackupStack target, BackupSettings settings, string container,
+        CancellationToken cancellationToken)
+    {
+        var warnings = new List<string>();
+
+        try
+        {
+            // The database runs again by now, even when it was stopped before the restore.
+            if (status is null)
             {
-                backups.Backup(container, settings.Stanza, BackupKind.Full, repository, migration, cancellationToken);
+                FullBackups(target, settings, container, cancellationToken);
             }
-
-            return [];
+            else
+            {
+                status.RunReported(database with { Running = true }, BackupKind.Full,
+                    () => FullBackups(target, settings, container, cancellationToken), warnings, cancellationToken);
+            }
         }
         catch (Exception error) when (BackupException.Explains(error))
         {
-            return [$"The database is restored, but the full backup after it failed: {error.Message} Take one from the welcome screen."];
+            warnings.Add($"The database is restored, but the full backup after it failed: {error.Message} Take one from the welcome screen.");
         }
+
+        return warnings;
+    }
+
+    // Returns how many were taken, one for each repository.
+    private int FullBackups(BackupStack target, BackupSettings settings, string container, CancellationToken cancellationToken)
+    {
+        backups.CreateStanza(container, settings.Stanza, cancellationToken);
+        backups.Check(container, settings.Stanza, cancellationToken);
+        var migration = backups.ReadMigration(target.DatabaseContainer, cancellationToken);
+        var repositories = RegularBackup.Repositories(settings);
+
+        foreach (var repository in repositories)
+        {
+            backups.Backup(container, settings.Stanza, BackupKind.Full, repository, migration, cancellationToken);
+        }
+
+        return repositories.Count;
     }
 
     // Every step is tried even when one fails, so one problem does not keep the rest stopped.

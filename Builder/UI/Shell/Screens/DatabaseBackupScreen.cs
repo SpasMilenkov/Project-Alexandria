@@ -6,6 +6,7 @@ using Builder.Backups.PgBackRest;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
@@ -27,7 +28,7 @@ public static class DatabaseBackupScreen
     private const string Incremental = "An incremental regular backup";
 
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time,
-        RegularBackup? regular = null)
+        RegularBackup? regular = null, BackupStatusReporter? reporter = null)
     {
         try
         {
@@ -44,7 +45,7 @@ public static class DatabaseBackupScreen
 
             if (kind is Full or Incremental)
             {
-                RunRegular(shell, regular!, database, kind == Full ? BackupKind.Full : BackupKind.Incremental);
+                RunRegular(shell, regular!, reporter, database, kind == Full ? BackupKind.Full : BackupKind.Incremental);
 
                 return;
             }
@@ -82,21 +83,32 @@ public static class DatabaseBackupScreen
         }
     }
 
-    private static void RunRegular(Shell shell, RegularBackup regular, AlexandriaDatabase database, BackupKind kind)
+    private static void RunRegular(Shell shell, RegularBackup regular, BackupStatusReporter? reporter, AlexandriaDatabase database,
+        BackupKind kind)
     {
         var heading = Views.Heading(Title, database.Project);
+        var token = shell.Context.Cancellation.Token;
+        var warnings = new List<string>();
 
         shell.SetMain(() => new Rows(
             heading,
             new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] {Markup.Escape(PgBackRestText.Describe(kind))}…")), [], animated: true);
 
-        var result = shell.RunResponsive(() => regular.Run(database, kind, null, shell.Context.Cancellation.Token));
+        var result = shell.RunResponsive(() => reporter is null
+            ? regular.Run(database, kind, null, token)
+            : reporter.RunReported(database, kind, () => regular.Run(database, kind, null, token), warnings, token));
 
-        DatabaseTaskPage.Show(shell,
+        var parts = new List<IRenderable>
+        {
             heading,
             Views.SuccessPanel("Backup saved", Markup.Escape(string.Join("\n", result.Backups.Select(PgBackRestText.Describe)))),
             Views.Blank(),
-            Views.InfoPointsPanel("Good to know", [BackupText.FilesNotIncluded]));
+            Views.InfoPointsPanel("Good to know", [BackupText.FilesNotIncluded]),
+        };
+
+        if (warnings.Count > 0) parts.Add(Views.AttentionPanel("Keep in mind", warnings, severe: false));
+
+        DatabaseTaskPage.Show(shell, [.. parts]);
     }
 
     private static string? AskName(Shell shell)

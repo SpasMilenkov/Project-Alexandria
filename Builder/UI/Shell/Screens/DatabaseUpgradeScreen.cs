@@ -100,7 +100,16 @@ public static class DatabaseUpgradeScreen
                 return moved;
             });
 
-            DatabaseTaskPage.Show(shell, heading, Views.SuccessPanel("Regular backups moved", Markup.Escape(UpgradeText.Moved(result))));
+            var moved = Views.SuccessPanel("Regular backups moved", Markup.Escape(UpgradeText.Moved(result)));
+
+            if (result.Warnings.Count > 0)
+            {
+                DatabaseTaskPage.Show(shell, heading, moved, Views.Blank(), Views.AttentionPanel("Keep in mind", result.Warnings, severe: false));
+            }
+            else
+            {
+                DatabaseTaskPage.Show(shell, heading, moved);
+            }
         }
         catch (Exception error) when (UpgradeException.Explains(error))
         {

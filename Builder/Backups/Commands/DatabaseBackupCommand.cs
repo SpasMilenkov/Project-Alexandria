@@ -4,26 +4,43 @@ using Builder.Backups.PgBackRest;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
+using Builder.Backups.Status;
 using Builder.SystemCheck;
 
 namespace Builder.Backups.Commands;
 
 // `--backup database`: one backup without the wizard or any questions, so a schedule can run it.
 public sealed class DatabaseBackupCommand(ISystemChecker checker, IBackupDocker docker, BackupFolders folders, TimeProvider time,
-    RegularBackup regular)
+    RegularBackup regular, BackupStatusReporter reporter)
 {
     public int Run(BackupRequest request, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
     {
+        AlexandriaDatabase database;
+
         try
         {
             if (checker.GetDockerContextError() is { } contextError) throw new BackupException(contextError);
 
-            var database = Choose(docker.FindDatabases(cancellationToken), request.Project);
+            database = Choose(docker.FindDatabases(cancellationToken), request.Project);
 
-            if (request.Automatic) return RunRegular(database, regular.Due(database, time.GetUtcNow(), cancellationToken), output);
+            if (request.Automatic || request.Kind is not null) RunRegular(database, request, output, cancellationToken);
+        }
+        catch (Exception error) when (BackupException.Explains(error))
+        {
+            errors.WriteLine("No backup was made. " + error.Message);
 
-            if (request.Kind is { } kind) return RunRegular(database, kind, output);
+            return 1;
+        }
 
+        if (request.Automatic || request.Kind is not null) return 0;
+
+        return RunCopy(database, request, output, errors, cancellationToken);
+    }
+
+    private int RunCopy(AlexandriaDatabase database, BackupRequest request, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    {
+        try
+        {
             output.WriteLine($"Backing up the database of {database.Project}. Alexandria can stay in use.");
 
             var result = new DatabaseBackup(docker, folders, time).Run(database, request.Name, request.Folder ?? folders.Default,
@@ -47,9 +64,18 @@ public sealed class DatabaseBackupCommand(ISystemChecker checker, IBackupDocker 
 
             return 1;
         }
+    }
 
-        int RunRegular(AlexandriaDatabase database, BackupKind kind, TextWriter writer)
+    // Reported either way, because a failed scheduled backup is what the admin page must show.
+    private void RunRegular(AlexandriaDatabase database, BackupRequest request, TextWriter writer, CancellationToken cancellationToken)
+    {
+        var started = time.GetUtcNow();
+        var kind = request.Kind ?? BackupKind.Incremental;
+
+        try
         {
+            if (request.Automatic) kind = regular.Due(database, started, cancellationToken);
+
             writer.WriteLine($"{PgBackRestText.Describe(kind)} of {database.Project}. Alexandria can stay in use.");
 
             var result = regular.Run(database, kind, repository => writer.WriteLine($"  Back up into the {PgBackRestText.Repository(repository)}..."),
@@ -63,8 +89,20 @@ public sealed class DatabaseBackupCommand(ISystemChecker checker, IBackupDocker 
             }
 
             writer.WriteLine(BackupText.FilesNotIncluded);
+            Report(BackupOutcome.Succeeded);
+        }
+        catch (Exception error) when (BackupException.Explains(error))
+        {
+            Report(error is BackupException backup ? backup.Outcome : BackupOutcome.Failed);
 
-            return 0;
+            throw;
+        }
+
+        void Report(BackupOutcome outcome)
+        {
+            var run = new BackupStatusRun { At = started, Kind = kind, Outcome = outcome, Automatic = request.Automatic };
+
+            if (reporter.Report(database, run, cancellationToken) is { } warning) writer.WriteLine("Warning: " + warning);
         }
     }
 

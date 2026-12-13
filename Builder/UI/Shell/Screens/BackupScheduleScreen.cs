@@ -1,6 +1,8 @@
 using System.Globalization;
 using Builder.Backups;
+using Builder.Backups.Models;
 using Builder.Backups.Schedule;
+using Builder.Backups.Status;
 using Builder.UI.Shell.Screens.Components;
 using Spectre.Console;
 using Spectre.Console.Rendering;
@@ -21,15 +23,19 @@ public static class BackupScheduleScreen
 
     private static readonly TimeOnly DefaultTime = new(3, 0);
 
-    public static void Run(Shell shell, BackupSchedule schedule, string project)
+    // Ends by telling the admin page, also when nothing changed, because setup and recovery come
+    // through here with a first backup the page has not heard of.
+    public static void Run(Shell shell, BackupSchedule schedule, BackupStatusReporter reporter, AlexandriaDatabase database)
     {
+        var project = database.Project;
+        var token = shell.Context.Cancellation.Token;
+        string? Report() => shell.RunResponsive(() => reporter.Report(database, null, token));
+
         try
         {
-            var token = shell.Context.Cancellation.Token;
-
             if (!shell.RunResponsive(() => schedule.Available(token)))
             {
-                ShowCron(shell, schedule, project);
+                ShowCron(shell, schedule, project, Report());
 
                 return;
             }
@@ -41,9 +47,19 @@ public static class BackupScheduleScreen
                 : BackupInputs.Choose(shell, Header(project, current), "What would you like to do?", Options(current.Target),
                     option => Describe(option, current));
 
-            if (choice is Daily or ChangeTime) AskTime(shell, schedule, project, current?.Time ?? DefaultTime);
+            if (choice is Daily or ChangeTime && AskTime(current?.Time ?? DefaultTime) is { } time)
+            {
+                Install(shell, schedule, project, time, Report);
 
-            if (choice is Repoint && current is not null) Install(shell, schedule, project, current.Time);
+                return;
+            }
+
+            if (choice is Repoint && current is not null)
+            {
+                Install(shell, schedule, project, current.Time, Report);
+
+                return;
+            }
 
             if (choice is TurnOff)
             {
@@ -53,14 +69,39 @@ public static class BackupScheduleScreen
 
                     return true;
                 });
-                DatabaseTaskPage.Show(shell, Views.Heading(Title, project),
+                ShowWithReport(shell, Report(), Views.Heading(Title, project),
                     Views.SuccessPanel("The schedule is off", "Backups are taken only when you start them. Every change still reaches the backups."));
+
+                return;
             }
+
+            if (Report() is { } warning) ShowWithReport(shell, warning, Views.Heading(Title, project));
         }
         catch (Exception error) when (BackupException.Explains(error))
         {
-            DatabaseTaskPage.Show(shell, Views.Heading(Title, project), Views.ErrorPanel("The schedule was not changed", Markup.Escape(error.Message)));
+            ShowWithReport(shell, Report(), Views.Heading(Title, project), Views.ErrorPanel("The schedule was not changed", Markup.Escape(error.Message)));
         }
+
+        TimeOnly? AskTime(TimeOnly initial)
+        {
+            string[] notes = ["Use a time the machine is usually on and quiet. If it is off then, the backup runs when it starts."];
+            var input = BackupInputs.Text(shell, Title, notes, "Time of day", "24-hour clock, for example 03:00", ScheduleUnits.ValidateTime,
+                initial: Format(initial));
+
+            return input is null ? null : ScheduleUnits.ParseTime(input);
+        }
+    }
+
+    private static void ShowWithReport(Shell shell, string? warning, params IRenderable[] parts)
+    {
+        if (warning is null)
+        {
+            DatabaseTaskPage.Show(shell, parts);
+
+            return;
+        }
+
+        DatabaseTaskPage.Show(shell, [.. parts, Views.Blank(), Views.AttentionPanel("Keep in mind", [warning], severe: false)]);
     }
 
     // A missing Builder breaks every run, so fixing it comes first. Another copy that still exists
@@ -108,21 +149,13 @@ public static class BackupScheduleScreen
         };
     }
 
-    private static void AskTime(Shell shell, BackupSchedule schedule, string project, TimeOnly initial)
-    {
-        string[] notes = ["Use a time the machine is usually on and quiet. If it is off then, the backup runs when it starts."];
-        var input = BackupInputs.Text(shell, Title, notes, "Time of day", "24-hour clock, for example 03:00", ScheduleUnits.ValidateTime,
-            initial: Format(initial));
-
-        if (input is null || ScheduleUnits.ParseTime(input) is not { } time) return;
-
-        Install(shell, schedule, project, time);
-    }
-
-    private static void Install(Shell shell, BackupSchedule schedule, string project, TimeOnly time)
+    private static void Install(Shell shell, BackupSchedule schedule, string project, TimeOnly time, Func<string?> report)
     {
         var token = shell.Context.Cancellation.Token;
-        var warnings = shell.RunResponsive(() => schedule.Install(project, time, token));
+        var warnings = shell.RunResponsive(() => schedule.Install(project, time, token)).ToList();
+
+        if (report() is { } reportWarning) warnings.Add(reportWarning);
+
         var current = shell.RunResponsive(() => schedule.Read(project, token));
         var facts = new List<(string Label, string Value)> { ("Every day at", Format(time)) };
 
@@ -150,8 +183,8 @@ public static class BackupScheduleScreen
     }
 
     // Without systemd there is nothing that catches up on a missed time, so it is left to the user.
-    private static void ShowCron(Shell shell, BackupSchedule schedule, string project) =>
-        DatabaseTaskPage.Show(shell,
+    private static void ShowCron(Shell shell, BackupSchedule schedule, string project, string? reportWarning) =>
+        ShowWithReport(shell, reportWarning,
             Views.Heading(Title, project, "This machine has no systemd user session, so the Builder cannot schedule backups itself."),
             Views.Note("Add this line with crontab -e to back up every day at 03:00:"),
             Views.Highlight(ScheduleUnits.CronLine(project, schedule.Command, DefaultTime)),

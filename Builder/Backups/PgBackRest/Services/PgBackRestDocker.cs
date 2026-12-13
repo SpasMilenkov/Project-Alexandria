@@ -377,6 +377,16 @@ public sealed class PgBackRestDocker(IProcessRunner runner) : IPgBackRestDocker
         }
     }
 
+    public DateTimeOffset? LastDroppedChange(string databaseContainer, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var logs = DockerCli.Require(_docker.Run(
+                ["logs", "--timestamps", "--since", since.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), databaseContainer],
+                QueryTimeout, cancellationToken), "Docker could not read the database's log.");
+
+        // pgBackRest writes its warning to standard output, Postgres its own lines to standard error.
+        return PgBackRestLog.LastDroppedChange(logs.StandardOutput + "\n" + logs.StandardError);
+    }
+
     public string? ReadMigration(string databaseContainer, CancellationToken cancellationToken)
     {
         const string script =
