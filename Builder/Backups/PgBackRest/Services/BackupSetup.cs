@@ -90,7 +90,17 @@ public sealed class BackupSetup(IPgBackRestDocker docker, BackupFolders folders,
         WriteClient(stack, settings, certificates, cancellationToken);
         progress.Archiving = true;
         docker.SetArchiving(progress.Database, stanza, cancellationToken);
-        docker.RestartDatabase(progress.Database, cancellationToken);
+
+        // The restart archiving needs is also when a database made with large change files can
+        // switch, before any backup depends on their size.
+        if (docker.ReadChangeFileMegabytes(progress.Database, cancellationToken) > PgBackRestConfig.ChangeFileMegabytes)
+        {
+            docker.ShrinkChangeFiles(stack, progress.Database, cancellationToken);
+        }
+        else
+        {
+            docker.RestartDatabase(progress.Database, cancellationToken);
+        }
 
         Report(onStage, BackupSetupStage.Checking);
         progress.CreatedStanza = docker.CreateStanza(progress.BackupContainer, stanza, cancellationToken);

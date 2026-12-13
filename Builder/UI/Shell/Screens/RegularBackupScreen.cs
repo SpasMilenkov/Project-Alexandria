@@ -13,6 +13,7 @@ using Builder.Restores.Services;
 using Builder.SystemCheck;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
+using Builder.UI.Theming;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -30,9 +31,11 @@ public static class RegularBackupScreen
     private const string PlainFolder = "Leave the backup folder unencrypted";
     private const string Proceed = "Go ahead";
     private const string Leave = "Go back";
+    private const string SwitchNow = "Switch now";
+    private const string SwitchLater = "Not now";
 
     public static void Run(Shell shell, ISystemChecker checker, IBackupDocker docker, BackupFolders folders, BackupSetup setup, BackupRecovery recovery,
-        BackupSchedule schedule, BackupStatusReporter reporter)
+        BackupSchedule schedule, BackupStatusReporter reporter, ChangeFileSwitch changeFiles)
     {
         try
         {
@@ -45,6 +48,7 @@ public static class RegularBackupScreen
             // A stack set up before has nothing left to set up here but when its backups run.
             if (shell.RunResponsive(() => setup.IsSetUp(database, token)))
             {
+                OfferSmallerChangeFiles(shell, changeFiles, database);
                 BackupScheduleScreen.Run(shell, schedule, reporter, database);
 
                 return;
@@ -121,7 +125,7 @@ public static class RegularBackupScreen
             Views.Blank(),
             Views.InfoPointsPanel("Good to know",
             [
-                "Every change now reaches the backups within a minute.",
+                "Every change now reaches the backups within an hour, and right away when the database is busy.",
                 "Next, choose when full and incremental backups run by themselves.",
                 BackupText.FilesNotIncluded,
             ]),
@@ -200,6 +204,46 @@ public static class RegularBackupScreen
         DatabaseRestoreScreen.ShowResult(shell, heading, result);
 
         return true;
+    }
+
+    // Databases made before the switch keep their large change files until someone agrees to the
+    // short stop here, so it is offered every time until then.
+    private static void OfferSmallerChangeFiles(Shell shell, ChangeFileSwitch changeFiles, AlexandriaDatabase database)
+    {
+        var token = shell.Context.Cancellation.Token;
+
+        if (!shell.RunResponsive(() => changeFiles.IsNeeded(database, token))) return;
+
+        var heading = Views.Heading(Title, database.Project,
+            "This database still writes its changes in 16 MB files, and each one the hourly send closes early is written in full. " +
+            "Smaller files cut that to a fraction.");
+        var choice = BackupInputs.Choose(shell, heading, "Switch to smaller change files?", [SwitchNow, SwitchLater], option => option == SwitchNow
+            ? "The database stops for a few seconds, then a full backup is taken. Earlier backups stay and restore up to the switch."
+            : "Keeps the large files for now. You are asked again next time.");
+
+        if (choice != SwitchNow) return;
+
+        shell.SetMain(() => new Rows(
+            heading,
+            new Markup($"[bold {Theme.Active.Ac}]{Views.SpinnerFrame()}[/] Switching and taking a full backup…")), [], animated: true);
+
+        try
+        {
+            var result = shell.RunResponsive(() => changeFiles.Run(database, token));
+            var parts = new List<IRenderable>
+            {
+                Views.Heading(Title, database.Project),
+                Views.SuccessPanel("The database writes smaller change files", Markup.Escape(string.Join("\n", result.Backups.Select(PgBackRestText.Describe)))),
+            };
+
+            if (result.Warnings.Count > 0) parts.Add(Views.AttentionPanel("Keep in mind", result.Warnings, severe: false));
+
+            DatabaseTaskPage.Show(shell, [.. parts]);
+        }
+        catch (Exception error) when (BackupException.Explains(error))
+        {
+            DatabaseTaskPage.Show(shell, Views.Heading(Title, database.Project), Views.ErrorPanel("The switch did not finish", Markup.Escape(error.Message)));
+        }
     }
 
     // A second stack on the same env file keeps the folder of the first.

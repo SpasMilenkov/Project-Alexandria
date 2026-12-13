@@ -106,6 +106,16 @@ internal sealed class FakePgBackRestDocker : IPgBackRestDocker
 
     public void RestartDatabase(string databaseContainer, CancellationToken cancellationToken) => Record("restart database", cancellationToken);
 
+    public int ChangeFileMegabytes { get; set; } = 1;
+
+    public int ReadChangeFileMegabytes(string databaseContainer, CancellationToken cancellationToken) => ChangeFileMegabytes;
+
+    public void ShrinkChangeFiles(BackupStack stack, string databaseContainer, CancellationToken cancellationToken)
+    {
+        Record("shrink change files", cancellationToken);
+        ChangeFileMegabytes = 1;
+    }
+
     public bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken)
     {
         Record("create stanza", cancellationToken);

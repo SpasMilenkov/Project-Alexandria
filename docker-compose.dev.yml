@@ -9,7 +9,8 @@ services:
       POSTGRES_DB: alexandria_dev
       POSTGRES_USER: alexandria_user
       POSTGRES_PASSWORD: ${DB_PASSWORD:-dev_password_123}
-      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+      # Small change files keep backups' hourly send from writing 16 MB each time.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8 --wal-segsize=1"
     volumes:
       - postgres_18_dev_data:/var/lib/postgresql
       # Only the certificate that lets Postgres send its changes to the backup container.

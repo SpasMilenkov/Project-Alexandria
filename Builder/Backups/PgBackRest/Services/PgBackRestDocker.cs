@@ -258,6 +258,41 @@ public sealed class PgBackRestDocker(IProcessRunner runner) : IPgBackRestDocker
         _docker.WaitForDatabase(databaseContainer, "The database", StartTimeout, cancellationToken);
     }
 
+    public int ReadChangeFileMegabytes(string databaseContainer, CancellationToken cancellationToken)
+    {
+        var value = Require(["exec", databaseContainer, "sh", "-c", Psql("--command=\"SELECT pg_size_bytes(current_setting('wal_segment_size')) / 1048576\"")],
+            QueryTimeout, "The database did not say how large its change files are.", cancellationToken).Trim();
+
+        return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var megabytes)
+            ? megabytes
+            : throw new BackupException($"The database gave \"{value}\" as the size of its change files.");
+    }
+
+    // pg_resetwal only works on a database that was shut down cleanly, and refuses otherwise.
+    public void ShrinkChangeFiles(BackupStack stack, string databaseContainer, CancellationToken cancellationToken)
+    {
+        Require(["stop", "--time", "60", databaseContainer], StartTimeout, "The database could not be stopped to make its change files smaller.",
+            cancellationToken);
+        BackupException? failed = null;
+
+        try
+        {
+            Require([.. Helper, "--volumes-from", databaseContainer, "--user", "postgres", "--entrypoint", "pg_resetwal", stack.Image,
+                    $"--wal-segsize={PgBackRestConfig.ChangeFileMegabytes}", stack.DataPath],
+                QueryTimeout, "The database's change files could not be made smaller.", cancellationToken);
+        }
+        catch (BackupException error)
+        {
+            failed = error;
+        }
+
+        // Started again either way, since the database must come back whether or not the switch worked.
+        Require(["start", databaseContainer], StartTimeout, "The database could not be started again.", CancellationToken.None);
+        _docker.WaitForDatabase(databaseContainer, "The database", StartTimeout, CancellationToken.None);
+
+        if (failed is not null) throw failed;
+    }
+
     public bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken)
     {
         // Asked before, from the report, since the command's own wording could change between versions.

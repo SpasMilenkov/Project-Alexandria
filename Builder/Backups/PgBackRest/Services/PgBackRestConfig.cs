@@ -30,7 +30,11 @@ internal static class PgBackRestConfig
 
     public const int RetentionDays = 21;
     public const string QueueLimit = "1GiB";
-    public const int ArchiveTimeoutSeconds = 60;
+    // A change file the timeout closes early is still written in full, so with small files an hour
+    // costs a quiet database tens of megabytes a day instead of gigabytes. Self-hosted use accepts
+    // losing up to that hour when the database's own disk dies.
+    public const int ArchiveTimeoutSeconds = 3600;
+    public const int ChangeFileMegabytes = 1;
 
     // pgBackRest retries a request to an unreachable bucket until this runs out, and while it does,
     // the folder waits for its copy of the same change file. Uploads that still move are not cut off.

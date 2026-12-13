@@ -43,6 +43,16 @@ public sealed class BackupSetupTests : IDisposable
     }
 
     [Fact]
+    public void Run_databaseWithLargeChangeFiles_switchesThemInPlaceOfTheRestart()
+    {
+        _docker.ChangeFileMegabytes = 16;
+
+        Setup().Run(_docker.Stack, Request(), null, _token);
+
+        _docker.Steps.Should().ContainInOrder("archiving on in db-1", "shrink change files", "create stanza").And.NotContain("restart database");
+    }
+
+    [Fact]
     public void Run_failedCheck_turnsEverythingOffAndRemovesOnlyItsOwnStanza()
     {
         _docker.FailOn = "check";

@@ -46,6 +46,13 @@ public interface IPgBackRestDocker
 
     void RestartDatabase(string databaseContainer, CancellationToken cancellationToken);
 
+    // The size of the running database's change files.
+    int ReadChangeFileMegabytes(string databaseContainer, CancellationToken cancellationToken);
+
+    // Stops the database cleanly, makes its change files the size backups expect and starts it
+    // again, which also applies settings waiting for a restart.
+    void ShrinkChangeFiles(BackupStack stack, string databaseContainer, CancellationToken cancellationToken);
+
     // True only when no repository held the stanza before, so it was created now.
     bool CreateStanza(string backupContainer, string stanza, CancellationToken cancellationToken);
 
