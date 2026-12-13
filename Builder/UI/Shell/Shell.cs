@@ -681,7 +681,7 @@ public sealed class Shell : IDisposable
             var sidebarInner = SidebarWidth - 2 - 2 * SidebarPadding;
             var sidebar = SidebarView.Build(_sidebar, Context, StepTitles, StepIndex, sidebarInner, rows - 2);
 
-            var frameTitle = $"[bold white]{Markup.Escape(_frameTitle)}[/]";
+            var frameTitle = $"[bold]{Markup.Escape(_frameTitle)}[/]";
 
             body = new Columns(mainPanel, Frame(sidebar, frameTitle, SidebarWidth, SidebarPadding)).Collapse();
         }
@@ -794,7 +794,8 @@ public sealed class Shell : IDisposable
 
     private string Header()
     {
-        var title = $"[bold white]{Markup.Escape(ScreenTitle)}[/]";
+        // The terminal's own text color, which suits its background whether it is dark or light
+        var title = $"[bold]{Markup.Escape(ScreenTitle)}[/]";
 
         if (TotalSteps == 0)
         {
