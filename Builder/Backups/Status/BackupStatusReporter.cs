@@ -26,7 +26,8 @@ public sealed class BackupStatusReporter(IPgBackRestDocker docker, BackupSchedul
         return BackupStatusFile.Read(BackupStatusFile.PathFor(stack.WorkingDirectory, database.Project))?.LastTestRestoreAt;
     }
 
-    // Runs a test restore and reports it however it ends. What could not be reported is added to the warnings.
+    // Runs a test restore and reports how it ended. What could not be reported is added to the warnings.
+    // A test that could not run is left out, so the last result stands and the next run tries again.
     public T TestReported<T>(AlexandriaDatabase database, Func<T> test, List<string> warnings, CancellationToken cancellationToken)
     {
         var started = time.GetUtcNow();
@@ -37,6 +38,10 @@ public sealed class BackupStatusReporter(IPgBackRestDocker docker, BackupSchedul
             ReportTest(succeeded: true);
 
             return result;
+        }
+        catch (BackupException error) when (error.Inconclusive)
+        {
+            throw;
         }
         catch (Exception error) when (BackupException.Explains(error))
         {

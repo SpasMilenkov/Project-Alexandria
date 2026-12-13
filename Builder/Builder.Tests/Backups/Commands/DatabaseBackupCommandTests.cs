@@ -24,6 +24,7 @@ public sealed class DatabaseBackupCommandTests : IDisposable
     private readonly ISystemChecker _checker = Substitute.For<ISystemChecker>();
     private readonly FakeBackupDocker _docker = new();
     private readonly FakePgBackRestDocker _pgBackRest = new();
+    private readonly FakeRestoreDocker _restore = new([]);
     private readonly StringWriter _output = new();
     private readonly StringWriter _errors = new();
 
@@ -207,6 +208,36 @@ public sealed class DatabaseBackupCommandTests : IDisposable
         _errors.ToString().Should().Contain("The test restore failed");
     }
 
+    [Fact]
+    public void Run_testCannotStart_isNotReportedAsAFailedTest()
+    {
+        SetUpRegularBackups();
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(0);
+        _restore.Free = 0;
+
+        Run(new BackupRequest { TestRestore = true }).Should().Be(1);
+
+        var status = Status()!;
+        status.TestRestoreFailedAt.Should().BeNull();
+        status.LastTestRestoreAt.Should().BeNull();
+        _errors.ToString().Should().Contain("The test restore could not run").And.Contain("Not enough free space");
+    }
+
+    [Fact]
+    public void Run_testCannotStartAfterAFailure_keepsTheFailure()
+    {
+        SetUpRegularBackups();
+        Run(new BackupRequest { Kind = BackupKind.Full }).Should().Be(0);
+        _pgBackRest.FailOn = "test restore from 1";
+        Run(new BackupRequest { TestRestore = true }).Should().Be(1);
+        _pgBackRest.FailOn = null;
+        _restore.Free = 0;
+
+        Run(new BackupRequest { TestRestore = true }).Should().Be(1);
+
+        Status()!.TestRestoreFailedAt.Should().NotBeNull();
+    }
+
     private void SetUpRegularBackups(DateTimeOffset? setUpAt = null)
     {
         _pgBackRest.WorkingDirectory = _root;
@@ -232,7 +263,7 @@ public sealed class DatabaseBackupCommandTests : IDisposable
         };
 
         var regular = new RegularBackup(_pgBackRest);
-        var test = new TestRestore(_pgBackRest, new FakeRestoreDocker([]), regular);
+        var test = new TestRestore(_pgBackRest, _restore, regular);
 
         return new DatabaseBackupCommand(_checker, _docker, folders, TimeProvider.System, regular, Reporter(), test)
             .Run(request, _output, _errors, TestContext.Current.CancellationToken);

@@ -143,7 +143,8 @@ public static class DatabaseBackupScreen
         }
         catch (Exception error) when (BackupException.Explains(error))
         {
-            IRenderable[] failed = [heading, Views.ErrorPanel("The test restore failed", Markup.Escape(error.Message))];
+            var title = error is BackupException { Inconclusive: true } ? "The test restore could not run" : "The test restore failed";
+            IRenderable[] failed = [heading, Views.ErrorPanel(title, Markup.Escape(error.Message))];
             DatabaseTaskPage.Show(shell, warnings.Count > 0 ? [.. failed, Views.AttentionPanel("Keep in mind", warnings, severe: false)] : failed);
 
             return;
