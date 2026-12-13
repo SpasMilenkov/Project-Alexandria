@@ -13,12 +13,14 @@ Monitoring has two layers: **in-app admin pages** (always available) and the **G
 
 | Page | What it shows |
 |---|---|
-| **Dashboard** | Overall system health at a glance |
-| **Service Status** | Per-service health cards with incident age — "degraded for 12m" style, and a **Database backups** card (see [On the admin page](/operations/backup-and-restore/#on-the-admin-page)) |
-| **Incident History** | Error calendar, event feed with severity filters, per-day breakdowns |
-| **System Configuration** | Activity-history retention |
-| **Integrations → Audio Analysis** | Classification pipeline health: queue depth, stuck batches, failure rates, throughput |
-| **Integrations → Previews** | Preview artifacts and jobs, plus **Document text**: how many documents are searchable, waiting to be read, failed or can't be searched (scans, locked or empty files), the latest failures, and *Retry all* to queue failures again |
+| **System vitals** | The admin landing page: live checks per service with 30-day uptime and incident age, the message relay, a **Database backups** card (see [On the admin page](/operations/backup-and-restore/#on-the-admin-page)) and the API's resource use |
+| **Incidents** | Error calendar, event feed with severity filters, per-day breakdowns |
+| **Configuration** | Activity-history retention |
+| **System vitals → Audio analysis** | A card per audio model that has run (Effnet, MAEST) with files waiting, running, finished and failed over the last 24 hours or 7 days, the files stuck in a batch, finished analyses per hour or day with failures on top, the latest batches with their progress, and the failed enrichment jobs to requeue. An open incident shows as a banner, as on Previews |
+| **System vitals → Previews** | A card per worker (media and documents) with jobs waiting, running, finished and failed over the last 24 hours or 7 days, finished jobs per hour or day with failures on top, the failed jobs to requeue, and **Document text**: one bar of how many documents are searchable, waiting to be read, failed or can't be searched (scans, locked or empty files), the latest failures, and *Retry all*. An open incident shows as a banner that links to it on the Incidents page |
+| **System vitals → Lyrics** | Lookups waiting, running, finished and failed over the last 24 hours or 7 days, the **Lyrics library** (one bar of songs with lyrics found, waiting, failed or without a match, and how many came from each source), finished lookups per hour or day by outcome, and the failed lyrics jobs to requeue. An open incident shows as a banner, as on Previews |
+| **System vitals → Playlists** | Syncs finished and failed over the last 24 hours or 7 days, sync runs per hour or day with failures on top, and the failed syncs with their error. A failed sync goes back to the queue and runs again by itself, so there is nothing to requeue. An open incident shows as a banner, as on Previews |
+| **System vitals → Transpilation** | The worker's jobs waiting, running, finished and failed over the last 24 hours or 7 days, finished jobs per hour or day with failures on top, the failed jobs to requeue, and a link to **Transcoding jobs** that counts partly converted files. An open incident shows as a banner, as on Previews |
 
 <Aside type="note">
   The document text failure list names a file only when it is yours. Failures in other accounts show their type, error and attempts, because admins never see another account's library.
