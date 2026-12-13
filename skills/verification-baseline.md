@@ -53,11 +53,12 @@ in place when you did not re-run that check.
   tests). Any failure is a regression.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
   tests). Any failure is a regression.
-- Builder `Builder.Tests`: 1241 passed, 27 skipped as of 2026-12-13. The skips are the opt-in
-  Docker tests and are expected.
+- Builder `Builder.Tests`: 1249 passed, 27 skipped as of 2026-12-13, with the backup branch on
+  top of main. The skips are the opt-in Docker tests and are expected.
   `ProcessRunnerTests.Run_timeoutAfterOutput_retainsEvidenceAndStopsDescendant` failed once in a
   full run on 2026-12-11 while other checks loaded the machine, then passed alone and in a full
-  rerun. It is timing-sensitive: rerun before treating it as a regression.
+  rerun, and did the same again on 2026-12-13. It is timing-sensitive: rerun before treating it
+  as a regression.
 - Builder opt-in Docker tests, observed 2026-12-08: `GarageCapacityRuntimeTests` and
   `InfrastructureBootstrapTests` fail because they call `aws` in the `garage-init` image, which no
   longer contains it (`InfrastructureBootstrapTests` seen again 2026-12-11, same cause). The other
