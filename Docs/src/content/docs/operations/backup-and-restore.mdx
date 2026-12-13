@@ -6,7 +6,7 @@ description: What to back up, how to take a consistent copy of an Alexandria ins
 import { Aside, Steps } from '@astrojs/starlight/components';
 
 <Aside type="caution">
-  Builder can back up and restore the database, as [tested copies](#back-up-the-database-with-builder) or as [regular backups](#regular-backups-with-builder), but it backs up **neither your uploaded files nor your settings**. It has no schedule of its own yet. A complete backup is still the manual procedure on this page. Rehearse a restore on a spare machine before you depend on it.
+  Builder can back up and restore the database, as [tested copies](#back-up-the-database-with-builder) or as [regular backups](#regular-backups-with-builder) on a daily [schedule](#scheduling), but it backs up **neither your uploaded files nor your settings**. A complete backup is still the manual procedure on this page. Rehearse a restore on a spare machine before you depend on it.
 </Aside>
 
 For getting your own files out through the web UI, see [Exporting Your Data](/guides/exporting-your-data/). This page is for the person running the server.
@@ -104,9 +104,10 @@ They need a backup container in the stack's Compose file. Installations generate
 
 Once regular backups are set up:
 
-- **Every change is sent on its own.** The database hands each change to the backup container continuously, and at the latest within about a minute (the database is told to send its change log at least every 60 seconds). You do not start this and cannot forget it.
+- **Every change is sent on its own.** The database writes its changes into 1 MB change files and hands each full file to the backup container. A quiet database fills one slowly, so it is told to send what it has at least once an hour. A busy one sends far more often. If the database's own disk dies, you lose at most the last hour. A crash or a power cut loses nothing that was saved. You do not start this and cannot forget it.
 - **Full and incremental backups run on the schedule you choose.** Right after setup, Builder offers to back up every day at a time you pick: a full backup once a week and an incremental one on the other days. See [Scheduling](#scheduling). Without a schedule, nothing takes them unless you start them.
-- **Builder takes a full backup itself** right after setup, after a restore and after a Postgres upgrade.
+- **The schedule also tests a restore every two weeks.** See [Test restores](#test-restores).
+- **Builder takes a full backup itself** right after setup, after a restore, after a Postgres upgrade and after a switch to [smaller change files](#smaller-change-files).
 
 The stream of changes plus the first full backup already allow a restore to any moment since setup. Regular full and incremental backups add restore points you can choose from, and a new full backup is what lets old backups expire.
 
@@ -116,15 +117,17 @@ You can also start a backup yourself, from the welcome screen (**Back up the dat
 dotnet run --project Builder/Builder.csproj -- --backup database --type full
 dotnet run --project Builder/Builder.csproj -- --backup database --type incremental
 dotnet run --project Builder/Builder.csproj -- --backup database --type auto
+dotnet run --project Builder/Builder.csproj -- --backup database --type test
 ```
 
 | Option | Effect |
 |---|---|
 | `--type full\|incremental` | Makes a regular backup instead of a tested copy. It goes into the backup folder and, if you set one up, the S3 bucket. |
-| `--type auto` | What the schedule runs: a full backup when a backup location has no full backup from the past week, otherwise an incremental one. |
+| `--type auto` | What the schedule runs: a full backup when a backup location has no full backup from the past week, otherwise an incremental one. Then a [test restore](#test-restores) when the last one that passed is two weeks old. |
+| `--type test` | Only a [test restore](#test-restores), with no backup. |
 | `--project <name>` | The Docker project to back up. Only needed when the machine has more than one Alexandria installation. |
 
-`--name` and `--to` belong to tested copies and cannot be combined with `--type`. The command exits with `0` only when every backup location received its backup. If one fails, the others are still tried, and the message says what was saved and what failed.
+`--name` and `--to` belong to tested copies and cannot be combined with `--type`. The command exits with `0` only when every backup location received its backup. If one fails, the others are still tried, and the message says what was saved and what failed. `--type test` exits with `0` only when every location's test passed. With `--type auto` a failed test does not change the exit code, because the timer would then retry the backup too. The admin page shows the failed test instead.
 
 Old backups are removed only when a new full backup is taken, and only those older than 21 days. Without regular full backups nothing is cleaned up, and the backups only grow. The database must be running for a backup.
 
@@ -144,7 +147,7 @@ Choose **Set up regular backups** on the welcome screen. It is a screen only, wi
 
 5. If anything is encrypted, Builder shows a generated passphrase. Save it, then type or paste it back in full. Nothing changes before you have typed it correctly. See [The passphrase](#the-passphrase).
 
-6. Confirm. The database restarts once to turn on archiving, which takes a few seconds, so let uploads finish first.
+6. Confirm. The database restarts once to turn on archiving, which takes a few seconds, so let uploads finish first. A database created with Postgres's default 16 MB change files is switched to 1 MB files during that same restart.
 
 </Steps>
 
@@ -168,6 +171,42 @@ The schedule is a systemd timer of your own user, so it needs no `sudo` and runs
 - **To see what each run did:** `journalctl --user --unit alexandria-backup-<project>.service`. `systemctl --user list-timers` shows the next run.
 
 The units are `alexandria-backup-<project>.service` and `.timer` in `~/.config/systemd/user`, one pair per stack. On a machine without systemd, Builder shows a cron line to add with `crontab -e` instead. cron does not catch up on a time the machine was off, so a machine that is often off at that time can go days without a backup.
+
+### Test restores
+
+A backup is only worth something if it restores. Every two weeks, the scheduled run also restores each backup location's newest backup into a throwaway database, with every change after it:
+
+- The repository and the backup configuration are mounted read-only, and the throwaway database archives nothing, so a test can never write into the backups. It listens on no port.
+- The test fails if the restore stops before the newest change file in that location. Postgres finishes a restore without an error when a change file is missing, so this check is what catches a gap in the changes.
+- It also fails if the restored database is at an older migration than its newest backup, or if `pg_amcheck` finds a damaged table or index.
+- The throwaway database's volume and container are removed afterwards. Docker's disk needs room for one copy of the database at a time.
+
+Alexandria can stay in use meanwhile. On a small database a test takes about a minute. Two weeks is well within the 21 days that backups are kept, so after a failed test the older backups are still there while you look into it. You can run a test any time with `--type test`, or from **Back up the database** on the welcome screen.
+
+### Smaller change files
+
+Postgres writes its changes into files of a fixed size, 16 MB unless the database was created with another size. A file that is sent before it is full is still written in full. With the hourly send, a quiet database with 16 MB files writes about 0.4 GB a day for a few kilobytes of real changes. 1 MB files cut that to about 24 MB.
+
+New databases are created with 1 MB files, and setup switches a database that still has 16 MB files. For a stack that already had regular backups before this, **Set up regular backups** offers **Switch now** every time you open it until you agree. The database stops for a few seconds, then Builder takes a full backup. Backups from before the switch are kept until they expire and restore up to the moment of the switch. Restores to a later moment use the new full backup.
+
+### On the admin page
+
+The admin **System vitals** page has a **Database backups** card that shows how the database backups are doing. The card only reads; backups are set up and changed in Builder. It shows one state, the most urgent first:
+
+| State | Meaning |
+|---|---|
+| Not archiving | Changes no longer reach the backups. Postgres keeps them on its own disk until they go through, so the disk fills. The usual cause is a stack started from a Compose file without the backup container, such as an older branch. |
+| Failed | The last backup failed. When only the folder or only the S3 bucket failed, the card says which copy was still saved. |
+| Test failed | The latest [test restore](#test-restores) failed, so the backups may not restore. Backups keep running. It clears when a test passes. |
+| Gap | The backups could not be reached for so long that waiting changes were dropped (above 1 GiB). Restoring to a time between then and the next backup is not possible. |
+| Overdue | The scheduled backup has not run 6 hours after its time. A schedule that stopped cannot report itself, so the server notices the missed run instead. |
+| Not scheduled | Backups only run when started by hand. Changes still reach the backups. |
+| Unknown | Archiving is on, but Builder's report is missing or unreadable. |
+| Not set up | Archiving is off and there is no report. |
+
+Below the state the card shows the last good backup (the older of the folder's and the bucket's newest backup), the next one, whether changes are reaching the backups, which copies exist and whether they are encrypted, and when the last test restore passed or failed.
+
+The server asks Postgres about archiving itself, every minute while the page is open. Everything else comes from a small file Builder writes after every backup and every schedule change: `backup-status/<project>.json` beside the stack's Compose file. The API mounts that folder read-only and finds the file through its `Backups__StatusFile` setting. The file holds no passphrase, keys, bucket address, paths or error output. Builder installations get the mount and the setting through a repair. For a backend run outside Docker, set `Backups:StatusFile` in its settings, for example `../../backup-status/alexandria-dev.json` from `Backend/Alexandria.Api`.
 
 ### The passphrase
 
@@ -203,7 +242,7 @@ Choose **Restore the database** on the welcome screen. Alexandria is stopped whi
 
 | Choice | What you get |
 |---|---|
-| The newest state | Everything up to the newest change that reached the backups, usually within the last minute. For a database that broke or got damaged. |
+| The newest state | Everything up to the newest change that reached the backups, at most an hour old and usually less on a busy database. For a database that broke or got damaged. |
 | One of the backups | The database exactly as one full or incremental backup saw it. |
 | A moment in time | The database as it was at a time you give, such as right before a mistake. Enter it in this machine's local time as `yyyy-MM-dd HH:mm`, between the oldest backup and now. |
 | A backup folder | A [tested copy](#back-up-the-database-with-builder), for example the one an upgrade made. Its checksums are checked first. |
@@ -525,8 +564,8 @@ The old volume is kept, and Builder prints the command that removes it. Until yo
 
 - Take a backup before any change of source or image versions. Builder has no upgrade rollback and does not downgrade the database schema, so restoring a backup is the way back.
 - Repair does not restore missing data and does not reset an established administrator password.
-- Schedule backups yourself, for example with cron on the host, and plan for the downtime that a stopped-stack copy needs. Builder has no schedule of its own yet. Its `--backup database` command asks no questions and exits with `0` only when a backup was saved, so cron can run it too. With [regular backups](#what-runs-by-itself-and-what-you-start), schedule a full backup weekly and an incremental one daily.
-- Save the regular backups' passphrase outside the server, and rehearse a restore from the Builder's restore screen on a spare machine.
+- Turn on Builder's [schedule](#scheduling) for regular backups. It takes a full backup weekly, an incremental one on the other days and a test restore every two weeks. Builder schedules nothing for your uploaded files and settings, so schedule the manual procedure for those yourself, for example with cron on the host, and plan for the downtime that a stopped-stack copy needs. Builder's `--backup database` command asks no questions and exits with `0` only when a backup was saved, so cron can also run tested copies.
+- Save the regular backups' passphrase outside the server, and rehearse a restore from the Builder's restore screen on a spare machine. [Test restores](#test-restores) check the backups themselves, but not that you can find the passphrase and run the restore when you need to.
 - Keep at least one copy off the machine, and check that an archive extracts.
 
 ---
