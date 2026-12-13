@@ -1,8 +1,6 @@
 import { defineQueryOptions } from "@pinia/colada";
 
-import type { StatsBucket, TranspilationTrendParams } from "@/api/transpilationStats";
-
-import { transpilationStatsApi } from "@/api/transpilationStats";
+import { type TranspilationTrendParams, transpilationStatsApi } from "@/api/transpilationStats";
 
 const ROOT = ["transpilation-stats"] as const;
 
