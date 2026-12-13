@@ -6,9 +6,6 @@
       <div class="flex min-w-0 items-center gap-2.5">
         <UIcon name="i-lucide-archive" class="h-5 w-5 shrink-0 text-gray-600 dark:text-gray-400" />
         <h1 class="truncate text-xl font-semibold text-gray-900 dark:text-gray-100">Storage</h1>
-        <UBadge v-if="assignedBadge" color="neutral" variant="subtle" size="sm">
-          {{ assignedBadge }}
-        </UBadge>
       </div>
 
       <UTooltip text="Refresh">
@@ -42,59 +39,14 @@
         <UButton color="neutral" variant="outline" size="sm" @click="refreshAll">Try again</UButton>
       </div>
 
-      <div v-else class="flex flex-col gap-3">
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatTile label="Garage capacity" :caption="nodesCaption">
-            {{ formatBytes(data.capacity.garageCapacityBytes) }}
-          </StatTile>
-
-          <StatTile
-            label="Server disk free"
-            :caption="`of ${formatBytes(data.capacity.dataTotalBytes)} reported by Garage`"
-          >
-            {{ formatBytes(data.capacity.dataAvailableBytes) }}
-          </StatTile>
-
-          <StatTile label="Assigned quotas" :caption="quotaCaption">
-            {{ formatBytes(data.totalAssignedQuotaBytes) }}
-          </StatTile>
-        </div>
-
-        <IntegrationPanel v-if="splitPending" title="Storage breakdown">
-          <div class="flex h-56 items-center justify-center">
-            <BlockSpinner :size="24" aria-label="Loading storage breakdown" class="text-gray-500" />
-          </div>
-        </IntegrationPanel>
-
-        <UAlert
-          v-else-if="visibleSplitError"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-alert-circle"
-          title="Failed to load the storage breakdown"
-          :description="visibleSplitError.message"
-        />
-
-        <StorageBreakdownChart
-          v-else
-          :labels="SPLIT_LABELS"
-          :data="splitSizes"
-          :formatted-size="splitFormatted"
-          subtitle="Server-wide usage by artifact type"
-          class="rounded-[14px] border border-gray-200/70 ring-0 frosted-glass glass-surface dark:border-gray-700/70"
-        />
-
-        <div class="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <UAlert
-            v-if="visibleRankingError"
-            color="error"
-            variant="subtle"
-            icon="i-lucide-alert-circle"
-            title="Failed to load top consumers"
-            :description="visibleRankingError.message"
-          />
-
-          <UserStorageRankingChart v-else :users="rankingData ?? []" :loading="rankingPending" />
+      <!-- Same frame as the service dashboards: the capacity figures and nodes in a side
+           column, the charts in the wide one. -->
+      <div
+        v-else
+        class="grid grid-cols-1 items-start gap-3 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]"
+      >
+        <div class="flex flex-col gap-3">
+          <StorageCapacityCard :overview="data" />
 
           <IntegrationPanel title="Garage nodes" hint="Role capacity per layout node" flush>
             <div
@@ -142,6 +94,47 @@
             </ul>
           </IntegrationPanel>
         </div>
+
+        <div class="flex min-w-0 flex-col gap-3">
+          <IntegrationPanel v-if="splitPending" title="Storage breakdown">
+            <div class="flex h-56 items-center justify-center">
+              <BlockSpinner
+                :size="24"
+                aria-label="Loading storage breakdown"
+                class="text-gray-500"
+              />
+            </div>
+          </IntegrationPanel>
+
+          <UAlert
+            v-else-if="visibleSplitError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-alert-circle"
+            title="Failed to load the storage breakdown"
+            :description="visibleSplitError.message"
+          />
+
+          <StorageBreakdownChart
+            v-else
+            :labels="SPLIT_LABELS"
+            :data="splitSizes"
+            :formatted-size="splitFormatted"
+            subtitle="Server-wide usage by artifact type"
+            class="rounded-[14px] border border-gray-200/70 ring-0 frosted-glass glass-surface dark:border-gray-700/70"
+          />
+
+          <UAlert
+            v-if="visibleRankingError"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-alert-circle"
+            title="Failed to load top consumers"
+            :description="visibleRankingError.message"
+          />
+
+          <UserStorageRankingChart v-else :users="rankingData ?? []" :loading="rankingPending" />
+        </div>
       </div>
     </div>
   </div>
@@ -153,12 +146,11 @@ import { computed } from "vue";
 
 import { isAuthError } from "@/api/shuffle";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import StorageCapacityCard from "@/components/dashboard/admin/StorageCapacityCard.vue";
 import UserStorageRankingChart from "@/components/dashboard/admin/UserStorageRankingChart.vue";
 import IntegrationPanel from "@/components/dashboard/integrations/IntegrationPanel.vue";
-import StatTile from "@/components/dashboard/integrations/StatTile.vue";
 import StorageBreakdownChart from "@/components/dashboard/metrics/StorageBreakdownChart.vue";
 import { adminStorageOverview, storageSplit, userStorageRanking } from "@/queries/status";
-import { formatCount } from "@/utils/count";
 import { formatBytes } from "@/utils/size";
 
 const SPLIT_LABELS = ["Files", "Previews", "Transcoded", "Trash"];
@@ -206,28 +198,6 @@ const visibleOf = (err: Error | null): Error | null => {
 const visibleError = computed(() => visibleOf(error.value));
 const visibleSplitError = computed(() => visibleOf(splitError.value));
 const visibleRankingError = computed(() => visibleOf(rankingError.value));
-
-const assignedPercent = computed(() => {
-  const capacity = data.value?.capacity.garageCapacityBytes ?? 0;
-
-  if (!data.value || capacity <= 0) return null;
-
-  return Math.round((data.value.totalAssignedQuotaBytes / capacity) * 100);
-});
-
-const assignedBadge = computed(() => {
-  if (assignedPercent.value === null) return "";
-
-  return `${assignedPercent.value}% of capacity assigned`;
-});
-
-const nodesCaption = computed(() =>
-  formatCount(data.value?.capacity.garageNodes.length ?? 0, "assigned node"),
-);
-
-const quotaCaption = computed(
-  () => `across ${formatCount(data.value?.totalUsers ?? 0, "account")}`,
-);
 
 const connectionLabel = (connected: boolean): string => {
   if (connected) return "Connected";
