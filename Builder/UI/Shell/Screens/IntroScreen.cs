@@ -13,15 +13,36 @@ namespace Builder.UI.Shell.Screens;
 public static class IntroScreen
 {
     private const string SetUp = "Set up Alexandria on this machine";
-    private const string BackUp = "Back up the database";
+    private const string Production = "Production deployment · coming soon";
     private const string SetUpBackups = "Set up regular backups";
+    private const string BackUp = "Back up now";
     private const string Restore = "Restore the database";
     private const string Upgrade = "Upgrade the database";
-    private const string ChangeLook = "Change the installer's look";
-    private const string Production = "Production deployment (coming soon)";
+    private const string ChangeLook = "Change the look";
 
     // Reached with its key only, so it is not one of the listed choices
     private const string GpuCheck = "Check the video GPU";
+
+    // Grouped by who comes here for what, so a first install never sits among upkeep jobs
+    private static readonly ChoiceSection NewInstall = new()
+    {
+        Title = "First time here?",
+        Subtitle = "Install Alexandria on this computer, step by step.",
+        Color = () => Theme.Active.Ac,
+    };
+
+    private static readonly ChoiceSection Existing = new()
+    {
+        Title = "Already running Alexandria?",
+        Subtitle = "Keep its data safe and bring it up to date.",
+        Color = () => Theme.Active.As,
+    };
+
+    private static readonly ChoiceSection Installer = new()
+    {
+        Title = "This installer",
+        Color = () => Theme.Active.Mu,
+    };
 
     public static ScreenOutcome Run(
         Shell shell,
@@ -32,20 +53,20 @@ public static class IntroScreen
         Action<Shell>? setUpBackups = null,
         Action<Shell>? restoreDatabase = null)
     {
-        var choices = new List<string> { SetUp };
+        var choices = new List<string> { SetUp, Production };
 
-        if (backUpDatabase is not null) choices.Add(BackUp);
         if (setUpBackups is not null) choices.Add(SetUpBackups);
+        if (backUpDatabase is not null) choices.Add(BackUp);
         if (restoreDatabase is not null) choices.Add(Restore);
         if (upgradeDatabase is not null) choices.Add(Upgrade);
 
-        choices.AddRange([ChangeLook, Production]);
+        choices.Add(ChangeLook);
 
         while (true)
         {
             var header = new Rows(
                 Views.Banner(),
-                Views.Note("Pick what to do. Nothing is installed until you confirm the final summary."),
+                Views.Note("Pick what to do. Each one asks before it changes anything."),
                 Views.Blank());
 
             var choice = Widgets.AskSingleSelect(
@@ -55,7 +76,9 @@ public static class IntroScreen
                 choices,
                 c => c,
                 detailFor: Describe,
-                shortcut: checkVideoGpu is null ? null : (ConsoleKey.D, "video GPU check", GpuCheck));
+                shortcut: checkVideoGpu is null ? null : (ConsoleKey.D, "video GPU check", GpuCheck),
+                sectionFor: SectionOf,
+                canPick: c => c != Production);
 
             // Esc on the entry screen has nowhere to go back to; re-render
             if (choice is null)
@@ -92,26 +115,27 @@ public static class IntroScreen
                 case ChangeLook:
                     PickTheme(shell, saveTheme ?? UiPreferencesStore.Save);
                     break;
-
-                default:
-                    ShowComingSoon(shell);
-
-                    return ScreenOutcome.Abort;
             }
         }
     }
+
+    private static ChoiceSection SectionOf(string choice) => choice switch
+    {
+        SetUp or Production => NewInstall,
+        ChangeLook => Installer,
+        _ => Existing,
+    };
 
     private static IRenderable Describe(string choice)
     {
         var text = choice switch
         {
-            SetUp => "A guided local install: features, network address, HTTPS and your admin account.",
-            BackUp => "Saves a tested copy of an existing installation's database. Uploaded files are not included.",
+            SetUp => "A guided local install: features, network address, HTTPS and your admin account. Nothing is installed until you confirm the final summary.",
+            BackUp => "Saves a tested copy of the database right away. Uploaded files are not included.",
             SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
             Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",
-            Upgrade => "Moves an existing installation to a newer Postgres after you update Alexandria's source.",
-            ChangeLook => "Preview the color themes. T switches the look on any screen.",
-            _ => "Server deployment from the installer is on the roadmap.",
+            Upgrade => "Moves the database to a newer Postgres after you update Alexandria's source.",
+            _ => "Preview the color themes. T switches the look on any screen.",
         };
 
         return Views.Note(text);
@@ -148,18 +172,5 @@ public static class IntroScreen
             Widgets.WaitForEnter(shell);
             shell.TakeEscape();
         }
-    }
-
-    private static void ShowComingSoon(Shell shell)
-    {
-        shell.SetMain(new Rows(
-            Views.Banner(),
-            Views.InfoPanel(
-                "Coming soon",
-                Markup.Escape("Deploying to a server from inside the installer is on the roadmap.\n" +
-                              "For now, production setups are documented in the project's manual installation guide."))),
-            [new KeyHint("Enter", "exit")]);
-
-        Widgets.WaitForEnter(shell);
     }
 }
