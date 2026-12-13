@@ -187,8 +187,8 @@ Media (collapsible, only when streaming is enabled)
   Overview, Music, Videos, Playlists, Listening stats, Play history, Conversions
 
 Admin (collapsible, admins only)
-  Overview, Users, Storage, Access & security, System vitals, Incidents,
-  Integrations, Configuration
+  System vitals (the landing page; service dashboards open from it), Incidents,
+  Users, Storage, Access & security, Configuration
 
 Footer user menu (desktop popover)
   Storage usage ring and breakdown; Account, Settings, Report tiles; Log out

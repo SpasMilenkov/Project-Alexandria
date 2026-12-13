@@ -9,7 +9,7 @@ export const useReportProblem = defineMutation(() => {
 
   return useMutation({
     mutation: (payload: ReportProblemPayload) => monitoringApi.reportProblem(payload),
-    // The new report should surface in the admin log + health strip without a
+    // The new report should surface in the admin log and service health without a
     // manual refresh.
     onSettled() {
       queryCache.invalidateQueries({ key: ["monitoring", "events"] });
@@ -28,7 +28,7 @@ export const useResolveIncident = defineMutation(() => {
     mutation: ({ id, note }: { id: string; note?: string }) =>
       monitoringApi.resolveIncident(id, note),
     onSettled() {
-      // Resolved timestamps shift the uptime windows too, so the health strip
+      // Resolved timestamps shift the uptime windows too, so service health
       // must recalculate.
       queryCache.invalidateQueries({ key: ["monitoring", "events"] });
       queryCache.invalidateQueries({ key: ["monitoring", "status-history"] });

@@ -3,16 +3,16 @@
     class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200/70 px-4 py-3 frosted-glass glass-surface-strong md:px-5 dark:border-gray-700/70"
   >
     <div class="flex min-w-0 items-center gap-2">
-      <UTooltip text="All integrations">
+      <UTooltip text="System vitals">
         <UButton
-          to="/dashboard/admin/integrations"
+          to="/dashboard/admin/service-status"
           icon="i-lucide-chevron-left"
           color="neutral"
           variant="ghost"
           size="sm"
           square
           class="-ml-2 justify-center"
-          aria-label="Back to all integrations"
+          aria-label="Back to system vitals"
         />
       </UTooltip>
 

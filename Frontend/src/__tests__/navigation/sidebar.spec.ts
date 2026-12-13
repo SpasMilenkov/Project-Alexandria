@@ -45,9 +45,9 @@ describe("sidebar navigation", () => {
     for (const name of covered) expect(activeLabels(name), name).toHaveLength(1);
   });
 
-  it("keeps Files and Integrations active on their nested pages", () => {
+  it("keeps Files and System vitals active on their nested pages", () => {
     expect(activeLabels("dashboard")).toEqual(["library:Files"]);
-    expect(activeLabels("lyrics-dashboard")).toEqual(["admin:Integrations"]);
+    expect(activeLabels("lyrics-dashboard")).toEqual(["admin:System vitals"]);
     expect(activeLabels("wrapped")).toEqual(["media:Listening stats"]);
     expect(activeLabels("playlist-details")).toEqual(["media:Playlists"]);
     expect(activeLabels("note-editor")).toEqual(["library:Notes"]);

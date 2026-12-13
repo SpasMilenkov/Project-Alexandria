@@ -7,10 +7,10 @@ import {
 
 export const SERVICE_LABELS: Record<ServiceType, string> = {
   [ServiceType.Api]: "API",
-  [ServiceType.DocumentPreviews]: "Document Previews",
+  [ServiceType.DocumentPreviews]: "Document previews",
   [ServiceType.Lyrics]: "Lyrics",
-  [ServiceType.MediaMetadata]: "Media Metadata",
-  [ServiceType.MediaPreviews]: "Media Previews",
+  [ServiceType.MediaMetadata]: "Audio analysis",
+  [ServiceType.MediaPreviews]: "Media previews",
   [ServiceType.Playlist]: "Playlists",
   [ServiceType.Transpilation]: "Transpilation",
 };
@@ -19,7 +19,7 @@ export const SERVICE_ICONS: Record<ServiceType, string> = {
   [ServiceType.Api]: "i-lucide-server",
   [ServiceType.DocumentPreviews]: "i-lucide-file-text",
   [ServiceType.Lyrics]: "i-lucide-scroll-text",
-  [ServiceType.MediaMetadata]: "i-lucide-tag",
+  [ServiceType.MediaMetadata]: "i-lucide-audio-lines",
   [ServiceType.MediaPreviews]: "i-lucide-images",
   [ServiceType.Playlist]: "i-lucide-list-music",
   // Lucide has no file-conversion glyph.

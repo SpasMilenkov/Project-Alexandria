@@ -3,14 +3,32 @@ import { useQuery } from "@pinia/colada";
 import { computed } from "vue";
 
 import type { OutboxDeadMessage } from "@/api/outbox";
+import type { HealthCheckEntry, HealthStatus } from "@/api/status";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import InfoHint from "@/components/common/InfoHint.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useResendDeadOutboxMessages } from "@/mutations/outbox";
 import { outboxSummary } from "@/queries/outbox";
 import { formatCount } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
+
+const { check = null } = defineProps<{
+  // The relay's live check, so its status sits on the panel rather than in a second card.
+  check?: HealthCheckEntry | null;
+}>();
+
+const CHECK_BADGES: Record<
+  HealthStatus,
+  { color: "success" | "warning" | "error"; label: string }
+> = {
+  Degraded: { color: "warning", label: "Degraded" },
+  Healthy: { color: "success", label: "Healthy" },
+  Unhealthy: { color: "error", label: "Unhealthy" },
+};
+
+const checkBadge = computed(() => (check ? CHECK_BADGES[check.status] : null));
 
 const { data, error, isPending, refetch } = useQuery(() => outboxSummary());
 
@@ -19,6 +37,9 @@ useLiveRefresh(refetch, 30_000);
 const pendingCount = computed(() => data.value?.pendingCount ?? 0);
 const deadCount = computed(() => data.value?.deadCount ?? 0);
 const recentDead = computed<OutboxDeadMessage[]>(() => data.value?.recentDead ?? []);
+
+// An idle relay is the normal case, so it gets one quiet line instead of two zeros.
+const isIdle = computed(() => pendingCount.value === 0 && deadCount.value === 0);
 
 const pendingDetail = computed(() => {
   const oldest = data.value?.oldestPendingAt;
@@ -63,23 +84,40 @@ const handleResend = async () => {
     >
       <UIcon name="i-lucide-send" class="w-4 h-4 text-gray-600 dark:text-gray-400 shrink-0" />
       <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">Message relay</span>
-      <span class="text-xs text-gray-600 dark:text-gray-400">
-        Work saved for the workers and not yet confirmed by the message broker
-      </span>
-
-      <UButton
-        v-if="deadCount > 0"
-        size="xs"
-        color="neutral"
-        variant="outline"
+      <InfoHint
+        title="Message relay"
         icon="i-lucide-send"
-        class="ml-auto"
-        :loading="isResending"
-        @click="handleResend()"
+        guidance="A short wait is normal. Dead messages need a resend once the cause is fixed."
       >
-        Resend dead
-      </UButton>
+        Work saved for the workers and not yet confirmed by the message broker. Messages the broker
+        keeps refusing are marked dead so they can be resent.
+      </InfoHint>
+
+      <div class="ml-auto flex items-center gap-2">
+        <UButton
+          v-if="deadCount > 0"
+          size="xs"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-send"
+          :loading="isResending"
+          @click="handleResend()"
+        >
+          Resend dead
+        </UButton>
+
+        <UBadge v-if="checkBadge" :color="checkBadge.color" variant="subtle" size="sm">
+          {{ checkBadge.label }}
+        </UBadge>
+      </div>
     </div>
+
+    <p
+      v-if="check?.error"
+      class="px-5 py-2 border-b border-gray-200/70 dark:border-gray-700/70 text-xs text-red-600 dark:text-red-400"
+    >
+      {{ check.error }}
+    </p>
 
     <div v-if="isPending" class="flex items-center justify-center py-14">
       <BlockSpinner :size="24" aria-label="Loading the message relay" class="text-gray-500" />
@@ -95,9 +133,18 @@ const handleResend = async () => {
       class="m-4"
     />
 
+    <p
+      v-else-if="isIdle"
+      class="flex items-center gap-2 px-5 py-3 text-sm text-gray-600 dark:text-gray-400"
+    >
+      <UIcon name="i-lucide-circle-check" class="w-4 h-4 shrink-0 text-gray-500" />
+      Nothing waiting, no dead messages
+    </p>
+
     <template v-else>
       <div
-        class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100/50 dark:divide-gray-800/50 border-b border-gray-200/70 dark:border-gray-700/70"
+        class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-gray-100/50 dark:divide-gray-800/50"
+        :class="{ 'border-b border-gray-200/70 dark:border-gray-700/70': recentDead.length > 0 }"
       >
         <div class="px-5 py-4">
           <p class="text-xs text-gray-600 dark:text-gray-400">Waiting to send</p>
@@ -121,15 +168,7 @@ const handleResend = async () => {
         </div>
       </div>
 
-      <div v-if="recentDead.length === 0" class="flex flex-col items-center text-center px-6 py-10">
-        <UIcon name="i-lucide-circle-check" class="w-12 h-12 text-gray-400 dark:text-gray-600" />
-        <p class="mt-3 text-sm font-medium text-gray-900 dark:text-gray-100">No dead messages</p>
-        <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">
-          Messages the broker keeps refusing appear here so they can be resent.
-        </p>
-      </div>
-
-      <div v-else class="divide-y divide-gray-100/50 dark:divide-gray-800/50">
+      <div v-if="recentDead.length > 0" class="divide-y divide-gray-100/50 dark:divide-gray-800/50">
         <div
           v-for="message in recentDead"
           :key="message.id"

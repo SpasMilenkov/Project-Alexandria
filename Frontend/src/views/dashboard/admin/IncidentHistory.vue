@@ -8,7 +8,6 @@ import type { OperationalEventSeverity, ServiceType } from "@/enums";
 
 import ErrorCalendar from "@/components/dashboard/admin/monitoring/ErrorCalendar.vue";
 import EventsFeed from "@/components/dashboard/admin/monitoring/EventsFeed.vue";
-import ServiceHealthStrip from "@/components/dashboard/admin/monitoring/ServiceHealthStrip.vue";
 import { dayWindowFor, parseDeepLinkQuery } from "@/features/monitoring/service-routing";
 
 const route = useRoute();
@@ -18,8 +17,8 @@ const feedDateRange = ref<EventCalendarRange | null>(null);
 const feedSection = ref<HTMLElement | null>(null);
 const refreshing = ref(false);
 
-// Deep-link seeds (P6): applied on mount and whenever the query changes, so
-// same-page producers (strip cards) and external links behave identically.
+// Deep-link seeds: applied on mount and whenever the query changes, so a link
+// followed while this page is open behaves like one opened fresh.
 const initialServiceType = ref<ServiceType | null>(null);
 const initialSeverity = ref<OperationalEventSeverity | null>(null);
 const highlightId = ref<string | null>(null);
@@ -121,8 +120,6 @@ const handleRefresh = async () => {
         />
       </UTooltip>
     </header>
-
-    <ServiceHealthStrip />
 
     <ErrorCalendar @view-day="handleViewDay" />
 

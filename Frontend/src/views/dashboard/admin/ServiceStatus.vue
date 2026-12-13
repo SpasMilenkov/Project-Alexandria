@@ -7,11 +7,25 @@ import type { HealthCheckEntry, HealthStatus } from "@/api/status";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import InfoHint from "@/components/common/InfoHint.vue";
 import BackupStatusCard from "@/components/dashboard/admin/BackupStatusCard.vue";
+import OutboxPanel from "@/components/dashboard/admin/monitoring/OutboxPanel.vue";
+import { useServiceDashboardRouting } from "@/composables/useServiceDashboardRouting";
+import { formatUptime, uptimeClass, useServiceStatus } from "@/composables/useServiceStatus";
+import { ServiceType } from "@/enums";
+import {
+  checkIcon,
+  checkLabel,
+  checkService,
+  fallbackCheckLabel,
+} from "@/features/monitoring/health-checks";
+import { buildDeepLink } from "@/features/monitoring/service-routing";
+import { UPTIME_WINDOW_DAYS } from "@/queries/monitoring";
 import { serverResourceUsage, serverStatus } from "@/queries/status";
-import { formatClockTime, formatDuration } from "@/utils/date-formatters";
+import { formatAgeShort, formatClockTime, formatDuration } from "@/utils/date-formatters";
 
 const { data, status, asyncStatus, refresh } = useQuery(serverStatus());
 const { data: resources, refresh: refreshResources } = useQuery(serverResourceUsage());
+const services = useServiceStatus();
+const { goToServiceDetail } = useServiceDashboardRouting();
 
 const isLoading = computed(() => status.value === "pending");
 const isError = computed(() => status.value === "error");
@@ -20,6 +34,7 @@ const isFetching = computed(() => asyncStatus.value === "loading");
 const handleRefresh = () => {
   refresh();
   refreshResources();
+  void services.refetch();
 };
 
 const overall = computed(() => data.value?.status ?? null);
@@ -96,57 +111,64 @@ const sortedChecks = computed<HealthCheckEntry[]>(() => {
   return [...data.value.checks].sort((a, b) => order[a.status] - order[b.status]);
 });
 
-// Explicit names/icons for the checks the server reports today. New checks
-// that aren't listed here fall through to fallbackLabel below instead of
-// breaking, but won't get a tailored icon or name until added here.
-interface CheckDisplayMeta {
-  label: string;
-  icon: string;
-}
-
-const CHECK_DISPLAY_META: Record<string, CheckDisplayMeta> = {
-  outbox: { icon: "i-lucide-send", label: "Message Relay" },
-  postgres: { icon: "i-lucide-database", label: "Database" },
-  rabbitmq: { icon: "i-lucide-arrow-left-right", label: "Message Queue" },
-  storage: { icon: "i-lucide-hard-drive", label: "File Storage" },
-  "worker-documentworker": { icon: "i-lucide-file-text", label: "Document Worker" },
-  "worker-lyricsworker": { icon: "i-lucide-scroll-text", label: "Lyrics Worker" },
-  "worker-mediametadataworker": { icon: "i-lucide-tag", label: "Media Metadata Worker" },
-  "worker-mediaworker": { icon: "i-lucide-file-music", label: "Media Worker" },
-  // Lucide has no file-conversion glyph.
-  "worker-transpilationworker": { icon: "i-mdi-file-swap-outline", label: "Transpilation Worker" },
-};
-
-const fallbackLabel = (name: string): string =>
-  name
-    .replace(/^worker-/, "")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/[_-]/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-
-const checkLabel = (name: string): string => CHECK_DISPLAY_META[name]?.label ?? fallbackLabel(name);
-const checkIcon = (name: string): string =>
-  CHECK_DISPLAY_META[name]?.icon ?? "i-lucide-circle-question-mark";
-
 const GROUP_META: Record<string, { label: string; icon: string }> = {
   infrastructure: { icon: "i-lucide-network", label: "Infrastructure" },
-  outbox: { icon: "i-lucide-send", label: "Messaging" },
   worker: { icon: "i-lucide-settings", label: "Workers" },
 };
+
+interface WorkerHistory {
+  service: ServiceType;
+  uptime: string;
+  uptimeClass: string;
+  incident: { label: string; text: string } | null;
+}
+
+// Only workers have a dashboard and an uptime of their own; infrastructure checks raise the
+// API's incidents, so their history lives in the API's uptime below.
+const workerHistory = (check: HealthCheckEntry): WorkerHistory | null => {
+  if (!check.tags.includes("worker")) return null;
+
+  const service = checkService(check.name);
+  if (service === undefined) return null;
+
+  const uptime = services.isLoading.value ? undefined : services.uptimeOf(service);
+  const active = services.activeIncident(service);
+
+  return {
+    incident: active
+      ? {
+          label: `Incident open for ${formatAgeShort(active.createdAt)}`,
+          text: services.healthOf(service).text,
+        }
+      : null,
+    service,
+    uptime: formatUptime(uptime),
+    uptimeClass: uptimeClass(uptime),
+  };
+};
+
+interface CheckRow {
+  check: HealthCheckEntry;
+  history: WorkerHistory | null;
+}
 
 interface CheckGroup {
   key: string;
   label: string;
   icon: string;
   hasIssues: boolean;
-  checks: HealthCheckEntry[];
+  rows: CheckRow[];
 }
+
+const OUTBOX_GROUP = "outbox";
 
 // Groups preserve the severity ordering already applied by sortedChecks,
 // so unhealthy/degraded checks still surface first within their group.
+// The relay's check shows on its own panel, next to the counts it explains.
 const groupedChecks = computed<CheckGroup[]>(() => {
   const groups = new Map<string, HealthCheckEntry[]>();
-  for (const check of sortedChecks.value) {
+  const grouped = sortedChecks.value.filter((check) => check.tags[0] !== OUTBOX_GROUP);
+  for (const check of grouped) {
     const key = check.tags[0] ?? "other";
     const bucket = groups.get(key);
     if (bucket) {
@@ -156,13 +178,30 @@ const groupedChecks = computed<CheckGroup[]>(() => {
     }
   }
   return Array.from(groups.entries()).map(([key, checks]) => ({
-    checks,
     hasIssues: checks.some((check) => check.status !== "Healthy"),
     icon: GROUP_META[key]?.icon ?? "i-lucide-shapes",
     key,
-    label: GROUP_META[key]?.label ?? fallbackLabel(key),
+    label: GROUP_META[key]?.label ?? fallbackCheckLabel(key),
+    rows: checks.map((check) => ({ check, history: workerHistory(check) })),
   }));
 });
+
+const outboxCheck = computed(
+  () => data.value?.checks.find((check) => check.tags[0] === OUTBOX_GROUP) ?? null,
+);
+
+// A row with an open incident lands on it; otherwise the dashboard opens bare.
+const openRow = (history: WorkerHistory | null) => {
+  if (!history) return;
+
+  const active = services.activeIncident(history.service);
+
+  goToServiceDetail(history.service, active ? buildDeepLink(active) : {});
+};
+
+const apiUptime = computed(() =>
+  services.isLoading.value ? undefined : services.uptimeOf(ServiceType.Api),
+);
 
 const proc = computed(() => resources.value?.process ?? null);
 
@@ -404,7 +443,19 @@ const formatMb = (mb: number) =>
                   data.checks.length
                 }}</span>
               </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-xs text-gray-600 dark:text-gray-400 flex items-center gap-2">
+                  <UIcon name="i-lucide-server" class="w-4 h-4" />API uptime,
+                  {{ UPTIME_WINDOW_DAYS }} days
+                </span>
+                <span class="text-xs font-semibold tabular-nums" :class="uptimeClass(apiUptime)">{{
+                  formatUptime(apiUptime)
+                }}</span>
+              </div>
             </div>
+
+            <!-- The relay only exists, and is only checked, when a message broker is set up. -->
+            <OutboxPanel v-if="outboxCheck" :check="outboxCheck" />
           </div>
 
           <!-- Right: grouped checks -->
@@ -429,15 +480,25 @@ const formatMb = (mb: number) =>
                       : 'text-gray-600 dark:text-gray-400'
                   "
                 >
-                  {{ group.hasIssues ? "Needs attention" : `${group.checks.length} healthy` }}
+                  {{ group.hasIssues ? "Needs attention" : `${group.rows.length} healthy` }}
                 </span>
               </div>
 
               <div
-                v-for="(check, index) in group.checks"
+                v-for="({ check, history }, index) in group.rows"
                 :key="check.name"
-                class="px-4 py-3 grid grid-cols-[14px_1fr_80px_100px] gap-4 items-start transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-                :class="{ 'border-t border-gray-200/70 dark:border-gray-700/70': index > 0 }"
+                :role="history ? 'button' : undefined"
+                :tabindex="history ? 0 : undefined"
+                :aria-label="history ? `Open the ${checkLabel(check.name)} dashboard` : undefined"
+                class="group/row px-4 py-3 grid grid-cols-[14px_minmax(0,1fr)_4.5rem_6.5rem] sm:grid-cols-[14px_minmax(0,1fr)_4.5rem_5rem_6.5rem] gap-3 sm:gap-4 items-start transition-colors hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
+                :class="{
+                  'border-t border-gray-200/70 dark:border-gray-700/70': index > 0,
+                  'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/60':
+                    history,
+                }"
+                @click="openRow(history)"
+                @keydown.enter.self.prevent="openRow(history)"
+                @keydown.space.self.prevent="openRow(history)"
               >
                 <span
                   class="w-2.5 h-2.5 rounded-full mt-1 shrink-0"
@@ -449,9 +510,14 @@ const formatMb = (mb: number) =>
                       :name="checkIcon(check.name)"
                       class="w-3.5 h-3.5 text-gray-600 dark:text-gray-400 shrink-0"
                     />
-                    <p class="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                       {{ checkLabel(check.name) }}
                     </p>
+                    <UIcon
+                      v-if="history"
+                      name="i-lucide-chevron-right"
+                      class="w-3.5 h-3.5 shrink-0 text-gray-400 transition-colors group-hover/row:text-gray-600 dark:text-gray-500 dark:group-hover/row:text-gray-300"
+                    />
                   </div>
                   <p
                     v-if="check.error || check.description"
@@ -464,9 +530,25 @@ const formatMb = (mb: number) =>
                   >
                     {{ check.error ?? check.description }}
                   </p>
+                  <p v-if="history?.incident" class="text-xs mt-0.5" :class="history.incident.text">
+                    {{ history.incident.label }}
+                  </p>
                 </div>
                 <span
-                  class="text-xs text-gray-600 dark:text-gray-400 text-right tabular-nums pt-0.5"
+                  class="text-right pt-0.5"
+                  :title="history ? `Uptime over the last ${UPTIME_WINDOW_DAYS} days` : undefined"
+                >
+                  <template v-if="history">
+                    <span
+                      class="block text-xs font-semibold tabular-nums"
+                      :class="history.uptimeClass"
+                      >{{ history.uptime }}</span
+                    >
+                    <span class="block text-[11px] text-gray-500 dark:text-gray-500">uptime</span>
+                  </template>
+                </span>
+                <span
+                  class="hidden sm:block text-xs text-gray-600 dark:text-gray-400 text-right tabular-nums pt-0.5"
                 >
                   {{ formatDuration(check.duration / 1000) }}
                 </span>
