@@ -1,17 +1,6 @@
+import type { StatsBucket } from "@/enums";
+
 import { api } from "./client";
-
-export const PLAYLIST_STATUS = {
-  Queued: 0,
-  Processing: 1,
-  Partial: 2,
-  Ready: 3,
-  Failed: 4,
-  Cancelled: 5,
-  CancellationRequested: 6,
-} as const;
-
-export const PLAYLIST_BUCKET = { Hour: 0, Day: 1 } as const;
-export type PlaylistBucket = (typeof PLAYLIST_BUCKET)[keyof typeof PLAYLIST_BUCKET];
 
 export interface JobStatusCount {
   status: number;
@@ -23,11 +12,6 @@ export interface PlaylistRatePoint {
   total: number;
   failed: number;
   failureRate: number;
-}
-
-export interface PlaylistVolumePoint {
-  bucketStart: string; // ISO
-  count: number;
 }
 
 export interface PlaylistDurationStats {
@@ -45,7 +29,7 @@ export interface PlaylistOverviewResponse {
 export interface PlaylistTrendParams {
   from: string;
   to: string;
-  bucket: PlaylistBucket;
+  bucket: StatsBucket;
 }
 
 export interface PlaylistTrendResponse {
@@ -53,7 +37,6 @@ export interface PlaylistTrendResponse {
   to: string;
   bucket: number;
   failureRate: PlaylistRatePoint[];
-  volume: PlaylistVolumePoint[];
 }
 
 export const playlistStatsApi = {
