@@ -1,10 +1,6 @@
 import { defineQueryOptions } from "@pinia/colada";
 
-import type {
-  PreviewJobTrendParams,
-  PreviewJobType,
-  PreviewVolumeParams,
-} from "@/api/previewsStats";
+import type { PreviewJobTrendParams, PreviewJobType } from "@/api/previewsStats";
 
 import { previewsStatsApi } from "@/api/previewsStats";
 
@@ -14,13 +10,6 @@ const ROOT = ["previews-stats"] as const;
 export const previewsOverview = defineQueryOptions(() => ({
   key: [...ROOT, "overview"],
   query: () => previewsStatsApi.getOverview(),
-  staleTime: 15_000,
-}));
-
-export const previewsVolume = defineQueryOptions((params: PreviewVolumeParams) => ({
-  key: [...ROOT, "volume", params.from, params.to, params.bucket],
-  query: () => previewsStatsApi.getVolume(params),
-  placeholderData: (prev) => prev,
   staleTime: 15_000,
 }));
 
