@@ -53,6 +53,7 @@ import { OperationalEventSeverity } from "./operational-event-severity";
 import { OperationalEventStatus } from "./operational-event-status";
 import { PlaylistSort } from "./playlist-sort";
 import { ServiceType } from "./service-type";
+import { StatsBucket } from "./stats-bucket";
 import { TextPreviewTruncation } from "./text-preview-truncation";
 import { WrappedCardType } from "./wrapped-card-type";
 
@@ -106,6 +107,7 @@ export {
   OperationalEventSeverity,
   OperationalEventStatus,
   ServiceType,
+  StatsBucket,
   TextPreviewTruncation,
   WrappedCardType,
 };
