@@ -460,6 +460,7 @@ public class SystemCheckerTests
         checker.GetOperatingSystem().Returns(System.Runtime.InteropServices.OSPlatform.Linux);
         checker.IsDockerInstalled().Returns(true);
         checker.IsDockerComposeInstalled().Returns(true);
+        checker.IsDockerBuildxInstalled().Returns(true);
         checker.IsDockerDaemonRunning().Returns(true);
         checker.GetDockerVersion().Returns("Docker version 27.0.1");
         checker.GetDockerComposeVersion().Returns("Docker Compose version v2.29.0");
