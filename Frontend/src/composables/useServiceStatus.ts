@@ -32,7 +32,7 @@ const levelOf = (event: OperationalEvent | undefined): HealthLevel => {
 
 /**
  * Live per-service health (active incident) and trailing uptime, shared by the admin
- * hubs and the health strip. Both queries poll while the tab is visible unless `poll` is off.
+ * pages. Both queries poll while the tab is visible unless `poll` is off.
  */
 export const useServiceStatus = ({ poll = true }: { poll?: boolean } = {}) => {
   // Five-minute steps keep the uptime key stable between polls while the window advances.
@@ -46,7 +46,7 @@ export const useServiceStatus = ({ poll = true }: { poll?: boolean } = {}) => {
   const history = useQuery(statusHistory());
   const uptimes = useQuery(() => serviceUptimes(uptimeRange.value));
 
-  // A page that also mounts the health strip reads the shared cache without polling twice.
+  // A page whose child already polls these queries reads the shared cache without polling twice.
   if (poll) {
     useLiveRefresh(history.refetch, 30_000);
     useLiveRefresh(uptimes.refetch, 60_000);

@@ -110,40 +110,6 @@ public class StatsMathTests
     }
 
     [Fact]
-    public void Volume_counts_every_item_by_creation_bucket_in_order()
-    {
-        var createdAt = new List<DateTime>
-        {
-            Utc(2026, 8, 21, 12, 52),
-            Utc(2026, 8, 21, 11),
-            Utc(2026, 8, 21, 12, 5),
-        };
-
-        var points = StatsMath.Volume(createdAt, From, To, StatsBucket.Hour);
-
-        points.Should().Equal(
-            new JobVolumePoint(Utc(2026, 8, 21, 11), 1),
-            new JobVolumePoint(Utc(2026, 8, 21, 12), 2));
-    }
-
-    [Fact]
-    public void Volume_leaves_out_items_created_outside_the_window()
-    {
-        var from = Utc(2026, 8, 21, 10);
-        var to = Utc(2026, 8, 21, 13);
-
-        // A job that started before the window but finished inside it still comes back from the
-        // repository, for the failure rate
-        var createdAt = new List<DateTime> { Utc(2026, 8, 21, 9, 20), from, Utc(2026, 8, 21, 12, 59), to };
-
-        var points = StatsMath.Volume(createdAt, from, to, StatsBucket.Hour);
-
-        points.Should().Equal(
-            new JobVolumePoint(Utc(2026, 8, 21, 10), 1),
-            new JobVolumePoint(Utc(2026, 8, 21, 12), 1));
-    }
-
-    [Fact]
     public void Duration_takes_the_average_and_nearest_rank_percentiles()
     {
         // Run times of 10, 20, 30, 40 and 50 minutes

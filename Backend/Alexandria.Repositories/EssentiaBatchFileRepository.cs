@@ -252,7 +252,7 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
         var datePart = bucket == EnrichmentBucket.Day ? "day" : "hour";
 
         return await context.Database.SqlQuery<EnrichmentFailureRatePointDto>($"""
-                                                                               SELECT date_trunc({datePart}, f."CreatedAt") AS "Bucket",
+                                                                               SELECT date_trunc({datePart}, j."CompletedAt") AS "Bucket",
                                                                                       b."Backbone" AS "Backbone",
                                                                                       COUNT(*) FILTER (WHERE j."Status" = 'Failed')::int AS "Failed",
                                                                                       COUNT(*) FILTER (WHERE j."Status" = 'Ready')::int AS "Succeeded",
@@ -261,8 +261,8 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
                                                                                JOIN "EssentiaBatches" b ON b."Id" = f."BatchId"
                                                                                JOIN "Jobs" j ON j."Id" = f."JobId"
                                                                                WHERE f."DeletedAt" IS NULL
-                                                                                 AND f."CreatedAt" >= {from}
-                                                                                 AND f."CreatedAt" < {to}
+                                                                                 AND j."CompletedAt" >= {from}
+                                                                                 AND j."CompletedAt" < {to}
                                                                                  AND (j."Status" = 'Ready' OR j."Status" = 'Failed')
                                                                                GROUP BY 1, 2
                                                                                ORDER BY "Bucket", "Backbone"
@@ -285,24 +285,6 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
                                                                        GROUP BY b."Backbone"
                                                                        ORDER BY b."Backbone"
                                                                        """)
-            .ToListAsync(ct);
-    }
-
-    public async Task<IReadOnlyList<EnrichmentVolumePointDto>> GetVolumeByHourAsync(
-        DateTime from,
-        DateTime to,
-        CancellationToken ct = default)
-    {
-        return await context.Database.SqlQuery<EnrichmentVolumePointDto>($"""
-                                                                          SELECT date_trunc('hour', "CreatedAt") AS "Hour",
-                                                                                 COUNT(*)::int AS "Count"
-                                                                          FROM "EssentiaBatchFiles"
-                                                                          WHERE "DeletedAt" IS NULL
-                                                                            AND "CreatedAt" >= {from}
-                                                                            AND "CreatedAt" < {to}
-                                                                          GROUP BY date_trunc('hour', "CreatedAt")
-                                                                          ORDER BY "Hour"
-                                                                          """)
             .ToListAsync(ct);
     }
 }

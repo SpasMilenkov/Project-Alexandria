@@ -9,15 +9,7 @@ import { Aside } from '@astrojs/starlight/components';
   Everything on this page is in the **Admin** section of the sidebar, which only accounts with the **Administrator** role can see. Other accounts who open these addresses are turned away.
 </Aside>
 
-The **Admin** section has eight entries: **Overview**, **Users**, **Storage**, **Access & security**, **System vitals**, **Incidents**, **Integrations** and **Configuration**.
-
-## Overview
-
-**Overview** (`/dashboard/admin`, titled "Administration") is the landing page. A badge next to the title shows the overall system state, and a **Service health** strip shows each monitored service. Below it, cards link to the other pages in three groups:
-
-- **Operations**: System health, Incident history and Integrations.
-- **Users and storage**: User registry, Storage, and Access & security.
-- **Configuration**: System configuration.
+The **Admin** section has six entries: **System vitals**, **Incidents**, **Users**, **Storage**, **Access & security** and **Configuration**. System vitals is the landing page: `/dashboard/admin` opens it.
 
 ## User registry
 
@@ -65,9 +57,9 @@ A per-person view of the same idea is **My storage**, described in [Files & Vers
 
 **Overview** summarizes sign-in activity over a **Time window** of 30, 60 or 90 days:
 
-- Tiles for **Active accounts**, **Live sessions**, **Failed sign-ins** (compared with the previous window) and **Locked accounts**.
+- A **Summary** of **Active accounts**, **Live sessions**, **Failed sign-ins** (compared with the previous window) and **Locked accounts**.
 - **Accounts**: each account's last sign-in, sign-ins, live sessions, new networks and failed attempts, with a status. Select an account to see its log.
-- **Networks**: the addresses people signed in from, with new ones marked.
+- **Networks**: the latest addresses people signed in from, with new ones marked. The arrow in its header shows every address in place of the accounts table, and the arrow back returns to it.
 - **Failed sign-ins**: why they failed (such as no account with that email), where they came from, and emails that have no account.
 
 **Full log** (`/dashboard/admin/activity/log`, "Activity log") is the audit trail. It shows a **Timeline** of events with filters for **When**, **People** ("Done by"), **What happened** and **Origin** (source), a **Live** switch that refreshes every 15 seconds, and an **Export** menu that downloads **CSV** or **JSON**.
@@ -84,17 +76,19 @@ There is no upload size setting. See [Uploads & Previews](/guides/uploads-and-pr
 
 ## System vitals
 
-**System vitals** (`/dashboard/admin/service-status`) shows live checks with an overall badge, when they were last run and a refresh button. Checks are grouped into **Infrastructure** (database, message queue, file storage), **Messaging** (the message relay that hands work to workers) and **Workers** (document, media, media metadata, lyrics and transpilation). Below them, **Database backups** shows how the backups are doing (see [On the admin page](/operations/backup-and-restore/#on-the-admin-page)). Then come resource panels for the API process: memory usage and cleanups, uptime, CPU time and threads.
+**System vitals** (`/dashboard/admin/service-status`) is the one place for how each part of the server is doing. It shows live checks with an overall badge, when they were last run and a refresh button. Checks are grouped into **Infrastructure** (database, message queue, file storage) and **Workers**, named after the feature each one serves: **Audio analysis**, **Transpilation**, **Media previews**, **Document previews**, **Playlists** and **Lyrics**. Failing checks are listed first. Each worker row also shows its uptime over the last 30 days and, while one is open, how long its incident has lasted. Below the checks, **Database backups** shows how the backups are doing (see [On the admin page](/operations/backup-and-restore/#on-the-admin-page)).
+
+The side column adds the API's own 30-day uptime and the **Message relay** panel: its live check, how much work is waiting for the message broker, and messages the broker keeps refusing, with **Resend dead**. At the bottom are resource panels for the API process: memory usage and cleanups, uptime, CPU time and threads.
+
+### Service dashboards
+
+Select a worker row to open its **monitoring dashboard**: how much work is waiting and running, how much finished or failed over the last 24 hours or 7 days, and a chart of finished work over that time. An open incident shows as a banner at the top, with a link to it on the Incidents page, where past incidents live too. Opening a service from an incident on the Incidents page works the same way. The dashboards have no settings to change; the back arrow returns to System vitals. The old `/dashboard/admin/integrations` address now opens System vitals.
+
+Some dashboards include recovery tools for stuck work, such as a list of failed jobs with **Requeue** and **Requeue all**. The Previews dashboard also shows how many documents could be text-searched, and why others could not.
 
 ## Incidents
 
-**Incidents** (`/dashboard/admin/incident-history`) is the history of problems. It repeats the **Service health** strip, shows an **Incident calendar** you can filter by service and move through by month and year (click a day, then **View events**), and an **Incident Log** you can filter by service, type, severity and status (**Active** or **Resolved**). Links from other pages, such as the health strip, open this page already filtered.
-
-## Integrations
-
-**Integrations** (`/dashboard/admin/integrations`) is a set of **monitoring dashboards**, one per background feature: **Audio analysis**, **Transcoding**, **Previews**, **Playlists**, **Lyrics** (when lyrics are enabled) and **Auto-tagging**. Each card shows live status and opens a page with queue depth, failure rates, throughput and history. They have no settings to change.
-
-Some pages include recovery tools for stuck work, such as a list of failed jobs with **Requeue** and **Requeue all**, and on the Integrations page a **Message relay** panel with **Resend dead** for messages the broker keeps refusing. The Previews page also shows how many documents could be text-searched, and why others could not.
+**Incidents** (`/dashboard/admin/incident-history`) is the history of problems. It shows an **Incident calendar** you can filter by service and move through by month and year (click a day, then **View events**), and an **Incident Log** you can filter by service, type, severity and status (**Active** or **Resolved**). Links from other pages open this page already filtered.
 
 Rules that decide what happens to files when they are added to a folder (conversion, auto-tagging and so on) are not here. They are folder rules; see [Automation](/guides/automation/) and [Access policies](/guides/access-policies/).
 

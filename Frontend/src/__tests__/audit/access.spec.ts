@@ -5,9 +5,12 @@ import type { AccountAccessSummary } from "@/api/adminAudit";
 import { LoginFailureReason } from "@/enums";
 import {
   FAILURE_REASON_LABELS,
+  LOCAL_NETWORK_LABEL,
+  LOOPBACK_LABEL,
   failedTrendCaption,
   isLockedOut,
   isWithinDays,
+  networkLabel,
   sessionDeviceLabels,
 } from "@/features/audit/access";
 
@@ -67,5 +70,50 @@ describe("access overview helpers", () => {
     expect(failedTrendCaption(5, 3, 30)).toBe("2 more than the 30 days before");
     expect(failedTrendCaption(1, 4, 90)).toBe("3 fewer than the 90 days before");
     expect(failedTrendCaption(2, 2, 30)).toBe("Same as the 30 days before");
+  });
+});
+
+describe("networkLabel", () => {
+  it("names loopback addresses, including the IPv6-mapped form", () => {
+    for (const address of ["127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1"]) {
+      expect(networkLabel(address)).toBe(LOOPBACK_LABEL);
+    }
+  });
+
+  it("names private and link-local ranges", () => {
+    const local = [
+      "10.0.0.5",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.168.1.20",
+      "169.254.3.4",
+      "::FFFF:192.168.1.20",
+      "fd12:3456::1",
+      "fc00::1",
+      "fe80::1",
+      "febf::1",
+    ];
+
+    for (const address of local) {
+      expect(networkLabel(address)).toBe(LOCAL_NETWORK_LABEL);
+    }
+  });
+
+  it("leaves public addresses and look-alikes unnamed", () => {
+    const outside = [
+      "8.8.8.8",
+      "172.15.0.1",
+      "172.32.0.1",
+      "192.169.1.1",
+      "11.0.0.1",
+      "100.64.0.1",
+      "2001:db8::1",
+      "fd1::1",
+      "fec0::1",
+    ];
+
+    for (const address of outside) {
+      expect(networkLabel(address)).toBeNull();
+    }
   });
 });

@@ -16,12 +16,6 @@ export const INTEGRATIONS_QUERY_KEYS = {
   queueDepth: () => [...INTEGRATIONS_QUERY_KEYS.root, "queue-depth"],
   root: ["audio-analysis"] as const,
   stuck: () => [...INTEGRATIONS_QUERY_KEYS.root, "stuck"],
-  volumeByHour: (from: string, to: string) => [
-    ...INTEGRATIONS_QUERY_KEYS.root,
-    "volume-by-hour",
-    from,
-    to,
-  ],
 };
 
 export const queueDepth = defineQueryOptions(() => ({
@@ -55,13 +49,6 @@ export const batches = defineQueryOptions((limit?: number) => ({
   key: INTEGRATIONS_QUERY_KEYS.batches(limit ?? null),
   query: () => audioAnalysisApi.getBatches(limit),
   staleTime: 10000,
-}));
-
-export const volumeByHour = defineQueryOptions((range: { from: string; to: string }) => ({
-  key: INTEGRATIONS_QUERY_KEYS.volumeByHour(range.from, range.to),
-  query: () => audioAnalysisApi.getVolumeByHour(range.from, range.to),
-  placeholderData: (prev) => prev,
-  staleTime: 15000,
 }));
 
 export const getFileAudioAnalysis = defineQueryOptions((fileId: string) => ({

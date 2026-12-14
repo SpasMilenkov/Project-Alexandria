@@ -6,418 +6,286 @@ import {
   type ChartData,
   Chart as ChartJS,
   type ChartOptions,
-  Filler,
   Legend,
-  LineElement,
   LinearScale,
-  PointElement,
-  Title,
   Tooltip,
 } from "chart.js";
-import { computed, ref, watch } from "vue";
-import { Bar, Line } from "vue-chartjs";
-import { useRoute, useRouter } from "vue-router";
+import { computed, ref } from "vue";
+import { Bar } from "vue-chartjs";
 
-import type { PreviewJobType, PreviewStatsBucket } from "@/api/previewsStats";
-
-import { PREVIEW_JOB_STATUS, PREVIEW_JOB_TYPE, PREVIEW_STATS_BUCKET } from "@/api/previewsStats";
-import EventsFeed from "@/components/dashboard/admin/monitoring/EventsFeed.vue";
+import { PREVIEW_JOB_TYPE, type PreviewJobType } from "@/api/previewsStats";
 import JobRecoveryPanel from "@/components/dashboard/admin/monitoring/JobRecoveryPanel.vue";
 import ChartFrame from "@/components/dashboard/integrations/ChartFrame.vue";
 import DocumentTextCoverage from "@/components/dashboard/integrations/DocumentTextCoverage.vue";
 import IntegrationPageHeader from "@/components/dashboard/integrations/IntegrationPageHeader.vue";
 import IntegrationPanel from "@/components/dashboard/integrations/IntegrationPanel.vue";
+import OpenIncidentBanner from "@/components/dashboard/integrations/OpenIncidentBanner.vue";
 import SegmentedControl from "@/components/dashboard/integrations/SegmentedControl.vue";
-import StatTile from "@/components/dashboard/integrations/StatTile.vue";
+import WorkerJobCard from "@/components/dashboard/integrations/WorkerJobCard.vue";
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useRollingNow } from "@/composables/useRollingNow";
+import { useServiceStatus } from "@/composables/useServiceStatus";
 import { useTheme } from "@/composables/useTheme";
 import { JobType, ServiceType } from "@/enums";
-import { parseDeepLinkQuery } from "@/features/monitoring/service-routing";
 import {
-  previewsJobOverview,
-  previewsJobTrend,
-  previewsOverview,
-  previewsVolume,
-} from "@/queries/previewsStats";
-import { formatBucketLabel, formatDuration } from "@/utils/date-formatters";
-import { formatBytes } from "@/utils/size";
+  DASHBOARD_WINDOWS,
+  DASHBOARD_WINDOW_LABELS,
+  DASHBOARD_WINDOW_OPTIONS,
+  type DashboardWindow,
+  bucketStarts,
+  percentileTiming,
+  queueCounts,
+  windowTotals,
+} from "@/features/monitoring/job-dashboard";
+import { storedSummary, throughputSeries } from "@/features/monitoring/preview-dashboard";
+import { previewsJobOverview, previewsJobTrend, previewsOverview } from "@/queries/previewsStats";
+import { formatBucketLabel } from "@/utils/date-formatters";
 
-ChartJS.register(
-  Title,
-  Tooltip,
-  Legend,
-  LineElement,
-  PointElement,
-  BarElement,
-  CategoryScale,
-  LinearScale,
-  Filler,
-);
+ChartJS.register(Tooltip, Legend, BarElement, CategoryScale, LinearScale);
 
-const route = useRoute();
-const router = useRouter();
-const { isDark } = useTheme();
+const SERVICES = [ServiceType.MediaPreviews, ServiceType.DocumentPreviews];
 
-type Scope = "all" | "media" | "docs";
+const windowChoice = ref<DashboardWindow>("day");
+const settings = computed(() => DASHBOARD_WINDOWS[windowChoice.value]);
 
-// ?service= picks the half (deep links); absent → both
-const scope = ref<Scope>("all");
-
-const feedDateRange = ref<{ from: Date; to: Date } | null>(null);
-const initialSeverity = ref<number | null>(null);
-const highlightId = ref<string | null>(null);
-
-const applyQuery = () => {
-  const params = parseDeepLinkQuery(route.query);
-
-  if (params.service === ServiceType.MediaPreviews) scope.value = "media";
-  else if (params.service === ServiceType.DocumentPreviews) scope.value = "docs";
-  else scope.value = "all";
-
-  feedDateRange.value = params.from && params.to ? { from: params.from, to: params.to } : null;
-  initialSeverity.value = params.severity ?? null;
-  highlightId.value = params.eventId ?? null;
-};
-
-watch(() => route.query, applyQuery, { immediate: true });
-
-const setScope = (next: Scope) => {
-  scope.value = next;
-  const query = { ...route.query };
-  if (next === "all") delete query.service;
-  else {
-    query.service = String(
-      next === "media" ? ServiceType.MediaPreviews : ServiceType.DocumentPreviews,
-    );
-  }
-  void router.replace({ query });
-};
-
-const SCOPE_TABS: { label: string; value: Scope }[] = [
-  { label: "Both", value: "all" },
-  { label: "Media", value: "media" },
-  { label: "Documents", value: "docs" },
-];
-
-// Overview + volume
-const rangeOptions = [
-  { label: "24h", value: 24 * 60 * 60 * 1000 },
-  { label: "7d", value: 7 * 24 * 60 * 60 * 1000 },
-] as const;
-
-const bucketOptions: { label: string; value: PreviewStatsBucket }[] = [
-  { label: "Hourly", value: PREVIEW_STATS_BUCKET.Hour },
-  { label: "Daily", value: PREVIEW_STATS_BUCKET.Day },
-];
-
-const rangeMs = ref(rangeOptions[0].value);
-const bucket = ref<PreviewStatsBucket>(PREVIEW_STATS_BUCKET.Hour);
-
-// Minute ticks move the trailing window forward, which refetches the trend under a new key.
+// Minute ticks move the trailing window forward, which refetches the trends under a new key.
 const { now } = useRollingNow();
 
-const volumeParams = computed(() => {
-  const to = now.value;
-  return {
-    from: new Date(to - rangeMs.value).toISOString(),
-    to: new Date(to).toISOString(),
-    bucket: bucket.value,
-  };
+const windowRange = computed(() => ({
+  from: now.value - settings.value.ms,
+  to: now.value,
+}));
+
+const trendParams = (type: PreviewJobType) => ({
+  bucket: settings.value.bucket,
+  from: new Date(windowRange.value.from).toISOString(),
+  to: new Date(windowRange.value.to).toISOString(),
+  type,
 });
 
-const {
-  data: overview,
-  isPending: overviewLoading,
-  refetch: refetchOverview,
-} = useQuery(previewsOverview());
+const mediaOverview = useQuery(() => previewsJobOverview(PREVIEW_JOB_TYPE.MediaPreview));
+const documentOverview = useQuery(() => previewsJobOverview(PREVIEW_JOB_TYPE.DocumentPreview));
+const mediaTrend = useQuery(() => previewsJobTrend(trendParams(PREVIEW_JOB_TYPE.MediaPreview)));
+const documentTrend = useQuery(() =>
+  previewsJobTrend(trendParams(PREVIEW_JOB_TYPE.DocumentPreview)),
+);
+const stored = useQuery(previewsOverview());
 
-// Overview counts have a fixed key, so they are polled explicitly.
-useLiveRefresh(refetchOverview, 60_000);
-const { data: volume, isPending: volumeLoading } = useQuery(() =>
-  previewsVolume(volumeParams.value),
+// Queue and stored counts have fixed keys, so they are polled explicitly.
+useLiveRefresh(mediaOverview.refetch, 60_000);
+useLiveRefresh(documentOverview.refetch, 60_000);
+useLiveRefresh(stored.refetch, 60_000);
+
+// The page header already polls service health.
+const { healthOf, isLoading: healthLoading } = useServiceStatus({ poll: false });
+
+const workerCards = computed(() => [
+  {
+    timing: percentileTiming(mediaOverview.data.value?.duration ?? null),
+    health: healthLoading.value ? null : healthOf(ServiceType.MediaPreviews),
+    icon: "i-lucide-images",
+    loading: mediaOverview.isPending.value || mediaTrend.data.value === undefined,
+    queue: queueCounts(mediaOverview.data.value?.statusCounts ?? []),
+    title: "Media previews",
+    totals: windowTotals(mediaTrend.data.value?.failureRate ?? []),
+  },
+  {
+    timing: percentileTiming(documentOverview.data.value?.duration ?? null),
+    health: healthLoading.value ? null : healthOf(ServiceType.DocumentPreviews),
+    icon: "i-lucide-file-text",
+    loading: documentOverview.isPending.value || documentTrend.data.value === undefined,
+    queue: queueCounts(documentOverview.data.value?.statusCounts ?? []),
+    title: "Document previews",
+    totals: windowTotals(documentTrend.data.value?.failureRate ?? []),
+  },
+]);
+
+const series = computed(() =>
+  throughputSeries(
+    mediaTrend.data.value?.failureRate ?? [],
+    documentTrend.data.value?.failureRate ?? [],
+    bucketStarts(windowRange.value.from, windowRange.value.to, settings.value.unit),
+  ),
 );
 
-// Discrete preview jobs (P6): the active scope selects the backing job type,
-// absent scope combines both preview worker types.
-const scopeJobType = computed<PreviewJobType | undefined>(() => {
-  if (scope.value === "media") return PREVIEW_JOB_TYPE.MediaPreview;
-  if (scope.value === "docs") return PREVIEW_JOB_TYPE.DocumentPreview;
-  return undefined;
-});
-
-const jobTrendParams = computed(() => ({ ...volumeParams.value, type: scopeJobType.value }));
-
-const {
-  data: jobOverview,
-  isPending: jobOverviewLoading,
-  refetch: refetchJobOverview,
-} = useQuery(() => previewsJobOverview(scopeJobType.value));
-
-useLiveRefresh(refetchJobOverview, 60_000);
-const { data: jobTrend, isPending: jobTrendLoading } = useQuery(() =>
-  previewsJobTrend(jobTrendParams.value),
+const chartLoading = computed(
+  () => mediaTrend.data.value === undefined || documentTrend.data.value === undefined,
 );
 
-const jobStatusCount = (status: number): number =>
-  jobOverview.value?.statusCounts.find((entry) => entry.status === status)?.count ?? 0;
-
-const queueDepth = computed(
-  () =>
-    jobStatusCount(PREVIEW_JOB_STATUS.Queued) +
-    jobStatusCount(PREVIEW_JOB_STATUS.Processing) +
-    jobStatusCount(PREVIEW_JOB_STATUS.CancellationRequested),
+const chartEmpty = computed(() =>
+  [...series.value.media, ...series.value.documents, ...series.value.failed].every(
+    (count) => count === 0,
+  ),
 );
 
-const failedAllTime = computed(() => jobStatusCount(PREVIEW_JOB_STATUS.Failed));
-
-const windowSuccessRate = computed(() => {
-  const points = jobTrend.value?.failureRate ?? [];
-  const total = points.reduce((sum, p) => sum + p.total, 0);
-  const failed = points.reduce((sum, p) => sum + p.failed, 0);
-  if (total === 0) return null;
-  return Math.round((1 - failed / total) * 1000) / 10;
-});
-
-const kindTotal = (kind: number): number =>
-  overview.value?.byKind.find((entry) => entry.kind === kind)?.count ?? 0;
-
-const totalArtifacts = computed(() =>
-  (overview.value?.byKind ?? []).reduce((sum, entry) => sum + entry.count, 0),
-);
-
-const totalSizeBytes = computed(() =>
-  (overview.value?.byKind ?? []).reduce((sum, entry) => sum + entry.totalSizeBytes, 0),
-);
+const { isDark } = useTheme();
 
 const gridColor = computed(() =>
   isDark.value ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.08)",
 );
 const tickColor = computed(() => (isDark.value ? "#9ca3af" : "#6b7280"));
 
-const bucketLabel = (iso: string): string =>
-  formatBucketLabel(iso, bucket.value === PREVIEW_STATS_BUCKET.Hour ? "hour" : "day");
+// Validated as a set for colour-blind and normal separation on light and dark surfaces.
+const SERIES_COLORS = computed(() =>
+  isDark.value
+    ? { documents: "#00a888", failed: "#dc3c3d", media: "#338ced" }
+    : { documents: "#00b894", failed: "#dc3c3d", media: "#257de0" },
+);
 
-const volumeChartData = computed<ChartData<"bar">>(() => ({
-  labels: (volume.value?.points ?? []).map((p) => bucketLabel(p.bucketStart)),
+const chartData = computed<ChartData<"bar">>(() => ({
   datasets: [
     {
-      label: "Thumbnails",
-      data: (volume.value?.points ?? []).map((p) => p.thumbnails),
-      backgroundColor: "#5B7FA6",
+      backgroundColor: SERIES_COLORS.value.media,
       borderRadius: 3,
+      data: series.value.media,
+      label: "Media previews",
     },
     {
-      label: "Preview images",
-      data: (volume.value?.points ?? []).map((p) => p.previews),
-      backgroundColor: "#C17B5C",
+      backgroundColor: SERIES_COLORS.value.documents,
       borderRadius: 3,
+      data: series.value.documents,
+      label: "Document previews",
+    },
+    {
+      backgroundColor: SERIES_COLORS.value.failed,
+      borderRadius: 3,
+      data: series.value.failed,
+      label: "Failed",
     },
   ],
+  labels: series.value.starts.map((start) => formatBucketLabel(start, settings.value.unit)),
 }));
 
-const volumeOptions = computed<ChartOptions<"bar">>(() => ({
-  responsive: true,
+const chartOptions = computed<ChartOptions<"bar">>(() => ({
   maintainAspectRatio: false,
   plugins: {
     legend: { display: true, labels: { color: tickColor.value } },
     tooltip: { intersect: false, mode: "index" as const },
   },
+  responsive: true,
   scales: {
     x: {
+      grid: { display: false },
       stacked: true,
-      grid: { color: gridColor.value },
-      ticks: { color: tickColor.value, maxRotation: 0 },
+      ticks: { autoSkip: true, color: tickColor.value, maxRotation: 0 },
     },
     y: {
-      stacked: true,
       beginAtZero: true,
       grid: { color: gridColor.value },
+      stacked: true,
       ticks: { color: tickColor.value, precision: 0 },
     },
   },
 }));
 
-const rateChartData = computed<ChartData<"line">>(() => ({
-  labels: (jobTrend.value?.failureRate ?? []).map((p) => bucketLabel(p.bucketStart)),
-  datasets: [
-    {
-      label: "Failure rate %",
-      data: (jobTrend.value?.failureRate ?? []).map((p) => p.failureRate),
-      borderColor: "#dc2626",
-      backgroundColor: "rgba(220, 38, 38, 0.15)",
-      tension: 0.3,
-      fill: true,
-      pointRadius: 2,
-    },
-  ],
-}));
-
-const rateOptions = computed<ChartOptions<"line">>(() => ({
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: { display: false },
-    tooltip: { intersect: false, mode: "index" as const },
-  },
-  scales: {
-    x: { grid: { color: gridColor.value }, ticks: { color: tickColor.value, maxRotation: 0 } },
-    y: {
-      beginAtZero: true,
-      max: 100,
-      grid: { color: gridColor.value },
-      ticks: { color: tickColor.value },
-    },
-  },
-}));
-
-interface IncidentScope {
-  label: string;
-  service: ServiceType;
-}
-
-const incidentScopes = computed<IncidentScope[]>(() => {
-  if (scope.value === "media") {
-    return [{ label: "Media Previews", service: ServiceType.MediaPreviews }];
-  }
-  if (scope.value === "docs") {
-    return [{ label: "Document Previews", service: ServiceType.DocumentPreviews }];
-  }
-  return [
-    { label: "Media Previews", service: ServiceType.MediaPreviews },
-    { label: "Document Previews", service: ServiceType.DocumentPreviews },
-  ];
-});
+const storedLine = computed(() =>
+  stored.data.value ? storedSummary(stored.data.value.byKind) : null,
+);
 </script>
 
 <template>
   <div class="flex h-full w-full flex-1 flex-col gap-3 p-3">
-    <IntegrationPageHeader
-      title="Previews"
-      icon="i-lucide-images"
-      :services="[ServiceType.MediaPreviews, ServiceType.DocumentPreviews]"
-    >
+    <IntegrationPageHeader title="Previews" icon="i-lucide-images" :services="SERVICES">
       <template #actions>
         <SegmentedControl
-          :model-value="scope"
-          :options="SCOPE_TABS"
-          label="Preview worker"
-          @update:model-value="setScope"
+          v-model="windowChoice"
+          :options="DASHBOARD_WINDOW_OPTIONS"
+          label="Time range"
         />
-        <SegmentedControl v-model="rangeMs" :options="rangeOptions" label="Time range" />
-        <SegmentedControl v-model="bucket" :options="bucketOptions" label="Bucket size" />
       </template>
     </IntegrationPageHeader>
 
-    <div class="min-h-0 flex-1 overflow-y-auto">
-      <div class="flex flex-col gap-3">
-        <section aria-labelledby="previews-artifacts" class="flex flex-col gap-3">
-          <h2
-            id="previews-artifacts"
-            class="px-1 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400"
-          >
-            Artifacts
-          </h2>
-
-          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile label="Total artifacts" :loading="overviewLoading">
-              {{ totalArtifacts.toLocaleString() }}
-            </StatTile>
-            <StatTile label="Total size" :loading="overviewLoading">
-              {{ formatBytes(totalSizeBytes) }}
-            </StatTile>
-            <StatTile label="Thumbnails" :loading="overviewLoading">
-              {{ kindTotal(0).toLocaleString() }}
-            </StatTile>
-            <StatTile label="Preview images" :loading="overviewLoading">
-              {{ kindTotal(1).toLocaleString() }}
-            </StatTile>
-          </div>
-
-          <IntegrationPanel title="Artifacts created">
-            <ChartFrame :loading="volumeLoading">
-              <Bar :data="volumeChartData" :options="volumeOptions" />
-            </ChartFrame>
-          </IntegrationPanel>
-        </section>
-
-        <section aria-labelledby="previews-jobs" class="flex flex-col gap-3">
-          <h2
-            id="previews-jobs"
-            class="px-1 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400"
-          >
-            Jobs
-          </h2>
-
-          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatTile label="Queue depth" :loading="jobOverviewLoading">{{ queueDepth }}</StatTile>
-            <StatTile
-              label="Failed jobs"
-              :loading="jobOverviewLoading"
-              :tone="failedAllTime > 0 ? 'danger' : 'default'"
-            >
-              {{ failedAllTime }}
-            </StatTile>
-            <StatTile label="Success rate (window)" :loading="jobTrendLoading">
-              {{ windowSuccessRate === null ? "—" : `${windowSuccessRate}%` }}
-            </StatTile>
-            <StatTile label="Avg duration (30d)" :loading="jobOverviewLoading">
-              {{
-                jobOverview?.duration
-                  ? formatDuration(jobOverview.duration.avgMinutes * 60, { style: "short" })
-                  : "—"
-              }}
-            </StatTile>
-          </div>
-
-          <IntegrationPanel title="Failure rate">
-            <ChartFrame :loading="jobTrendLoading">
-              <Line :data="rateChartData" :options="rateOptions" />
-            </ChartFrame>
-          </IntegrationPanel>
-
-          <div class="grid grid-cols-1 gap-3 lg:grid-cols-2">
-            <JobRecoveryPanel :type="JobType.MediaPreview" title="Media preview jobs" />
-            <JobRecoveryPanel :type="JobType.DocumentPreview" title="Document preview jobs" />
-          </div>
-        </section>
-
-        <!-- The text sweep runs in the document worker, so it belongs to the documents half. -->
-        <section
-          v-if="scope !== 'media'"
-          aria-labelledby="previews-document-text"
-          class="flex flex-col gap-3"
-        >
-          <h2
-            id="previews-document-text"
-            class="px-1 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400"
-          >
-            Document text
-          </h2>
-
-          <DocumentTextCoverage />
-        </section>
-
-        <section
-          v-for="incident in incidentScopes"
-          :key="incident.service"
-          :aria-labelledby="`previews-incidents-${incident.service}`"
-          class="flex flex-col gap-2"
-        >
-          <h2
-            :id="`previews-incidents-${incident.service}`"
-            class="px-1 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400"
-          >
-            {{ incident.label }} incidents
-          </h2>
-          <EventsFeed
-            :date-range="feedDateRange"
-            :initial-service-type="incident.service"
-            :initial-severity="initialSeverity"
-            :highlight-id="highlightId"
-            locked-service
+    <!-- Same frame as System vitals: a fixed side column for the per-worker state and
+         document text, the wide column for the chart and the job lists. From lg up the page
+         fits the screen and the lists scroll inside their panels, so both columns end level. -->
+    <div class="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+      <div
+        class="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]"
+      >
+        <!-- Scrolls as a whole only on a screen too short for its fixed parts. -->
+        <div class="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
+          <WorkerJobCard
+            v-for="card in workerCards"
+            :key="card.title"
+            :title="card.title"
+            :icon="card.icon"
+            :health="card.health"
+            :queue="card.queue"
+            :totals="card.totals"
+            :timing="card.timing"
+            :window-label="DASHBOARD_WINDOW_LABELS[windowChoice]"
+            :loading="card.loading"
+            class="shrink-0"
           />
-        </section>
+
+          <DocumentTextCoverage class="lg:min-h-48 lg:flex-1" />
+
+          <RouterLink
+            v-if="storedLine"
+            to="/dashboard/admin/storage"
+            class="group flex shrink-0 flex-col gap-3 rounded-[14px] border border-gray-200/70 p-4 frosted-glass glass-surface transition-colors hover:border-gray-300 sm:p-5 dark:border-gray-700/70 dark:hover:border-gray-600"
+            data-previews-stored
+          >
+            <span class="flex items-center gap-2">
+              <UIcon
+                name="i-lucide-archive"
+                class="h-4 w-4 shrink-0 text-gray-600 dark:text-gray-400"
+              />
+              <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">
+                Stored previews
+              </span>
+              <UIcon
+                name="i-lucide-chevron-right"
+                class="ml-auto h-4 w-4 shrink-0 text-gray-400 transition-colors group-hover:text-gray-600 dark:text-gray-500 dark:group-hover:text-gray-300"
+              />
+            </span>
+            <span>
+              <span
+                class="block text-xl font-semibold tabular-nums text-gray-900 dark:text-gray-100"
+              >
+                {{ storedLine.headline }}
+              </span>
+              <span class="mt-0.5 block text-xs text-gray-600 dark:text-gray-400">
+                {{ storedLine.breakdown }}
+              </span>
+            </span>
+          </RouterLink>
+        </div>
+
+        <div class="flex min-w-0 flex-col gap-3 lg:min-h-0">
+          <OpenIncidentBanner :services="SERVICES" />
+
+          <IntegrationPanel
+            title="Finished jobs"
+            hint="Failures from both workers stack on top"
+            class="shrink-0"
+          >
+            <ChartFrame
+              :loading="chartLoading"
+              :empty="chartEmpty"
+              empty-title="No previews finished in this period"
+            >
+              <Bar :data="chartData" :options="chartOptions" />
+            </ChartFrame>
+          </IntegrationPanel>
+
+          <!-- The lists take the rest of the column and scroll inside, so any number of
+               failures leaves the page height alone. -->
+          <div
+            class="grid flex-1 grid-cols-1 gap-3 lg:min-h-0 lg:grid-rows-2 2xl:grid-cols-2 2xl:grid-rows-1"
+          >
+            <JobRecoveryPanel
+              :type="JobType.MediaPreview"
+              title="Media preview jobs"
+              class="lg:min-h-0"
+            />
+            <JobRecoveryPanel
+              :type="JobType.DocumentPreview"
+              title="Document preview jobs"
+              class="lg:min-h-0"
+            />
+          </div>
+        </div>
       </div>
     </div>
   </div>

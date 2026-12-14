@@ -37,8 +37,7 @@ public class PlaylistStatsService(IJobRepository jobRepository) : IPlaylistStats
         var runs = await jobRepository.GetTimingsTouchingWindowAsync([JobType.PlaylistSync], fromUtc, toUtc, ct);
 
         var failureRate = StatsMath.FailureRate(runs, TerminalStatuses, fromUtc, toUtc, bucket);
-        var volume = StatsMath.Volume(runs.Select(j => j.CreatedAt), fromUtc, toUtc, bucket);
 
-        return new PlaylistTrendResponse(fromUtc, toUtc, bucket, failureRate, volume);
+        return new PlaylistTrendResponse(fromUtc, toUtc, bucket, failureRate);
     }
 }

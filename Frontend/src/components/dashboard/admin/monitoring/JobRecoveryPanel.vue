@@ -13,9 +13,15 @@ import { adminJobs } from "@/queries/jobs";
 import { formatCount } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 
-const { type, title } = defineProps<{
+const {
+  type,
+  title,
+  requeueable = true,
+} = defineProps<{
   type: JobType;
   title: string;
+  // Off for jobs the server retries on its own, which leaves a read-only list of failures.
+  requeueable?: boolean;
 }>();
 
 const PAGE_SIZE = 10;
@@ -62,6 +68,7 @@ const emptyHeading = computed(() => {
 });
 
 const emptyDescription = computed(() => {
+  if (!requeueable) return "Failed runs appear here with their error.";
   if (isFailedView.value) return "Failed jobs that can be retried will appear here.";
   return "Jobs currently being worked on appear here; stalled ones can be requeued.";
 });
@@ -121,8 +128,10 @@ const nextPage = () => {
 </script>
 
 <template>
+  <!-- A column, so a page that gives the panel a fixed height hands it to the rows, which
+       then scroll while the header and pager stay put. -->
   <div
-    class="rounded-[14px] border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface overflow-hidden"
+    class="flex flex-col rounded-[14px] border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface overflow-hidden"
   >
     <div
       class="px-5 py-3 border-b border-gray-200/70 dark:border-gray-700/70 flex items-center gap-2 flex-wrap"
@@ -131,7 +140,7 @@ const nextPage = () => {
       <span class="text-sm font-semibold text-gray-900 dark:text-gray-100">{{ title }}</span>
       <UBadge v-if="data" color="neutral" variant="subtle" size="sm">{{ totalCount }}</UBadge>
 
-      <div class="ml-auto flex items-center gap-2">
+      <div v-if="requeueable" class="ml-auto flex items-center gap-2">
         <div class="flex items-center rounded-lg border border-gray-200/70 dark:border-gray-700/70">
           <UButton
             v-for="view in STATUS_VIEWS"
@@ -159,7 +168,7 @@ const nextPage = () => {
       </div>
     </div>
 
-    <div v-if="isLoading" class="flex items-center justify-center py-14">
+    <div v-if="isLoading" class="flex flex-1 items-center justify-center py-14">
       <BlockSpinner :size="24" aria-label="Loading jobs" class="text-gray-500" />
     </div>
 
@@ -173,14 +182,19 @@ const nextPage = () => {
       class="m-4"
     />
 
-    <div v-else-if="jobs.length === 0" class="flex flex-col items-center text-center px-6 py-10">
+    <div
+      v-else-if="jobs.length === 0"
+      class="flex flex-1 flex-col items-center justify-center text-center px-6 py-10"
+    >
       <UIcon name="i-lucide-circle-check" class="w-12 h-12 text-gray-400 dark:text-gray-600" />
       <p class="mt-3 text-sm font-medium text-gray-900 dark:text-gray-100">{{ emptyHeading }}</p>
       <p class="mt-1 text-xs text-gray-600 dark:text-gray-400">{{ emptyDescription }}</p>
     </div>
 
     <template v-else>
-      <div class="divide-y divide-gray-100/50 dark:divide-gray-800/50">
+      <div
+        class="min-h-0 flex-1 overflow-y-auto divide-y divide-gray-100/50 dark:divide-gray-800/50"
+      >
         <div v-for="job in jobs" :key="job.id" class="flex items-center gap-3 px-5 py-3">
           <span
             class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
@@ -198,7 +212,10 @@ const nextPage = () => {
               {{ errorLabel(job) }}
             </p>
             <p class="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
-              {{ shortId(job.id) }} · {{ formatCount(job.retryCount, "retry", "retries") }}
+              {{ shortId(job.id) }}
+              <template v-if="requeueable">
+                · {{ formatCount(job.retryCount, "retry", "retries") }}
+              </template>
             </p>
           </div>
 
@@ -207,6 +224,7 @@ const nextPage = () => {
           </span>
 
           <UButton
+            v-if="requeueable"
             size="xs"
             color="neutral"
             variant="outline"

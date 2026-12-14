@@ -80,7 +80,7 @@ public class LyricsStatsServiceTests
     }
 
     [Fact]
-    public async Task overview_composes_counts_providers_and_confidence()
+    public async Task overview_composes_counts_and_providers()
     {
         var counts = new List<LyricsStatusCount>
         {
@@ -94,13 +94,10 @@ public class LyricsStatsServiceTests
         };
         _repo.GetStatusCountsAsync(Arg.Any<CancellationToken>()).Returns(counts);
         _repo.GetProviderBreakdownAsync(Arg.Any<CancellationToken>()).Returns(providers);
-        _repo.GetAvgConfidenceAsync(Arg.Any<CancellationToken>()).Returns(0.87);
 
         var result = await _sut.GetOverviewAsync(TestContext.Current.CancellationToken);
 
         result.StatusCounts.Should().BeSameAs(counts);
         result.Providers.Should().BeSameAs(providers);
-        result.FetchedTotal.Should().Be(7);
-        result.AvgConfidence.Should().Be(0.87);
     }
 }

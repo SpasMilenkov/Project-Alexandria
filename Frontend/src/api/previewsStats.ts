@@ -1,8 +1,6 @@
-import { api } from "./client";
+import type { StatsBucket } from "@/enums";
 
-// Backend enums serialize as numbers (no JsonStringEnumConverter)
-export const PREVIEW_STATS_BUCKET = { Hour: 0, Day: 1 } as const;
-export type PreviewStatsBucket = (typeof PREVIEW_STATS_BUCKET)[keyof typeof PREVIEW_STATS_BUCKET];
+import { api } from "./client";
 
 export interface PreviewKindTotals {
   kind: number; // 0 = Thumbnail, 1 = Preview
@@ -14,32 +12,9 @@ export interface PreviewsOverviewResponse {
   byKind: PreviewKindTotals[];
 }
 
-export interface PreviewVolumePoint {
-  bucketStart: string; // ISO
-  thumbnails: number;
-  previews: number;
-}
-
-export interface PreviewVolumeParams {
-  from: string;
-  to: string;
-  bucket: PreviewStatsBucket;
-}
-
 // Backend JobType ordinals for the preview workers
 export const PREVIEW_JOB_TYPE = { DocumentPreview: 1, MediaPreview: 2 } as const;
 export type PreviewJobType = (typeof PREVIEW_JOB_TYPE)[keyof typeof PREVIEW_JOB_TYPE];
-
-// Backend JobStatus ordinals (shared with the transpilation dashboard)
-export const PREVIEW_JOB_STATUS = {
-  Queued: 0,
-  Processing: 1,
-  Partial: 2,
-  Ready: 3,
-  Failed: 4,
-  Cancelled: 5,
-  CancellationRequested: 6,
-} as const;
 
 export interface JobStatusCount {
   status: number;
@@ -65,15 +40,10 @@ export interface PreviewJobRatePoint {
   failureRate: number;
 }
 
-export interface PreviewJobVolumePoint {
-  bucketStart: string; // ISO
-  count: number;
-}
-
 export interface PreviewJobTrendParams {
   from: string;
   to: string;
-  bucket: PreviewStatsBucket;
+  bucket: StatsBucket;
   type?: PreviewJobType;
 }
 
@@ -82,24 +52,11 @@ export interface PreviewJobTrendResponse {
   to: string;
   bucket: number;
   failureRate: PreviewJobRatePoint[];
-  volume: PreviewJobVolumePoint[];
-}
-
-export interface PreviewVolumeResponse {
-  from: string;
-  to: string;
-  bucket: number;
-  points: PreviewVolumePoint[];
 }
 
 export const previewsStatsApi = {
   getOverview: (): Promise<PreviewsOverviewResponse> =>
     api.get<PreviewsOverviewResponse>("/admin/previews/overview"),
-
-  getVolume: (params: PreviewVolumeParams): Promise<PreviewVolumeResponse> =>
-    api.get<PreviewVolumeResponse>("/admin/previews/volume", {
-      params,
-    }),
 
   getJobOverview: (type?: PreviewJobType): Promise<PreviewJobOverviewResponse> =>
     api.get<PreviewJobOverviewResponse>("/admin/previews/job-overview", {

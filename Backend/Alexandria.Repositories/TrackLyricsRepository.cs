@@ -105,16 +105,6 @@ public class TrackLyricsRepository(AlexandriaDbContext context) : ITrackLyricsRe
             .ToListAsync(ct);
     }
 
-    public async Task<double?> GetAvgConfidenceAsync(CancellationToken ct = default)
-    {
-        return await _lyrics
-            .AsNoTracking()
-            .WithoutCopies()
-            .Where(l => l.Status == LyricsStatus.Fetched && l.ConfidenceScore != null)
-            .Select(l => (double?)l.ConfidenceScore!.Value)
-            .AverageAsync(ct);
-    }
-
     public async Task<IReadOnlyList<LyricsAttemptRow>> GetCreatedBetweenAsync(
         DateTime from, DateTime to, CancellationToken ct = default)
     {

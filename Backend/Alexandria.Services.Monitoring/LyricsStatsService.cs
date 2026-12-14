@@ -19,14 +19,8 @@ public class LyricsStatsService(ITrackLyricsRepository lyricsRepository) : ILyri
     {
         var statusCounts = await lyricsRepository.GetStatusCountsAsync(ct);
         var providers = await lyricsRepository.GetProviderBreakdownAsync(ct);
-        var avgConfidence = await lyricsRepository.GetAvgConfidenceAsync(ct);
 
-        var fetchedTotal = statusCounts
-            .Where(c => c.Status == LyricsStatus.Fetched)
-            .Select(c => c.Count)
-            .FirstOrDefault();
-
-        return new LyricsOverviewResponse(statusCounts, providers, fetchedTotal, avgConfidence);
+        return new LyricsOverviewResponse(statusCounts, providers);
     }
 
     public async Task<LyricsTrendResponse> GetTrendAsync(DateTime fromUtc, DateTime toUtc,

@@ -1,5 +1,5 @@
 <template>
-  <UCard :ui="{ body: 'p-0 sm:p-0', header: 'px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4' }">
+  <UCard :ui="{ body: 'p-0 sm:p-0', header: 'px-4 py-3 sm:px-5' }">
     <template #header>
       <div class="flex items-start gap-3">
         <div class="min-w-0">
@@ -34,13 +34,14 @@
       </div>
     </div>
 
-    <!-- Sized against the card, not the viewport, so the admin page's narrower slot scales too. -->
+    <!-- Sized against the card, not the viewport, so a narrow slot stacks the donut on top. -->
     <div v-else class="@container">
       <div
         class="flex flex-col divide-y divide-gray-200/70 @2xl:flex-row @2xl:divide-x @2xl:divide-y-0 dark:divide-gray-700/70"
       >
-        <div class="flex shrink-0 items-center justify-center p-6 @2xl:w-1/3 @5xl:p-8">
-          <div class="relative size-52 @2xl:size-60 @4xl:size-72 @6xl:size-80">
+        <!-- A fixed donut keeps the card short however wide it gets; the list takes the rest. -->
+        <div class="flex shrink-0 items-center justify-center p-5 @2xl:px-8">
+          <div class="relative size-48 @2xl:size-52">
             <Doughnut
               id="storage-breakdown"
               :options="chartOptions"
@@ -51,12 +52,12 @@
               class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
             >
               <span
-                class="whitespace-nowrap text-2xl font-semibold leading-none tabular-nums text-gray-900 @4xl:text-3xl dark:text-gray-100"
+                class="whitespace-nowrap text-xl font-semibold leading-none tabular-nums text-gray-900 dark:text-gray-100"
               >
                 {{ topCategory.size }}
               </span>
               <span
-                class="mt-1 max-w-24 text-center text-xs leading-tight text-gray-600 @4xl:text-sm dark:text-gray-400"
+                class="mt-1 max-w-24 text-center text-xs leading-tight text-gray-600 dark:text-gray-400"
               >
                 {{ topCategory.label }}
               </span>
@@ -64,7 +65,7 @@
           </div>
         </div>
 
-        <ul class="flex flex-1 flex-col justify-center py-3">
+        <ul class="flex min-w-0 flex-1 flex-col justify-center py-3">
           <li
             v-for="(item, i) in breakdown"
             :key="item.label"
@@ -72,21 +73,28 @@
           >
             <span class="h-2.5 w-2.5 shrink-0 rounded-full" :style="{ background: colorAt(i) }" />
 
-            <span class="flex-1 truncate text-sm text-gray-900 dark:text-gray-100">
+            <span
+              class="min-w-0 flex-1 truncate text-sm text-gray-900 sm:w-32 sm:flex-none dark:text-gray-100"
+            >
               {{ item.label }}
             </span>
 
-            <div class="hidden w-28 items-center gap-2 sm:flex @4xl:w-40">
-              <div class="h-1 flex-1 overflow-hidden rounded-full bg-gray-500/15">
+            <!-- The bar takes the room between label and figures, so a wide card holds data
+                 instead of a gap. -->
+            <div class="hidden min-w-0 flex-1 sm:block">
+              <div class="h-1.5 overflow-hidden rounded-full bg-gray-500/15">
                 <div
                   class="h-full rounded-full"
                   :style="{ background: colorAt(i), width: `${item.pct}%` }"
                 />
               </div>
-              <span class="w-8 text-right text-xs tabular-nums text-gray-600 dark:text-gray-400">
-                {{ item.pct }}%
-              </span>
             </div>
+
+            <span
+              class="w-10 shrink-0 text-right text-xs tabular-nums text-gray-600 dark:text-gray-400"
+            >
+              {{ item.pctLabel }}
+            </span>
 
             <span
               class="min-w-16 shrink-0 whitespace-nowrap text-right text-xs font-medium tabular-nums text-gray-900 dark:text-gray-100"
@@ -167,12 +175,24 @@ const percentOf = (bytes: number) => {
   return Math.round((bytes / total.value) * 100);
 };
 
+// A small but real share rounds to 0%, which reads as empty next to a non-zero size.
+const percentLabel = (bytes: number, pct: number) => {
+  if (bytes > 0 && pct === 0) return "<1%";
+
+  return `${pct}%`;
+};
+
 const breakdown = computed(() =>
-  sortedItems.value.map((item) => ({
-    label: item.label,
-    pct: percentOf(item.bytes),
-    size: item.size,
-  })),
+  sortedItems.value.map((item) => {
+    const pct = percentOf(item.bytes);
+
+    return {
+      label: item.label,
+      pct,
+      pctLabel: percentLabel(item.bytes, pct),
+      size: item.size,
+    };
+  }),
 );
 
 const topCategory = computed(() => breakdown.value[0] ?? { label: "", size: "" });

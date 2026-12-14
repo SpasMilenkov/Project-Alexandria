@@ -65,10 +65,10 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     Task<IReadOnlyList<EnrichmentStuckDto>> GetStuckAsync(DateTime olderThan, CancellationToken ct = default);
 
     /// <summary>
-    /// Terminal batch-file outcomes between <paramref name="from"/> (inclusive) and
-    /// <paramref name="to"/> (exclusive), bucketed per backbone via Postgres
-    /// <c>date_trunc</c>. See <see cref="EnrichmentFailureRatePointDto"/> for the rate
-    /// definition.
+    /// Terminal batch-file outcomes whose job finished between <paramref name="from"/>
+    /// (inclusive) and <paramref name="to"/> (exclusive), bucketed per backbone by the job's
+    /// <c>CompletedAt</c> via Postgres <c>date_trunc</c>. See
+    /// <see cref="EnrichmentFailureRatePointDto"/> for the rate definition.
     /// </summary>
     Task<IReadOnlyList<EnrichmentFailureRatePointDto>> GetFailureRateAsync(
         DateTime from,
@@ -81,13 +81,4 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     /// raw <c>PERCENTILE_CONT(0.5)</c> — interpolated SQL, never client-side eval.
     /// </summary>
     Task<IReadOnlyList<EnrichmentDurationDto>> GetDurationAsync(CancellationToken ct = default);
-
-    /// <summary>
-    /// Batch-file job counts per whole-hour bucket of <c>CreatedAt</c> between
-    /// <paramref name="from"/> (inclusive) and <paramref name="to"/> (exclusive).
-    /// </summary>
-    Task<IReadOnlyList<EnrichmentVolumePointDto>> GetVolumeByHourAsync(
-        DateTime from,
-        DateTime to,
-        CancellationToken ct = default);
 }

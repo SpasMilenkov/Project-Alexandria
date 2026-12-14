@@ -35,18 +35,6 @@ public static class StatsMath
             .ToList();
     }
 
-    /// <summary>How many items were created in each bucket of [fromUtc, toUtc).</summary>
-    public static List<JobVolumePoint> Volume(IEnumerable<DateTime> createdAt, DateTime fromUtc, DateTime toUtc,
-        StatsBucket bucket)
-    {
-        return createdAt
-            .Where(at => at >= fromUtc && at < toUtc)
-            .GroupBy(at => BucketStart(at, bucket))
-            .OrderBy(g => g.Key)
-            .Select(g => new JobVolumePoint(g.Key, g.Count()))
-            .ToList();
-    }
-
     /// <summary>Run times of the finished jobs, or null when none has both timestamps.</summary>
     public static JobDurationStats? Duration(IEnumerable<JobTimingRow> jobs,
         IReadOnlyCollection<JobStatus> terminalStatuses)

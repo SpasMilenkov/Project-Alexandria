@@ -118,15 +118,6 @@ public class PreviewRepository(AlexandriaDbContext context) : IPreviewRepository
             .ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<Preview>> GetCreatedBetweenAsync(
-        DateTime from, DateTime to, CancellationToken ct = default)
-    {
-        return await _previews
-            .AsNoTracking()
-            .Where(p => p.CreatedAt >= from && p.CreatedAt < to)
-            .ToListAsync(ct);
-    }
-
     public async Task<(long TotalSize, int Count, IReadOnlyList<PreviewKindTotals> ByKind)> GetStorageByUserAsync(
         Guid userId, CancellationToken ct = default)
     {

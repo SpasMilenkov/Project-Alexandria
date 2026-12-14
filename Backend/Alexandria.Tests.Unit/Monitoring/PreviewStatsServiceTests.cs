@@ -26,43 +26,6 @@ public class PreviewStatsServiceTests
     private static DateTime Utc(int year, int month, int day, int hour = 0, int minute = 0) =>
         new(year, month, day, hour, minute, 0, DateTimeKind.Utc);
 
-    private static Preview Preview(PreviewKind kind, DateTime createdAt, long size = 100) =>
-        new()
-        {
-            Id = Guid.NewGuid(),
-            Kind = kind,
-            MimeType = "image/png",
-            Size = size,
-            CreatedAt = createdAt,
-            VersionId = Guid.NewGuid(),
-            ObjectKey = kind == PreviewKind.Thumbnail ? "thumbnails/abc" : "previews/abc"
-        };
-
-    [Fact]
-    public async Task daily_buckets_truncate_to_utc_midnight_and_split_kinds()
-    {
-        var windowFrom = Utc(2026, 8, 20);
-        var windowTo = Utc(2026, 8, 22);
-
-        var previews = new List<Preview>
-        {
-            Preview(PreviewKind.Thumbnail, Utc(2026, 8, 20, 23)),
-            Preview(PreviewKind.Thumbnail, Utc(2026, 8, 21, 2)),
-            Preview(PreviewKind.Preview, Utc(2026, 8, 21, 9)),
-        };
-        _repo.GetCreatedBetweenAsync(windowFrom, windowTo, Arg.Any<CancellationToken>())
-            .Returns(previews);
-
-        var result = await _sut.GetVolumeAsync(windowFrom, windowTo, StatsBucket.Day,
-            TestContext.Current.CancellationToken);
-
-        result.Points.Should().HaveCount(2);
-        result.Points[0].Thumbnails.Should().Be(1);
-        result.Points[0].Previews.Should().Be(0);
-        result.Points[1].Thumbnails.Should().Be(1);
-        result.Points[1].Previews.Should().Be(1);
-    }
-
     [Fact]
     public async Task overview_totals_count_and_sum_size_per_kind()
     {
@@ -152,6 +115,5 @@ public class PreviewStatsServiceTests
             StatsBucket.Hour, TestContext.Current.CancellationToken);
 
         result.FailureRate.Should().Equal(new JobRatePoint(Utc(2026, 8, 21, 11), 2, 1));
-        result.Volume.Should().Equal(new JobVolumePoint(Utc(2026, 8, 21, 11), 2));
     }
 }

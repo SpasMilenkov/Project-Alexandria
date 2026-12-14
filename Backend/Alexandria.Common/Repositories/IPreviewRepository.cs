@@ -13,10 +13,6 @@ public interface IPreviewRepository : IRepository<Preview>
     /// <summary>Current all-time artifact count and size total per kind.</summary>
     Task<IReadOnlyList<PreviewKindTotals>> GetKindTotalsAsync(CancellationToken ct = default);
 
-    /// <summary>Artifacts created inside the window, no tracking — volume bucketing input.</summary>
-    Task<IReadOnlyList<Preview>> GetCreatedBetweenAsync(
-        DateTime from, DateTime to, CancellationToken ct = default);
-
     /// <summary>
     /// Per-user preview storage over live files only: previews whose version and file are
     /// not deleted and whose file is owned by the user. No tracking.

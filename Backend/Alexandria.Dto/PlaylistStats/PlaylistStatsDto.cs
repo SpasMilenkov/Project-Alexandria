@@ -11,5 +11,4 @@ public sealed record PlaylistTrendResponse(
     DateTime From,
     DateTime To,
     StatsBucket Bucket,
-    IReadOnlyList<JobRatePoint> FailureRate,
-    IReadOnlyList<JobVolumePoint> Volume);
+    IReadOnlyList<JobRatePoint> FailureRate);

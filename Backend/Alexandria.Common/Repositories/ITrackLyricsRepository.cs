@@ -15,11 +15,6 @@ public interface ITrackLyricsRepository : IRepository<TrackLyrics>
     Task<IReadOnlyList<LyricsProviderBreakdownRow>> GetProviderBreakdownAsync(
         CancellationToken ct = default);
 
-    /// <summary>
-    /// Average ConfidenceScore over successfully fetched rows; null when none.
-    /// </summary>
-    Task<double?> GetAvgConfidenceAsync(CancellationToken ct = default);
-
     /// <summary>Creation time and status of every lookup created inside the window, for trend bucketing.</summary>
     Task<IReadOnlyList<LyricsAttemptRow>> GetCreatedBetweenAsync(
         DateTime from, DateTime to, CancellationToken ct = default);

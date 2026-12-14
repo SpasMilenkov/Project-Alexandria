@@ -95,16 +95,9 @@ const router = createRouter({
       path: "/my-storage",
     },
     {
-      component: () => import("@/views/dashboard/admin/AdminDashboard.vue"),
-      meta: {
-        layout: "dashboard",
-        requiresAdmin: true,
-        requiresAuth: true,
-        siteIcon: "admin",
-        title: "Admin",
-      },
-      name: "admin-dashboard",
+      // System vitals is the admin landing page; its own guard turns non-admins away.
       path: "/dashboard/admin",
+      redirect: { name: "service-status" },
     },
     {
       component: () => import("@/views/dashboard/admin/UserRegistry.vue"),
@@ -161,7 +154,7 @@ const router = createRouter({
         requiresAdmin: true,
         requiresAuth: true,
         siteIcon: "admin",
-        title: "Service status",
+        title: "System vitals",
       },
       name: "service-status",
       path: "/dashboard/admin/service-status",
@@ -173,7 +166,7 @@ const router = createRouter({
         requiresAdmin: true,
         requiresAuth: true,
         siteIcon: "admin",
-        title: "Incident history",
+        title: "Incidents",
       },
       name: "incident-history",
       path: "/dashboard/admin/incident-history",
@@ -191,16 +184,9 @@ const router = createRouter({
       path: "/dashboard/admin/system-configuration",
     },
     {
-      component: () => import("@/views/dashboard/admin/integrations/IntegrationsDashboard.vue"),
-      meta: {
-        layout: "dashboard",
-        requiresAdmin: true,
-        requiresAuth: true,
-        siteIcon: "admin",
-        title: "Integrations",
-      },
-      name: "integrations-dashboard",
+      // The integrations hub became part of System vitals; old links still land somewhere useful.
       path: "/dashboard/admin/integrations",
+      redirect: { name: "service-status" },
     },
     {
       component: () => import("@/views/dashboard/admin/integrations/AudioAnalysis.vue"),
@@ -251,9 +237,9 @@ const router = createRouter({
       path: "/dashboard/admin/integrations/previews",
     },
     {
-      // A bookmarked link lands on the hub when lyrics fetching is turned off
+      // A bookmarked link lands on System vitals when lyrics fetching is turned off
       beforeEnter: () =>
-        import.meta.env.VITE_LYRICS_ENABLED === "true" ? true : { name: "integrations-dashboard" },
+        import.meta.env.VITE_LYRICS_ENABLED === "true" ? true : { name: "service-status" },
       component: () => import("@/views/dashboard/admin/integrations/Lyrics.vue"),
       meta: {
         layout: "dashboard",

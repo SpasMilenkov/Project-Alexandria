@@ -83,10 +83,24 @@ const MEDIA_ITEMS: SidebarItem[] = [
 
 const ADMIN_ITEMS: SidebarItem[] = [
   {
-    label: "Overview",
-    icon: "i-lucide-layout-dashboard",
-    to: "/dashboard/admin",
-    activeRoutes: ["admin-dashboard"],
+    label: "System vitals",
+    icon: "i-lucide-activity",
+    to: "/dashboard/admin/service-status",
+    // Each worker's dashboard opens from its row on System vitals.
+    activeRoutes: [
+      "service-status",
+      "audio-analysis",
+      "transpilation-dashboard",
+      "playlist-dashboard",
+      "previews-dashboard",
+      "lyrics-dashboard",
+    ],
+  },
+  {
+    label: "Incidents",
+    icon: "i-lucide-calendar-clock",
+    to: "/dashboard/admin/incident-history",
+    activeRoutes: ["incident-history"],
   },
   {
     label: "Users",
@@ -105,31 +119,6 @@ const ADMIN_ITEMS: SidebarItem[] = [
     icon: "i-lucide-shield-check",
     to: "/dashboard/admin/activity",
     activeRoutes: ["admin-activity", "admin-activity-log"],
-  },
-  {
-    label: "System vitals",
-    icon: "i-lucide-activity",
-    to: "/dashboard/admin/service-status",
-    activeRoutes: ["service-status"],
-  },
-  {
-    label: "Incidents",
-    icon: "i-lucide-calendar-clock",
-    to: "/dashboard/admin/incident-history",
-    activeRoutes: ["incident-history"],
-  },
-  {
-    label: "Integrations",
-    icon: "i-lucide-plug",
-    to: "/dashboard/admin/integrations",
-    activeRoutes: [
-      "integrations-dashboard",
-      "audio-analysis",
-      "transpilation-dashboard",
-      "playlist-dashboard",
-      "previews-dashboard",
-      "lyrics-dashboard",
-    ],
   },
   {
     label: "Configuration",

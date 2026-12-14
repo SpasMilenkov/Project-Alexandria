@@ -7,9 +7,7 @@ import type {
   UnknownAccountAttempt,
 } from "@/api/adminAudit";
 
-import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
-import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
-import FailedSignInsGhost from "@/components/dashboard/admin/access/FailedSignInsGhost.vue";
+import NetworkAddress from "@/components/dashboard/admin/access/NetworkAddress.vue";
 import IntegrationPanel from "@/components/dashboard/integrations/IntegrationPanel.vue";
 import { AuditEventCode } from "@/enums/audit-event-code";
 import { WIDEST_ACCESS_WINDOW, failureReasonLabel } from "@/features/audit/access";
@@ -48,35 +46,20 @@ const sourceCaption = (source: FailedSignInSource) => {
 
 <template>
   <IntegrationPanel title="Failed sign-ins" :hint="`Last ${windowDays} days`" :flush="total === 0">
-    <EmptyStatePanel v-if="total === 0" :panel="false">
-      <template #ghost>
-        <FailedSignInsGhost />
-      </template>
+    <!-- No failures is the normal case, so it gets one quiet line instead of a tall panel. -->
+    <div v-if="total === 0" class="flex flex-col items-start gap-3 px-4 py-3 sm:px-5">
+      <p class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+        <UIcon name="i-lucide-shield-check" class="h-4 w-4 shrink-0 text-gray-500" />
+        Every sign-in went through
+      </p>
 
-      <GlassEmptyState
-        icon="i-lucide-shield-check"
-        title="No failed sign-ins"
-        :description="`Every sign-in in the last ${windowDays} days went through. Wrong passwords, locked accounts and unknown emails will show up here.`"
-        class="m-auto"
-      >
-        <UButton
-          v-if="canWiden"
-          color="neutral"
-          variant="outline"
-          class="rounded-full px-5"
-          @click="emit('widen')"
-        >
-          Look back {{ WIDEST_ACCESS_WINDOW }} days
-        </UButton>
-      </GlassEmptyState>
-    </EmptyStatePanel>
+      <UButton v-if="canWiden" size="xs" color="neutral" variant="outline" @click="emit('widen')">
+        Look back {{ WIDEST_ACCESS_WINDOW }} days
+      </UButton>
+    </div>
 
     <div v-else class="flex flex-col gap-5">
-      <section aria-labelledby="failed-reasons" class="flex flex-col gap-2.5">
-        <h3 id="failed-reasons" class="text-xs font-medium text-gray-600 dark:text-gray-400">
-          Why they failed
-        </h3>
-
+      <section aria-label="Why they failed">
         <ul class="flex flex-col gap-2.5">
           <li v-for="reason in reasons" :key="reason.reason" class="flex flex-col gap-1">
             <div class="flex items-baseline justify-between gap-3 text-sm">
@@ -115,8 +98,8 @@ const sourceCaption = (source: FailedSignInSource) => {
               />
 
               <div class="min-w-0 flex-1">
-                <p class="truncate font-mono text-sm text-gray-900 dark:text-gray-100">
-                  {{ source.ipAddress }}
+                <p class="flex">
+                  <NetworkAddress :ip-address="source.ipAddress" />
                 </p>
                 <p class="truncate text-xs text-gray-600 dark:text-gray-400">
                   {{ sourceCaption(source) }}

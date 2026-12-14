@@ -32,14 +32,12 @@ import { operationalEvents } from "@/queries/monitoring";
 import { formatCount } from "@/utils/count";
 import { formatCalendarDate, formatDateTime, formatTimeAgo } from "@/utils/date-formatters";
 
-const { dateRange, initialServiceType, initialSeverity, highlightId, lockedService } = defineProps<{
+const { dateRange, initialServiceType, initialSeverity, highlightId } = defineProps<{
   dateRange: EventCalendarRange | null;
   /** Deep-link seeds (P6): applied to filter state whenever provided. */
   initialServiceType?: ServiceType | null;
   initialSeverity?: OperationalEventSeverity | null;
   highlightId?: string | null;
-  /** Dashboard embedding: pins the feed to initialServiceType and hides the picker. */
-  lockedService?: boolean;
 }>();
 const emit = defineEmits<{ clearDateRange: [] }>();
 
@@ -58,7 +56,6 @@ const statusFilter = ref<OperationalEventStatus | undefined>(undefined);
 watch(
   () => initialServiceType,
   (v) => {
-    if ((v === null || v === undefined) && lockedService) return;
     serviceFilter.value = v ?? undefined;
   },
 );
@@ -188,8 +185,8 @@ watch(
   { immediate: true },
 );
 
-// D12 doorway: every incident can open its service dashboard pre-filtered to
-// this exact moment.
+// Every incident can open its service's dashboard; a service without one stays on the
+// timeline, narrowed to this incident.
 const { goToServiceDetail } = useServiceDashboardRouting();
 
 const openInDashboard = (event: OperationalEvent) => {
@@ -335,7 +332,6 @@ const handleResolveModalClose = async (confirmed: boolean) => {
       <!-- Desktop: filters inline -->
       <div class="ml-auto hidden sm:flex items-center gap-2 flex-wrap">
         <USelect
-          v-if="!lockedService"
           v-model="serviceFilter"
           :items="SERVICE_OPTIONS"
           placeholder="Service"
@@ -395,7 +391,6 @@ const handleResolveModalClose = async (confirmed: boolean) => {
         class="sm:hidden px-5 py-3 border-b border-gray-200/70 dark:border-gray-700/70 grid grid-cols-2 gap-2"
       >
         <USelect
-          v-if="!lockedService"
           v-model="serviceFilter"
           :items="SERVICE_OPTIONS"
           placeholder="Service"
@@ -659,7 +654,7 @@ const handleResolveModalClose = async (confirmed: boolean) => {
       :loading="isResolving"
       :alert="{
         title: 'What happens next',
-        description: 'The health strip returns to Healthy and uptime windows are recalculated.',
+        description: 'The service returns to Healthy and uptime windows are recalculated.',
         icon: 'i-lucide-info',
         color: 'info',
       }"
