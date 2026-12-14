@@ -7,6 +7,7 @@ import { useBackgroundImageSync } from "@/composables/useBackgroundImageSync";
 import { updateAppearance, updateBehavior } from "@/mutations/settings";
 import { appearanceSettings, behaviorSettings } from "@/queries/settings";
 import { useSettingsStore } from "@/stores/settings";
+import { logger } from "@/utils/logger";
 
 export const useSettingsSync = () => {
   const store = useSettingsStore();
@@ -43,7 +44,15 @@ export const useSettingsSync = () => {
 
   const saveAppearance = (values: AppearanceSettings) => appearanceMutation.mutateAsync(values);
 
-  const saveBehavior = (values: BehaviorSettings) => behaviorMutation.mutateAsync(values);
+  // The auto-playlist minimums live only on the server. A save sent before they load would
+  // write the defaults back, and the next sweep would delete playlists kept by the real values.
+  const saveBehavior = async (values: BehaviorSettings) => {
+    if (!behaviorQuery.data.value) {
+      logger.warn("Behavior settings not saved: the server values haven't loaded yet");
+      return;
+    }
+    await behaviorMutation.mutateAsync(values);
+  };
 
   return {
     appearanceError: appearanceQuery.error,
