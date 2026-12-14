@@ -32,7 +32,7 @@ public sealed partial class AutoPlaylistSyncService(
         try
         {
             var result = await WithOwnerLockAsync(
-                ownerId, () => SyncFilesCoreAsync(ownerId, fileIds, ct), ct);
+                ownerId, () => SyncFilesCoreAsync(ownerId, fileIds, startedAt, ct), ct);
 
             await RecordRunAsync(ownerId, startedAt, result, null, ct);
             return result;
@@ -57,6 +57,7 @@ public sealed partial class AutoPlaylistSyncService(
     private async Task<AutoPlaylistSyncResult> SyncFilesCoreAsync(
         Guid ownerId,
         IReadOnlyCollection<Guid> fileIds,
+        DateTime startedAt,
         CancellationToken ct)
     {
         var changedFileIds = fileIds.ToHashSet();
@@ -91,7 +92,8 @@ public sealed partial class AutoPlaylistSyncService(
                 playlists[playlist.Id] = playlist;
         }
 
-        var result = await SyncPlaylistsAsync(playlists.Values, grouping, jobByFile, minimums, ownerId, ct);
+        var result = await SyncPlaylistsAsync(
+            playlists.Values, grouping, jobByFile, minimums, ownerId, startedAt, ct);
 
         LogFilesSynced(logger, changedFileIds.Count, ownerId, result.PlaylistsSynced,
             result.ItemsAdded, result.ItemsRevived, result.ItemsRemoved);
@@ -106,7 +108,7 @@ public sealed partial class AutoPlaylistSyncService(
         try
         {
             var result = await WithOwnerLockAsync(
-                ownerId, () => SyncOwnerCoreAsync(ownerId, ct), ct);
+                ownerId, () => SyncOwnerCoreAsync(ownerId, startedAt, ct), ct);
 
             await RecordRunAsync(ownerId, startedAt, result, null, ct);
             return result;
@@ -119,7 +121,7 @@ public sealed partial class AutoPlaylistSyncService(
     }
 
     private async Task<AutoPlaylistSyncResult> SyncOwnerCoreAsync(
-        Guid ownerId, CancellationToken ct)
+        Guid ownerId, DateTime startedAt, CancellationToken ct)
     {
         var grouping = await groupingService.GetGroupingAsync(ownerId, ct);
         var jobByFile = await ResolveJobsAsync(ownerId, ct);
@@ -142,7 +144,8 @@ public sealed partial class AutoPlaylistSyncService(
                 playlists[playlist.Id] = playlist;
         }
 
-        var result = await SyncPlaylistsAsync(playlists.Values, grouping, jobByFile, minimums, ownerId, ct);
+        var result = await SyncPlaylistsAsync(
+            playlists.Values, grouping, jobByFile, minimums, ownerId, startedAt, ct);
 
         LogOwnerSynced(logger, ownerId, result.PlaylistsSynced, result.ItemsAdded,
             result.ItemsRevived, result.ItemsRemoved);
@@ -283,6 +286,7 @@ public sealed partial class AutoPlaylistSyncService(
         IReadOnlyDictionary<Guid, Guid?> jobByFile,
         AutoPlaylistMinimums minimums,
         Guid ownerId,
+        DateTime inputsReadAt,
         CancellationToken ct)
     {
         var playlistList = playlists.ToList();
@@ -320,7 +324,7 @@ public sealed partial class AutoPlaylistSyncService(
         }
 
         if (diffs.Count > 0)
-            await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, ct);
+            await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, inputsReadAt, ct);
 
         // Last, so a merged album's remaining playlist has all its tracks before the others go
         foreach (var playlistId in retiredIds)

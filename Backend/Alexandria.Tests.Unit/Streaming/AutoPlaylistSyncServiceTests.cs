@@ -119,6 +119,7 @@ public class AutoPlaylistSyncServiceTests
         _playlists.ApplyAutoDiffsAsync(
                 Arg.Any<Guid>(),
                 Arg.Do<IReadOnlyList<AutoPlaylistDiff>>(diffs => captured.AddRange(diffs)),
+                Arg.Any<DateTime>(),
                 Arg.Any<CancellationToken>())
             .Returns(Task.CompletedTask);
 
@@ -335,6 +336,28 @@ public class AutoPlaylistSyncServiceTests
     }
 
     [Fact]
+    public async Task SyncOwnerAsync_stamps_playlists_with_the_time_the_run_started()
+    {
+        var album = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(album);
+        DateTime? stamped = null;
+        _playlists.ApplyAutoDiffsAsync(
+                Owner, Arg.Any<IReadOnlyList<AutoPlaylistDiff>>(),
+                Arg.Do<DateTime>(at => stamped = at), Arg.Any<CancellationToken>())
+            .Returns(Task.CompletedTask);
+        Job? run = null;
+        _jobs.AddAsync(Arg.Do<Job>(job => run = job), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<Job>());
+
+        await CreateSut(minAlbumTracks: 1).SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        stamped.Should().NotBeNull();
+        stamped.Should().Be(run!.StartedAt);
+    }
+
+    [Fact]
     public async Task SyncOwnerAsync_keeps_single_track_album_playlist_when_the_minimum_is_one()
     {
         var single = AlbumPlaylist("atlus");
@@ -487,6 +510,7 @@ public class AutoPlaylistSyncServiceTests
         await _playlists.DidNotReceive().ApplyAutoDiffsAsync(
             Arg.Any<Guid>(),
             Arg.Any<IReadOnlyList<AutoPlaylistDiff>>(),
+            Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
         result.Should().Be(new AutoPlaylistSyncResult(0, 0, 0, 0));
     }
@@ -547,6 +571,7 @@ public class AutoPlaylistSyncServiceTests
         await _playlists.DidNotReceive().ApplyAutoDiffsAsync(
             Arg.Any<Guid>(),
             Arg.Any<IReadOnlyList<AutoPlaylistDiff>>(),
+            Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
         result.Should().Be(new AutoPlaylistSyncResult(0, 0, 0, 0));
     }
@@ -589,6 +614,7 @@ public class AutoPlaylistSyncServiceTests
         await _playlists.Received(1).ApplyAutoDiffsAsync(
             Owner,
             Arg.Any<IReadOnlyList<AutoPlaylistDiff>>(),
+            Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
         await _playlists.Received(2).CreateAsync(
             Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
@@ -807,6 +833,7 @@ public class AutoPlaylistSyncServiceTests
         await _playlists.DidNotReceive().ApplyAutoDiffsAsync(
             Arg.Any<Guid>(),
             Arg.Any<IReadOnlyList<AutoPlaylistDiff>>(),
+            Arg.Any<DateTime>(),
             Arg.Any<CancellationToken>());
         result.Should().Be(new AutoPlaylistSyncResult(0, 0, 0, 0));
     }
