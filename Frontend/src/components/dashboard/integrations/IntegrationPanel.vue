@@ -10,7 +10,9 @@
       <slot name="actions" />
     </header>
 
-    <div :class="{ 'p-4 sm:p-5': !flush }">
+    <!-- Inert in a plain panel; a page that makes the panel a flex column hands the body the
+         remaining height, so a list inside can scroll. -->
+    <div class="min-h-0 flex-1" :class="{ 'p-4 sm:p-5': !flush }">
       <slot />
     </div>
   </section>

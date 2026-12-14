@@ -17,9 +17,11 @@ const { accounts, windowDays } = defineProps<{
 
 const MAX_DEVICE_LABELS = 2;
 
-// One template for both layouts: below md each cell carries its own label, above it the
-// header row does.
-const GRID = "md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_4.5rem_minmax(0,1.5fr)_5.5rem_4.5rem_6rem]";
+// One template for both layouts: in a narrow panel each cell carries its own label, in a
+// wide one the header row does. The panel's own width decides, since the page may give it
+// only part of the screen.
+const GRID =
+  "@3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_4.5rem_minmax(0,1.5fr)_5.5rem_4.5rem_6rem]";
 
 const logLink = (account: AccountAccessSummary) => ({
   name: "admin-activity-log",
@@ -86,9 +88,11 @@ const failedClass = (account: AccountAccessSummary) => {
       </GlassEmptyState>
     </EmptyStatePanel>
 
-    <div v-else>
+    <!-- A column, so a page that gives the panel a fixed height hands it to the rows, which
+         then scroll under the header row. -->
+    <div v-else class="@container flex h-full flex-col">
       <div
-        class="hidden gap-4 border-b border-gray-200/70 px-5 py-2 text-xs font-medium text-gray-600 md:grid dark:border-gray-700/70 dark:text-gray-400"
+        class="hidden shrink-0 gap-4 border-b border-gray-200/70 px-5 py-2 text-xs font-medium text-gray-600 @3xl:grid dark:border-gray-700/70 dark:text-gray-400"
         :class="GRID"
         aria-hidden="true"
       >
@@ -101,14 +105,16 @@ const failedClass = (account: AccountAccessSummary) => {
         <span class="text-right">Status</span>
       </div>
 
-      <ul class="divide-y divide-gray-200/70 dark:divide-gray-700/70">
+      <ul
+        class="min-h-0 flex-1 divide-y divide-gray-200/70 overflow-y-auto dark:divide-gray-700/70"
+      >
         <li v-for="account in accounts" :key="account.userId">
           <RouterLink
             :to="logLink(account)"
-            class="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-gray-500/5 focus-visible:bg-gray-500/10 focus-visible:outline-none sm:px-5 md:items-center dark:hover:bg-gray-400/5"
+            class="grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-3 transition-colors hover:bg-gray-500/5 focus-visible:bg-gray-500/10 focus-visible:outline-none sm:px-5 @3xl:items-center dark:hover:bg-gray-400/5"
             :class="GRID"
           >
-            <div class="col-span-2 flex min-w-0 items-center gap-2.5 md:col-span-1">
+            <div class="col-span-2 flex min-w-0 items-center gap-2.5 @3xl:col-span-1">
               <span
                 class="flex size-7 shrink-0 items-center justify-center rounded-full bg-gray-500/10 text-xs font-semibold text-gray-700 dark:bg-gray-400/10 dark:text-gray-300"
                 aria-hidden="true"
@@ -131,15 +137,15 @@ const failedClass = (account: AccountAccessSummary) => {
                 variant="subtle"
                 size="sm"
                 icon="i-lucide-lock"
-                class="shrink-0 md:hidden"
+                class="shrink-0 @3xl:hidden"
                 :title="lockedUntil(account)"
               >
                 Locked
               </UBadge>
             </div>
 
-            <div class="flex flex-col md:block">
-              <span class="text-xs text-gray-600 md:hidden dark:text-gray-400">Last sign-in</span>
+            <div class="flex flex-col @3xl:block">
+              <span class="text-xs text-gray-600 @3xl:hidden dark:text-gray-400">Last sign-in</span>
               <span
                 class="text-sm text-gray-900 dark:text-gray-100"
                 :title="account.lastSignInAt ? formatDateTime(account.lastSignInAt) : undefined"
@@ -148,15 +154,17 @@ const failedClass = (account: AccountAccessSummary) => {
               </span>
             </div>
 
-            <div class="flex flex-col md:block md:text-right">
-              <span class="text-xs text-gray-600 md:hidden dark:text-gray-400">Sign-ins</span>
+            <div class="flex flex-col @3xl:block @3xl:text-right">
+              <span class="text-xs text-gray-600 @3xl:hidden dark:text-gray-400">Sign-ins</span>
               <span class="text-sm text-gray-900 tabular-nums dark:text-gray-100">
                 {{ account.signIns }}
               </span>
             </div>
 
-            <div class="flex min-w-0 flex-col md:block">
-              <span class="text-xs text-gray-600 md:hidden dark:text-gray-400">Live sessions</span>
+            <div class="flex min-w-0 flex-col @3xl:block">
+              <span class="text-xs text-gray-600 @3xl:hidden dark:text-gray-400"
+                >Live sessions</span
+              >
               <span class="text-sm text-gray-900 tabular-nums dark:text-gray-100">
                 {{ formatCount(account.liveSessions, "session") }}
               </span>
@@ -168,21 +176,21 @@ const failedClass = (account: AccountAccessSummary) => {
               </span>
             </div>
 
-            <div class="flex flex-col md:block md:text-right">
-              <span class="text-xs text-gray-600 md:hidden dark:text-gray-400">New networks</span>
+            <div class="flex flex-col @3xl:block @3xl:text-right">
+              <span class="text-xs text-gray-600 @3xl:hidden dark:text-gray-400">New networks</span>
               <span class="text-sm text-gray-900 tabular-nums dark:text-gray-100">
                 {{ account.newNetworks }}
               </span>
             </div>
 
-            <div class="flex flex-col md:block md:text-right">
-              <span class="text-xs text-gray-600 md:hidden dark:text-gray-400">Failed</span>
+            <div class="flex flex-col @3xl:block @3xl:text-right">
+              <span class="text-xs text-gray-600 @3xl:hidden dark:text-gray-400">Failed</span>
               <span class="text-sm tabular-nums" :class="failedClass(account)">
                 {{ account.failedSignIns }}
               </span>
             </div>
 
-            <div class="hidden justify-end md:flex">
+            <div class="hidden justify-end @3xl:flex">
               <UBadge
                 v-if="isLockedOut(account)"
                 color="error"

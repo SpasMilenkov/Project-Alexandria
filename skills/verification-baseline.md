@@ -32,7 +32,7 @@ the entry in the same task, with the date of the run. A stale baseline makes eve
 agent misjudge what is new. Record only what you actually ran; leave an entry's old date
 in place when you did not re-run that check.
 
-- `pnpm type-check`: clean as of 2026-11-26. Any error is a regression.
+- `pnpm type-check`: clean as of 2026-12-13. Any error is a regression.
 - `pnpm lint` (oxlint), observed 2026-11-26: 19 errors and 258 warnings repo-wide (unused
   imports/params, shadowing, statement counts, sort rules, `preserve-caught-error`). Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
@@ -49,8 +49,9 @@ in place when you did not re-run that check.
     not defined". They are not part of the suite; leave them out of counts and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-13 (3236
-  tests). Any failure is a regression.
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-13 (3233
+  tests; the admin dashboard branch removed three volume-stats tests). Any failure is a
+  regression.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
   tests). Any failure is a regression.
 - Builder `Builder.Tests`: 1249 passed, 27 skipped as of 2026-12-13, with the backup branch on

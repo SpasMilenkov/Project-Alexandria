@@ -7,21 +7,21 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import AccessAccountsPanel from "@/components/dashboard/admin/access/AccessAccountsPanel.vue";
 import AccessNetworksPanel from "@/components/dashboard/admin/access/AccessNetworksPanel.vue";
+import AccessSummaryCard from "@/components/dashboard/admin/access/AccessSummaryCard.vue";
 import AccessViewTabs from "@/components/dashboard/admin/access/AccessViewTabs.vue";
 import FailedSignInsPanel from "@/components/dashboard/admin/access/FailedSignInsPanel.vue";
 import SegmentedControl from "@/components/dashboard/integrations/SegmentedControl.vue";
-import StatTile from "@/components/dashboard/integrations/StatTile.vue";
 import {
   ACCESS_WINDOW_OPTIONS,
   type AccessWindowDays,
   DEFAULT_ACCESS_WINDOW,
   WIDEST_ACCESS_WINDOW,
-  failedTrendCaption,
 } from "@/features/audit/access";
 import { adminAccessOverview } from "@/queries/adminAudit";
-import { formatCount } from "@/utils/count";
 
 const windowDays = ref<AccessWindowDays>(DEFAULT_ACCESS_WINDOW);
+
+const networksExpanded = ref(false);
 
 const { data, isPending, error, refetch } = useQuery(() => adminAccessOverview(windowDays.value));
 
@@ -30,41 +30,10 @@ const visibleError = computed(() => {
 
   return error.value;
 });
-
-const sessionsCaption = computed(() => {
-  if (!data.value) return "";
-
-  const holders = data.value.accounts.filter((account) => account.liveSessions > 0).length;
-
-  return `across ${formatCount(holders, "account")}`;
-});
-
-const failedCaption = computed(() => {
-  if (!data.value) return "";
-
-  return failedTrendCaption(
-    data.value.failedSignIns,
-    data.value.failedSignInsPrevious,
-    data.value.windowDays,
-  );
-});
-
-const failedTone = computed(() => {
-  if (!data.value) return "default";
-  if (data.value.failedSignIns > data.value.failedSignInsPrevious) return "warning";
-
-  return "default";
-});
-
-const lockedTone = computed(() => {
-  if (data.value && data.value.lockedAccounts > 0) return "danger";
-
-  return "default";
-});
 </script>
 
 <template>
-  <div class="flex min-h-full w-full flex-col gap-3 p-3">
+  <div class="flex h-full w-full flex-1 flex-col gap-3 p-3">
     <header
       class="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200/70 px-4 py-3 frosted-glass glass-surface-strong md:px-5 dark:border-gray-700/70"
     >
@@ -107,55 +76,52 @@ const lockedTone = computed(() => {
       </GlassEmptyState>
     </div>
 
-    <div v-else class="flex flex-col gap-3">
-      <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile
-          label="Active accounts"
-          icon="i-lucide-user-check"
-          :caption="`of ${formatCount(data.totalAccounts, 'account')} signed in`"
-        >
-          {{ data.activeAccounts }}
-        </StatTile>
+    <!-- Same frame as the service dashboards: the summary and the short lists in the side
+         column, the accounts table in the wide one. From lg up the page fits the screen, the
+         side column scrolls on its own and a table's rows scroll inside its panel. -->
+    <div v-else class="min-h-0 flex-1 overflow-y-auto lg:overflow-hidden">
+      <div
+        class="grid grid-cols-1 gap-3 lg:h-full lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)]"
+      >
+        <div class="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto">
+          <AccessSummaryCard :overview="data" class="shrink-0" />
 
-        <StatTile label="Live sessions" icon="i-lucide-monitor" :caption="sessionsCaption">
-          {{ data.liveSessions }}
-        </StatTile>
+          <FailedSignInsPanel
+            :total="data.failedSignIns"
+            :reasons="data.failedByReason"
+            :sources="data.failedSources"
+            :unknown-accounts="data.unknownAccountAttempts"
+            :window-days="data.windowDays"
+            class="shrink-0"
+            @widen="windowDays = WIDEST_ACCESS_WINDOW"
+          />
 
-        <StatTile
-          label="Failed sign-ins"
-          icon="i-lucide-shield-x"
-          :caption="failedCaption"
-          :tone="failedTone"
-        >
-          {{ data.failedSignIns }}
-        </StatTile>
+          <AccessNetworksPanel
+            v-if="!networksExpanded"
+            :networks="data.networks"
+            :window-days="data.windowDays"
+            class="shrink-0"
+            @widen="windowDays = WIDEST_ACCESS_WINDOW"
+            @toggle="networksExpanded = true"
+          />
+        </div>
 
-        <StatTile
-          label="Locked accounts"
-          icon="i-lucide-lock"
-          caption="Lockouts still in effect"
-          :tone="lockedTone"
-        >
-          {{ data.lockedAccounts }}
-        </StatTile>
-      </div>
-
-      <AccessAccountsPanel :accounts="data.accounts" :window-days="data.windowDays" />
-
-      <div class="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
-        <FailedSignInsPanel
-          :total="data.failedSignIns"
-          :reasons="data.failedByReason"
-          :sources="data.failedSources"
-          :unknown-accounts="data.unknownAccountAttempts"
-          :window-days="data.windowDays"
-          @widen="windowDays = WIDEST_ACCESS_WINDOW"
-        />
-
+        <!-- Expanding the networks widget moves it here in place of the accounts table. -->
         <AccessNetworksPanel
+          v-if="networksExpanded"
           :networks="data.networks"
           :window-days="data.windowDays"
+          expanded
+          class="min-w-0 lg:flex lg:min-h-0 lg:flex-col"
           @widen="windowDays = WIDEST_ACCESS_WINDOW"
+          @toggle="networksExpanded = false"
+        />
+
+        <AccessAccountsPanel
+          v-else
+          :accounts="data.accounts"
+          :window-days="data.windowDays"
+          class="min-w-0 lg:flex lg:min-h-0 lg:flex-col"
         />
       </div>
     </div>
