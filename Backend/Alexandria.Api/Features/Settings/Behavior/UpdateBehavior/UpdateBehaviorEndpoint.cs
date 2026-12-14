@@ -12,6 +12,10 @@ public class UpdateBehaviorRequest
     public bool AllowAutoTagRegression { get; set; }
     public bool AllowAutomaticMetadataOverwrite { get; set; }
     public int AutoPlaylistMinTracks { get; set; }
+
+    // Optional because clients that predate them send the whole object without them
+    public int? AutoPlaylistMinArtistTracks { get; set; }
+    public int? AutoPlaylistMinAlbumTracks { get; set; }
 }
 
 public class UpdateBehaviorEndpoint(IUserSettingsService settingsService)
@@ -25,6 +29,7 @@ public class UpdateBehaviorEndpoint(IUserSettingsService settingsService)
     public override async Task HandleAsync(UpdateBehaviorRequest req, CancellationToken ct)
     {
         var userId = User.GetUserId();
+        var current = await settingsService.GetBehaviorAsync(userId, ct);
 
         await settingsService.SetBehaviorAsync(userId, new BehaviorSettingsValue
         {
@@ -33,6 +38,8 @@ public class UpdateBehaviorEndpoint(IUserSettingsService settingsService)
             AllowAutoTagRegression = req.AllowAutoTagRegression,
             AllowAutomaticMetadataOverwrite = req.AllowAutomaticMetadataOverwrite,
             AutoPlaylistMinTracks = req.AutoPlaylistMinTracks,
+            AutoPlaylistMinArtistTracks = req.AutoPlaylistMinArtistTracks ?? current.AutoPlaylistMinArtistTracks,
+            AutoPlaylistMinAlbumTracks = req.AutoPlaylistMinAlbumTracks ?? current.AutoPlaylistMinAlbumTracks,
         }, userId, ct);
 
         var saved = await settingsService.GetBehaviorAsync(userId, ct);
@@ -44,6 +51,8 @@ public class UpdateBehaviorEndpoint(IUserSettingsService settingsService)
             AllowAutoTagRegression = saved.AllowAutoTagRegression,
             AllowAutomaticMetadataOverwrite = saved.AllowAutomaticMetadataOverwrite,
             AutoPlaylistMinTracks = saved.AutoPlaylistMinTracks,
+            AutoPlaylistMinArtistTracks = saved.AutoPlaylistMinArtistTracks,
+            AutoPlaylistMinAlbumTracks = saved.AutoPlaylistMinAlbumTracks,
         }, ct);
     }
 }

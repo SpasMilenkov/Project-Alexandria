@@ -5,6 +5,7 @@ using Alexandria.Common.Settings.Values;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files.Streaming.Playlist;
+using Alexandria.Dto.Links;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -24,6 +25,7 @@ public class AutoPlaylistSyncServiceTests
 
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly IPlaylistRepository _playlists = Substitute.For<IPlaylistRepository>();
+    private readonly INoteLinkRepository _noteLinks = Substitute.For<INoteLinkRepository>();
     private readonly IJobRepository _jobs = Substitute.For<IJobRepository>();
     private readonly ITagRepository _tags = Substitute.For<ITagRepository>();
     private readonly IAutoPlaylistGroupingService _grouping = Substitute.For<IAutoPlaylistGroupingService>();
@@ -37,6 +39,10 @@ public class AutoPlaylistSyncServiceTests
         _unitOfWork.Playlists.Returns(_playlists);
         _unitOfWork.Tags.Returns(_tags);
         _unitOfWork.Jobs.Returns(_jobs);
+        _unitOfWork.NoteLinks.Returns(_noteLinks);
+        _noteLinks.CountBacklinksAsync(
+                LinkTargetKind.Playlist, Arg.Any<IReadOnlyCollection<Guid>>(), Owner, Arg.Any<CancellationToken>())
+            .Returns(new List<BacklinkCount>());
         _playlists.AcquireOwnerSyncLockAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult<IAsyncDisposable>(_ownerLock));
         _jobs.AddAsync(Arg.Any<Job>(), Arg.Any<CancellationToken>())
@@ -58,10 +64,14 @@ public class AutoPlaylistSyncServiceTests
             .Returns(new Dictionary<Guid, IReadOnlyList<PlaylistItemState>>());
     }
 
-    private AutoPlaylistSyncService CreateSut(int minTracks = 10)
+    private AutoPlaylistSyncService CreateSut(int minTracks = 10, int minAlbumTracks = 2)
     {
         _settings.GetBehaviorAsync(Owner, Arg.Any<CancellationToken>())
-            .Returns(new BehaviorSettingsValue { AutoPlaylistMinTracks = minTracks });
+            .Returns(new BehaviorSettingsValue
+            {
+                AutoPlaylistMinTracks = minTracks,
+                AutoPlaylistMinAlbumTracks = minAlbumTracks,
+            });
         return new AutoPlaylistSyncService(
             _unitOfWork,
             _grouping,
@@ -79,7 +89,7 @@ public class AutoPlaylistSyncServiceTests
         [],
         []);
 
-    private void GivenResolutions(params (Guid File, Guid Job)[] resolutions)
+    private void GivenResolutions(params (Guid File, Guid? Job)[] resolutions)
     {
         _resolver.ResolveForOwnerAsync(Owner, Arg.Any<CancellationToken>())
             .Returns(resolutions
@@ -260,8 +270,113 @@ public class AutoPlaylistSyncServiceTests
         await _playlists.DidNotReceive().CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
     }
 
+    private static AutoPlaylistGroupingResult GroupingWithSingleTrackAlbum() => new(
+        [],
+        [new AlbumGroup("atlus", "persona", "ATLUS", "Persona", new HashSet<string> { "atlus" }, [FileOne])],
+        [],
+        [],
+        [],
+        []);
+
     [Fact]
-    public async Task SyncOwnerAsync_artist_waiting_for_transcodes_keeps_its_playlist()
+    public async Task SyncOwnerAsync_single_track_album_gets_no_playlist()
+    {
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists();
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.DidNotReceive().CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_deletes_album_playlist_below_its_minimum()
+    {
+        var single = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(single);
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.Received(1).SoftDeleteAsync(single.Id, Owner, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_keeps_album_playlist_below_its_minimum_the_user_changed()
+    {
+        var starred = AlbumPlaylist("atlus", starred: true);
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(starred);
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.DidNotReceive().SoftDeleteAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_keeps_album_playlist_below_its_minimum_a_note_links_to()
+    {
+        var linked = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(linked);
+        _noteLinks.CountBacklinksAsync(
+                LinkTargetKind.Playlist, Arg.Any<IReadOnlyCollection<Guid>>(), Owner, Arg.Any<CancellationToken>())
+            .Returns(new List<BacklinkCount> { new() { TargetId = linked.Id, Count = 1 } });
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.DidNotReceive().SoftDeleteAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_keeps_single_track_album_playlist_when_the_minimum_is_one()
+    {
+        var single = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithSingleTrackAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(single);
+
+        await CreateSut(minAlbumTracks: 1).SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.DidNotReceive().SoftDeleteAsync(
+            Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_deletes_tag_playlist_below_its_minimum()
+    {
+        var tagId = Guid.NewGuid();
+        var tagPlaylist = new Playlist
+        {
+            Id = PlaylistId,
+            Name = "Rock",
+            OwnerId = Owner,
+            IsAutoGenerated = true,
+            AutoGroupKind = AutoGroupKind.Tag,
+            AutoTagId = tagId,
+        };
+        GivenGrouping(new AutoPlaylistGroupingResult(
+            [], [], [new TagGroup(tagId, null, [FileOne, FileTwo])], [], [], []));
+        GivenResolutions((FileOne, JobOne), (FileTwo, Guid.NewGuid()));
+        _playlists.GetAutoPlaylistAsync(
+                Owner, AutoGroupKind.Tag, null, null, tagId, null, null, Arg.Any<CancellationToken>())
+            .Returns(tagPlaylist);
+        _playlists.GetOwnerAutoPlaylistsAsync(Owner, Arg.Any<CancellationToken>())
+            .Returns(new List<Playlist> { tagPlaylist });
+
+        await CreateSut(minTracks: 3).SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.Received(1).SoftDeleteAsync(PlaylistId, Owner, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_deletes_artist_playlist_without_streamable_tracks()
     {
         GivenGrouping(GroupingWithArtist());
         GivenResolutions();
@@ -273,8 +388,46 @@ public class AutoPlaylistSyncServiceTests
 
         await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
 
+        await _playlists.Received(1).SoftDeleteAsync(PlaylistId, Owner, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_untranscoded_copy_does_not_hold_an_album_playlist()
+    {
+        var album = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithAlbum());
+        GivenResolutions((FileOne, JobOne));
+        GivenAlbumPlaylists(album);
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.Received(1).SoftDeleteAsync(album.Id, Owner, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_waiting_transcode_holds_an_album_playlist()
+    {
+        var album = AlbumPlaylist("atlus");
+        GivenGrouping(GroupingWithAlbum());
+        GivenResolutions((FileOne, JobOne), (FileTwo, null));
+        GivenAlbumPlaylists(album);
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
         await _playlists.DidNotReceive().SoftDeleteAsync(
             Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsync_waiting_transcode_does_not_create_a_playlist_yet()
+    {
+        GivenGrouping(GroupingWithAlbum());
+        GivenResolutions((FileOne, JobOne), (FileTwo, null));
+        GivenAlbumPlaylists();
+
+        await CreateSut().SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        await _playlists.DidNotReceive().CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
     }
 
     private static Playlist AutoPlaylist() => new()
@@ -467,7 +620,8 @@ public class AutoPlaylistSyncServiceTests
             .Returns(new Tag { Name = "Rock", Icon = "i", Color = "c", OwnerId = Owner });
         var diffs = CaptureDiffs();
 
-        var result = await CreateSut(minTracks: 1).SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
+        var result = await CreateSut(minTracks: 1, minAlbumTracks: 1)
+            .SyncOwnerAsync(Owner, TestContext.Current.CancellationToken);
 
         await _playlists.Received(4).CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
         await _playlists.Received(1).CreateAsync(
@@ -513,7 +667,7 @@ public class AutoPlaylistSyncServiceTests
             [],
             [],
             []));
-        GivenResolutions(files.Select(f => (f, Guid.NewGuid())).ToArray());
+        GivenResolutions(files.Select(f => (f, (Guid?)Guid.NewGuid())).ToArray());
         _playlists.GetAutoPlaylistAsync(
                 Owner, AutoGroupKind.Tag, null, null, tagId, null, null, Arg.Any<CancellationToken>())
             .Returns((Playlist?)null);
@@ -539,7 +693,7 @@ public class AutoPlaylistSyncServiceTests
             [],
             [],
             []));
-        GivenResolutions(files.Select(f => (f, Guid.NewGuid())).ToArray());
+        GivenResolutions(files.Select(f => (f, (Guid?)Guid.NewGuid())).ToArray());
         _playlists.GetAutoPlaylistAsync(
                 Owner, AutoGroupKind.Tag, null, null, tagId, null, null, Arg.Any<CancellationToken>())
             .Returns((Playlist?)null);
@@ -939,7 +1093,7 @@ public class AutoPlaylistSyncServiceTests
             .Returns(call => created = call.Arg<Playlist>());
         var diffs = CaptureDiffs();
 
-        await CreateSut().SyncFileAsync(FileOne, Owner, TestContext.Current.CancellationToken);
+        await CreateSut(minAlbumTracks: 1).SyncFileAsync(FileOne, Owner, TestContext.Current.CancellationToken);
 
         created.Should().NotBeNull();
         created.Name.Length.Should().BeLessThanOrEqualTo(255);

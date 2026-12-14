@@ -15,14 +15,15 @@ public sealed class PlaylistJobResolver(ITranspilationJobRepository jobs) : IPla
 
         foreach (var group in rows.GroupBy(r => r.FileId))
         {
-            var candidates = group.Select(r =>
-                new PlaylistJobCandidate(r.JobId, r.VersionId, r.CompletedAt));
+            var candidates = group
+                .Where(r => !r.IsAwaiting)
+                .Select(r => new PlaylistJobCandidate(r.JobId, r.VersionId, r.CompletedAt));
 
+            // No winner means every transcode of the file is still to finish
             var winner = PlaylistJobSelection.SelectJob(
                 candidates, group.First().CurrentVersionId);
 
-            if (winner.HasValue)
-                resolutions.Add(new PlaylistJobResolution(group.Key, winner.Value));
+            resolutions.Add(new PlaylistJobResolution(group.Key, winner));
         }
 
         return resolutions;

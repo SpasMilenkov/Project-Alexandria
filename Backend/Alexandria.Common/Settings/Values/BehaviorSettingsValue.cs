@@ -24,10 +24,22 @@ public class BehaviorSettingsValue
     public const int MaxAutoPlaylistTracks = 100;
 
     /// <summary>
-    /// Minimum streamable tracks for the reconciler to create a tag or genre
-    /// auto-playlist (default 10). Vocabulary-driven kinds explode into singletons
-    /// without this; artist/album playlists always materialize. Only gates creation:
-    /// existing playlists keep syncing below the threshold.
+    /// Fewest tracks a tag or genre auto-playlist needs (default 10). Vocabulary-driven
+    /// kinds explode into singletons without it. Like the artist and album minimums, it
+    /// gates creation by streamable tracks. An auto-playlist the user never changed is
+    /// removed once its tracks, counting those still waiting for a transcode, fall below it.
     /// </summary>
     public int AutoPlaylistMinTracks { get; set; } = 10;
+
+    /// <summary>
+    /// Fewest tracks an artist auto-playlist needs (default 2). Tags credit every guest
+    /// and composer, so most artists in a library have a single track.
+    /// </summary>
+    public int AutoPlaylistMinArtistTracks { get; set; } = 2;
+
+    /// <summary>
+    /// Fewest tracks an album auto-playlist needs (default 2). Badly tagged files often
+    /// carry an album title of their own, which would turn every one into an album.
+    /// </summary>
+    public int AutoPlaylistMinAlbumTracks { get; set; } = 2;
 }

@@ -122,6 +122,27 @@ public class PlaylistJobSelectionTests
     }
 
     [Fact]
+    public async Task ResolveForOwnerAsync_waiting_transcodes_never_win_but_keep_the_file_listed()
+    {
+        var jobs = Substitute.For<ITranspilationJobRepository>();
+        jobs.GetResolvableJobsAsync(Owner, Arg.Any<CancellationToken>())
+            .Returns(new List<ResolvableTranscodeRow>
+            {
+                new(JobOld, FileOne, VersionA, Utc(10), VersionB),
+                new(JobNew, FileOne, VersionB, null, VersionB, IsAwaiting: true),
+                new(JobCurrent, FileTwo, VersionA, null, VersionA, IsAwaiting: true),
+            });
+        var sut = new PlaylistJobResolver(jobs);
+
+        var result = await sut.ResolveForOwnerAsync(Owner, TestContext.Current.CancellationToken);
+
+        result.Should().ContainSingle(r => r.FileId == FileOne)
+            .Subject.TranspilationJobId.Should().Be(JobOld);
+        result.Should().ContainSingle(r => r.FileId == FileTwo)
+            .Subject.TranspilationJobId.Should().BeNull();
+    }
+
+    [Fact]
     public async Task ResolveForOwnerAsync_no_rows_returns_empty()
     {
         var jobs = Substitute.For<ITranspilationJobRepository>();

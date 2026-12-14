@@ -24,7 +24,9 @@ public class GetBehaviorEndpoint : EndpointWithoutRequest<GetBehaviorResponse>
             ToastLevel = settings.ToastLevel,
             AllowAutoTagRegression = settings.AllowAutoTagRegression,
             AllowAutomaticMetadataOverwrite = settings.AllowAutomaticMetadataOverwrite,
-            AutoPlaylistMinTracks = settings.AutoPlaylistMinTracks
+            AutoPlaylistMinTracks = settings.AutoPlaylistMinTracks,
+            AutoPlaylistMinArtistTracks = settings.AutoPlaylistMinArtistTracks,
+            AutoPlaylistMinAlbumTracks = settings.AutoPlaylistMinAlbumTracks,
         }, ct);
     }
 }
