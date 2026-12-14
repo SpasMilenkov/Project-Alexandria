@@ -106,6 +106,7 @@ services:
       TRANSPILATION_WORKER_PASS: ${TRANSPILATION_WORKER_RABBITMQ_PASSWORD:-dev_password_123}
       LYRICS_WORKER_PASS: ${LYRICS_WORKER_RABBITMQ_PASSWORD:-dev_password_123}
       MEDIA_METADATA_WORKER_PASS: ${MEDIA_METADATA_WORKER_RABBITMQ_PASSWORD:-dev_password_123}
+      PLAYLIST_WORKER_PASS: ${PLAYLIST_WORKER_RABBITMQ_PASSWORD:-dev_password_123}
       ESSENTIA_WORKER_PASS: ${ESSENTIA_WORKER_RABBITMQ_PASSWORD:-dev_password_123}
     volumes:
       - ./rabbitmq/definitions.template.json:/template/definitions.template.json:ro
