@@ -81,7 +81,7 @@ Builder owns deployment configuration: project identity, folders, services, netw
 | How long activity history is kept (30 to 3650 days, default 730) | **Admin → Configuration** (`/dashboard/admin/system-configuration`) |
 | Per-user storage quota | **Admin → Users** (user registry) |
 
-New users default to a **10 GiB** quota. This differs from Garage's default **10 decimal GB** layout capacity; neither is the host's free disk space. Automatic tag regression and metadata overwrite default off, and the automatic-playlist threshold defaults to 10. Do not invent environment overrides for database-owned settings.
+New users default to a **10 GB** quota, counted in 1000s like Garage's default **10 GB** layout capacity; neither is the host's free disk space. Accounts created before this default changed keep their 10 GiB (10.74 GB) quota until an administrator saves a new one. Automatic tag regression and metadata overwrite default off. Automatic playlists need 2 tracks per artist or album and 10 per tag or genre by default. Do not invent environment overrides for database-owned settings.
 
 <Aside type="note">
 There is no screen for an upload size limit or an upload-validation policy. The Configuration page holds only the activity-history retention setting. See [Uploads & Previews](/guides/uploads-and-previews/#size-limits) for the limits that do apply.

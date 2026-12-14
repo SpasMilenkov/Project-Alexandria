@@ -12,13 +12,27 @@ import SettingsSection from "./SettingsSection.vue";
 const settingsStore = useSettingsStore();
 const { saveBehavior } = useSettingsSync();
 
-const autoPlaylistMinTracks = computed({
-  get: () => settingsStore.autoPlaylistMinTracks,
-  set: (value: number | undefined) => {
-    if (value === undefined) return;
-    settingsStore.setAutoPlaylistMinTracks(Math.round(value));
-  },
-});
+const trackMinimum = (read: () => number, write: (value: number) => void) =>
+  computed({
+    get: read,
+    set: (value: number | undefined) => {
+      if (value === undefined) return;
+      write(Math.round(value));
+    },
+  });
+
+const autoPlaylistMinTracks = trackMinimum(
+  () => settingsStore.autoPlaylistMinTracks,
+  settingsStore.setAutoPlaylistMinTracks,
+);
+const autoPlaylistMinArtistTracks = trackMinimum(
+  () => settingsStore.autoPlaylistMinArtistTracks,
+  settingsStore.setAutoPlaylistMinArtistTracks,
+);
+const autoPlaylistMinAlbumTracks = trackMinimum(
+  () => settingsStore.autoPlaylistMinAlbumTracks,
+  settingsStore.setAutoPlaylistMinAlbumTracks,
+);
 
 const isOpen = computed({
   get: () => settingsStore.isAutoPlaylistsSectionOpen,
@@ -46,10 +60,19 @@ const persistAutoPlaylists = useDebounceFn(async () => {
     allowAutoTagRegression: settingsStore.allowAutoTagRegression,
     allowAutomaticMetadataOverwrite: settingsStore.allowAutomaticMetadataOverwrite,
     autoPlaylistMinTracks: settingsStore.autoPlaylistMinTracks,
+    autoPlaylistMinArtistTracks: settingsStore.autoPlaylistMinArtistTracks,
+    autoPlaylistMinAlbumTracks: settingsStore.autoPlaylistMinAlbumTracks,
   });
 }, 600);
 
-watch(() => settingsStore.autoPlaylistMinTracks, persistAutoPlaylists);
+watch(
+  () => [
+    settingsStore.autoPlaylistMinTracks,
+    settingsStore.autoPlaylistMinArtistTracks,
+    settingsStore.autoPlaylistMinAlbumTracks,
+  ],
+  persistAutoPlaylists,
+);
 
 const handleResetAutoPlaylists = () => {
   settingsStore.resetAutoPlaylistSettings();
@@ -61,39 +84,96 @@ const handleResetAutoPlaylists = () => {
     v-model:open="isOpen"
     icon="i-lucide-list-music"
     title="Auto-playlists"
-    description="When tag and genre playlists get created"
+    description="How many tracks each kind of playlist needs"
     :modified="settingsStore.isAutoPlaylistsModified"
     @reset="handleResetAutoPlaylists"
   >
     <template #summary>
       <SettingsChip
-        >Minimum {{ formatCount(settingsStore.autoPlaylistMinTracks, "track") }}</SettingsChip
+        >Artists {{ formatCount(settingsStore.autoPlaylistMinArtistTracks, "track") }}</SettingsChip
+      >
+      <SettingsChip
+        >Albums {{ formatCount(settingsStore.autoPlaylistMinAlbumTracks, "track") }}</SettingsChip
+      >
+      <SettingsChip
+        >Tags {{ formatCount(settingsStore.autoPlaylistMinTracks, "track") }}</SettingsChip
       >
     </template>
 
     <div class="space-y-6">
-      <!-- Minimum tracks -->
-      <UFormField
-        label="Minimum tracks per tag or genre playlist"
-        description="Tag and genre groupings with fewer streamable tracks than this never become playlists, but existing ones keep syncing. Every album gets a playlist. Artists need at least 2 tracks, and an artist playlist you haven't changed is removed if it drops below that."
-        name="auto-playlist-min-tracks"
-      >
+      <p class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+        A grouping with fewer tracks than its minimum never becomes a playlist, and a playlist that
+        drops below it is removed. Playlists you starred, renamed or edited are always kept.
+      </p>
+
+      <!-- Artist minimum -->
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <label
+            for="auto-playlist-min-artist-tracks"
+            class="text-sm font-medium text-gray-900 dark:text-gray-100"
+            >Artist playlists</label
+          >
+          <span class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+            Tags credit every guest, so most artists have a single track.
+          </span>
+        </div>
         <UInputNumber
+          id="auto-playlist-min-artist-tracks"
+          v-model="autoPlaylistMinArtistTracks"
+          :min="1"
+          :max="100"
+          :step="1"
+          class="settings-number-input w-32 shrink-0"
+        />
+      </div>
+
+      <!-- Album minimum -->
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <label
+            for="auto-playlist-min-album-tracks"
+            class="text-sm font-medium text-gray-900 dark:text-gray-100"
+            >Album playlists</label
+          >
+          <span class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+            Badly tagged singles often carry an album title of their own.
+          </span>
+        </div>
+        <UInputNumber
+          id="auto-playlist-min-album-tracks"
+          v-model="autoPlaylistMinAlbumTracks"
+          :min="1"
+          :max="100"
+          :step="1"
+          class="settings-number-input w-32 shrink-0"
+        />
+      </div>
+
+      <!-- Tag and genre minimum -->
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex flex-col gap-1">
+          <label
+            for="auto-playlist-min-tracks"
+            class="text-sm font-medium text-gray-900 dark:text-gray-100"
+            >Tag and genre playlists</label
+          >
+          <span class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
+            Tags and genres split into many small groupings. The samples below show which would
+            become playlists.
+          </span>
+        </div>
+        <UInputNumber
+          id="auto-playlist-min-tracks"
           v-model="autoPlaylistMinTracks"
           :min="1"
           :max="100"
           :step="1"
-          class="settings-number-input w-32"
+          class="settings-number-input w-32 shrink-0"
         />
-      </UFormField>
-
-      <div class="flex flex-col gap-1">
-        <span class="text-sm font-medium text-gray-900 dark:text-gray-100">What this means</span>
-        <span class="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-          Sample groupings and whether each would become a playlist.
-        </span>
       </div>
-      <div class="flex flex-wrap gap-2" aria-label="Sample groupings">
+
+      <div class="flex flex-wrap gap-2 -mt-3" aria-label="Sample tag and genre groupings">
         <span
           v-for="group in sampleGroupings"
           :key="group.name"
@@ -129,8 +209,8 @@ const handleResetAutoPlaylists = () => {
       </p>
 
       <p class="text-xs text-gray-600 dark:text-gray-400">
-        Applies the next time a playlist would be created, by the background worker or the periodic
-        sweep.
+        Changes apply on the next background sweep, which also removes existing playlists that fall
+        below the new minimum.
       </p>
     </div>
   </SettingsSection>

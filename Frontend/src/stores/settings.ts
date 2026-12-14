@@ -202,6 +202,8 @@ export interface UserSettings {
   allowAutoTagRegression: boolean;
   allowAutomaticMetadataOverwrite: boolean;
   autoPlaylistMinTracks: number;
+  autoPlaylistMinArtistTracks: number;
+  autoPlaylistMinAlbumTracks: number;
 }
 const DEFAULT_ACCENT_COLOR = "emerald";
 const DEFAULT_TAB_ICON_COLOR: TabIconColor = TAB_ICON_MATCH_ACCENT;
@@ -223,6 +225,8 @@ const DEFAULT_TOAST_LEVEL: ToastLevel = "all";
 const DEFAULT_ALLOW_AUTO_TAG_REGRESSION = false;
 const DEFAULT_ALLOW_AUTOMATIC_METADATA_OVERWRITE = false;
 const DEFAULT_AUTO_PLAYLIST_MIN_TRACKS = 10;
+const DEFAULT_AUTO_PLAYLIST_MIN_ARTIST_TRACKS = 2;
+const DEFAULT_AUTO_PLAYLIST_MIN_ALBUM_TRACKS = 2;
 const DEFAULT_UI_STATE = {
   isAppearanceSectionOpen: true,
   isAutoTaggingSectionOpen: true,
@@ -263,6 +267,8 @@ export const useSettingsStore = defineStore(
     const allowAutoTagRegression = ref(DEFAULT_ALLOW_AUTO_TAG_REGRESSION);
     const allowAutomaticMetadataOverwrite = ref(DEFAULT_ALLOW_AUTOMATIC_METADATA_OVERWRITE);
     const autoPlaylistMinTracks = ref(DEFAULT_AUTO_PLAYLIST_MIN_TRACKS);
+    const autoPlaylistMinArtistTracks = ref(DEFAULT_AUTO_PLAYLIST_MIN_ARTIST_TRACKS);
+    const autoPlaylistMinAlbumTracks = ref(DEFAULT_AUTO_PLAYLIST_MIN_ALBUM_TRACKS);
     const isAppearanceSectionOpen = ref(DEFAULT_UI_STATE.isAppearanceSectionOpen);
     const isBehaviorSectionOpen = ref(DEFAULT_UI_STATE.isBehaviorSectionOpen);
     const isAutoTaggingSectionOpen = ref(DEFAULT_UI_STATE.isAutoTaggingSectionOpen);
@@ -296,6 +302,8 @@ export const useSettingsStore = defineStore(
       allowAutoTagRegression: allowAutoTagRegression.value,
       allowAutomaticMetadataOverwrite: allowAutomaticMetadataOverwrite.value,
       autoPlaylistMinTracks: autoPlaylistMinTracks.value,
+      autoPlaylistMinArtistTracks: autoPlaylistMinArtistTracks.value,
+      autoPlaylistMinAlbumTracks: autoPlaylistMinAlbumTracks.value,
     }));
 
     const getCurrentBackgroundPreset = computed(
@@ -334,7 +342,10 @@ export const useSettingsStore = defineStore(
         allowAutomaticMetadataOverwrite.value !== DEFAULT_ALLOW_AUTOMATIC_METADATA_OVERWRITE,
     );
     const isAutoPlaylistsModified = computed(
-      () => autoPlaylistMinTracks.value !== DEFAULT_AUTO_PLAYLIST_MIN_TRACKS,
+      () =>
+        autoPlaylistMinTracks.value !== DEFAULT_AUTO_PLAYLIST_MIN_TRACKS ||
+        autoPlaylistMinArtistTracks.value !== DEFAULT_AUTO_PLAYLIST_MIN_ARTIST_TRACKS ||
+        autoPlaylistMinAlbumTracks.value !== DEFAULT_AUTO_PLAYLIST_MIN_ALBUM_TRACKS,
     );
 
     // Server wire shape for PUT /settings/appearance (field names differ from
@@ -436,6 +447,12 @@ export const useSettingsStore = defineStore(
     const setAutoPlaylistMinTracks = (v: number) => {
       autoPlaylistMinTracks.value = v;
     };
+    const setAutoPlaylistMinArtistTracks = (v: number) => {
+      autoPlaylistMinArtistTracks.value = v;
+    };
+    const setAutoPlaylistMinAlbumTracks = (v: number) => {
+      autoPlaylistMinAlbumTracks.value = v;
+    };
     const setAppearanceSectionOpen = (v: boolean) => {
       isAppearanceSectionOpen.value = v;
     };
@@ -492,6 +509,8 @@ export const useSettingsStore = defineStore(
       setAllowAutoTagRegression(behavior.allowAutoTagRegression);
       setAllowAutomaticMetadataOverwrite(behavior.allowAutomaticMetadataOverwrite);
       setAutoPlaylistMinTracks(behavior.autoPlaylistMinTracks);
+      setAutoPlaylistMinArtistTracks(behavior.autoPlaylistMinArtistTracks);
+      setAutoPlaylistMinAlbumTracks(behavior.autoPlaylistMinAlbumTracks);
     };
 
     const syncFromServer = (appearance: AppearanceSettings, behavior: BehaviorSettings) => {
@@ -556,6 +575,12 @@ export const useSettingsStore = defineStore(
       if (settings.autoPlaylistMinTracks !== undefined) {
         setAutoPlaylistMinTracks(settings.autoPlaylistMinTracks);
       }
+      if (settings.autoPlaylistMinArtistTracks !== undefined) {
+        setAutoPlaylistMinArtistTracks(settings.autoPlaylistMinArtistTracks);
+      }
+      if (settings.autoPlaylistMinAlbumTracks !== undefined) {
+        setAutoPlaylistMinAlbumTracks(settings.autoPlaylistMinAlbumTracks);
+      }
     };
 
     const resetSettings = () => {
@@ -579,6 +604,8 @@ export const useSettingsStore = defineStore(
       allowAutoTagRegression.value = DEFAULT_ALLOW_AUTO_TAG_REGRESSION;
       allowAutomaticMetadataOverwrite.value = DEFAULT_ALLOW_AUTOMATIC_METADATA_OVERWRITE;
       autoPlaylistMinTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_TRACKS;
+      autoPlaylistMinArtistTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_ARTIST_TRACKS;
+      autoPlaylistMinAlbumTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_ALBUM_TRACKS;
     };
 
     const resetAppearanceSettings = () => {
@@ -611,6 +638,8 @@ export const useSettingsStore = defineStore(
 
     const resetAutoPlaylistSettings = () => {
       autoPlaylistMinTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_TRACKS;
+      autoPlaylistMinArtistTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_ARTIST_TRACKS;
+      autoPlaylistMinAlbumTracks.value = DEFAULT_AUTO_PLAYLIST_MIN_ALBUM_TRACKS;
     };
 
     const resetUIState = () => {
@@ -638,6 +667,8 @@ export const useSettingsStore = defineStore(
       allowAutoTagRegression,
       allowAutomaticMetadataOverwrite,
       autoPlaylistMinTracks,
+      autoPlaylistMinArtistTracks,
+      autoPlaylistMinAlbumTracks,
       backgroundColor,
       backgroundImage,
       backgroundImageKey,
@@ -685,6 +716,8 @@ export const useSettingsStore = defineStore(
       setAllowAutoTagRegression,
       setAllowAutomaticMetadataOverwrite,
       setAutoPlaylistMinTracks,
+      setAutoPlaylistMinArtistTracks,
+      setAutoPlaylistMinAlbumTracks,
       setAppearanceSectionOpen,
       setAutoPlaylistsSectionOpen,
       setNotesSectionOpen,

@@ -43,6 +43,8 @@ const persistBehavior = useDebounceFn(async () => {
     allowAutoTagRegression: settingsStore.allowAutoTagRegression,
     allowAutomaticMetadataOverwrite: settingsStore.allowAutomaticMetadataOverwrite,
     autoPlaylistMinTracks: settingsStore.autoPlaylistMinTracks,
+    autoPlaylistMinArtistTracks: settingsStore.autoPlaylistMinArtistTracks,
+    autoPlaylistMinAlbumTracks: settingsStore.autoPlaylistMinAlbumTracks,
   });
 }, 600);
 

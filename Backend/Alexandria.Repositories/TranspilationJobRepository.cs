@@ -239,19 +239,22 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
             .Where(j => j.UserId == ownerId
                         && j.DeletedAt == null
                         && j.Job.DeletedAt == null
-                        && j.Job.Status == JobStatus.Ready
                         && j.FileVersion.DeletedAt == null
                         && j.FileVersion.File.DeletedAt == null
                         && j.FileVersion.File.OwnerId == ownerId
-                        && j.Representations.Any(r =>
-                            r.DeletedAt == null
-                            && r.Status == RepresentationStatus.Ready))
+                        && (j.Job.Status == JobStatus.Queued
+                            || j.Job.Status == JobStatus.Processing
+                            || (j.Job.Status == JobStatus.Ready
+                                && j.Representations.Any(r =>
+                                    r.DeletedAt == null
+                                    && r.Status == RepresentationStatus.Ready))))
             .Select(j => new ResolvableTranscodeRow(
                 j.Id,
                 j.FileVersion.FileId,
                 j.VersionId,
                 j.Job.CompletedAt,
-                j.FileVersion.File.CurrentVersionId))
+                j.FileVersion.File.CurrentVersionId,
+                j.Job.Status != JobStatus.Ready))
             .ToListAsync(ct);
     }
 

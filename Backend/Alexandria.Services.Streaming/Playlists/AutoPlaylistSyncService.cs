@@ -17,9 +17,6 @@ public sealed partial class AutoPlaylistSyncService(
     IServiceScopeFactory scopeFactory,
     ILogger<AutoPlaylistSyncService> logger) : IAutoPlaylistSyncService
 {
-    // Tags credit every guest and composer, so most artists in a library have a single track
-    private const int MinArtistTracks = 2;
-
     public Task<AutoPlaylistSyncResult> SyncFileAsync(
         Guid fileId, Guid ownerId, CancellationToken ct = default)
     {
@@ -35,7 +32,7 @@ public sealed partial class AutoPlaylistSyncService(
         try
         {
             var result = await WithOwnerLockAsync(
-                ownerId, () => SyncFilesCoreAsync(ownerId, fileIds, ct), ct);
+                ownerId, () => SyncFilesCoreAsync(ownerId, fileIds, startedAt, ct), ct);
 
             await RecordRunAsync(ownerId, startedAt, result, null, ct);
             return result;
@@ -60,6 +57,7 @@ public sealed partial class AutoPlaylistSyncService(
     private async Task<AutoPlaylistSyncResult> SyncFilesCoreAsync(
         Guid ownerId,
         IReadOnlyCollection<Guid> fileIds,
+        DateTime startedAt,
         CancellationToken ct)
     {
         var changedFileIds = fileIds.ToHashSet();
@@ -68,7 +66,7 @@ public sealed partial class AutoPlaylistSyncService(
 
         var grouping = await groupingService.GetGroupingAsync(ownerId, ct);
         var jobByFile = await ResolveJobsAsync(ownerId, ct);
-        var minTracks = await ResolveMinTracksAsync(ownerId, ct);
+        var minimums = await ResolveMinimumsAsync(ownerId, ct);
 
         await DissolveSupersededAsync(ownerId, ct);
 
@@ -77,7 +75,7 @@ public sealed partial class AutoPlaylistSyncService(
         foreach (var group in AllGroups(grouping)
                      .Where(g => g.FileIds.Any(changedFileIds.Contains)))
         {
-            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minTracks, ct))
+            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minimums, ct))
                 playlists[playlist.Id] = playlist;
         }
 
@@ -94,7 +92,8 @@ public sealed partial class AutoPlaylistSyncService(
                 playlists[playlist.Id] = playlist;
         }
 
-        var result = await SyncPlaylistsAsync(playlists.Values, grouping, jobByFile, ownerId, ct);
+        var result = await SyncPlaylistsAsync(
+            playlists.Values, grouping, jobByFile, minimums, ownerId, startedAt, ct);
 
         LogFilesSynced(logger, changedFileIds.Count, ownerId, result.PlaylistsSynced,
             result.ItemsAdded, result.ItemsRevived, result.ItemsRemoved);
@@ -109,7 +108,7 @@ public sealed partial class AutoPlaylistSyncService(
         try
         {
             var result = await WithOwnerLockAsync(
-                ownerId, () => SyncOwnerCoreAsync(ownerId, ct), ct);
+                ownerId, () => SyncOwnerCoreAsync(ownerId, startedAt, ct), ct);
 
             await RecordRunAsync(ownerId, startedAt, result, null, ct);
             return result;
@@ -122,11 +121,11 @@ public sealed partial class AutoPlaylistSyncService(
     }
 
     private async Task<AutoPlaylistSyncResult> SyncOwnerCoreAsync(
-        Guid ownerId, CancellationToken ct)
+        Guid ownerId, DateTime startedAt, CancellationToken ct)
     {
         var grouping = await groupingService.GetGroupingAsync(ownerId, ct);
         var jobByFile = await ResolveJobsAsync(ownerId, ct);
-        var minTracks = await ResolveMinTracksAsync(ownerId, ct);
+        var minimums = await ResolveMinimumsAsync(ownerId, ct);
 
         await DissolveSupersededAsync(ownerId, ct);
 
@@ -134,7 +133,7 @@ public sealed partial class AutoPlaylistSyncService(
 
         foreach (var group in AllGroups(grouping))
         {
-            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minTracks, ct))
+            foreach (var playlist in await EnsurePlaylistsAsync(ownerId, group, jobByFile, minimums, ct))
                 playlists[playlist.Id] = playlist;
         }
 
@@ -145,7 +144,8 @@ public sealed partial class AutoPlaylistSyncService(
                 playlists[playlist.Id] = playlist;
         }
 
-        var result = await SyncPlaylistsAsync(playlists.Values, grouping, jobByFile, ownerId, ct);
+        var result = await SyncPlaylistsAsync(
+            playlists.Values, grouping, jobByFile, minimums, ownerId, startedAt, ct);
 
         LogOwnerSynced(logger, ownerId, result.PlaylistsSynced, result.ItemsAdded,
             result.ItemsRevived, result.ItemsRemoved);
@@ -163,7 +163,8 @@ public sealed partial class AutoPlaylistSyncService(
             LogDissolvedSuperseded(logger, ownerId, ids.Count);
     }
 
-    private async Task<Dictionary<Guid, Guid>> ResolveJobsAsync(Guid ownerId, CancellationToken ct)
+    // A null job means the file's transcode is still queued or running
+    private async Task<Dictionary<Guid, Guid?>> ResolveJobsAsync(Guid ownerId, CancellationToken ct)
     {
         return (await jobResolver.ResolveForOwnerAsync(ownerId, ct))
             .ToDictionary(r => r.FileId, r => r.TranspilationJobId);
@@ -197,11 +198,22 @@ public sealed partial class AutoPlaylistSyncService(
         }
     }
 
-    private async Task<int> ResolveMinTracksAsync(Guid ownerId, CancellationToken ct)
+    private async Task<AutoPlaylistMinimums> ResolveMinimumsAsync(Guid ownerId, CancellationToken ct)
     {
         var behavior = await settingsService.GetBehaviorAsync(ownerId, ct);
+
+        return new AutoPlaylistMinimums
+        {
+            Artist = ClampMinimum(behavior.AutoPlaylistMinArtistTracks),
+            Album = ClampMinimum(behavior.AutoPlaylistMinAlbumTracks),
+            TagOrGenre = ClampMinimum(behavior.AutoPlaylistMinTracks),
+        };
+    }
+
+    private static int ClampMinimum(int value)
+    {
         return Math.Clamp(
-            behavior.AutoPlaylistMinTracks,
+            value,
             BehaviorSettingsValue.MinAutoPlaylistTracks,
             BehaviorSettingsValue.MaxAutoPlaylistTracks);
     }
@@ -213,8 +225,8 @@ public sealed partial class AutoPlaylistSyncService(
     private async Task<IReadOnlyList<Playlist>> EnsurePlaylistsAsync(
         Guid ownerId,
         GroupRef group,
-        IReadOnlyDictionary<Guid, Guid> jobByFile,
-        int minTracks,
+        IReadOnlyDictionary<Guid, Guid?> jobByFile,
+        AutoPlaylistMinimums minimums,
         CancellationToken ct)
     {
         var existing = await FindPlaylistsAsync(ownerId, group, ct);
@@ -222,7 +234,7 @@ public sealed partial class AutoPlaylistSyncService(
             return existing;
 
         var desired = DesiredJobs(group.FileIds, jobByFile);
-        if (desired.Count < MinimumTracks(group.Kind, minTracks))
+        if (desired.Count < minimums.For(group.Kind))
             return [];
 
         var created = await unitOfWork.Playlists.CreateAsync(new Playlist
@@ -271,8 +283,10 @@ public sealed partial class AutoPlaylistSyncService(
     private async Task<AutoPlaylistSyncResult> SyncPlaylistsAsync(
         IEnumerable<Playlist> playlists,
         AutoPlaylistGroupingResult grouping,
-        IReadOnlyDictionary<Guid, Guid> jobByFile,
+        IReadOnlyDictionary<Guid, Guid?> jobByFile,
+        AutoPlaylistMinimums minimums,
         Guid ownerId,
+        DateTime inputsReadAt,
         CancellationToken ct)
     {
         var playlistList = playlists.ToList();
@@ -284,8 +298,10 @@ public sealed partial class AutoPlaylistSyncService(
         var itemsByPlaylist = await unitOfWork.Playlists.GetItemsIncludingDeletedForPlaylistsAsync(
             playlistIds, ct);
 
+        var linkedIds = await FindLinkedFromNotesAsync(playlistIds, ownerId, ct);
+
         var fileByJob = Invert(jobByFile);
-        var retiredIds = FindRetired(playlistList, grouping, itemsByPlaylist);
+        var retiredIds = FindRetired(playlistList, grouping, jobByFile, itemsByPlaylist, linkedIds, minimums);
         var keptPlaylists = playlistList.Where(p => !retiredIds.Contains(p.Id)).ToList();
 
         var diffs = new List<AutoPlaylistDiff>(keptPlaylists.Count);
@@ -308,7 +324,7 @@ public sealed partial class AutoPlaylistSyncService(
         }
 
         if (diffs.Count > 0)
-            await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, ct);
+            await unitOfWork.Playlists.ApplyAutoDiffsAsync(ownerId, diffs, inputsReadAt, ct);
 
         // Last, so a merged album's remaining playlist has all its tracks before the others go
         foreach (var playlistId in retiredIds)
@@ -318,40 +334,58 @@ public sealed partial class AutoPlaylistSyncService(
             LogRetired(logger, ownerId, retiredIds.Count);
 
         // After the deletes, because a deleted playlist may have held the main artist's key
-        await FollowMainArtistsAsync(keptPlaylists, grouping, itemsByPlaylist, ct);
+        await FollowMainArtistsAsync(keptPlaylists, grouping, itemsByPlaylist, linkedIds, ct);
 
         return new AutoPlaylistSyncResult(keptPlaylists.Count, added, revived, removed);
     }
 
+    // A deleted playlist would leave the note with a dead link, and a playlist made again later
+    // gets a new id, so the link would stay broken
+    private async Task<HashSet<Guid>> FindLinkedFromNotesAsync(
+        IReadOnlyCollection<Guid> playlistIds, Guid ownerId, CancellationToken ct)
+    {
+        var counts = await unitOfWork.NoteLinks.CountBacklinksAsync(
+            LinkTargetKind.Playlist, playlistIds, ownerId, ct);
+
+        return counts.Select(c => c.TargetId).ToHashSet();
+    }
+
     /// <summary>
-    /// Playlists to delete: their group is gone, their artist is down to too few tracks, or
-    /// another playlist already covers the same album. Anything the user changed is kept.
-    /// Counts tagged files rather than playable ones, so a pending transcode deletes nothing.
+    /// Playlists to delete: their group is gone, it is down to fewer tracks than its kind needs,
+    /// or another playlist already covers the same album. Anything the user changed or a note
+    /// links to is kept. Counts streamable tracks and those still waiting for a transcode, so
+    /// nothing is deleted mid-queue. A file with neither, such as a copy outside any transcode
+    /// folder, never plays, so it can't hold a playlist open.
     /// </summary>
     private static HashSet<Guid> FindRetired(
         IReadOnlyList<Playlist> playlists,
         AutoPlaylistGroupingResult grouping,
-        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist)
+        IReadOnlyDictionary<Guid, Guid?> jobByFile,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist,
+        IReadOnlySet<Guid> linkedIds,
+        AutoPlaylistMinimums minimums)
     {
         var retired = new HashSet<Guid>();
 
         foreach (var playlist in playlists)
         {
-            if (IsChangedByUser(playlist, ItemsOf(playlist, itemsByPlaylist)))
+            if (IsKeptForUser(playlist, itemsByPlaylist, linkedIds))
                 continue;
 
             var bucket = FindBucket(grouping, playlist);
-            var isSmallArtist = playlist.AutoGroupKind == AutoGroupKind.Artist && bucket?.Count < MinArtistTracks;
+            var isTooSmall = playlist.AutoGroupKind is { } kind
+                             && bucket is not null
+                             && bucket.Count(jobByFile.ContainsKey) < minimums.For(kind);
 
-            if (bucket is null || isSmallArtist)
+            if (bucket is null || isTooSmall)
                 retired.Add(playlist.Id);
         }
 
         foreach (var album in grouping.Albums)
         {
-            var extras = RankAlbumPlaylists(playlists, album, itemsByPlaylist)
+            var extras = RankAlbumPlaylists(playlists, album, itemsByPlaylist, linkedIds)
                 .Skip(1)
-                .Where(p => !IsChangedByUser(p, ItemsOf(p, itemsByPlaylist)));
+                .Where(p => !IsKeptForUser(p, itemsByPlaylist, linkedIds));
 
             retired.UnionWith(extras.Select(p => p.Id));
         }
@@ -363,11 +397,12 @@ public sealed partial class AutoPlaylistSyncService(
     private static IEnumerable<Playlist> RankAlbumPlaylists(
         IReadOnlyList<Playlist> playlists,
         AlbumGroup album,
-        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist)
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist,
+        IReadOnlySet<Guid> linkedIds)
     {
         return playlists
             .Where(p => p.AutoGroupKind == AutoGroupKind.Album && IsPlaylistOf(p, album))
-            .OrderByDescending(p => IsChangedByUser(p, ItemsOf(p, itemsByPlaylist)))
+            .OrderByDescending(p => IsKeptForUser(p, itemsByPlaylist, linkedIds))
             .ThenByDescending(p => ItemsOf(p, itemsByPlaylist).Count(i => !i.IsDeleted))
             .ThenBy(p => p.CreatedAt);
     }
@@ -381,11 +416,12 @@ public sealed partial class AutoPlaylistSyncService(
         IReadOnlyList<Playlist> playlists,
         AutoPlaylistGroupingResult grouping,
         IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist,
+        IReadOnlySet<Guid> linkedIds,
         CancellationToken ct)
     {
         foreach (var album in grouping.Albums)
         {
-            var playlist = RankAlbumPlaylists(playlists, album, itemsByPlaylist).FirstOrDefault();
+            var playlist = RankAlbumPlaylists(playlists, album, itemsByPlaylist, linkedIds).FirstOrDefault();
             if (playlist is null || playlist.AutoArtistKey == album.ArtistKey)
                 continue;
 
@@ -399,6 +435,16 @@ public sealed partial class AutoPlaylistSyncService(
     private static string AlbumName(AlbumGroup album)
     {
         return $"{album.DisplayArtist} - {album.DisplayAlbum}";
+    }
+
+    // Kept when it would otherwise be deleted or merged away. A note link still lets the sync
+    // rename it, because the link goes by id.
+    private static bool IsKeptForUser(
+        Playlist playlist,
+        IReadOnlyDictionary<Guid, IReadOnlyList<PlaylistItemState>> itemsByPlaylist,
+        IReadOnlySet<Guid> linkedIds)
+    {
+        return linkedIds.Contains(playlist.Id) || IsChangedByUser(playlist, ItemsOf(playlist, itemsByPlaylist));
     }
 
     // The sync never sets UpdatedAt, so a value there means the user edited the playlist
@@ -416,13 +462,13 @@ public sealed partial class AutoPlaylistSyncService(
         return itemsByPlaylist.TryGetValue(playlist.Id, out var items) ? items : [];
     }
 
-    private static IReadOnlyDictionary<Guid, Guid> Invert(IReadOnlyDictionary<Guid, Guid> jobByFile)
+    private static IReadOnlyDictionary<Guid, Guid> Invert(IReadOnlyDictionary<Guid, Guid?> jobByFile)
     {
         var inverted = new Dictionary<Guid, Guid>();
         foreach (var (fileId, jobId) in jobByFile)
         {
-            if (!inverted.ContainsKey(jobId))
-                inverted[jobId] = fileId;
+            if (jobId is { } id && !inverted.ContainsKey(id))
+                inverted[id] = fileId;
         }
 
         return inverted;
@@ -523,28 +569,14 @@ public sealed partial class AutoPlaylistSyncService(
         return null;
     }
 
-    /// <summary>
-    /// Playable tracks a group needs before it gets a playlist. Only tags and free-text
-    /// genres follow the user's setting.
-    /// </summary>
-    private static int MinimumTracks(AutoGroupKind kind, int minTracks)
-    {
-        return kind switch
-        {
-            AutoGroupKind.Tag or AutoGroupKind.Genre => minTracks,
-            AutoGroupKind.Artist => MinArtistTracks,
-            _ => 1,
-        };
-    }
-
-    private static HashSet<Guid> DesiredJobs(IEnumerable<Guid> members, IReadOnlyDictionary<Guid, Guid> jobByFile)
+    private static HashSet<Guid> DesiredJobs(IEnumerable<Guid> members, IReadOnlyDictionary<Guid, Guid?> jobByFile)
     {
         var desired = new HashSet<Guid>();
 
         foreach (var fileId in members)
         {
-            if (jobByFile.TryGetValue(fileId, out var jobId))
-                desired.Add(jobId);
+            if (jobByFile.TryGetValue(fileId, out var jobId) && jobId.HasValue)
+                desired.Add(jobId.Value);
         }
 
         return desired;

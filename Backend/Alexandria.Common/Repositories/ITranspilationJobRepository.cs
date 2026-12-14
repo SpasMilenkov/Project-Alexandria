@@ -51,10 +51,10 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
         DateTime from, DateTime to, CancellationToken ct = default);
 
     /// <summary>
-    /// Owner-wide viable transcodes for playlist binding: live Ready jobs with a Ready
-    /// representation, on live versions of live files owned by <paramref name="ownerId"/>.
-    /// Same viability definition as the streaming grid, projected flat so the
-    /// version-selection rule runs in memory. No tracking, unbounded.
+    /// Owner-wide transcodes for playlist binding, on live versions of live files owned by
+    /// <paramref name="ownerId"/>: Ready jobs with a Ready representation, the same viability
+    /// definition as the streaming grid, plus queued and running ones marked as awaiting.
+    /// Projected flat so the version-selection rule runs in memory. No tracking, unbounded.
     /// </summary>
     Task<IReadOnlyList<ResolvableTranscodeRow>> GetResolvableJobsAsync(
         Guid ownerId, CancellationToken ct = default);

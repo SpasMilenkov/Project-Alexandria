@@ -1,16 +1,17 @@
 namespace Alexandria.Dto.Files.Streaming.Playlist;
 
 /// <summary>
-/// One viable transcode for the resolver: a live Ready job with a Ready
-/// representation, on a live version of a live file. Fetched owner-wide in one
-/// query; the pure selection helper picks the winner per file.
+/// One transcode for the resolver, on a live version of a live file: either a live Ready job
+/// with a Ready representation, or one still queued or running (<paramref name="IsAwaiting"/>).
+/// Fetched owner-wide in one query; the pure selection helper picks the winner per file.
 /// </summary>
 public sealed record ResolvableTranscodeRow(
     Guid JobId,
     Guid FileId,
     Guid VersionId,
     DateTime? CompletedAt,
-    Guid? CurrentVersionId);
+    Guid? CurrentVersionId,
+    bool IsAwaiting = false);
 
 /// <summary>One candidate job for a single file's selection.</summary>
 public sealed record PlaylistJobCandidate(
@@ -19,8 +20,9 @@ public sealed record PlaylistJobCandidate(
     DateTime? CompletedAt);
 
 /// <summary>
-/// Winning job per file. Files with no viable transcode are absent, never null.
+/// Winning job per file. A file whose only transcode is still queued or running has no job
+/// yet. Files with neither are absent.
 /// </summary>
 public sealed record PlaylistJobResolution(
     Guid FileId,
-    Guid TranspilationJobId);
+    Guid? TranspilationJobId);

@@ -9,4 +9,6 @@ public class GetBehaviorResponse
     public bool AllowAutoTagRegression { get; set; }
     public bool AllowAutomaticMetadataOverwrite { get; set; }
     public int AutoPlaylistMinTracks { get; set; }
+    public int AutoPlaylistMinArtistTracks { get; set; }
+    public int AutoPlaylistMinAlbumTracks { get; set; }
 }

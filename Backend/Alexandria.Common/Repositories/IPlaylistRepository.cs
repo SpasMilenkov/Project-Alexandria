@@ -130,10 +130,16 @@ public interface IPlaylistRepository : IRepository<Playlist>
     /// <summary>
     /// Applies one owner batch of reconciler diffs: appends new items after the
     /// live maximum position, revives system tombstones, soft-deletes removed live
-    /// rows, and stamps every playlist's LastSyncedAt. One save for the batch.
+    /// rows, and stamps every playlist's LastSyncedAt with <paramref name="inputsReadAt"/>.
+    /// One save for the batch.
     /// </summary>
+    /// <param name="inputsReadAt">
+    /// When the sync started reading files and settings. A change saved while it ran is newer, so
+    /// the sweep still picks it up.
+    /// </param>
     Task ApplyAutoDiffsAsync(
-        Guid ownerId, IReadOnlyList<AutoPlaylistDiff> diffs, CancellationToken ct = default);
+        Guid ownerId, IReadOnlyList<AutoPlaylistDiff> diffs, DateTime inputsReadAt,
+        CancellationToken ct = default);
 
     /// <summary>
     /// Ids of live auto Tag-kind playlists whose tag is a genre-facet child. Parent
@@ -146,9 +152,10 @@ public interface IPlaylistRepository : IRepository<Playlist>
     /// <summary>
     /// Owners that need a sweep: every owner with a live automatic playlist or a
     /// resolvable transcode, minus owners whose oldest playlist sync is newer than
-    /// every relevant input change. A missing or null sync marker always qualifies.
-    /// Pass <paramref name="forceFull"/> to return every candidate regardless of
-    /// timestamps, which the worker uses for its periodic repair pass.
+    /// every relevant input change. A null sync marker always qualifies; an owner with no
+    /// automatic playlist is measured against the start of its last successful sync run, and
+    /// qualifies when it has none. Pass <paramref name="forceFull"/> to return every
+    /// candidate regardless of timestamps, which the worker uses for its periodic repair pass.
     /// </summary>
     Task<IReadOnlyList<Guid>> GetOwnersNeedingSyncAsync(
         bool forceFull, CancellationToken ct = default);

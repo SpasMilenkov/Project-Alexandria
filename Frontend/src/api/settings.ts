@@ -30,6 +30,8 @@ export interface BehaviorSettings {
   allowAutoTagRegression: boolean;
   allowAutomaticMetadataOverwrite: boolean;
   autoPlaylistMinTracks: number;
+  autoPlaylistMinArtistTracks: number;
+  autoPlaylistMinAlbumTracks: number;
 }
 
 export interface NotesSettings {
@@ -57,6 +59,8 @@ const mapBehaviorFromServer = (raw: any): BehaviorSettings => ({
   allowAutoTagRegression: raw.allowAutoTagRegression,
   allowAutomaticMetadataOverwrite: raw.allowAutomaticMetadataOverwrite ?? false,
   autoPlaylistMinTracks: raw.autoPlaylistMinTracks ?? 10,
+  autoPlaylistMinArtistTracks: raw.autoPlaylistMinArtistTracks ?? 2,
+  autoPlaylistMinAlbumTracks: raw.autoPlaylistMinAlbumTracks ?? 2,
 });
 
 export const settingsApi = {

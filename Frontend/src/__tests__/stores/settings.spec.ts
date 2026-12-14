@@ -332,6 +332,8 @@ describe("useSettingsStore", () => {
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: true,
         autoPlaylistMinTracks: 10,
+        autoPlaylistMinArtistTracks: 2,
+        autoPlaylistMinAlbumTracks: 2,
       });
       expect(store.allowAutomaticMetadataOverwrite).toBe(true);
     });
@@ -365,15 +367,36 @@ describe("useSettingsStore", () => {
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: false,
         autoPlaylistMinTracks: 3,
+        autoPlaylistMinArtistTracks: 4,
+        autoPlaylistMinAlbumTracks: 5,
       });
       expect(store.autoPlaylistMinTracks).toBe(3);
+      expect(store.autoPlaylistMinArtistTracks).toBe(4);
+      expect(store.autoPlaylistMinAlbumTracks).toBe(5);
     });
 
-    it("resetAutoPlaylistSettings restores the default", () => {
+    it("artist and album minimums default to 2", () => {
+      const store = useSettingsStore();
+      expect(store.autoPlaylistMinArtistTracks).toBe(2);
+      expect(store.autoPlaylistMinAlbumTracks).toBe(2);
+      expect(store.isAutoPlaylistsModified).toBe(false);
+    });
+
+    it("a changed album minimum marks the section modified", () => {
+      const store = useSettingsStore();
+      store.setAutoPlaylistMinAlbumTracks(3);
+      expect(store.isAutoPlaylistsModified).toBe(true);
+    });
+
+    it("resetAutoPlaylistSettings restores the defaults", () => {
       const store = useSettingsStore();
       store.setAutoPlaylistMinTracks(3);
+      store.setAutoPlaylistMinArtistTracks(4);
+      store.setAutoPlaylistMinAlbumTracks(5);
       store.resetAutoPlaylistSettings();
       expect(store.autoPlaylistMinTracks).toBe(10);
+      expect(store.autoPlaylistMinArtistTracks).toBe(2);
+      expect(store.autoPlaylistMinAlbumTracks).toBe(2);
     });
   });
 
@@ -450,6 +473,8 @@ describe("useSettingsStore", () => {
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: false,
         autoPlaylistMinTracks: 10,
+        autoPlaylistMinArtistTracks: 2,
+        autoPlaylistMinAlbumTracks: 2,
       });
       expect(store.skipDeleteConfirmation).toBe(true);
       expect(store.toastLevel).toBe("errors-only");
