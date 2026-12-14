@@ -64,7 +64,8 @@ export const formatBytes = (
   return `${value} ${unit}`;
 };
 
-export const BYTES_PER_GB = 1024 ** 3;
+// Decimal, like formatBytes and the Builder, so a quota entered as 10 GB shows as 10 GB.
+export const BYTES_PER_GB = 1000 ** 3;
 
 export const gbToBytes = (gb: number): number => Math.round(gb * BYTES_PER_GB);
 

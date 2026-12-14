@@ -5,8 +5,11 @@ namespace Alexandria.Data.Models;
 
 public class ApplicationUser : IdentityUser<Guid>, IBase
 {
-    /// <summary>Default quota for new accounts, in bytes (10 GB). 0 means unlimited.</summary>
-    public const long DefaultStorageQuotaBytes = 10_737_418_240L;
+    /// <summary>
+    /// Default quota for new accounts, in bytes: 10 GB, counted in 1000s like every size the apps
+    /// show. 0 means unlimited.
+    /// </summary>
+    public const long DefaultStorageQuotaBytes = 10_000_000_000L;
 
     public required string Name { get; set; }
     public DateTime? LockoutStartedAt { get; set; }
