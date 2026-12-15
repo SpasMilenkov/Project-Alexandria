@@ -152,9 +152,8 @@ const alignment = computed(() => ({
             class="clock-quiet-time font-semibold tracking-tight text-gray-900 tabular-nums dark:text-gray-100"
             aria-hidden="true"
           >
-            <span>{{ clock.hour }}</span
-            ><span class="clock-colon">:</span><span>{{ clock.minute }}</span
-            ><span v-if="clock.second" class="clock-colon">:</span
+            <span>{{ clock.hour }}</span><span class="clock-colon">:</span
+            ><span>{{ clock.minute }}</span><span v-if="clock.second" class="clock-colon">:</span
             ><span v-if="clock.second">{{ clock.second }}</span>
             <span v-if="clock.period" class="clock-period text-gray-600 dark:text-gray-400">{{
               clock.period

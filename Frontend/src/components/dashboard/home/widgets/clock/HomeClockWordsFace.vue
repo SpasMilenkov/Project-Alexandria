@@ -28,8 +28,7 @@ const words = computed(() => homeClockWords(clock.hour24, clock.minuteNumber));
     </p>
 
     <p class="clock-words-phrase font-bold tracking-tight text-gray-900 dark:text-gray-100">
-      <span>{{ words.lead }}</span
-      >{{ " " }}
+      <span>{{ words.lead }}</span>{{ " " }}
       <span class="text-gray-600 dark:text-gray-400">{{ words.ending }}</span>
     </p>
 

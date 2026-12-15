@@ -32,9 +32,7 @@ const parts = computed(() => {
 <template>
   <span class="middle-file-name" :title="name" :aria-label="name">
     <span class="name-start">{{ parts.start }}</span>
-    <span class="name-end"
-      ><span>{{ parts.end }}</span></span
-    >
+    <span class="name-end"><span>{{ parts.end }}</span></span>
   </span>
 </template>
 
