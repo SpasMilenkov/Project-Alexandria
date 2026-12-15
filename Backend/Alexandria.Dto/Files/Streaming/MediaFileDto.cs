@@ -6,6 +6,9 @@ public sealed class MediaFileDto
     public string FileName { get; set; }
     public string MimeType { get; set; }
 
+    // Bytes of the current version's original file, which is what a download fetches.
+    public long Size { get; set; }
+
     public Guid CurrentVersionId { get; set; }
     public Guid PlaybackVersionId { get; set; }
 
