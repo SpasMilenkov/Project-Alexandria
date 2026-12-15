@@ -24,7 +24,7 @@
     "@pinia/colada": "1.4.8",
     "@pinia/colada-plugin-retry": "1.0.3",
     "@serwist/window": "9.5.12",
-    "@tailwindcss/vite": "4.3.3",
+    "@tailwindcss/vite": "4.3.5",
     "@tiptap/core": "3.34.0",
     "@tiptap/vue-3": "3.34.0",
     "@unhead/vue": "3.5.5",
