@@ -27,3 +27,5 @@ garage.local.toml
 **/.venv/**
 **/__pycache__/**
 .pnpm-store/v11/
+# Release builds from scripts/release
+/dist/
