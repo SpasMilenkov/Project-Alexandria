@@ -2,7 +2,28 @@
 
 Builder is the interactive source-based installer for a private LAN. The initial deployment target is **Ubuntu 24.04 x64 (glibc)** with a local Docker engine and the `docker compose` plugin. Other Linux distributions, Windows, macOS and ARM are not claimed as supported. A remote Docker daemon cannot use the installer's local source/settings mounts.
 
-The native executable has completed fresh core and maximal Effnet/MAEST installations from clean source on the Ubuntu 24.04 x64 host. All 11 source images built successfully. The maintainer confirmed PC/Android file transfer, streaming, encryption, previews and Grafana metrics, and accepts manual client trust of automatically generated certificates. The preview has a deferred Loki log-ingestion failure despite passing readiness. P6 delivery is still open; see the [handoff status and limits](../Docs/installer-release-notes.md). No public binary download or image-registry release is assumed.
+The native executable has completed fresh core and maximal Effnet/MAEST installations from clean source on the Ubuntu 24.04 x64 host. All 11 source images built successfully. The maintainer confirmed PC/Android file transfer, streaming, encryption, previews and Grafana metrics, and accepts manual client trust of automatically generated certificates. The preview has a deferred Loki log-ingestion failure despite passing readiness. P6 delivery is still open; see the [handoff status and limits](../Docs/installer-release-notes.md). Images are still built from source; there is no image-registry release yet.
+
+## Download a release
+
+Each [GitHub release](https://github.com/SpasMilenkov/Project-Alexandria/releases) carries `alexandria-builder-<version>-linux-x64.tar.gz`: the native `Builder` with its `Templates` folder, for x86-64 with glibc 2.39 or newer and no .NET runtime. `SHA256SUMS` covers it, and `release-manifest.json` names the version, its commit and the archive's checksum.
+
+A released Builder installs only from a source checkout of its own version, since its templates have to match the code the images are built from:
+
+```bash
+git clone --branch v0.1.0 https://github.com/SpasMilenkov/Project-Alexandria.git alexandria
+tar -xzf alexandria-builder-0.1.0-linux-x64.tar.gz
+./alexandria-builder-0.1.0-linux-x64/Builder
+```
+
+The summary refuses a source folder whose `VERSION` file names another version, or whose git commit differs from the one the Builder was built from, and prints the `git checkout` that fixes it. It also refuses a git checkout whose commit it cannot read, such as one in git's reftable format, and prints the command that converts it. A source download without git is compared by `VERSION` alone, and uncommitted edits are not detected. `Builder --version` prints the version and that commit. A Builder run from a checkout (`dotnet run`) reports `<version>-dev` and uses whatever the checkout holds.
+
+`sha256sum --check --ignore-missing SHA256SUMS` shows that a download is intact. The checksums sit next to the archive, so they cannot show who built it. For that, the archive, the manifest and `SHA256SUMS` each carry a GitHub build attestation, which a recent, signed-in [GitHub CLI](https://cli.github.com) can check. This is optional; nothing in the installation needs it:
+
+```bash
+gh attestation verify alexandria-builder-0.1.0-linux-x64.tar.gz \
+  --repo SpasMilenkov/Project-Alexandria --source-ref refs/heads/main
+```
 
 ## Run from source
 
@@ -30,37 +51,20 @@ Docker container mounts and ownership labels must migrate with the settings.
 
 Audio analysis defaults to verified **existing** model files. The Audio models screen also offers an explicit **Download missing or corrupt models (HTTPS)** choice. It reuses verified local assets, downloads only required replacements from `essentia.upf.edu`, and verifies pinned sizes/SHA-256 before atomic promotion. Transfers begin during installation after the summary, support cancellation/retry, and need no Python or new host dependencies. The choice is saved for repair and can be changed back to offline. Off skips model preparation entirely. Effnet needs 17 assets totaling 24,056,930 bytes; MAEST needs 17 totaling 370,003,909 bytes, including shared Effnet embeddings/mood heads. Image builds may need registry/package-repository access unless all dependencies are already cached; lyrics lookup requires outbound HTTPS to `lrclib.net`.
 
-## Native publication with existing Ubuntu packs
+## Building and releasing the native executable
 
-Native AOT needs the target runtime/compiler packs and system build tools already available. The following offline commands match the existing Ubuntu 24.04 x64 packs and GCC toolchain used for publication. The generic `linux-x64` RID can require different packs and is not interchangeable with this command.
+`scripts/release/builder.sh` builds the archive with the same steps as CI, into `dist/`. CI pins an exact .NET SDK in the workflow, which needs raising for .NET security releases; a local build uses the installed one. It needs the .NET 10 SDK and gcc, and restores the native compiler packs for `linux-x64` from NuGet. Without `--release` it makes a test build named `<version>-test.<commit>`. It checks that the result is a native executable with no missing libraries, that `--version` reports the expected version and commit, and that exactly the tracked templates ship. The binary needs at least the glibc of the machine that built it.
 
-From the repository root, choose an empty local feed and output directory:
+The version is the repository's `VERSION` file, shared by everything Alexandria releases. To release:
 
-```bash
-alexandria_empty_feed='/tmp/alexandria-empty-feed'
-alexandria_publish='/tmp/Alexandria Builder native'
+1. Raise `VERSION`, run `scripts/release/notes.sh add <version>`, edit the new `CHANGELOG.md` section and commit both on `main`.
+2. Start the **Builder release** workflow on `main` with **release** ticked. It runs the Builder tests, builds through the script, tags the built commit `v<version>`, and publishes the release with the archive, `release-manifest.json`, `SHA256SUMS` and the changelog section as notes. It refuses a version that is already tagged.
 
-mkdir -p "$alexandria_empty_feed"
+Publishing runs in the `release` environment. Protect it once under **Settings → Environments → release**: add the owner as required reviewer and allow deployments from `main` only. Without those rules GitHub creates the environment unprotected, and only the checks in the workflow file remain.
 
-dotnet restore 'Builder/Builder.csproj' \
-  --source "$alexandria_empty_feed" --ignore-failed-sources \
-  -r ubuntu.24.04-x64 -p:UseRidGraph=true -p:NuGetAudit=false -m:1
+Without **release** ticked, the workflow only builds, and offers the archive as a workflow artifact with a drafted changelog in the run summary.
 
-dotnet publish 'Builder/Builder.csproj' \
-  -c Release -r ubuntu.24.04-x64 --no-restore \
-  -p:UseRidGraph=true -p:CppCompilerAndLinker=gcc -m:1 \
-  -o "$alexandria_publish"
-```
-
-An empty feed prevents fetching packages; restore will fail if required dependencies are absent from the existing cache. It does not install missing native tools. Keep the published `Builder` executable together with the complete matching `Templates/Local` tree, and retain the full source checkout separately. A native executable needs the target system's native libraries but no .NET runtime.
-
-Run the bundle from a terminal, including from a different current directory:
-
-```bash
-'/absolute/path/to/Alexandria Builder native/Builder'
-```
-
-Point the wizard to the real source and settings folders. Changing the current directory must not substitute for shipping the templates. Publishing an executable is only one gate: verify actual execution, template discovery and installation behavior on the claimed host before distribution.
+Publishing an executable is only one gate: verify actual execution, template discovery and installation behavior on the claimed host before distribution.
 
 ## Completion and operations
 

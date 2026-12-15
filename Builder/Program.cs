@@ -1,9 +1,18 @@
 global using Spectre.Console;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Builder.Configuration;
 using Builder.Preferences;
 using Builder.UI.Theming;
 using Builder.Workflow;
+
+// Before anything touches the terminal, so the release script and scripts can read it plainly
+if (args is ["--version"])
+{
+    Console.WriteLine(BuilderVersion.SourceCommit is { } commit ? $"{BuilderVersion.Current} {commit}" : BuilderVersion.Current);
+
+    return 0;
+}
 
 // A saved look wins; until there is one, the look follows the terminal's background
 var savedLook = UiPreferencesStore.Load();

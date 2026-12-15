@@ -240,7 +240,8 @@ public class MainFlow
                 }
             }
 
-            var sourceError = SourceAssetValidator.Validate(Context.SourceRoot, Context.Features);
+            var sourceError = SourceVersionCheck.Validate(Context.SourceRoot) ??
+                              SourceAssetValidator.Validate(Context.SourceRoot, Context.Features);
 
             if (sourceError is not null) throw new InvalidOperationException(sourceError);
 
