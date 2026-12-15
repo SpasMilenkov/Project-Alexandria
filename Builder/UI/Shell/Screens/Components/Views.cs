@@ -20,7 +20,7 @@ public static class Views
     ];
 
     internal const string Tagline = "self-hosted files, media and music";
-    internal const string InstallerVersion = "installer v" + BuilderVersion.Current;
+    internal static readonly string InstallerVersion = "installer v" + BuilderVersion.Current;
 
     private const string SpinnerGlyphs = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 

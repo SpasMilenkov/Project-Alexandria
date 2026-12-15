@@ -1,0 +1,166 @@
+name: Builder release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish a release tagged v<VERSION> (main only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Releases run one at a time, so a second one sees the tag the first one made. Test builds each
+# get their own group and never wait.
+concurrency:
+  group: builder-release-${{ inputs.release && 'publish' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Collaborators with write access can start any workflow, so this one only proceeds for the
+    # repository owner. The release job repeats the check, because "Re-run failed jobs" can start
+    # it without running this job again.
+    if: github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    # The Builder needs at least the glibc of the runner it was built on (2.39 here).
+    runs-on: ubuntu-24.04
+    outputs:
+      archive: ${{ steps.names.outputs.archive }}
+      version: ${{ steps.names.outputs.version }}
+
+    steps:
+      # Actions are pinned to commit SHAs, since a tag can be moved to different code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing after the checkout needs the token, and the build runs package code.
+          persist-credentials: false
+          # The release notes need every commit and tag since the previous release.
+          fetch-depth: 0
+
+      - name: Refuse releases from other branches
+        if: inputs.release && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are only made from main, not $GITHUB_REF"
+          exit 1
+
+      - name: Refuse a version that is already tagged
+        if: inputs.release
+        run: |
+          tag="v$(tr -d '[:space:]' < VERSION)"
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            echo "::error::Tag $tag already exists; bump VERSION"
+            exit 1
+          fi
+
+      # An exact SDK, since it also decides the compiler and runtime that end up inside the native
+      # executable. Raise it for .NET security releases. The runner has newer SDKs preinstalled and
+      # dotnet picks the newest it finds, so this one gets a folder of its own.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: 10.0.116
+
+      # The suites that need Docker or a LAN stay off, as in an everyday local run.
+      - name: Builder tests
+        run: dotnet test Builder/Builder.Tests --filter 'Category!=Docker&Category!=ManualLan'
+
+      - name: Build and package
+        id: names
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [[ "$RELEASE" == "true" ]]; then
+            scripts/release/builder.sh --release
+          else
+            scripts/release/builder.sh
+          fi
+
+      # The notes are the version's section of CHANGELOG.md. A test build without one shows a
+      # draft from the commits instead, so the notes can be read before the section is written.
+      - name: Release notes from CHANGELOG.md
+        env:
+          RELEASE: ${{ inputs.release }}
+          VERSION: ${{ steps.names.outputs.version }}
+        run: |
+          if scripts/release/notes.sh show "$VERSION" > dist/RELEASE_NOTES.md; then
+            echo "Notes taken from CHANGELOG.md"
+          elif [[ "$RELEASE" == "true" ]]; then
+            echo "::error::CHANGELOG.md has no section for $VERSION; run scripts/release/notes.sh add $VERSION, edit it and commit it"
+            exit 1
+          else
+            echo "::warning::CHANGELOG.md has no section for $VERSION yet; a release would fail. Showing a draft."
+            scripts/release/notes.sh draft "$VERSION" > dist/RELEASE_NOTES.md
+          fi
+          cat dist/RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.names.outputs.archive }}
+          path: |
+            dist/${{ steps.names.outputs.archive }}.tar.gz
+            dist/release-manifest.json
+            dist/SHA256SUMS
+            dist/RELEASE_NOTES.md
+          if-no-files-found: error
+
+  release:
+    if: >-
+      inputs.release && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    needs: build
+    runs-on: ubuntu-24.04
+    # Its protection rules live in the repository settings, where editing this file cannot remove
+    # them: the owner's approval, and deployments from main only.
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.archive }}
+
+      # Catches a damaged transfer between the jobs. It cannot catch tampering, since the checksums
+      # travel with the files.
+      - name: Check the downloaded files
+        run: sha256sum --check SHA256SUMS
+
+      # gh would attach the release to an existing tag wherever it points. The build checked this
+      # too, but a re-run of this job alone can come much later. An API error fails the step, and
+      # the check comes before the attestation so that a refused release leaves none behind.
+      - name: Refuse a version that is already tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          matching="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')"
+          if grep -qxF "refs/tags/$TAG" <<< "$matching"; then
+            echo "::error::Tag $TAG already exists; bump VERSION"
+            exit 1
+          fi
+
+      # Provenance is an extra on GitHub; nothing that installs Alexandria depends on it.
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ./*.tar.gz
+            ./release-manifest.json
+            ./SHA256SUMS
+
+      # Not a prerelease, so releases/latest/download/release-manifest.json always names the
+      # newest version. The 0.x number already says that anything may still change.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          gh release create "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Alexandria $TAG" \
+            --notes-file RELEASE_NOTES.md \
+            ./*.tar.gz release-manifest.json SHA256SUMS

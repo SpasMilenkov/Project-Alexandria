@@ -10,6 +10,18 @@
         <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     </PropertyGroup>
 
+    <!-- Alexandria's version lives in the repository's VERSION file. scripts/release/builder.sh
+         records the commit it builds from; every other build is marked -dev and has no commit. -->
+    <PropertyGroup>
+        <VersionPrefix>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</VersionPrefix>
+        <VersionSuffix Condition="'$(VersionSuffix)' == '' and '$(AlexandriaSourceCommit)' == ''">dev</VersionSuffix>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    </PropertyGroup>
+
+    <ItemGroup Condition="'$(AlexandriaSourceCommit)' != ''">
+        <AssemblyMetadata Include="AlexandriaSourceCommit" Value="$(AlexandriaSourceCommit)" />
+    </ItemGroup>
+
     <ItemGroup>
         <InternalsVisibleTo Include="Builder.Tests"/>
         <Compile Include="..\Backend\Alexandria.Common\Auth\AccountValidationRules.cs" Link="Credentials\AccountValidationRules.cs" />

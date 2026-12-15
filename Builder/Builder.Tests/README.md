@@ -291,8 +291,8 @@ ALEXANDRIA_EXISTING_MODEL_SOURCE=/absolute/path/to/existing/models \
 
 ## Published native installer acceptance
 
-Publish the native executable and all templates together as described in
-[Builder's build instructions](../README.md). `Terminal/run_published_smoke.py` launches that
+Build the native executable and its templates with `scripts/release/builder.sh` (see
+[Builder's build instructions](../README.md)); they end up in `dist/publish`. `Terminal/run_published_smoke.py` launches that
 executable from an independent working directory with no .NET runtime path, checks every
 shipped template against source, and drives the actual wizard through a PTY. Source and target
 paths must contain spaces. Its default cancels before deployment, requiring exit 130 and no
