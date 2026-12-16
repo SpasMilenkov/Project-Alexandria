@@ -168,19 +168,19 @@ importers:
     dependencies:
       '@iconify/vue':
         specifier: 5.0.3
-        version: 5.0.3(vue@3.5.44(typescript@5.8.3))
+        version: 5.0.3(vue@3.5.47(typescript@5.8.3))
       '@internationalized/date':
         specifier: 3.11.0
         version: 3.11.0
       '@nuxt/ui':
         specifier: 4.13.1
-        version: 4.13.1(adb63056673d07c5d0b77821e8d86e9e)
+        version: 4.13.1(f35a2557a8f828fcfb8f6df024c474c4)
       '@pinia/colada':
         specifier: 1.4.8
-        version: 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+        version: 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
       '@pinia/colada-plugin-retry':
         specifier: 1.0.3
-        version: 1.0.3(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))
+        version: 1.0.3(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)))
       '@serwist/window':
         specifier: 9.6.0
         version: 9.6.0(browserslist@4.28.1)(typescript@5.8.3)
@@ -192,16 +192,16 @@ importers:
         version: 3.34.0(@tiptap/pm@3.34.0)
       '@tiptap/vue-3':
         specifier: 3.34.0
-        version: 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3))
+        version: 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3))
       '@unhead/vue':
         specifier: 3.5.5
-        version: 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+        version: 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       '@vueuse/core':
         specifier: 15.1.0
-        version: 15.1.0(vue@3.5.44(typescript@5.8.3))
+        version: 15.1.0(vue@3.5.47(typescript@5.8.3))
       '@vueuse/integrations':
         specifier: 15.1.0
-        version: 15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))
+        version: 15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.47(typescript@5.8.3))
       '@zip.js/zip.js':
         specifier: 2.14.0
         version: 2.14.0
@@ -222,10 +222,10 @@ importers:
         version: 4.12.0
       pinia:
         specifier: 4.1.0
-        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
+        version: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))
       pinia-plugin-persistedstate:
         specifier: 4.7.1
-        version: 4.7.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))
+        version: 4.7.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))
       shaka-player:
         specifier: 5.2.14
         version: 5.2.14
@@ -233,17 +233,17 @@ importers:
         specifier: 4.3.3
         version: 4.3.3
       vue:
-        specifier: 3.5.44
-        version: 3.5.44(typescript@5.8.3)
+        specifier: 3.5.47
+        version: 3.5.47(typescript@5.8.3)
       vue-chartjs:
         specifier: 5.3.4
-        version: 5.3.4(chart.js@4.6.3)(vue@3.5.44(typescript@5.8.3))
+        version: 5.3.4(chart.js@4.6.3)(vue@3.5.47(typescript@5.8.3))
       vue-router:
         specifier: 5.6.1
-        version: 5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+        version: 5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       vue-virtual-scroller:
         specifier: 3.0.5
-        version: 3.0.5(vue@3.5.44(typescript@5.8.3))
+        version: 3.0.5(vue@3.5.47(typescript@5.8.3))
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -292,13 +292,13 @@ importers:
         version: 0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2)
       '@vitejs/plugin-vue':
         specifier: 6.0.10
-        version: 6.0.10(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+        version: 6.0.10(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       '@vue/test-utils':
         specifier: 2.6.0
-        version: 2.6.0(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))
+        version: 2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.41)(vue@3.5.47(typescript@5.8.3))
       '@vue/tsconfig':
         specifier: 0.9.1
-        version: 0.9.1(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
+        version: 0.9.1(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))
       jiti:
         specifier: 2.7.0
         version: 2.7.0
@@ -322,7 +322,7 @@ importers:
         version: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
       vite-plugin-vue-devtools:
         specifier: 8.2.1
-        version: 8.2.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+        version: 8.2.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.2.0)(jsdom@30.1.3)(vite@8.4.2)
@@ -413,6 +413,10 @@ packages:
     resolution: {integrity: sha512-Tub4ZKEXqbPjXgWLl2+3JpQAYBJ8+ikpQ2Ocj/q/r0LwE3UhENh7EUabyHjz2kCEsrRY83ew2DQdHluuiDQFzg==}
     engines: {node: '>=6.9.0'}
 
+  '@babel/helper-string-parser@7.29.17':
+    resolution: {integrity: sha512-iY5lvqFhfgMXp4o4zWads4NvQZXizBxzCoADPOgFMcMwk1XefAdBJbc9i1y94aflY57lokjOjRTa3AOOW9R7BQ==}
+    engines: {node: '>=6.9.0'}
+
   '@babel/helper-string-parser@7.29.7':
     resolution: {integrity: sha512-Pb5ijPrZ89GDH8223L4UP8i6QApWxs04RbPQJTeWDV0/keR2E36MeKnyr6LYmUUvqRRI+Iv87SuF1W6ErINzYw==}
     engines: {node: '>=6.9.0'}
@@ -420,6 +424,10 @@ packages:
   '@babel/helper-string-parser@8.0.0':
     resolution: {integrity: sha512-6mJgmFFFIIO82vvoLt9XtRC7/TkzXfts1t/SpRX4IHSzMgqoPYCWesVu1udUPUWioAE/2fcG6WuI8zrkE1gwrg==}
     engines: {node: ^22.18.0 || >=24.11.0}
+
+  '@babel/helper-validator-identifier@7.29.17':
+    resolution: {integrity: sha512-AG+olLB+teKhkQ2WYJeaZqJwNLjtWTz1waQIP/tEYITzVzpdHLP7IXx2c/bH2JTsNCgvWlkqdCv91xcb8lul8Q==}
+    engines: {node: '>=6.9.0'}
 
   '@babel/helper-validator-identifier@7.29.7':
     resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
@@ -436,6 +444,11 @@ packages:
   '@babel/helpers@7.28.6':
     resolution: {integrity: sha512-xOBvwq86HHdB7WUDTfKfT/Vuxh7gElQ+Sfti2Cy6yIWNW05P8iUslOVcZ4/sKbE+/jQaukQAdz/gf3724kYdqw==}
     engines: {node: '>=6.9.0'}
+
+  '@babel/parser@7.29.18':
+    resolution: {integrity: sha512-4FReFlhYgNWMP0TtJaRKdaaARKakI6Gy6j47eOX5fEqVDO3UyftaxM9vHWvGLgWcX88sYJ8w+3ofHuBTrrpXDA==}
+    engines: {node: '>=6.0.0'}
+    hasBin: true
 
   '@babel/parser@7.29.7':
     resolution: {integrity: sha512-hnORnjP/1P/zFEndoeX+n+t1RwWRJiJpM/jO7FW32Kn9r5+sJB2JWOdYo4L6k78j15eCwY3Gm/7364B1EMwtNg==}
@@ -499,6 +512,10 @@ packages:
 
   '@babel/traverse@7.29.0':
     resolution: {integrity: sha512-4HPiQr0X7+waHfyXPZpWPfWL/J7dcN1mx9gL6WdQVMbPnF3+ZhSMs8tCxN7oHddJE9fhNE7+lxdnlyemKfJRuA==}
+    engines: {node: '>=6.9.0'}
+
+  '@babel/types@7.29.18':
+    resolution: {integrity: sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg==}
     engines: {node: '>=6.9.0'}
 
   '@babel/types@7.29.7':
@@ -2265,6 +2282,9 @@ packages:
   '@vue/compiler-core@3.5.44':
     resolution: {integrity: sha512-k34nCytbK8PQ1gR2mGROYOw6Pnv/mumqIdrZ3x2tbyXZDWm7ViKGLTfdB+DRrWqEQsLgGJvn0WN9jBif5zCTLQ==}
 
+  '@vue/compiler-core@3.5.47':
+    resolution: {integrity: sha512-xbUKXtPx9xM48gdpGatozxMydqwwCxwa3N3HRH2bsDwlwgwVPPAY5Of7Zjn9tRuf1bQi9IrNEUvfriA7xYALhA==}
+
   '@vue/compiler-dom@3.5.39':
     resolution: {integrity: sha512-oQPigALqYbNxTNPvNgSOe+czwVExfbVF02lz8jP0S3AXJiu3jxYDygNUiqSep4ezzW8XgnubqH63My2A7JR/vg==}
 
@@ -2273,6 +2293,9 @@ packages:
 
   '@vue/compiler-dom@3.5.44':
     resolution: {integrity: sha512-W5AoBFWdw1lQAKiHowkfgFKFab82oSRT6sGsPfw/q1GRjsy/ZJFLHGhJyBRIFN9APLTUduDH9U2JAiPOIyKuYg==}
+
+  '@vue/compiler-dom@3.5.47':
+    resolution: {integrity: sha512-FSRyMXkIo+qfYNAUFpPipSvXzsbH7uQ2cIcNIk4/kpcSwoy2osIIrVyuPNG1vW6Anvf6kU8Oib+iYs2hBRoikA==}
 
   '@vue/compiler-sfc@3.5.39':
     resolution: {integrity: sha512-d0ki86iOyN8LoZPBmk5SJWNwHP19CnDDCfuo//+2WJa2g5Ke0Jay983PIBIcSSzldC68I8DrD5GrHV3OSDfodg==}
@@ -2283,6 +2306,9 @@ packages:
   '@vue/compiler-sfc@3.5.44':
     resolution: {integrity: sha512-dzHmQ4jXTpdr5FjIQUeykVakN/uzqFbUo9/C5ikBFg3a3PeM6uRxeczx1ZbXBML0/zJstEh3ygYipzR5Z7b2Pw==}
 
+  '@vue/compiler-sfc@3.5.47':
+    resolution: {integrity: sha512-T2DRi7JtfgcHcrs8Anx3nR04DXmNvyQ63H6zAWCgKSybqZJFlH+U1A6tMwapFrxJLZC7fklLDP8C9BxIuLnHLQ==}
+
   '@vue/compiler-ssr@3.5.39':
     resolution: {integrity: sha512-Ce7/wvwMHai74bdszfXExdazFigYnlF9zgCmEQUcM1j0fOymlouZ7XilTYNo8oUjhlnjYOZbGrcYKuqjz89Ucw==}
 
@@ -2291,6 +2317,9 @@ packages:
 
   '@vue/compiler-ssr@3.5.44':
     resolution: {integrity: sha512-xr5gb1JVHlfXJwSlRz1FeP6uxoazdzHuMTVLE7up+4Vrqxk219CvxLPxD9NXBt47yvZW7+p4DXfyp4O1fkByIA==}
+
+  '@vue/compiler-ssr@3.5.47':
+    resolution: {integrity: sha512-7Ck+2eIkftCCw/07GaGJhPoH5UB2GLmP4XQz5BjyVyuL0CEKw0WQvLVb0iTdhMsSdcvcWfKTC+/Tf/NJGOa27w==}
 
   '@vue/devtools-api@8.2.1':
     resolution: {integrity: sha512-6u4vXBlIBAC1wMplIZgpyPn7uh/s4Bf6F5bMzvLv+EdJ0aHs/+4B7Ygv864EStQSjRbsRzTko/kUG1A1IejQ3A==}
@@ -2312,26 +2341,26 @@ packages:
   '@vue/reactivity@3.5.41':
     resolution: {integrity: sha512-rznsqKM0np0x18EjzF8x88MpEhdNsffbvFbckLL5+oUKz1BxAImEmO7J1ArRYSyo6aQaVoBDp7jEkT91OOxydA==}
 
-  '@vue/reactivity@3.5.44':
-    resolution: {integrity: sha512-u+QJdKeBBEADkPdevsL+6E12QlYVfBD8Zcw5qjDQKtamI6l14KyqazJMobhCKelhWN5zpyKUiEDoTyHE93cqWw==}
+  '@vue/reactivity@3.5.47':
+    resolution: {integrity: sha512-6iuspHOyn9yenqhwELQiOeBa+JX3bpLVadwg8cwNkslqcOJZHuSUsbF7EUw92nV4ifKjZzF78EQnLThHwOnfAA==}
 
   '@vue/runtime-core@3.5.41':
     resolution: {integrity: sha512-Vcry58hiAKwGen9Z1jUZE0feFsNArPCMOImYI8el48A9Idf6DuQYD0U05zZIF2Iad1hGhPSvcbBbAOhNr55fhg==}
 
-  '@vue/runtime-core@3.5.44':
-    resolution: {integrity: sha512-uEa/ndwjhrrhnOfb2p+sZy6zeoamJOISqaLSJGk/8R6nABT1ZldpzcJoPzKj+zHVomVBPcmQYyC2r4LtvDV6CQ==}
+  '@vue/runtime-core@3.5.47':
+    resolution: {integrity: sha512-hd5oji/0YlB14d4kLvma8nj9q0ltYuWLS9Oi7IBNdqhNTPNxzmMRi4iRfI6X7I6uf6a7GtD7PZYdGZb/9fvixw==}
 
   '@vue/runtime-dom@3.5.41':
     resolution: {integrity: sha512-3vVBahVBS9+U6cmXBLyb8nE6/yYo4J/CGI9eVFs3KiMc0YHuudwKyShTD65jtJy/L9PUUxNAFu4cj4LiJ0UFbw==}
 
-  '@vue/runtime-dom@3.5.44':
-    resolution: {integrity: sha512-3fc4ARcXVhVBaJ3ujWiNZJARD6pkyRcwG+ZYhMzjKtKUp7MAY0HLwr7r3Smep3Li6ZaWT6ewdmx8XqdaD5oNZg==}
+  '@vue/runtime-dom@3.5.47':
+    resolution: {integrity: sha512-uESQlsglAWF40lkSuO9Ymto+NCagWP1DbLpZpMvXNCV+AADqxuH5aaxJruy//Yuy0Vt2th/25PYcEawPl3YnBw==}
 
   '@vue/server-renderer@3.5.41':
     resolution: {integrity: sha512-n6hx/pNFfbD6SuyeuMVkvqox8bwf/ET9JlA/kAz/imw8sw++wkqKe2mHX5KutjPpbKE4Z56yTHszoOjGMI9igQ==}
 
-  '@vue/server-renderer@3.5.44':
-    resolution: {integrity: sha512-R4S1UoH4h5Frrauv8Z5XE5TxV9oBiUSgWIC4TyVK1FK+RocRnOLwFA5Xcmo2011RlgJp+AbZCnw6afrhlgRuUQ==}
+  '@vue/server-renderer@3.5.47':
+    resolution: {integrity: sha512-WoHtOIi0msvWk85150TcCEWdKfeEcPO2wo8yQ0lWi1UWiNjiVWi+5ZKYhO4gHe4D5Nb0uBVBzZJOtJfS+JAstA==}
 
   '@vue/shared@3.5.39':
     resolution: {integrity: sha512-l1rrBtBfTnmxvtsvdQDXltUUy8S1Y+ZaqdfUzmAnJkTd8Z8rv5v/ytW+TKiqEOWyHPoqtPlNFSs0lhRmYVSHVA==}
@@ -2690,6 +2719,9 @@ packages:
 
   csstype@3.2.3:
     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==}
+
+  csstype@3.2.4:
+    resolution: {integrity: sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ==}
 
   data-urls@8.0.0:
     resolution: {integrity: sha512-JQUCCK+/CAGbGGx618PlFZMXH81Jtj7t73CHv9dd/zVWvxgGT2zLFRjnKb+Ng46GIwcy+f7f88qd4duqllK+WQ==}
@@ -4282,8 +4314,8 @@ packages:
     peerDependencies:
       vue: ^3.3.0
 
-  vue@3.5.44:
-    resolution: {integrity: sha512-dvvmaOCG7lAMkJTPqPwWeGMsPS6DIsFsfZDUgBp9V6mHf9b3+/wyVwYR4Es+WV6uJC0FKRxp81Obcq0ZwUcGFQ==}
+  vue@3.5.47:
+    resolution: {integrity: sha512-eb2WX28Y895u9wSVVDXr5pvipHb3U8wSvYqoT5UUqG5idmNjT169BDnhigOfkEP+zI6nDVnhHqZgrERpJ90M0w==}
     peerDependencies:
       typescript: '*'
     peerDependenciesMeta:
@@ -4493,9 +4525,13 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
+  '@babel/helper-string-parser@7.29.17': {}
+
   '@babel/helper-string-parser@7.29.7': {}
 
   '@babel/helper-string-parser@8.0.0': {}
+
+  '@babel/helper-validator-identifier@7.29.17': {}
 
   '@babel/helper-validator-identifier@7.29.7': {}
 
@@ -4507,6 +4543,10 @@ snapshots:
     dependencies:
       '@babel/template': 7.28.6
       '@babel/types': 7.29.7
+
+  '@babel/parser@7.29.18':
+    dependencies:
+      '@babel/types': 7.29.18
 
   '@babel/parser@7.29.7':
     dependencies:
@@ -4582,6 +4622,11 @@ snapshots:
       debug: 4.4.3
     transitivePeerDependencies:
       - supports-color
+
+  '@babel/types@7.29.18':
+    dependencies:
+      '@babel/helper-string-parser': 7.29.17
+      '@babel/helper-validator-identifier': 7.29.17
 
   '@babel/types@7.29.7':
     dependencies:
@@ -4841,11 +4886,11 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@floating-ui/vue@2.0.1(vue@3.5.44(typescript@5.8.3))':
+  '@floating-ui/vue@2.0.1(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@floating-ui/utils': 0.2.12
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@iconify-json/heroicons@1.2.3':
     dependencies:
@@ -4871,15 +4916,15 @@ snapshots:
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
 
-  '@iconify/vue@5.0.3(vue@3.5.44(typescript@5.8.3))':
+  '@iconify/vue@5.0.3(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@iconify/types': 2.0.0
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@iconify/vue@5.0.6(vue@3.5.44(typescript@5.8.3))':
+  '@iconify/vue@5.0.6(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@iconify/types': 2.0.0
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@internationalized/date@3.11.0':
     dependencies:
@@ -4944,7 +4989,7 @@ snapshots:
       tinyexec: 1.5.1
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
 
-  '@nuxt/fonts@1.2.2(@babel/parser@7.29.9)(@devframes/agentic@1.2.5)(@nuxt/schema@4.7.1)(cac@7.1.0)(confbox@0.3.1)(dotenv@17.3.1)(esbuild@0.27.3)(giget@3.2.0)(jiti@2.7.0)(lightningcss@1.33.0)(magic-string@1.4.5)(mlly@1.8.2)(postcss@8.5.34)(rolldown@1.2.8)(rollup@4.59.0)(srvx@1.0.5)(vite@8.4.2)':
+  '@nuxt/fonts@1.2.2(@babel/parser@7.29.18)(@devframes/agentic@1.2.5)(@nuxt/schema@4.7.1)(cac@7.1.0)(confbox@0.3.1)(dotenv@17.3.1)(esbuild@0.27.3)(giget@3.2.0)(jiti@2.7.0)(lightningcss@1.33.0)(magic-string@1.4.5)(mlly@1.8.2)(postcss@8.5.34)(rolldown@1.2.8)(rollup@4.59.0)(srvx@1.0.5)(vite@8.4.2)':
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
       defu: 6.1.7
@@ -4952,7 +4997,7 @@ snapshots:
       exsolve: 1.2.0
       fontless: 1.4.0(devframe@1.4.0)(esbuild@0.27.3)(jiti@2.7.0)(lightningcss@1.33.0)(postcss@8.5.34)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
       h3: 1.15.11
-      magic-regexp: 0.11.3(@babel/parser@7.29.9)(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
+      magic-regexp: 0.11.3(@babel/parser@7.29.18)(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
       nypm: 0.6.12
       ofetch: 1.5.1
       pathe: 2.0.3
@@ -5009,12 +5054,12 @@ snapshots:
       - vite
       - webpack
 
-  '@nuxt/icon@2.6.5(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))':
+  '@nuxt/icon@2.6.5(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@iconify/collections': 1.0.775
       '@iconify/types': 2.0.0
       '@iconify/utils': 3.1.8
-      '@iconify/vue': 5.0.6(vue@3.5.44(typescript@5.8.3))
+      '@iconify/vue': 5.0.6(vue@3.5.47(typescript@5.8.3))
       '@nuxt/devtools-kit': 4.3.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
       consola: 3.4.2
@@ -5084,26 +5129,26 @@ snapshots:
       pkg-types: 2.4.0
       std-env: 4.3.0
 
-  '@nuxt/ui@4.13.1(adb63056673d07c5d0b77821e8d86e9e)':
+  '@nuxt/ui@4.13.1(f35a2557a8f828fcfb8f6df024c474c4)':
     dependencies:
       '@floating-ui/dom': 1.8.0
-      '@iconify/vue': 5.0.6(vue@3.5.44(typescript@5.8.3))
-      '@nuxt/fonts': 1.2.2(@babel/parser@7.29.9)(@devframes/agentic@1.2.5)(@nuxt/schema@4.7.1)(cac@7.1.0)(confbox@0.3.1)(dotenv@17.3.1)(esbuild@0.27.3)(giget@3.2.0)(jiti@2.7.0)(lightningcss@1.33.0)(magic-string@1.4.5)(mlly@1.8.2)(postcss@8.5.34)(rolldown@1.2.8)(rollup@4.59.0)(srvx@1.0.5)(vite@8.4.2)
-      '@nuxt/icon': 2.6.5(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+      '@iconify/vue': 5.0.6(vue@3.5.47(typescript@5.8.3))
+      '@nuxt/fonts': 1.2.2(@babel/parser@7.29.18)(@devframes/agentic@1.2.5)(@nuxt/schema@4.7.1)(cac@7.1.0)(confbox@0.3.1)(dotenv@17.3.1)(esbuild@0.27.3)(giget@3.2.0)(jiti@2.7.0)(lightningcss@1.33.0)(magic-string@1.4.5)(mlly@1.8.2)(postcss@8.5.34)(rolldown@1.2.8)(rollup@4.59.0)(srvx@1.0.5)(vite@8.4.2)
+      '@nuxt/icon': 2.6.5(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
       '@nuxt/schema': 4.7.1
       '@nuxtjs/color-mode': 4.2.0(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
       '@standard-schema/spec': 1.1.0
       '@tailwindcss/postcss': 4.3.5
       '@tailwindcss/vite': 4.3.5(vite@8.4.2)
-      '@tanstack/vue-table': 8.21.3(vue@3.5.44(typescript@5.8.3))
-      '@tanstack/vue-virtual': 3.13.58(vue@3.5.44(typescript@5.8.3))
+      '@tanstack/vue-table': 8.21.3(vue@3.5.47(typescript@5.8.3))
+      '@tanstack/vue-virtual': 3.13.58(vue@3.5.47(typescript@5.8.3))
       '@tiptap/core': 3.34.0(@tiptap/pm@3.34.0)
       '@tiptap/extension-bubble-menu': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
       '@tiptap/extension-code': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))
       '@tiptap/extension-collaboration': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29)
       '@tiptap/extension-drag-handle': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))
-      '@tiptap/extension-drag-handle-vue-3': 3.34.0(@tiptap/extension-drag-handle@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29)))(@tiptap/pm@3.34.0)(@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+      '@tiptap/extension-drag-handle-vue-3': 3.34.0(@tiptap/extension-drag-handle@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29)))(@tiptap/pm@3.34.0)(@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
       '@tiptap/extension-floating-menu': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
       '@tiptap/extension-horizontal-rule': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
       '@tiptap/extension-image': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))
@@ -5114,11 +5159,11 @@ snapshots:
       '@tiptap/pm': 3.34.0
       '@tiptap/starter-kit': 3.34.0
       '@tiptap/suggestion': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
-      '@tiptap/vue-3': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3))
-      '@unhead/vue': 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/core': 14.4.0(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/integrations': 14.4.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/shared': 14.4.0(vue@3.5.44(typescript@5.8.3))
+      '@tiptap/vue-3': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3))
+      '@unhead/vue': 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/core': 14.4.0(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/integrations': 14.4.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/shared': 14.4.0(vue@3.5.47(typescript@5.8.3))
       colortranslator: 5.0.0
       consola: 3.4.2
       defu: 6.1.7
@@ -5127,17 +5172,17 @@ snapshots:
       embla-carousel-autoplay: 8.6.0(embla-carousel@8.6.0)
       embla-carousel-class-names: 8.6.0(embla-carousel@8.6.0)
       embla-carousel-fade: 8.6.0(embla-carousel@8.6.0)
-      embla-carousel-vue: 8.6.0(vue@3.5.44(typescript@5.8.3))
+      embla-carousel-vue: 8.6.0(vue@3.5.47(typescript@5.8.3))
       embla-carousel-wheel-gestures: 8.1.0(embla-carousel@8.6.0)
       fuse.js: 7.5.0
       hookable: 6.1.2
       knitwork: 1.3.0
       magic-string: 1.4.5
       mlly: 1.8.2
-      motion-v: 2.14.0(@vueuse/core@14.4.0(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+      motion-v: 2.14.0(@vueuse/core@14.4.0(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
       ohash: 2.0.12
       pathe: 2.0.3
-      reka-ui: 2.11.0(vue@3.5.44(typescript@5.8.3))
+      reka-ui: 2.11.0(vue@3.5.47(typescript@5.8.3))
       scule: 1.3.0
       tailwind-merge: 3.7.3
       tailwind-variants: 3.2.2(tailwind-merge@3.7.3)(tailwindcss@4.3.3)
@@ -5146,15 +5191,15 @@ snapshots:
       typescript: 5.8.3
       ufo: 1.6.4
       unplugin: 3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
-      unplugin-auto-import: 21.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(@vueuse/core@14.4.0(vue@3.5.44(typescript@5.8.3)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
-      unplugin-vue-components: 32.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
-      vaul-vue: 0.4.1(reka-ui@2.11.0(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+      unplugin-auto-import: 21.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(@vueuse/core@14.4.0(vue@3.5.47(typescript@5.8.3)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
+      unplugin-vue-components: 32.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
+      vaul-vue: 0.4.1(reka-ui@2.11.0(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
       vue-component-type-helpers: 3.4.1
     optionalDependencies:
       '@internationalized/date': 3.11.0
       '@internationalized/number': 3.6.5
       valibot: 1.4.2(typescript@5.8.3)
-      vue-router: 5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
+      vue-router: 5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))
       zod: 4.6.7
     transitivePeerDependencies:
       - '@azure/app-configuration'
@@ -5389,15 +5434,15 @@ snapshots:
       - ocache
       - srvx
 
-  '@pinia/colada-plugin-retry@1.0.3(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))':
+  '@pinia/colada-plugin-retry@1.0.3(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)))':
     dependencies:
-      '@pinia/colada': 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+      '@pinia/colada': 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
 
-  '@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))':
+  '@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       nostics: 1.3.0
-      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
 
   '@playwright/test@1.64.1':
     dependencies:
@@ -5713,20 +5758,20 @@ snapshots:
 
   '@tanstack/virtual-core@3.19.5': {}
 
-  '@tanstack/vue-table@8.21.3(vue@3.5.44(typescript@5.8.3))':
+  '@tanstack/vue-table@8.21.3(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@tanstack/table-core': 8.21.3
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@tanstack/vue-virtual@3.13.46(vue@3.5.44(typescript@5.8.3))':
+  '@tanstack/vue-virtual@3.13.46(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@tanstack/virtual-core': 3.19.5
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@tanstack/vue-virtual@3.13.58(vue@3.5.44(typescript@5.8.3))':
+  '@tanstack/vue-virtual@3.13.58(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@tanstack/virtual-core': 3.19.17
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@tiptap/core@3.34.0(@tiptap/pm@3.34.0)':
     dependencies:
@@ -5771,12 +5816,12 @@ snapshots:
     dependencies:
       '@tiptap/core': 3.34.0(@tiptap/pm@3.34.0)
 
-  '@tiptap/extension-drag-handle-vue-3@3.34.0(@tiptap/extension-drag-handle@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29)))(@tiptap/pm@3.34.0)(@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))':
+  '@tiptap/extension-drag-handle-vue-3@3.34.0(@tiptap/extension-drag-handle@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29)))(@tiptap/pm@3.34.0)(@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@tiptap/extension-drag-handle': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))
       '@tiptap/pm': 3.34.0
-      '@tiptap/vue-3': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@tiptap/vue-3': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
 
   '@tiptap/extension-drag-handle@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/extension-collaboration@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))(yjs@13.6.29))(@tiptap/extension-node-range@3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(@tiptap/y-tiptap@3.3.0(prosemirror-model@1.25.13)(prosemirror-state@1.4.4)(prosemirror-view@1.42.9)(y-protocols@1.0.7(yjs@13.6.29))(yjs@13.6.29))':
     dependencies:
@@ -5936,12 +5981,12 @@ snapshots:
       '@tiptap/core': 3.34.0(@tiptap/pm@3.34.0)
       '@tiptap/pm': 3.34.0
 
-  '@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.44(typescript@5.8.3))':
+  '@tiptap/vue-3@3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@floating-ui/dom': 1.8.0
       '@tiptap/core': 3.34.0(@tiptap/pm@3.34.0)
       '@tiptap/pm': 3.34.0
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       '@tiptap/extension-bubble-menu': 3.34.0(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
       '@tiptap/extension-floating-menu': 3.34.0(@floating-ui/dom@1.8.0)(@tiptap/core@3.34.0(@tiptap/pm@3.34.0))(@tiptap/pm@3.34.0)
@@ -6009,12 +6054,12 @@ snapshots:
       - rollup
       - unloader
 
-  '@unhead/vue@3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))':
+  '@unhead/vue@3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@unhead/bundler': 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(unhead@3.5.5(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)
       unhead: 3.5.5(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
       unplugin: 3.4.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
     transitivePeerDependencies:
@@ -6126,11 +6171,11 @@ snapshots:
       - ocache
       - srvx
 
-  '@vitejs/plugin-vue@6.0.10(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))':
+  '@vitejs/plugin-vue@6.0.10(vite@8.4.2)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@vitest/mocker@5.1.2(vite@8.4.2)':
     dependencies:
@@ -6157,7 +6202,7 @@ snapshots:
     optionalDependencies:
       typescript: 5.8.3
 
-  '@vue-macros/common@3.1.4(vue@3.5.44(typescript@5.8.3))':
+  '@vue-macros/common@3.1.4(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@vue/compiler-sfc': 3.5.44
       ast-kit: 2.2.0
@@ -6165,7 +6210,7 @@ snapshots:
       magic-string-ast: 1.0.3
       unplugin-utils: 0.3.2
     optionalDependencies:
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@vue/babel-helper-vue-transform-on@1.5.0': {}
 
@@ -6220,6 +6265,14 @@ snapshots:
       estree-walker: 2.0.2
       source-map-js: 1.2.2
 
+  '@vue/compiler-core@3.5.47':
+    dependencies:
+      '@babel/parser': 7.29.18
+      '@vue/shared': 3.5.47
+      entities: 7.0.1
+      estree-walker: 2.0.2
+      source-map-js: 1.3.0
+
   '@vue/compiler-dom@3.5.39':
     dependencies:
       '@vue/compiler-core': 3.5.39
@@ -6234,6 +6287,11 @@ snapshots:
     dependencies:
       '@vue/compiler-core': 3.5.44
       '@vue/shared': 3.5.44
+
+  '@vue/compiler-dom@3.5.47':
+    dependencies:
+      '@vue/compiler-core': 3.5.47
+      '@vue/shared': 3.5.47
 
   '@vue/compiler-sfc@3.5.39':
     dependencies:
@@ -6272,6 +6330,18 @@ snapshots:
       postcss: 8.5.30
       source-map-js: 1.2.2
 
+  '@vue/compiler-sfc@3.5.47':
+    dependencies:
+      '@babel/parser': 7.29.18
+      '@vue/compiler-core': 3.5.47
+      '@vue/compiler-dom': 3.5.47
+      '@vue/compiler-ssr': 3.5.47
+      '@vue/shared': 3.5.47
+      estree-walker: 2.0.2
+      magic-string: 0.30.21
+      postcss: 8.5.34
+      source-map-js: 1.3.0
+
   '@vue/compiler-ssr@3.5.39':
     dependencies:
       '@vue/compiler-dom': 3.5.39
@@ -6288,15 +6358,20 @@ snapshots:
       '@vue/compiler-dom': 3.5.44
       '@vue/shared': 3.5.44
 
+  '@vue/compiler-ssr@3.5.47':
+    dependencies:
+      '@vue/compiler-dom': 3.5.47
+      '@vue/shared': 3.5.47
+
   '@vue/devtools-api@8.2.1':
     dependencies:
       '@vue/devtools-kit': 8.2.1
 
-  '@vue/devtools-core@8.2.1(vue@3.5.44(typescript@5.8.3))':
+  '@vue/devtools-core@8.2.1(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@vue/devtools-kit': 8.2.1
       '@vue/devtools-shared': 8.2.1
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@vue/devtools-kit@8.2.1':
     dependencies:
@@ -6322,9 +6397,9 @@ snapshots:
       '@vue/shared': 3.5.41
     optional: true
 
-  '@vue/reactivity@3.5.44':
+  '@vue/reactivity@3.5.47':
     dependencies:
-      '@vue/shared': 3.5.44
+      '@vue/shared': 3.5.47
 
   '@vue/runtime-core@3.5.41':
     dependencies:
@@ -6332,10 +6407,10 @@ snapshots:
       '@vue/shared': 3.5.41
     optional: true
 
-  '@vue/runtime-core@3.5.44':
+  '@vue/runtime-core@3.5.47':
     dependencies:
-      '@vue/reactivity': 3.5.44
-      '@vue/shared': 3.5.44
+      '@vue/reactivity': 3.5.47
+      '@vue/shared': 3.5.47
 
   '@vue/runtime-dom@3.5.41':
     dependencies:
@@ -6345,12 +6420,12 @@ snapshots:
       csstype: 3.2.3
     optional: true
 
-  '@vue/runtime-dom@3.5.44':
+  '@vue/runtime-dom@3.5.47':
     dependencies:
-      '@vue/reactivity': 3.5.44
-      '@vue/runtime-core': 3.5.44
-      '@vue/shared': 3.5.44
-      csstype: 3.2.3
+      '@vue/reactivity': 3.5.47
+      '@vue/runtime-core': 3.5.47
+      '@vue/shared': 3.5.47
+      csstype: 3.2.4
 
   '@vue/server-renderer@3.5.41':
     dependencies:
@@ -6359,11 +6434,11 @@ snapshots:
       '@vue/shared': 3.5.41
     optional: true
 
-  '@vue/server-renderer@3.5.44':
+  '@vue/server-renderer@3.5.47':
     dependencies:
-      '@vue/compiler-ssr': 3.5.44
-      '@vue/runtime-dom': 3.5.44
-      '@vue/shared': 3.5.44
+      '@vue/compiler-ssr': 3.5.47
+      '@vue/runtime-dom': 3.5.47
+      '@vue/shared': 3.5.47
 
   '@vue/shared@3.5.39': {}
 
@@ -6373,58 +6448,58 @@ snapshots:
 
   '@vue/shared@3.5.47': {}
 
-  '@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))':
+  '@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.47)(@vue/server-renderer@3.5.41)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      '@vue/compiler-dom': 3.5.44
+      '@vue/compiler-dom': 3.5.47
       js-beautify: 2.0.3
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
       vue-component-type-helpers: 3.4.1
     optionalDependencies:
       '@vue/server-renderer': 3.5.41
 
-  '@vue/tsconfig@0.9.1(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))':
+  '@vue/tsconfig@0.9.1(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))':
     optionalDependencies:
       typescript: 5.8.3
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@vueuse/core@10.11.1(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/core@10.11.1(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@types/web-bluetooth': 0.0.20
       '@vueuse/metadata': 10.11.1
-      '@vueuse/shared': 10.11.1(vue@3.5.44(typescript@5.8.3))
-      vue-demi: 0.14.10(vue@3.5.44(typescript@5.8.3))
+      '@vueuse/shared': 10.11.1(vue@3.5.47(typescript@5.8.3))
+      vue-demi: 0.14.10(vue@3.5.47(typescript@5.8.3))
     transitivePeerDependencies:
       - '@vue/composition-api'
       - vue
 
-  '@vueuse/core@14.4.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/core@14.4.0(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@types/web-bluetooth': 0.0.21
       '@vueuse/metadata': 14.4.0
-      '@vueuse/shared': 14.4.0(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@vueuse/shared': 14.4.0(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@vueuse/core@15.1.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/core@15.1.0(vue@3.5.47(typescript@5.8.3))':
     dependencies:
       '@types/web-bluetooth': 0.0.22
       '@vueuse/metadata': 15.1.0
-      '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@vueuse/shared': 15.1.0(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@vueuse/integrations@14.4.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/integrations@14.4.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      '@vueuse/core': 14.4.0(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/shared': 14.4.0(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@vueuse/core': 14.4.0(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/shared': 14.4.0(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       axios: 1.20.0(debug@4.4.3)
       fuse.js: 7.5.0
 
-  '@vueuse/integrations@15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/integrations@15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      '@vueuse/core': 15.1.0(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@vueuse/core': 15.1.0(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/shared': 15.1.0(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       axios: 1.20.0(debug@4.4.3)
       fuse.js: 7.5.0
@@ -6435,20 +6510,20 @@ snapshots:
 
   '@vueuse/metadata@15.1.0': {}
 
-  '@vueuse/shared@10.11.1(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/shared@10.11.1(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      vue-demi: 0.14.10(vue@3.5.44(typescript@5.8.3))
+      vue-demi: 0.14.10(vue@3.5.47(typescript@5.8.3))
     transitivePeerDependencies:
       - '@vue/composition-api'
       - vue
 
-  '@vueuse/shared@14.4.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/shared@14.4.0(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  '@vueuse/shared@15.1.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/shared@15.1.0(vue@3.5.47(typescript@5.8.3))':
     dependencies:
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   '@zip.js/zip.js@2.14.0': {}
 
@@ -6637,7 +6712,10 @@ snapshots:
       mdn-data: 2.27.1
       source-map-js: 1.2.2
 
-  csstype@3.2.3: {}
+  csstype@3.2.3:
+    optional: true
+
+  csstype@3.2.4: {}
 
   data-urls@8.0.0:
     dependencies:
@@ -6743,11 +6821,11 @@ snapshots:
     dependencies:
       embla-carousel: 8.6.0
 
-  embla-carousel-vue@8.6.0(vue@3.5.44(typescript@5.8.3)):
+  embla-carousel-vue@8.6.0(vue@3.5.47(typescript@5.8.3)):
     dependencies:
       embla-carousel: 8.6.0
       embla-carousel-reactive-utils: 8.6.0(embla-carousel@8.6.0)
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   embla-carousel-wheel-gestures@8.1.0(embla-carousel@8.6.0):
     dependencies:
@@ -7207,14 +7285,14 @@ snapshots:
     dependencies:
       yallist: 3.1.1
 
-  magic-regexp@0.11.3(@babel/parser@7.29.9)(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2):
+  magic-regexp@0.11.3(@babel/parser@7.29.18)(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2):
     dependencies:
       magic-string: 1.4.3
       regexp-tree: 0.1.27
       type-level-regexp: 0.1.17
       unplugin: 3.4.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
     optionalDependencies:
-      '@babel/parser': 7.29.9
+      '@babel/parser': 7.29.18
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -7284,14 +7362,14 @@ snapshots:
 
   motion-utils@15.0.0: {}
 
-  motion-v@2.14.0(@vueuse/core@14.4.0(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)):
+  motion-v@2.14.0(@vueuse/core@14.4.0(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      '@vueuse/core': 14.4.0(vue@3.5.44(typescript@5.8.3))
+      '@vueuse/core': 14.4.0(vue@3.5.47(typescript@5.8.3))
       framer-motion: 15.0.2
       hey-listen: 1.0.8
       motion-dom: 15.0.2
       motion-utils: 15.0.0
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     transitivePeerDependencies:
       - react
       - react-dom
@@ -7440,18 +7518,18 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pinia-plugin-persistedstate@4.7.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))):
+  pinia-plugin-persistedstate@4.7.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))):
     dependencies:
       defu: 6.1.4
     optionalDependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
-      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
+      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))
 
-  pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)):
+  pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)):
     dependencies:
       '@vue/devtools-api': 8.2.1
       nostics: 1.3.0
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       typescript: 5.8.3
 
@@ -7599,18 +7677,18 @@ snapshots:
 
   regexp-tree@0.1.27: {}
 
-  reka-ui@2.11.0(vue@3.5.44(typescript@5.8.3)):
+  reka-ui@2.11.0(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      '@floating-ui/vue': 2.0.1(vue@3.5.44(typescript@5.8.3))
+      '@floating-ui/vue': 2.0.1(vue@3.5.47(typescript@5.8.3))
       '@internationalized/date': 3.11.0
       '@internationalized/number': 3.6.5
-      '@tanstack/vue-virtual': 3.13.46(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/core': 14.4.0(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/shared': 14.4.0(vue@3.5.44(typescript@5.8.3))
+      '@tanstack/vue-virtual': 3.13.46(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/core': 14.4.0(vue@3.5.47(typescript@5.8.3))
+      '@vueuse/shared': 14.4.0(vue@3.5.47(typescript@5.8.3))
       aria-hidden: 1.2.6
       defu: 6.1.7
       ohash: 2.0.12
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   require-from-string@2.0.2: {}
 
@@ -7882,7 +7960,7 @@ snapshots:
       - vite
       - webpack
 
-  unplugin-auto-import@21.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(@vueuse/core@14.4.0(vue@3.5.44(typescript@5.8.3)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2):
+  unplugin-auto-import@21.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(@vueuse/core@14.4.0(vue@3.5.47(typescript@5.8.3)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2):
     dependencies:
       local-pkg: 1.2.1
       magic-string: 1.4.3
@@ -7892,7 +7970,7 @@ snapshots:
       unplugin-utils: 0.3.2
     optionalDependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
-      '@vueuse/core': 14.4.0(vue@3.5.44(typescript@5.8.3))
+      '@vueuse/core': 14.4.0(vue@3.5.47(typescript@5.8.3))
     transitivePeerDependencies:
       - '@farmfe/core'
       - '@rsbuild/core'
@@ -7916,7 +7994,7 @@ snapshots:
       pathe: 2.0.3
       picomatch: 4.0.7
 
-  unplugin-vue-components@32.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3)):
+  unplugin-vue-components@32.1.0(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3)):
     dependencies:
       chokidar: 5.0.0
       local-pkg: 1.2.1
@@ -7927,7 +8005,7 @@ snapshots:
       tinyglobby: 0.2.17
       unplugin: 3.4.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
       unplugin-utils: 0.3.2
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))
     transitivePeerDependencies:
@@ -7992,11 +8070,11 @@ snapshots:
       typescript: 5.8.3
     optional: true
 
-  vaul-vue@0.4.1(reka-ui@2.11.0(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)):
+  vaul-vue@0.4.1(reka-ui@2.11.0(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      '@vueuse/core': 10.11.1(vue@3.5.44(typescript@5.8.3))
-      reka-ui: 2.11.0(vue@3.5.44(typescript@5.8.3))
-      vue: 3.5.44(typescript@5.8.3)
+      '@vueuse/core': 10.11.1(vue@3.5.47(typescript@5.8.3))
+      reka-ui: 2.11.0(vue@3.5.47(typescript@5.8.3))
+      vue: 3.5.47(typescript@5.8.3)
     transitivePeerDependencies:
       - '@vue/composition-api'
 
@@ -8029,16 +8107,16 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vite-plugin-vue-devtools@8.2.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)(vue@3.5.44(typescript@5.8.3)):
+  vite-plugin-vue-devtools@8.2.1(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      '@vue/devtools-core': 8.2.1(vue@3.5.44(typescript@5.8.3))
+      '@vue/devtools-core': 8.2.1(vue@3.5.47(typescript@5.8.3))
       '@vue/devtools-kit': 8.2.1
       '@vue/devtools-shared': 8.2.1
       sirv: 3.0.2
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
       vite-plugin-inspect: 11.3.3(@nuxt/kit@4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.1)(dotenv@17.3.1)(giget@3.2.0)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(rolldown@1.2.8)(unplugin@3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)))(vite@8.4.2)
       vite-plugin-vue-inspector: 6.0.0(vite@8.4.2)
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     transitivePeerDependencies:
       - '@nuxt/kit'
       - supports-color
@@ -8098,20 +8176,20 @@ snapshots:
 
   vscode-uri@3.1.0: {}
 
-  vue-chartjs@5.3.4(chart.js@4.6.3)(vue@3.5.44(typescript@5.8.3)):
+  vue-chartjs@5.3.4(chart.js@4.6.3)(vue@3.5.47(typescript@5.8.3)):
     dependencies:
       chart.js: 4.6.3
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
   vue-component-type-helpers@3.4.1: {}
 
-  vue-demi@0.14.10(vue@3.5.44(typescript@5.8.3)):
+  vue-demi@0.14.10(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  vue-router@5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3)):
+  vue-router@5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      '@vue-macros/common': 3.1.4(vue@3.5.44(typescript@5.8.3))
+      '@vue-macros/common': 3.1.4(vue@3.5.47(typescript@5.8.3))
       '@vue/devtools-api': 8.2.1
       ast-walker-scope: 0.10.0
       chokidar: 6.0.0
@@ -8127,11 +8205,11 @@ snapshots:
       tinyglobby: 0.2.17
       unplugin: 3.7.0(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)
       unplugin-utils: 0.3.2
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
     optionalDependencies:
-      '@pinia/colada': 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3))
+      '@pinia/colada': 1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3)))(vue@3.5.47(typescript@5.8.3))
       '@vue/compiler-sfc': 3.5.41
-      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
+      pinia: 4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.47(typescript@5.8.3))
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
     transitivePeerDependencies:
       - '@farmfe/core'
@@ -8150,17 +8228,17 @@ snapshots:
       '@vue/language-core': 3.3.13
       typescript: 5.8.3
 
-  vue-virtual-scroller@3.0.5(vue@3.5.44(typescript@5.8.3)):
+  vue-virtual-scroller@3.0.5(vue@3.5.47(typescript@5.8.3)):
     dependencies:
-      vue: 3.5.44(typescript@5.8.3)
+      vue: 3.5.47(typescript@5.8.3)
 
-  vue@3.5.44(typescript@5.8.3):
+  vue@3.5.47(typescript@5.8.3):
     dependencies:
-      '@vue/compiler-dom': 3.5.44
-      '@vue/compiler-sfc': 3.5.44
-      '@vue/runtime-dom': 3.5.44
-      '@vue/server-renderer': 3.5.44
-      '@vue/shared': 3.5.44
+      '@vue/compiler-dom': 3.5.47
+      '@vue/compiler-sfc': 3.5.47
+      '@vue/runtime-dom': 3.5.47
+      '@vue/server-renderer': 3.5.47
+      '@vue/shared': 3.5.47
     optionalDependencies:
       typescript: 5.8.3
 
