@@ -1,5 +1,5 @@
 ﻿# ===== BASE IMAGE =====
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-resolute-amd64@sha256:67c94b99341ac046603156a7025ea5ea22a41949ec2cef126d22d3a7bbe21963 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-resolute-amd64@sha256:97e7d1dcc4e9456f8a4ddeef712886b459bb644a4cd05adae5959554270dce05 AS base
 WORKDIR /app
 
 #   Third Party tools used
@@ -21,7 +21,7 @@ ENV HOME=/tmp \
     PATH="$PATH:/usr/lib/libreoffice/program"
 
 # ===== BUILD IMAGE =====
-FROM mcr.microsoft.com/dotnet/sdk:10.0.401-resolute-amd64@sha256:a93ae0a0716bc411e934c6b9468901e5c0e1025e4925b6a2d96fbb02bc0cd871 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-resolute-amd64@sha256:c5d1621c865249ebc56f96d26d0ce97755891edb8f243a944dac722d57802519 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 # Copy all transitive csproj dependencies for layer caching
