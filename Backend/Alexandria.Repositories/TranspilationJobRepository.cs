@@ -258,6 +258,33 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<PlaylistSongRow>> GetPlaylistSongRowsAsync(
+        Guid ownerId, IReadOnlyCollection<Guid> fileIds, IReadOnlyCollection<Guid> directoryIds,
+        CancellationToken ct = default)
+    {
+        var playable = StreamingSourceQueries.ViableJobs(context, ownerId, false);
+
+        return await context.Files
+            .AsNoTracking()
+            .Where(f => f.OwnerId == ownerId
+                        && f.DeletedAt == null
+                        && EF.Functions.ILike(f.MimeType, "audio/%")
+                        && (fileIds.Contains(f.Id)
+                            || (f.DirectoryId.HasValue && directoryIds.Contains(f.DirectoryId.Value))))
+            .Select(f => new PlaylistSongRow
+            {
+                FileId = f.Id,
+                FileName = f.Name,
+                DirectoryId = f.DirectoryId,
+                CurrentVersionId = f.CurrentVersionId,
+                Transcodes = playable
+                    .Where(j => j.FileVersion.FileId == f.Id && j.FileVersion.DeletedAt == null)
+                    .Select(j => new PlaylistJobCandidate(j.Id, j.VersionId, j.Job.CompletedAt))
+                    .ToList(),
+            })
+            .ToListAsync(ct);
+    }
+
     public async Task<IReadOnlyList<TranscodeBackfillCandidate>> GetTranscodeBackfillCandidatesAsync(
         IReadOnlyCollection<Guid> directoryIds, DateTime predatingCutoff, IReadOnlyCollection<Guid>? fileIds,
         CancellationToken ct = default)
