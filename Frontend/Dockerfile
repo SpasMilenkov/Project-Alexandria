@@ -23,7 +23,7 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL} \
 RUN pnpm run build-only
 
 # ===== RUNTIME STAGE =====
-FROM nginx:1.31.8-alpine3.24-slim@sha256:b899b0ef5345e14c01720a5ff83e716bacda65c7077a7363602ff7e7970bf88a AS final
+FROM nginx:1.31.11-alpine3.24-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS final
 
 # Remove default nginx config
 RUN rm /etc/nginx/conf.d/default.conf
