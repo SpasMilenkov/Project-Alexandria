@@ -43,10 +43,10 @@ public class SubtreeIdsTests(DatabaseFixture fixture) : IAsyncLifetime
 
         nodes.Should().BeEquivalentTo(new[]
         {
-            new DirectoryTreeNode { Id = album.Id, ParentId = null },
-            new DirectoryTreeNode { Id = disc.Id, ParentId = album.Id },
-            new DirectoryTreeNode { Id = bonus.Id, ParentId = disc.Id },
-            new DirectoryTreeNode { Id = single.Id, ParentId = null },
+            new DirectoryTreeNode { Id = album.Id, ParentId = null, Name = "Album" },
+            new DirectoryTreeNode { Id = disc.Id, ParentId = album.Id, Name = "Disc 1" },
+            new DirectoryTreeNode { Id = bonus.Id, ParentId = disc.Id, Name = "Bonus" },
+            new DirectoryTreeNode { Id = single.Id, ParentId = null, Name = "Single" },
         });
         nodes.Select(n => n.Id).Should().NotContain(other.Id);
     }

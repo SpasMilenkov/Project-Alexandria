@@ -263,9 +263,9 @@ public class TranscodeBackfillServiceTests
 
         // The worker expands the roots it was sent; a subfolder with its own inherited rules stays out
         var parent = Guid.NewGuid();
-        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = parent };
-        var movedChild = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id };
-        var overridden = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id };
+        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = parent, Name = "Moved" };
+        var movedChild = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id, Name = "Child" };
+        var overridden = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = moved.Id, Name = "Overridden" };
         _directories.GetSubtreeAsync(
                 Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.SequenceEqual(new[] { moved.Id })),
                 Arg.Any<CancellationToken>())
@@ -303,7 +303,7 @@ public class TranscodeBackfillServiceTests
         GivenPolicy(inherited: true);
         GivenCandidates();
 
-        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = Guid.NewGuid() };
+        var moved = new DirectoryTreeNode { Id = Guid.NewGuid(), ParentId = Guid.NewGuid(), Name = "Moved" };
         _directories.GetSubtreeAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([moved]);
         GivenInheritedAbove(moved.Id, Guid.NewGuid());

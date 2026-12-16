@@ -212,19 +212,19 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         // UNION rather than UNION ALL drops repeated rows, so a broken parent cycle ends the walk
         return await context.Database.SqlQuery<DirectoryTreeNode>($"""
                                                                    WITH RECURSIVE subtree AS (
-                                                                       SELECT "Id", "ParentId"
+                                                                       SELECT "Id", "ParentId", "Name"
                                                                        FROM "Directories"
                                                                        WHERE "Id" = ANY({roots})
                                                                          AND "DeletedAt" IS NULL
 
                                                                        UNION
 
-                                                                       SELECT d."Id", d."ParentId"
+                                                                       SELECT d."Id", d."ParentId", d."Name"
                                                                        FROM "Directories" d
                                                                        JOIN subtree s ON d."ParentId" = s."Id"
                                                                        WHERE d."DeletedAt" IS NULL
                                                                    )
-                                                                   SELECT "Id", "ParentId"
+                                                                   SELECT "Id", "ParentId", "Name"
                                                                    FROM subtree
                                                                    """)
             .ToListAsync(ct);
