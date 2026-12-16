@@ -1,5 +1,5 @@
 # BUILD IMAGE
-FROM mcr.microsoft.com/dotnet/sdk:10.0.401-alpine3.24-amd64@sha256:72d2c98e9b40abb6c19ee10893c1a86ec90dc2c2d86bd84c28622458d4f5bf5c AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.24-amd64@sha256:3ed389b7f22a334614d41972da79e3c924721630f7ce1c61a6fd850506071c99 AS build
 ARG BUILD_CONFIGURATION=Release
 WORKDIR /src
 
@@ -29,7 +29,7 @@ WORKDIR "/src/Alexandria.Api"
 RUN dotnet publish "./Alexandria.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
 # FINAL RUNTIME
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.12-alpine3.24-amd64@sha256:0eb381be9d708a3c190c4c3e16c5270529078653888578b84d6f479c2f9694f4 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.24@sha256:9dd98219c969bce690111b002347724bbcb903c4604ec3bd09b452ed640b816a AS final
 ENV DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=false \
     LC_ALL=en_US.UTF-8 \
     LANG=en_US.UTF-8

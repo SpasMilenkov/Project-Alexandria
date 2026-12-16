@@ -81,7 +81,7 @@ internal sealed class CachedMonitoringFixture : IDisposable
                 """);
         }
 
-        var alpine = Docker(["image", "inspect", "--format", "{{index .RepoDigests 0}}", "alpine:3.20"]);
+        var alpine = Docker(["image", "inspect", "--format", "{{index .RepoDigests 0}}", "alpine:3.24"]);
         RequireSuccess(alpine, "inspect cached Compose helper runtime");
         _alpineImage = alpine.StandardOutput.Trim();
 

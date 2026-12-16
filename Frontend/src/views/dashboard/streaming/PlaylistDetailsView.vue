@@ -324,8 +324,7 @@
     <template #body>
       <p class="text-sm text-default">
         Are you sure you want to delete
-        <span class="font-semibold">{{ playlist?.name }}</span
-        >? This cannot be undone.
+        <span class="font-semibold">{{ playlist?.name }}</span>? This cannot be undone.
       </p>
     </template>
     <template #footer>

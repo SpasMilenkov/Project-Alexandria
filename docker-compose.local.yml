@@ -133,7 +133,7 @@ services:
       - data-net
 
   rabbitmq-config:
-    image: alpine:3.20
+    image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     container_name: alexandria-rabbitmq-config
     restart: "no"
     environment:
@@ -157,8 +157,9 @@ services:
       - apk add --no-cache gettext > /dev/null && envsubst < /template/definitions.template.json > /output/definitions.json
 
   rabbitmq:
-    image: rabbitmq:4.2.5-management-alpine
+    image: rabbitmq:4.4.1-management-alpine@sha256:b5a3e82ef53a56a0dc58584ccc9dac4bcf475078475fe023c13ed8abe26a7aae
     container_name: alexandria-local-rabbitmq
+    hostname: rabbitmq
     restart: unless-stopped
     depends_on:
       rabbitmq-config:
@@ -184,7 +185,7 @@ services:
       start_period: 30s
 
   grafana:
-    image: grafana/grafana:12.4.2
+    image: grafana/grafana:12.4.17@sha256:dd99fc996790aa7d70afa503d81df867f5be799277f5b63386a3e94b6f17181b
     container_name: alexandria-grafana
     restart: unless-stopped
     environment:
@@ -214,7 +215,7 @@ services:
       - default
 
   prometheus:
-    image: prom/prometheus:v3.13.2@sha256:508729e0e2d18e11fd742a5a5ca70e557b940a93948c3c95fd0123a6fd538b69
+    image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     container_name: alexandria-prometheus
     restart: unless-stopped
     volumes:
@@ -316,7 +317,7 @@ services:
       - default
 
   alloy:
-    image: grafana/alloy:v1.18.1@sha256:0f4434c92b3e6cdac38bb129b344e1790c246f7b6e2eaffcc16a5fa363240e33
+    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
     container_name: alexandria-alloy
     restart: unless-stopped
     environment:
@@ -351,7 +352,7 @@ services:
       - default
 
   loki:
-    image: grafana/loki:3.7.6@sha256:efd47c67f9bac88ca29bcf8cb997d9ab29d1848bd0aff579282295542a745952
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     container_name: alexandria-loki
     restart: unless-stopped
     command: -config.file=/etc/loki/loki-config.yml

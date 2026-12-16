@@ -28,8 +28,8 @@ internal sealed class CachedHttpsFixture : IDisposable
 
     private static readonly string[] Images =
     [
-        "alexandria-local-postgres:latest", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
-        "alpine:3.20", "alexandria-local-garage-init:latest", "alexandria-local-api:latest",
+        "alexandria-local-postgres:latest", "rabbitmq:4.4.1-management-alpine", "dxflrs/garage:v2.2.0",
+        "alpine:3.24", "alexandria-local-garage-init:latest", "alexandria-local-api:latest",
         "alexandria-local-frontend:latest", "alexandria-local-nginx:latest",
         "alexandria-local-media-worker:latest", "alexandria-local-playlist-worker:latest",
     ];

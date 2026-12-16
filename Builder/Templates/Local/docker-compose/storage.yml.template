@@ -136,7 +136,7 @@
       - data-net
 
   rabbitmq-config:
-    image: alpine:3.20@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+    image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
     container_name: alexandria-rabbitmq-config
     restart: "no"
 
@@ -148,8 +148,11 @@
       - umask 077 && cp /input/definitions.json /output/definitions.json.tmp && chown 100:101 /output/definitions.json.tmp && chmod 0600 /output/definitions.json.tmp && mv /output/definitions.json.tmp /output/definitions.json
 
   rabbitmq:
-    image: rabbitmq:4.2.5-management-alpine@sha256:b618738ea52cb6d0073ee9f0412ede133411ecacd7afa40f17be748a6d9a9ee1
+    image: rabbitmq:4.4.1-management-alpine@sha256:b5a3e82ef53a56a0dc58584ccc9dac4bcf475078475fe023c13ed8abe26a7aae
     container_name: alexandria-local-rabbitmq
+    # RabbitMQ names its data folder after the hostname, so without a fixed one a
+    # recreated container starts empty and loses queued jobs.
+    hostname: rabbitmq
     restart: unless-stopped
 
     depends_on:
