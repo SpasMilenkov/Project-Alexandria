@@ -182,8 +182,8 @@ importers:
         specifier: 1.0.3
         version: 1.0.3(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))
       '@serwist/window':
-        specifier: 9.5.12
-        version: 9.5.12(browserslist@4.28.1)(typescript@5.8.3)
+        specifier: 9.6.0
+        version: 9.6.0(browserslist@4.28.1)(typescript@5.8.3)
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.2)
@@ -197,11 +197,11 @@ importers:
         specifier: 3.5.5
         version: 3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
       '@vueuse/core':
-        specifier: 15.0.0
-        version: 15.0.0(vue@3.5.44(typescript@5.8.3))
+        specifier: 15.1.0
+        version: 15.1.0(vue@3.5.44(typescript@5.8.3))
       '@vueuse/integrations':
-        specifier: 15.0.0
-        version: 15.0.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))
+        specifier: 15.1.0
+        version: 15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))
       '@zip.js/zip.js':
         specifier: 2.14.0
         version: 2.14.0
@@ -215,8 +215,8 @@ importers:
         specifier: 4.1.2
         version: 4.1.2
       chart.js:
-        specifier: 4.5.1
-        version: 4.5.1
+        specifier: 4.6.3
+        version: 4.6.3
       hash-wasm:
         specifier: 4.12.0
         version: 4.12.0
@@ -237,7 +237,7 @@ importers:
         version: 3.5.44(typescript@5.8.3)
       vue-chartjs:
         specifier: 5.3.4
-        version: 5.3.4(chart.js@4.5.1)(vue@3.5.44(typescript@5.8.3))
+        version: 5.3.4(chart.js@4.6.3)(vue@3.5.44(typescript@5.8.3))
       vue-router:
         specifier: 5.6.1
         version: 5.6.1(@pinia/colada@1.4.8(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(vue@3.5.44(typescript@5.8.3)))(@vue/compiler-sfc@3.5.41)(esbuild@0.27.3)(pinia@4.1.0(@vue/devtools-api@8.2.1)(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3)))(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
@@ -264,8 +264,8 @@ importers:
         specifier: 1.64.1
         version: 1.64.1
       '@serwist/vite':
-        specifier: 9.5.12
-        version: 9.5.12(browserslist@4.28.1)(rollup@4.59.0)(typescript@5.8.3)(vite@8.4.2)
+        specifier: 9.6.0
+        version: 9.6.0(browserslist@4.28.1)(rollup@4.59.0)(typescript@5.8.3)(vite@8.4.2)
       '@tsconfig/node22':
         specifier: 22.0.5
         version: 22.0.5
@@ -294,8 +294,8 @@ importers:
         specifier: 6.0.10
         version: 6.0.10(vite@8.4.2)(vue@3.5.44(typescript@5.8.3))
       '@vue/test-utils':
-        specifier: 2.5.1
-        version: 2.5.1(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))
+        specifier: 2.6.0
+        version: 2.6.0(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))
       '@vue/tsconfig':
         specifier: 0.9.1
         version: 0.9.1(typescript@5.8.3)(vue@3.5.44(typescript@5.8.3))
@@ -883,6 +883,9 @@ packages:
   '@internationalized/number@3.6.5':
     resolution: {integrity: sha512-6hY4Kl4HPBvtfS62asS/R22JzNNy8vi/Ssev7x6EobfCp+9QIB2hKvI2EtbdJ0VSQacxVNtqhE/NmF/NZ0gm6g==}
 
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
+
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
 
@@ -907,8 +910,8 @@ packages:
     peerDependencies:
       zod: ^4.0.0
 
-  '@kurkle/color@0.3.4':
-    resolution: {integrity: sha512-M5UknZPHRu3DEDWoipU6sE8PdkZ6Z/S+v4dD+Ke8IaNlpdSQah50lz1KtcFBa2vsdOnwbbnxJwVM4wty6udA5w==}
+  '@kurkle/color@0.6.6':
+    resolution: {integrity: sha512-Bd1NjGyoe27ExXRIBu13YymFP6k/wFxpUkX97Z3RlofLFV43nECB2G8vETZzcZzz2Ct2oRzwYElX65lxyi5UNg==}
 
   '@modelcontextprotocol/client@2.3.1':
     resolution: {integrity: sha512-mIGZXpHsjnZ6lD+gD/WCMpR5k8yVQQ8nNFH1N0Srf7AvnwTUMYD6pvTY8ng2+He5FfV7YMZLmrjL7cLa/cc3dQ==}
@@ -1690,8 +1693,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@serwist/build@9.5.12':
-    resolution: {integrity: sha512-U2UkA9BjdpniZkXDIG6NQRBEbXccRvqewzL3hfNEQERvM2bL6ezKvsVF9359akUWP8BxV950Kkq9LKGFmOR8Uw==}
+  '@serwist/build@9.6.0':
+    resolution: {integrity: sha512-I+PTTYsR5JVH8VczXnPmIoRi24MXpg2ApKps4GCFg48vhcQ2n2TAvpQpiMrksf5f9AgvBzIjp8y5aYlkFEk27A==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       typescript: '>=5.0.0'
@@ -1707,8 +1710,16 @@ packages:
       browserslist:
         optional: true
 
-  '@serwist/vite@9.5.12':
-    resolution: {integrity: sha512-JjKycmJrM66zC76gxPxI26RlnXV2kqIT4idOcG9ewmNF5st6z3zpTacVLZeKHSHuh9/s31pFzn8KbdJFf5v70A==}
+  '@serwist/utils@9.6.0':
+    resolution: {integrity: sha512-e4HdJE4tEeaaBh2ODOLIvqvb1aep2CZxJloah4puLAgx7l4jMwJutdr6zk3RmWbP12mJKjPMsGC28nWxHUtRAw==}
+    peerDependencies:
+      browserslist: '>=4'
+    peerDependenciesMeta:
+      browserslist:
+        optional: true
+
+  '@serwist/vite@9.6.0':
+    resolution: {integrity: sha512-EodCBVKgSbsCSO30td/m4o7d3gVFB2A70FtizgtJ0UstEmCd3KatzLfHu1kiWSrLMxebX0+VLV7TFORc6tCG+w==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       rollup: '>=4.0.0'
@@ -1720,8 +1731,8 @@ packages:
       typescript:
         optional: true
 
-  '@serwist/window@9.5.12':
-    resolution: {integrity: sha512-+fjApJme34qfwdGE2kLT8sFx+xWO+a15477MN/B/b1v4HOWBmARuA9C2xGFBCT77XzCrzQ/2DxcDePZsqEYOlw==}
+  '@serwist/window@9.6.0':
+    resolution: {integrity: sha512-7PKU0fCHZaug+O7a3TiKokH39VqVJRMpEduHIwZKNGXHbls3udh23D0l/yXpbhFVIsz/e8L7sZ7DIwZfeD95Hg==}
     peerDependencies:
       typescript: '>=5.0.0'
     peerDependenciesMeta:
@@ -2104,6 +2115,9 @@ packages:
   '@types/web-bluetooth@0.0.21':
     resolution: {integrity: sha512-oIQLCGWtcFZy2JW77j9k8nHzAOpqMHLQejDA48XXMWH6tjCQHz5RCFz1bzsmROyL6PUm+LLnUiI4BCn221inxA==}
 
+  '@types/web-bluetooth@0.0.22':
+    resolution: {integrity: sha512-4O7kU0Ut0irZvFyk3EvgDrzFYBQI80Puhkb65I7eV6WTZX4iOo5zoDrEfjDBRB7x5Stz31csoHO4hAjSiRTALw==}
+
   '@unhead/bundler@3.5.5':
     resolution: {integrity: sha512-2zYhOLz2GDN9CMN4yarX3HCdfD5nFHyDOvNGKjzIKgM7YPrmSxo49GvmEpvEU5XfV2qP07fIMouKPSqv5zbXBg==}
     peerDependencies:
@@ -2331,8 +2345,8 @@ packages:
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
 
-  '@vue/test-utils@2.5.1':
-    resolution: {integrity: sha512-V/4a99odJ7hapr0bRt35XxljGk8hefq31gSOnlKTcEq2fUeoj2qb+FcpJYfQu4qfYhW9Ug+O2+CZ3QmZ7gXDzA==}
+  '@vue/test-utils@2.6.0':
+    resolution: {integrity: sha512-kTB6s2p34cA/xXSpt17G0enU9A3F3pdm+o5GZgE3WGXXXpXJ5SVBsRhgCJNCc+ekGAzY0T7Hjyo5yEfwencBlg==}
     peerDependencies:
       '@vue/compiler-dom': 3.x
       '@vue/server-renderer': 3.x
@@ -2360,8 +2374,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@vueuse/core@15.0.0':
-    resolution: {integrity: sha512-Zv67h5mrk7YHDJsRObx+DXaCBz6RKBUpxqLesJ+3xZNPG6yuQs7ja7kg3veFrrouYLWAqydQ7CwGEbLVxB43Ng==}
+  '@vueuse/core@15.1.0':
+    resolution: {integrity: sha512-OuZ5ecLw/sikX0HFjlJM/p/PkfL0567Ntfov9G0jYlw92QqZpPVikZOoB1Mpe4unZ+7E/QQ+uFpEgAjj2FYRbw==}
     engines: {node: '>=22'}
     peerDependencies:
       vue: ^3.5.0
@@ -2408,8 +2422,8 @@ packages:
       universal-cookie:
         optional: true
 
-  '@vueuse/integrations@15.0.0':
-    resolution: {integrity: sha512-uWC1608pEocJPeRk1IqrEA3uYHhAGTJNibcMAdxgdK2Sy2Hypc6b+VdNO9KekCxyPc4VXK8SKDp8vsXefR/ZFg==}
+  '@vueuse/integrations@15.1.0':
+    resolution: {integrity: sha512-wkWMVNeK8kpLzX1piF5Oo5RUEiCsPj6eAQINrlP0OUp1vWF1mFsaTKH9qK7/qiWZDfkZfkLREDeTVutcJsR2aQ==}
     engines: {node: '>=22'}
     peerDependencies:
       async-validator: ^4
@@ -2457,8 +2471,8 @@ packages:
   '@vueuse/metadata@14.4.0':
     resolution: {integrity: sha512-swx/255R6JyHZFJhx845iz5CRWDZdCfvkZOpACWc5+c5WHcG24mv8gUT1WIdFQaHt6dq79rvILd9QnCWiyVm9g==}
 
-  '@vueuse/metadata@15.0.0':
-    resolution: {integrity: sha512-sfWE5LADAKJ0KnjtGliMdSN8Ij/L7uP6rXIZlgPloAI4zvvefbw6H5Lt7KJA6RqQOYgVqWF5Guj50HHMIzygBg==}
+  '@vueuse/metadata@15.1.0':
+    resolution: {integrity: sha512-yHKFelRTdQdp7vdjXXEw68Wh9v8OgyxWm1v1aHbGM6Z4qbqHhB6QgB8MTNB76pZYh22wPeALCdr8qjShlxPBHA==}
     engines: {node: '>=22'}
 
   '@vueuse/shared@10.11.1':
@@ -2469,8 +2483,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@vueuse/shared@15.0.0':
-    resolution: {integrity: sha512-vbNXhGrbV53xPOMSyOzMHQRvhMgZf7oNDw2RChUetVxwTIEkInQ1joZ9JbT0G3z2n2AJNjvmCWeM9ySYrnvogA==}
+  '@vueuse/shared@15.1.0':
+    resolution: {integrity: sha512-JAbQLO+vOULt8MPR4oRbvstBuztTTMIX4LOfCGeBvp9JSgj5OppZDing3gKDrmlyUQvYYFSPIX4dxkfJgdsxWQ==}
     engines: {node: '>=22'}
     peerDependencies:
       vue: ^3.5.0
@@ -2563,6 +2577,10 @@ packages:
     resolution: {integrity: sha512-ScQ4IuvIEF1TMlP7Zt+vjJ//9zlPb2SDcxWxM3bk8s6t6GGdJ7KO1dCcTidOPJKePW30LE/2cT7wCyPho9/Wxg==}
     engines: {node: 20 || >=22}
 
+  brace-expansion@5.1.4:
+    resolution: {integrity: sha512-67xbBmHsLUybwUsV3GakzDq/IcaE7bdwqj3BVasf47RkxthHS8jWUTDVydoODGiIUJbsgqDlII9SAIA83YlfHQ==}
+    engines: {node: 20 || >=22}
+
   browserslist@4.28.1:
     resolution: {integrity: sha512-ZC5Bd0LgJXgwGqUknZY/vkUQ04r8NXnJZ3yYi4vDmSiZmC/pdSN0NbNRPxZpbtO4uAfDUAFffO8IZoM3Gj8IkA==}
     engines: {node: ^6 || ^7 || ^8 || ^9 || ^10 || ^11 || ^12 || >=13.7}
@@ -2587,9 +2605,9 @@ packages:
     resolution: {integrity: sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg==}
     engines: {node: '>=18'}
 
-  chart.js@4.5.1:
-    resolution: {integrity: sha512-GIjfiT9dbmHRiYi6Nl2yFCq7kkwdkp1W/lp2J99rX0yo9tgJGn3lKQATztIjb5tVtevcBtIdICNWqlq5+E8/Pw==}
-    engines: {pnpm: '>=8'}
+  chart.js@4.6.3:
+    resolution: {integrity: sha512-KbF9XJ3USE/eqhh5yNJh5fNIu/yDtVabYaNk2SueG86wpmN4XPAp+EAiOsTMQWdvnhUEDfvqd3RJuM37cWEKXg==}
+    engines: {pnpm: '>=12'}
 
   chokidar@5.0.0:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
@@ -3005,6 +3023,10 @@ packages:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
 
+  glob@14.0.9:
+    resolution: {integrity: sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==}
+    engines: {node: 18 || 20 || >=22}
+
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
@@ -3318,6 +3340,10 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
+  minimatch@11.0.12:
+    resolution: {integrity: sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg==}
+    engines: {node: 20 || >=22}
+
   minipass@7.1.3:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
@@ -3478,6 +3504,10 @@ packages:
 
   path-scurry@2.0.2:
     resolution: {integrity: sha512-3O/iVVsJAPsOnpwWIeD+d6z/7PmqApyQePUtCndjatj/9I5LylHvt5qluFaBT3I5h3r1ejfR056c+FCv+NnNXg==}
+    engines: {node: 18 || 20 || >=22}
+
+  path-scurry@3.0.3:
+    resolution: {integrity: sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg==}
     engines: {node: 18 || 20 || >=22}
 
   pathe@2.0.3:
@@ -3697,6 +3727,14 @@ packages:
       typescript:
         optional: true
 
+  serwist@9.6.0:
+    resolution: {integrity: sha512-uCKap2fCpZ+y30dcO1b3Z9BpStPjFaehWgH32msBy0rOvjBuGzDbb9mydH/oasd+B9LcFuEaGGcdhlDhZPIoYA==}
+    peerDependencies:
+      typescript: '>=5.0.0'
+    peerDependenciesMeta:
+      typescript:
+        optional: true
+
   shaka-player@5.2.14:
     resolution: {integrity: sha512-yRYXJgSRXibj5ds2r4Pt9d9S015Qi9vLYUZpfSm70bwCCSQsrIJNeC/2+J0I+D3+mFrMLjVaIwx4u9BNvllDWw==}
     engines: {node: '>=18'}
@@ -3817,8 +3855,8 @@ packages:
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
 
-  type-fest@5.8.0:
-    resolution: {integrity: sha512-YGYEVz3Fm5iy/AybuA0oyNFq7H4CgQNfRp/qfe8nurE1kuCeNm3/vfm9X4Mtl+qLyaKJUh5xrFZwogr41SMjYA==}
+  type-fest@5.10.0:
+    resolution: {integrity: sha512-NoSdpq/WEiAg5sjmBkmV/hfxv6HJH4NqPNrqjtSO5CwRmpsDfaf4begxW34KdJykH/l1yHtwBWQkCRdoXO8mPA==}
     engines: {node: '>=20'}
 
   type-level-regexp@0.1.17:
@@ -4201,9 +4239,6 @@ packages:
       chart.js: ^4.1.1
       vue: ^3.0.0-0 || ^2.7.0
 
-  vue-component-type-helpers@3.3.13:
-    resolution: {integrity: sha512-02KCxSmKDhIITjKyJ4QT5csP6L0WoRborLqY/34a40+S9uvMvdNgMV0yVjO3p2Gkz3ZoPmFz/0JsGHacwJYTxw==}
-
   vue-component-type-helpers@3.4.1:
     resolution: {integrity: sha512-kQnhP/qB9F6tWk3vzGXXXYFBbLSDn8KGM+V1TkxzCPJCdcXyArxKUpcJwFoUDUzJ6fnBoXlcxX+RYPeNupQeBg==}
 
@@ -4322,9 +4357,6 @@ packages:
 
   zigpty@0.2.1:
     resolution: {integrity: sha512-MR9JqJx2wf5f4wz8zpx050AlqrmWeIW+1h0SO5iEyhG3HFRjY5luC3szS2ux2EGuPjE5OU9ZAuiCBeMWBTrqZw==}
-
-  zod@4.4.3:
-    resolution: {integrity: sha512-ytENFjIJFl2UwYglde2jchW2Hwm4GJFLDiSXWdTrJQBIN9Fcyp7n4DhxJEiWNAJMV1/BqWfW/kkg71UDcHJyTQ==}
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
@@ -4857,6 +4889,8 @@ snapshots:
     dependencies:
       '@swc/helpers': 0.5.19
 
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
       '@jridgewell/sourcemap-codec': 1.5.5
@@ -4882,7 +4916,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@kurkle/color@0.3.4': {}
+  '@kurkle/color@0.6.6': {}
 
   '@modelcontextprotocol/client@2.3.1':
     dependencies:
@@ -5545,15 +5579,15 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.59.0':
     optional: true
 
-  '@serwist/build@9.5.12(browserslist@4.28.1)(typescript@5.8.3)':
+  '@serwist/build@9.6.0(browserslist@4.28.1)(typescript@5.8.3)':
     dependencies:
-      '@serwist/utils': 9.5.12(browserslist@4.28.1)
+      '@serwist/utils': 9.6.0(browserslist@4.28.1)
       common-tags: 1.8.2
-      glob: 13.0.6
+      glob: 14.0.9
       pretty-bytes: 6.1.1
       source-map: 0.8.0
-      type-fest: 5.8.0
-      zod: 4.4.3
+      type-fest: 5.10.0
+      zod: 4.6.7
     optionalDependencies:
       typescript: 5.8.3
     transitivePeerDependencies:
@@ -5563,25 +5597,29 @@ snapshots:
     optionalDependencies:
       browserslist: 4.28.1
 
-  '@serwist/vite@9.5.12(browserslist@4.28.1)(rollup@4.59.0)(typescript@5.8.3)(vite@8.4.2)':
+  '@serwist/utils@9.6.0(browserslist@4.28.1)':
+    optionalDependencies:
+      browserslist: 4.28.1
+
+  '@serwist/vite@9.6.0(browserslist@4.28.1)(rollup@4.59.0)(typescript@5.8.3)(vite@8.4.2)':
     dependencies:
-      '@serwist/build': 9.5.12(browserslist@4.28.1)(typescript@5.8.3)
-      '@serwist/utils': 9.5.12(browserslist@4.28.1)
-      glob: 13.0.6
+      '@serwist/build': 9.6.0(browserslist@4.28.1)(typescript@5.8.3)
+      '@serwist/utils': 9.6.0(browserslist@4.28.1)
+      glob: 14.0.9
       kolorist: 1.8.0
-      serwist: 9.5.12(browserslist@4.28.1)(typescript@5.8.3)
+      serwist: 9.6.0(browserslist@4.28.1)(typescript@5.8.3)
       vite: 8.4.2(@types/node@26.2.0)(@vitejs/devtools@0.8.0)(esbuild@0.27.3)(jiti@2.7.0)(yaml@2.9.0)
-      zod: 4.4.3
+      zod: 4.6.7
     optionalDependencies:
       rollup: 4.59.0
       typescript: 5.8.3
     transitivePeerDependencies:
       - browserslist
 
-  '@serwist/window@9.5.12(browserslist@4.28.1)(typescript@5.8.3)':
+  '@serwist/window@9.6.0(browserslist@4.28.1)(typescript@5.8.3)':
     dependencies:
       '@types/trusted-types': 2.0.7
-      serwist: 9.5.12(browserslist@4.28.1)(typescript@5.8.3)
+      serwist: 9.6.0(browserslist@4.28.1)(typescript@5.8.3)
     optionalDependencies:
       typescript: 5.8.3
     transitivePeerDependencies:
@@ -5947,6 +5985,8 @@ snapshots:
   '@types/web-bluetooth@0.0.20': {}
 
   '@types/web-bluetooth@0.0.21': {}
+
+  '@types/web-bluetooth@0.0.22': {}
 
   '@unhead/bundler@3.5.5(@oxc-project/types@0.137.0)(@vitejs/devtools-kit@0.8.0(@devframes/agentic@1.2.5)(cac@7.1.0)(crossws@0.4.17(srvx@1.0.5))(srvx@1.0.5)(vite@8.4.2))(esbuild@0.27.3)(lightningcss@1.33.0)(rolldown@1.2.8)(rollup@4.59.0)(unhead@3.5.5(esbuild@0.27.3)(rolldown@1.2.8)(rollup@4.59.0)(vite@8.4.2))(vite@8.4.2)':
     dependencies:
@@ -6333,12 +6373,12 @@ snapshots:
 
   '@vue/shared@3.5.47': {}
 
-  '@vue/test-utils@2.5.1(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))':
+  '@vue/test-utils@2.6.0(@vue/compiler-dom@3.5.44)(@vue/server-renderer@3.5.41)(vue@3.5.44(typescript@5.8.3))':
     dependencies:
       '@vue/compiler-dom': 3.5.44
       js-beautify: 2.0.3
       vue: 3.5.44(typescript@5.8.3)
-      vue-component-type-helpers: 3.3.13
+      vue-component-type-helpers: 3.4.1
     optionalDependencies:
       '@vue/server-renderer': 3.5.41
 
@@ -6364,11 +6404,11 @@ snapshots:
       '@vueuse/shared': 14.4.0(vue@3.5.44(typescript@5.8.3))
       vue: 3.5.44(typescript@5.8.3)
 
-  '@vueuse/core@15.0.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/core@15.1.0(vue@3.5.44(typescript@5.8.3))':
     dependencies:
-      '@types/web-bluetooth': 0.0.21
-      '@vueuse/metadata': 15.0.0
-      '@vueuse/shared': 15.0.0(vue@3.5.44(typescript@5.8.3))
+      '@types/web-bluetooth': 0.0.22
+      '@vueuse/metadata': 15.1.0
+      '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@5.8.3))
       vue: 3.5.44(typescript@5.8.3)
 
   '@vueuse/integrations@14.4.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))':
@@ -6380,10 +6420,10 @@ snapshots:
       axios: 1.20.0(debug@4.4.3)
       fuse.js: 7.5.0
 
-  '@vueuse/integrations@15.0.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/integrations@15.1.0(axios@1.20.0(debug@4.4.3))(fuse.js@7.5.0)(vue@3.5.44(typescript@5.8.3))':
     dependencies:
-      '@vueuse/core': 15.0.0(vue@3.5.44(typescript@5.8.3))
-      '@vueuse/shared': 15.0.0(vue@3.5.44(typescript@5.8.3))
+      '@vueuse/core': 15.1.0(vue@3.5.44(typescript@5.8.3))
+      '@vueuse/shared': 15.1.0(vue@3.5.44(typescript@5.8.3))
       vue: 3.5.44(typescript@5.8.3)
     optionalDependencies:
       axios: 1.20.0(debug@4.4.3)
@@ -6393,7 +6433,7 @@ snapshots:
 
   '@vueuse/metadata@14.4.0': {}
 
-  '@vueuse/metadata@15.0.0': {}
+  '@vueuse/metadata@15.1.0': {}
 
   '@vueuse/shared@10.11.1(vue@3.5.44(typescript@5.8.3))':
     dependencies:
@@ -6406,7 +6446,7 @@ snapshots:
     dependencies:
       vue: 3.5.44(typescript@5.8.3)
 
-  '@vueuse/shared@15.0.0(vue@3.5.44(typescript@5.8.3))':
+  '@vueuse/shared@15.1.0(vue@3.5.44(typescript@5.8.3))':
     dependencies:
       vue: 3.5.44(typescript@5.8.3)
 
@@ -6499,6 +6539,10 @@ snapshots:
     dependencies:
       balanced-match: 4.0.4
 
+  brace-expansion@5.1.4:
+    dependencies:
+      balanced-match: 4.0.4
+
   browserslist@4.28.1:
     dependencies:
       baseline-browser-mapping: 2.10.0
@@ -6523,9 +6567,9 @@ snapshots:
 
   chai@6.3.0: {}
 
-  chart.js@4.5.1:
+  chart.js@4.6.3:
     dependencies:
-      '@kurkle/color': 0.3.4
+      '@kurkle/color': 0.6.6
 
   chokidar@5.0.0:
     dependencies:
@@ -6924,6 +6968,12 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 2.0.2
 
+  glob@14.0.9:
+    dependencies:
+      minimatch: 11.0.12
+      minipass: 7.1.3
+      path-scurry: 3.0.3
+
   gopd@1.2.0:
     optional: true
 
@@ -7214,6 +7264,11 @@ snapshots:
     dependencies:
       brace-expansion: 5.0.9
 
+  minimatch@11.0.12:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.1.4
+
   minipass@7.1.3: {}
 
   mlly@1.8.2:
@@ -7366,6 +7421,11 @@ snapshots:
   path-scurry@2.0.2:
     dependencies:
       lru-cache: 11.5.2
+      minipass: 7.1.3
+
+  path-scurry@3.0.3:
+    dependencies:
+      lru-cache: 11.5.3
       minipass: 7.1.3
 
   pathe@2.0.3: {}
@@ -7655,6 +7715,15 @@ snapshots:
     transitivePeerDependencies:
       - browserslist
 
+  serwist@9.6.0(browserslist@4.28.1)(typescript@5.8.3):
+    dependencies:
+      '@serwist/utils': 9.6.0(browserslist@4.28.1)
+      idb: 8.0.3
+    optionalDependencies:
+      typescript: 5.8.3
+    transitivePeerDependencies:
+      - browserslist
+
   shaka-player@5.2.14: {}
 
   shebang-command@2.0.0:
@@ -7736,7 +7805,7 @@ snapshots:
 
   tslib@2.8.1: {}
 
-  type-fest@5.8.0:
+  type-fest@5.10.0:
     dependencies:
       tagged-tag: 1.0.0
 
@@ -8029,12 +8098,10 @@ snapshots:
 
   vscode-uri@3.1.0: {}
 
-  vue-chartjs@5.3.4(chart.js@4.5.1)(vue@3.5.44(typescript@5.8.3)):
+  vue-chartjs@5.3.4(chart.js@4.6.3)(vue@3.5.44(typescript@5.8.3)):
     dependencies:
-      chart.js: 4.5.1
+      chart.js: 4.6.3
       vue: 3.5.44(typescript@5.8.3)
-
-  vue-component-type-helpers@3.3.13: {}
 
   vue-component-type-helpers@3.4.1: {}
 
@@ -8148,7 +8215,5 @@ snapshots:
       lib0: 0.2.117
 
   zigpty@0.2.1: {}
-
-  zod@4.4.3: {}
 
   zod@4.6.7: {}
