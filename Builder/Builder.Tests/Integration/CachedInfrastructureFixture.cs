@@ -17,7 +17,7 @@ internal sealed class CachedInfrastructureFixture : IDisposable
 
     private static readonly string[] Images =
     [
-        "alexandria-local-postgres:latest", "rabbitmq:4.2.5-management-alpine", "dxflrs/garage:v2.2.0",
+        "alexandria-local-postgres:latest", "rabbitmq:4.4.1-management-alpine", "dxflrs/garage:v2.2.0",
         "alpine:3.24", "alexandria-local-garage-init:latest",
     ];
 

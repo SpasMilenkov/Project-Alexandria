@@ -44,7 +44,7 @@ Required cached images:
 
 - `alexandria-local-postgres:latest`, built from `scripts/postgres/Dockerfile`
 - `postgres:16-alpine`, only for the upgrade checks
-- `rabbitmq:4.2.5-management-alpine`
+- `rabbitmq:4.4.1-management-alpine`
 - `dxflrs/garage:v2.2.0`
 - `alpine:3.24`
 - `alexandria-local-garage-init:latest`

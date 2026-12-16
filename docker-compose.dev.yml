@@ -116,8 +116,11 @@ services:
       - apk add --no-cache gettext > /dev/null && envsubst < /template/definitions.template.json > /output/definitions.json
 
   rabbitmq:
-    image: rabbitmq:4.2.5-management-alpine
+    image: rabbitmq:4.4.1-management-alpine@sha256:b5a3e82ef53a56a0dc58584ccc9dac4bcf475078475fe023c13ed8abe26a7aae
     container_name: alexandria-rabbitmq-dev
+    # RabbitMQ names its data folder after the hostname, so without a fixed one a
+    # recreated container starts empty and loses queued jobs.
+    hostname: rabbitmq
     restart: unless-stopped
     depends_on:
       rabbitmq-config:
