@@ -335,7 +335,7 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
      -C "$(dirname "$alexandria_target")" "$(basename "$alexandria_target")"
    ```
 
-4. Archive each volume from the list above. The helper mounts the volume read-only into a throwaway container and writes one archive per volume. The `alpine:3.20` image is the one the installer's `rabbitmq-config` job uses, so Docker pulls it on first use if the host does not have it.
+4. Archive each volume from the list above. The helper mounts the volume read-only into a throwaway container and writes one archive per volume. The `alpine:3.24` image is the one the installer's `rabbitmq-config` job uses, so Docker pulls it on first use if the host does not have it.
 
    ```bash
    alexandria_volume_backup() {
@@ -343,7 +343,7 @@ A consistent copy needs the stack stopped, so that the database, Garage and Rabb
      docker run --rm \
        --volume "$1":/data:ro \
        --volume "$alexandria_backup":/backup \
-       alpine:3.20 tar czf "/backup/$1.tar.gz" -C /data .
+       alpine:3.24 tar czf "/backup/$1.tar.gz" -C /data .
    }
 
    alexandria_volume_backup "${alexandria_project}_postgres_18_local_data"
@@ -411,7 +411,7 @@ This rolls the instance back to a backup, for example after a failed upgrade.
      docker run --rm \
        --volume "$1":/data \
        --volume "$alexandria_backup":/backup:ro \
-       alpine:3.20 sh -c 'find /data -mindepth 1 -delete && tar xzf "/backup/$0.tar.gz" -C /data' "$1"
+       alpine:3.24 sh -c 'find /data -mindepth 1 -delete && tar xzf "/backup/$0.tar.gz" -C /data' "$1"
    }
 
    alexandria_volume_restore "${alexandria_project}_postgres_18_local_data"

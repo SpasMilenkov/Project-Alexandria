@@ -46,7 +46,7 @@ Required cached images:
 - `postgres:16-alpine`, only for the upgrade checks
 - `rabbitmq:4.2.5-management-alpine`
 - `dxflrs/garage:v2.2.0`
-- `alpine:3.20`
+- `alpine:3.24`
 - `alexandria-local-garage-init:latest`
 
 The Garage helper uses its cached runtime with the checkout's current `init.sh` mounted

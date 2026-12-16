@@ -1,4 +1,4 @@
-FROM alpine:3.21@sha256:ce64758a109eb420d874a118f87920e625e12d3634e03b4a5573fd9f6e5d3507 AS builder
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS builder
 ARG NGINX_VERSION=1.31.11
 ARG NGINX_SIGNING_FPR=43387825DDB1BB97EC36BA5D007C8D7C15D87369
 ARG NGX_BROTLI_COMMIT=53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1
@@ -79,7 +79,7 @@ RUN scanelf --needed --nobanner /usr/sbin/nginx /usr/bin/envsubst $(ls /usr/lib/
         | sort -u > /tmp/runDeps.txt
 
 # ---- Runtime image ----
-FROM alpine:3.21@sha256:ce64758a109eb420d874a118f87920e625e12d3634e03b4a5573fd9f6e5d3507
+FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 ARG NGINX_VERSION
 
 LABEL org.opencontainers.image.version="${NGINX_VERSION}"
