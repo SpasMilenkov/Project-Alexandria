@@ -60,10 +60,10 @@ HTTPS tests additionally require these cached runtimes:
 - `alexandria-local-nginx:latest`
 - `alexandria-local-media-worker:latest`
 - `alexandria-local-playlist-worker:latest`
-- `grafana/grafana:12.4.2`
-- `prom/prometheus:v3.13.2`
-- `grafana/loki:3.7.6`
-- `grafana/alloy:v1.18.1`
+- `grafana/grafana:12.4.17`
+- `prom/prometheus:v3.13.7`
+- `grafana/loki:3.7.11`
+- `grafana/alloy:v1.22.1`
 - `ghcr.io/google/cadvisor:v0.60.5`
 - `prometheuscommunity/postgres-exporter:v0.20.1`
 
