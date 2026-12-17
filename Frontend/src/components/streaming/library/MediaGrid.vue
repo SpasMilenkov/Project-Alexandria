@@ -23,6 +23,19 @@
           </UButton>
 
           <UButton
+            v-if="mediaType === 'audio'"
+            icon="i-lucide-list-music"
+            color="neutral"
+            variant="outline"
+            size="xs"
+            aria-label="Add to playlist"
+            :disabled="selectedCount === 0"
+            @click="openAddToPlaylist(selectedFiles)"
+          >
+            <span class="max-sm:hidden">Add to playlist</span>
+          </UButton>
+
+          <UButton
             color="primary"
             size="xs"
             :disabled="selectedCount === 0"
@@ -214,10 +227,12 @@
               view-mode="list"
               :selected="selectedIds.has(item.fileId)"
               :selection-mode="selectionMode"
+              :selected-count="selectedIds.has(item.fileId) ? selectedCount : 0"
               :progress-percent="progressFor(item)"
               :watched="watchedFor(item)"
               @select="onFileClick"
               @info="onMediaInfo"
+              @add-to-playlist="onAddToPlaylist"
               @toggle="onToggleSelect"
               @longpress="onCardLongPress"
             />
@@ -253,10 +268,12 @@
                   view-mode="grid"
                   :selected="selectedIds.has(file.fileId)"
                   :selection-mode="selectionMode"
+                  :selected-count="selectedIds.has(file.fileId) ? selectedCount : 0"
                   :progress-percent="progressFor(file)"
                   :watched="watchedFor(file)"
                   @select="onFileClick"
                   @info="onMediaInfo"
+                  @add-to-playlist="onAddToPlaylist"
                   @toggle="onToggleSelect"
                   @longpress="onCardLongPress"
                 />
@@ -291,9 +308,12 @@ import { type MediaFileDto } from "@/api/streaming";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import BulkMetadataDrawer from "@/components/streaming/metadata/BulkMetadataDrawer.vue";
+import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
+import { useLazyModal } from "@/composables/useLazyOverlay";
 import { isWatchedEntry, progressPercentOf, useVideoHistory } from "@/composables/useVideoHistory";
 import { MEDIA_LIST_ROW_HEIGHT, getMediaGridLayout } from "@/features/media/grid-layout";
 import { LIBRARY_PAGE_SIZE, libraryLabel, type SourceDescriptor } from "@/features/player/source";
+import { type SongSelection } from "@/features/playlists/add-songs";
 import { STREAMING_QUERY_KEYS, getFilesForStreaming } from "@/queries/streaming";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatCount } from "@/utils/count";
@@ -517,8 +537,38 @@ const onBulkApplied = () => {
   exitSelection();
 };
 
+const addToPlaylistModal = useLazyModal<
+  { selection: SongSelection; selectionLabel: string },
+  boolean
+>(AddToPlaylistModal);
+const isAddingToPlaylist = ref(false);
+
+const openAddToPlaylist = async (files: MediaFileDto[]) => {
+  isAddingToPlaylist.value = true;
+
+  try {
+    const { result } = addToPlaylistModal.open({
+      selection: { directoryIds: [], fileIds: files.map((file) => file.fileId) },
+      selectionLabel: formatCount(files.length, "song"),
+    });
+
+    const isAdded = await result;
+    const isFromSelection = files.some((file) => selectedIds.value.has(file.fileId));
+
+    if (isAdded && isFromSelection) exitSelection();
+  } finally {
+    isAddingToPlaylist.value = false;
+  }
+};
+
+// Right-clicking a selected song acts on the whole selection, any other song only on itself.
+const onAddToPlaylist = (file: MediaFileDto) => {
+  const files = selectedIds.value.has(file.fileId) ? selectedFiles.value : [file];
+  void openAddToPlaylist(files);
+};
+
 onKeyStroke("Escape", () => {
-  if (bulkOpen.value) return;
+  if (bulkOpen.value || isAddingToPlaylist.value) return;
   if (selectionMode.value) exitSelection();
 });
 

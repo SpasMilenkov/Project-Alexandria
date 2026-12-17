@@ -42,6 +42,18 @@ export interface PlaylistResponse {
   updatedAt?: string;
 }
 
+export interface CreatedPlaylistResponse {
+  playlist: PlaylistResponse;
+  // Selected songs left out because none of their versions can be streamed yet.
+  notReadyCount: number;
+}
+
+export interface AddPlaylistSongsResponse {
+  addedCount: number;
+  alreadyInPlaylistCount: number;
+  notReadyCount: number;
+}
+
 export interface PlaylistFavoriteResponse {
   playlistId: string;
   isStarred: boolean;
@@ -76,13 +88,11 @@ export interface GetPlaylistsFilters {
 export interface CreatePlaylistRequest {
   name: string;
   description?: string;
-  /**
-   * Pre-resolved cover URL. When omitted and initialTranspilationJobIds is non-empty,
-   * the backend falls back to a random preview from those files.
-   */
   hasCover: boolean;
   ambientTheme?: string;
-  initialTranspilationJobIds?: string[];
+  // Songs to start with. A folder stands for every song below it, subfolders included.
+  fileIds?: string[];
+  directoryIds?: string[];
 }
 
 export interface UpdatePlaylistRequest {
@@ -96,6 +106,11 @@ export interface AddPlaylistItemRequest {
   transpilationJobId: string;
 }
 
+export interface AddPlaylistSongsRequest {
+  fileIds: string[];
+  directoryIds: string[];
+}
+
 export interface ReorderPlaylistItemsRequest {
   orderedItemIds: string[];
 }
@@ -103,8 +118,8 @@ export interface ReorderPlaylistItemsRequest {
 // API
 
 export const playlistApi = {
-  create: (req: CreatePlaylistRequest): Promise<PlaylistResponse> =>
-    api.post<PlaylistResponse>("/playlists", req),
+  create: (req: CreatePlaylistRequest): Promise<CreatedPlaylistResponse> =>
+    api.post<CreatedPlaylistResponse>("/playlists", req),
 
   getById: (id: string): Promise<PlaylistDetailResponse> =>
     api.get<PlaylistDetailResponse>(`/playlists/${id}`),
@@ -156,6 +171,9 @@ export const playlistApi = {
 
   addItem: (playlistId: string, req: AddPlaylistItemRequest): Promise<PlaylistItemResponse> =>
     api.post<PlaylistItemResponse>(`/playlists/${playlistId}/items`, req),
+
+  addSongs: (playlistId: string, req: AddPlaylistSongsRequest): Promise<AddPlaylistSongsResponse> =>
+    api.post<AddPlaylistSongsResponse>(`/playlists/${playlistId}/songs`, req),
 
   removeItem: async (playlistId: string, itemId: string): Promise<void> => {
     await api.delete(`/playlists/${playlistId}/items/${itemId}`);

@@ -379,6 +379,69 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
         return await GetItemDtoAsync(item.Id, ct);
     }
 
+    public async Task<int> AddSongsAsync(Guid playlistId, IReadOnlyCollection<PlaylistSong> songs, Guid userId,
+        CancellationToken ct = default)
+    {
+        var fileIds = songs.Select(s => s.FileId).ToArray();
+        var jobIds = songs.Select(s => s.TranspilationJobId).ToArray();
+
+        var presentFileIds = await _playlistItems
+            .Where(i => i.PlaylistId == playlistId
+                        && i.DeletedAt == null
+                        && fileIds.Contains(i.TranspilationJob!.FileVersion.FileId))
+            .Select(i => i.TranspilationJob!.FileVersion.FileId)
+            .ToHashSetAsync(ct);
+
+        var removedItems = (await _playlistItems
+                .Where(i => i.PlaylistId == playlistId
+                            && i.DeletedAt != null
+                            && jobIds.Contains(i.TranspilationJobId))
+                .ToListAsync(ct))
+            .GroupBy(i => i.TranspilationJobId)
+            .ToDictionary(g => g.Key, g => g.MaxBy(i => i.DeletedAt)!);
+
+        var lastPosition = await _playlistItems
+            .Where(i => i.PlaylistId == playlistId && i.DeletedAt == null)
+            .MaxAsync(i => (int?)i.Position, ct) ?? -1;
+
+        var now = DateTime.UtcNow;
+        var added = 0;
+
+        foreach (var song in songs)
+        {
+            if (!presentFileIds.Add(song.FileId)) continue;
+
+            added++;
+            var position = lastPosition + added;
+
+            if (removedItems.TryGetValue(song.TranspilationJobId, out var removed))
+            {
+                removed.DeletedAt = null;
+                removed.UpdatedAt = now;
+                removed.UpdatedBy = userId;
+                removed.RemovedByUser = false;
+                removed.AddedByUser = true;
+                removed.Position = position;
+                continue;
+            }
+
+            _playlistItems.Add(new PlaylistItem
+            {
+                Id = Guid.NewGuid(),
+                PlaylistId = playlistId,
+                TranspilationJobId = song.TranspilationJobId,
+                Position = position,
+                // Pins the song, so the automatic playlist sync never takes it off again
+                AddedByUser = true,
+                CreatedAt = now,
+            });
+        }
+
+        await context.SaveChangesAsync(ct);
+
+        return added;
+    }
+
     private Task<PlaylistItemDto> GetItemDtoAsync(Guid itemId, CancellationToken ct)
     {
         return _playlistItems

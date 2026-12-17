@@ -11,6 +11,7 @@ import MediaEqualizer from "@/components/streaming/overview/MediaEqualizer.vue";
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
 import { MEDIA_CARD_METADATA_HEIGHT, MEDIA_LIST_ROW_HEIGHT } from "@/features/media/grid-layout";
 import { usePlayerStore } from "@/stores/stream-player";
+import { formatCount } from "@/utils/count";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
 const {
@@ -18,6 +19,7 @@ const {
   viewMode,
   selected = false,
   selectionMode = false,
+  selectedCount = 0,
   progressPercent = null,
   watched = false,
 } = defineProps<{
@@ -25,6 +27,8 @@ const {
   viewMode: "grid" | "list";
   selected?: boolean;
   selectionMode?: boolean;
+  // Size of the selection this card is part of, 0 while it isn't selected.
+  selectedCount?: number;
   progressPercent?: number | null;
   watched?: boolean;
 }>();
@@ -105,6 +109,23 @@ const leadingSlotClass = computed(() => {
 });
 
 // Context menu
+const playlistLabel = computed(() =>
+  selectedCount > 1 ? `Add ${formatCount(selectedCount, "song")} to playlist…` : "Add to playlist…",
+);
+
+// Playlists only play audio, so a video never gets the entry.
+const playlistItems = computed((): ContextMenuItem[] => {
+  if (!isAudio.value) return [];
+
+  return [
+    {
+      label: playlistLabel.value,
+      icon: "i-lucide-list-music",
+      onSelect: () => emit("addToPlaylist", file),
+    },
+  ];
+});
+
 const contextItems = computed((): ContextMenuItem[][] => [
   [
     {
@@ -125,10 +146,12 @@ const contextItems = computed((): ContextMenuItem[][] => [
           icon: "i-lucide-list-plus",
           onSelect: () => store.addToQueue([file]),
         },
+    ...playlistItems.value,
   ],
 ]);
 
 const emit = defineEmits<{
+  addToPlaylist: [file: MediaFileDto];
   info: [file: MediaFileDto];
   select: [file: MediaFileDto];
   toggle: [file: MediaFileDto, event: MouseEvent];

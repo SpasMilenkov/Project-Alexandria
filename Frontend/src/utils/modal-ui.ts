@@ -40,3 +40,9 @@ export const playlistModalUi = {
   title: "text-xl font-semibold",
   body: "flex min-h-0 flex-col overflow-hidden p-0 sm:p-0",
 };
+
+// The playlist form with the existing playlists beside it once there is room for both.
+export const addToPlaylistModalUi = {
+  ...playlistModalUi,
+  content: `${playlistModalUi.content} lg:max-w-6xl`,
+};

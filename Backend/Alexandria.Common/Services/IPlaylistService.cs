@@ -6,13 +6,17 @@ namespace Alexandria.Common.Services;
 
 public interface IPlaylistService
 {
-    Task<PlaylistDto> CreateAsync(
+    /// <summary>
+    /// Creates a playlist from the songs of <paramref name="selection"/>. An empty selection makes
+    /// an empty playlist, but one without a single playable song creates nothing.
+    /// </summary>
+    Task<CreatedPlaylistDto> CreateAsync(
         string name,
         string? description,
         string? ambientTheme,
         bool hasCover,
-        Guid[] initialTranspilationJobIds,
         Guid userId,
+        PlaylistSongSelection selection,
         CancellationToken ct = default);
 
     Task DeleteAsync(Guid playlistId, Guid userId, CancellationToken ct = default);
@@ -50,4 +54,15 @@ public interface IPlaylistService
 
     Task<PlaylistItemDto> AddItemAsync(
         Guid playlistId, Guid transpilationJobId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Adds the playable songs of the picked files and folders to the end of the playlist. Picked
+    /// files keep the order they were given in, followed by the folders' songs by folder and file
+    /// name. Anything that isn't the user's live audio file is left out.
+    /// </summary>
+    /// <exception cref="Exceptions.Playlists.NoSongsSelectedException">The selection has no audio files.</exception>
+    /// <exception cref="Exceptions.Playlists.SongsNotReadyException">None of its songs can be streamed yet.</exception>
+    /// <exception cref="Exceptions.Playlists.TooManySongsException">It has more songs than one request may add.</exception>
+    Task<AddPlaylistSongsResult> AddSongsAsync(
+        Guid playlistId, PlaylistSongSelection selection, Guid userId, CancellationToken ct = default);
 }

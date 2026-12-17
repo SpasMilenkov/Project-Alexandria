@@ -68,6 +68,15 @@ public interface IPlaylistRepository : IRepository<Playlist>
     /// </summary>
     Task<PlaylistItemDto> AddItemAsync(PlaylistItem item, CancellationToken ct = default);
 
+    /// <summary>
+    /// Appends songs in the given order as the user's own additions, bringing back the ones the
+    /// user removed earlier. A file that is already on the playlist is skipped, whichever of its
+    /// transcodes it is listed under.
+    /// </summary>
+    /// <returns>How many songs were added.</returns>
+    Task<int> AddSongsAsync(Guid playlistId, IReadOnlyCollection<PlaylistSong> songs, Guid userId,
+        CancellationToken ct = default);
+
     /// <summary>Soft-deletes a single playlist item.</summary>
     Task RemoveItemAsync(Guid playlistId, Guid itemId, Guid userId, CancellationToken ct = default);
 

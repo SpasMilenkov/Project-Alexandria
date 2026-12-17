@@ -19,20 +19,21 @@ public class PlaylistServiceTests
 
     private readonly IPlaylistRepository _playlists = Substitute.For<IPlaylistRepository>();
     private readonly ITranspilationJobRepository _jobs = Substitute.For<ITranspilationJobRepository>();
+    private readonly IDirectoryRepository _directories = Substitute.For<IDirectoryRepository>();
 
     private PlaylistService CreateSut() => new(
-        _playlists, _jobs, NullLogger<PlaylistService>.Instance);
+        _playlists, _jobs, _directories, NullLogger<PlaylistService>.Instance);
 
-    private void OwnsJobs(int count) =>
-        _jobs.CountAsync(Arg.Any<Expression<Func<TranspilationJob, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(count);
+    private void OwnsJob(bool owned) =>
+        _jobs.ExistsAsync(Arg.Any<Expression<Func<TranspilationJob, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns(owned);
 
     [Fact]
     public async Task AddItemAsync_persists_item_pinned_to_the_user()
     {
         _playlists.IsOwnerAsync(PlaylistId, Owner, Arg.Any<CancellationToken>())
             .Returns(true);
-        OwnsJobs(1);
+        OwnsJob(true);
         _playlists.AddItemAsync(Arg.Any<PlaylistItem>(), Arg.Any<CancellationToken>())
             .Returns(call => Task.FromResult(new PlaylistItemDto
             {
@@ -72,7 +73,7 @@ public class PlaylistServiceTests
     {
         _playlists.IsOwnerAsync(PlaylistId, Owner, Arg.Any<CancellationToken>())
             .Returns(true);
-        OwnsJobs(0);
+        OwnsJob(false);
 
         var act = () => CreateSut().AddItemAsync(
             PlaylistId, JobId, Owner, TestContext.Current.CancellationToken);
@@ -80,34 +81,5 @@ public class PlaylistServiceTests
         await act.Should().ThrowAsync<TranspilationJobNotFoundException>();
         await _playlists.DidNotReceive().AddItemAsync(
             Arg.Any<PlaylistItem>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task CreateAsync_any_foreign_job_creates_nothing()
-    {
-        OwnsJobs(1);
-
-        var act = () => CreateSut().CreateAsync(
-            "Mix", null, null, false, [JobId, Guid.NewGuid()], Owner,
-            TestContext.Current.CancellationToken);
-
-        await act.Should().ThrowAsync<TranspilationJobsNotFoundException>();
-        await _playlists.DidNotReceive().CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task CreateAsync_repeated_job_ids_are_added_once()
-    {
-        OwnsJobs(1);
-        _playlists.CreateAsync(Arg.Any<Playlist>(), Arg.Any<CancellationToken>())
-            .Returns(call => call.Arg<Playlist>());
-
-        await CreateSut().CreateAsync(
-            "Mix", null, null, false, [JobId, JobId], Owner,
-            TestContext.Current.CancellationToken);
-
-        await _playlists.Received(1).CreateAsync(
-            Arg.Is<Playlist>(p => p.PlaylistItems.Count == 1 && p.OwnerId == Owner),
-            Arg.Any<CancellationToken>());
     }
 }

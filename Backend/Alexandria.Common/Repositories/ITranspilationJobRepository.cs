@@ -60,6 +60,15 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
         Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
+    /// The owner's live audio files that are named in <paramref name="fileIds"/> or sit directly in
+    /// one of <paramref name="directoryIds"/>, each with its transcodes that can be played now. In
+    /// no particular order. No tracking, unbounded.
+    /// </summary>
+    Task<IReadOnlyList<PlaylistSongRow>> GetPlaylistSongRowsAsync(
+        Guid ownerId, IReadOnlyCollection<Guid> fileIds, IReadOnlyCollection<Guid> directoryIds,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Live files sitting directly in one of <paramref name="directoryIds"/>, created before
     /// <paramref name="predatingCutoff"/> and with a current version, each paired with the
     /// latest live transcode of that version. Only <paramref name="fileIds"/> when given. No

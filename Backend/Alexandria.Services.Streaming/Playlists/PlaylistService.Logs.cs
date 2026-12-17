@@ -52,4 +52,8 @@ public sealed partial class PlaylistService
     [LoggerMessage(Level = LogLevel.Information,
         Message = "Item {ItemId} added to playlist {PlaylistId} for user {UserId}")]
     private partial void LogItemAdded(Guid itemId, Guid playlistId, Guid userId);
+
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "{Count} songs added to playlist {PlaylistId} for user {UserId}")]
+    private partial void LogSongsAdded(int count, Guid playlistId, Guid userId);
 }

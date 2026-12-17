@@ -1,9 +1,12 @@
+using System.Globalization;
 using Alexandria.Common.Exceptions.Playlists;
 using Alexandria.Common.Exceptions.Transpilation;
+using Alexandria.Common.Playlists;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Microsoft.Extensions.Logging;
@@ -13,29 +16,34 @@ namespace Alexandria.Services.Streaming.Playlists;
 public sealed partial class PlaylistService(
     IPlaylistRepository playlistRepo,
     ITranspilationJobRepository transpilationJobs,
+    IDirectoryRepository directories,
     ILogger<PlaylistService> logger) : IPlaylistService
 {
+    // Numeric ordering keeps "2 - Song" ahead of "10 - Song" when track numbers aren't zero-padded
+    private static readonly StringComparer NameComparer = StringComparer.Create(
+        CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
+
     private readonly ILogger<PlaylistService> _logger = logger;
 
-    public async Task<PlaylistDto> CreateAsync(string name,
+    public async Task<CreatedPlaylistDto> CreateAsync(string name,
         string? description,
         string? ambientTheme,
         bool hasCover,
-        Guid[] initialTranspilationJobIds,
         Guid userId,
+        PlaylistSongSelection selection,
         CancellationToken ct = default)
     {
         LogCreatingPlaylist(name, userId);
 
-        var jobIds = initialTranspilationJobIds.Distinct().ToArray();
-        if (!await OwnsAllJobsAsync(jobIds, userId, ct))
-            throw new TranspilationJobsNotFoundException(jobIds);
+        ResolvedPlaylistSongs? resolved = null;
+        if (!selection.IsEmpty)
+            resolved = await ResolveSongsAsync(selection, userId, ct);
 
-        var items = jobIds
-            .Select((jobId, index) => new PlaylistItem
+        var items = (resolved?.Songs ?? [])
+            .Select((song, index) => new PlaylistItem
             {
                 Id = Guid.NewGuid(),
-                TranspilationJobId = jobId,
+                TranspilationJobId = song.TranspilationJobId,
                 Position = index
             })
             .ToList();
@@ -55,7 +63,11 @@ public sealed partial class PlaylistService(
 
         LogPlaylistCreated(created.Id, userId);
 
-        return PlaylistDto.FromEntity(created);
+        return new CreatedPlaylistDto
+        {
+            Playlist = PlaylistDto.FromEntity(created),
+            NotReadyCount = resolved?.NotReadyCount ?? 0,
+        };
     }
 
     public async Task DeleteAsync(Guid playlistId, Guid userId, CancellationToken ct = default)
@@ -175,7 +187,7 @@ public sealed partial class PlaylistService(
         if (!await playlistRepo.IsOwnerAsync(playlistId, userId, ct))
             throw new PlaylistAccessDeniedException(playlistId, userId);
 
-        if (!await OwnsAllJobsAsync([transpilationJobId], userId, ct))
+        if (!await OwnsJobAsync(transpilationJobId, userId, ct))
             throw new TranspilationJobNotFoundException(transpilationJobId);
 
         var item = new PlaylistItem
@@ -195,15 +207,78 @@ public sealed partial class PlaylistService(
         return result;
     }
 
+    public async Task<AddPlaylistSongsResult> AddSongsAsync(
+        Guid playlistId, PlaylistSongSelection selection, Guid userId, CancellationToken ct = default)
+    {
+        if (!await playlistRepo.IsOwnerAsync(playlistId, userId, ct))
+            throw new PlaylistAccessDeniedException(playlistId, userId);
+
+        var resolved = await ResolveSongsAsync(selection, userId, ct);
+        var addedCount = await playlistRepo.AddSongsAsync(playlistId, resolved.Songs, userId, ct);
+
+        LogSongsAdded(addedCount, playlistId, userId);
+
+        return new AddPlaylistSongsResult
+        {
+            AddedCount = addedCount,
+            AlreadyInPlaylistCount = resolved.Songs.Count - addedCount,
+            NotReadyCount = resolved.NotReadyCount,
+        };
+    }
+
     // Playlist details expose each job's file name, MIME type and segment prefix, so a job
     // owned by someone else answers as not found instead of being linked in.
-    private async Task<bool> OwnsAllJobsAsync(Guid[] distinctJobIds, Guid userId, CancellationToken ct)
-    {
-        if (distinctJobIds.Length == 0)
-            return true;
+    private Task<bool> OwnsJobAsync(Guid jobId, Guid userId, CancellationToken ct) =>
+        transpilationJobs.ExistsAsync(
+            j => j.Id == jobId && j.UserId == userId && j.DeletedAt == null, ct);
 
-        var owned = await transpilationJobs.CountAsync(
-            j => distinctJobIds.Contains(j.Id) && j.UserId == userId && j.DeletedAt == null, ct);
-        return owned == distinctJobIds.Length;
+    private async Task<ResolvedPlaylistSongs> ResolveSongsAsync(
+        PlaylistSongSelection selection, Guid ownerId, CancellationToken ct)
+    {
+        var folders = await directories.GetSubtreeAsync(selection.DirectoryIds, ct);
+        var folderIds = folders.Select(f => f.Id).ToArray();
+
+        var rows = await transpilationJobs.GetPlaylistSongRowsAsync(ownerId, selection.FileIds, folderIds, ct);
+        if (rows.Count == 0) throw new NoSongsSelectedException();
+
+        // A picked file can also sit in a picked folder, and keeps its place among the picked ones
+        var ordered = selection.FileIds
+            .Join(rows, id => id, r => r.FileId, (_, row) => row)
+            .Concat(InFolderOrder(rows, folders))
+            .DistinctBy(r => r.FileId);
+
+        var songs = new List<PlaylistSong>(rows.Count);
+
+        foreach (var row in ordered)
+        {
+            var jobId = PlaylistJobSelection.SelectJob(row.Transcodes, row.CurrentVersionId);
+            if (jobId is null) continue;
+
+            songs.Add(new PlaylistSong { FileId = row.FileId, TranspilationJobId = jobId.Value });
+        }
+
+        if (songs.Count == 0) throw new SongsNotReadyException();
+
+        if (songs.Count > PlaylistLimits.MaxSongsPerRequest)
+            throw new TooManySongsException(songs.Count, PlaylistLimits.MaxSongsPerRequest);
+
+        return new ResolvedPlaylistSongs { Songs = songs, NotReadyCount = rows.Count - songs.Count };
+    }
+
+    /// <summary>Each folder's own songs by name, followed by its subfolders.</summary>
+    private static IEnumerable<PlaylistSongRow> InFolderOrder(
+        IReadOnlyList<PlaylistSongRow> rows, IReadOnlyList<DirectoryTreeNode> folders)
+    {
+        var songs = rows.ToLookup(r => r.DirectoryId);
+        var subfolders = folders.ToLookup(f => f.ParentId);
+        var folderIds = folders.Select(f => (Guid?)f.Id).ToHashSet();
+
+        return Walk(folders.Where(f => !folderIds.Contains(f.ParentId)));
+
+        IEnumerable<PlaylistSongRow> Walk(IEnumerable<DirectoryTreeNode> siblings) => siblings
+            .OrderBy(f => f.Name, NameComparer)
+            .SelectMany(f => songs[f.Id]
+                .OrderBy(r => r.FileName, NameComparer)
+                .Concat(Walk(subfolders[f.Id])));
     }
 }
