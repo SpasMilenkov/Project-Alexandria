@@ -22,7 +22,6 @@ using Alexandria.Services.Storage.Content.Mime;
 using Amazon.S3;
 using Amazon.S3.Model;
 using Blake3;
-using Cppl.Utilities.AWS;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -259,7 +258,7 @@ public partial class ContentStorageService(
 
         try
         {
-            var stream = new SeekableS3Stream(s3, config.Value.UploadBucket, objectName, 128 * 1024, 12);
+            var stream = await OpenSeekableAsync(config.Value.UploadBucket, objectName, ct);
 
             LogFileDownloadStreamAcquired(logger, config.Value.UploadBucket, objectName, stream.Length);
 
@@ -295,7 +294,7 @@ public partial class ContentStorageService(
 
         try
         {
-            var stream = new SeekableS3Stream(s3, config.Value.UploadBucket, objectName, 128 * 1024, 12);
+            var stream = await OpenSeekableAsync(config.Value.UploadBucket, objectName, ct);
 
             LogFileDownloadStreamAcquired(logger, config.Value.UploadBucket, objectName, stream.Length);
 
@@ -311,6 +310,19 @@ public partial class ContentStorageService(
             LogFailedToDownloadFile(logger, ex, config.Value.UploadBucket, objectName);
             throw;
         }
+    }
+
+    private async Task<SeekableS3Stream> OpenSeekableAsync(string bucket, string key, CancellationToken ct)
+    {
+        var metadata = await s3.GetObjectMetadataAsync(bucket, key, ct);
+
+        return new SeekableS3Stream(s3)
+        {
+            Bucket = bucket,
+            Key = key,
+            ETag = metadata.ETag,
+            ObjectLength = metadata.ContentLength
+        };
     }
 
     public async Task DownloadContentObjectAsync(
