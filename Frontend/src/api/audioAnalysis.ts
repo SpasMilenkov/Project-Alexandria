@@ -37,7 +37,8 @@ export interface EnrichmentBatchRow {
   dispatchedAt: string | null;
   completedAt: string | null;
   createdAt: string;
-  filesCompleted: number;
+  filesSucceeded: number;
+  filesFailed: number;
   filesTotal: number;
 }
 

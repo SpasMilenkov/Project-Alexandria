@@ -58,18 +58,26 @@
           </p>
           <p class="mt-0.5 text-xs text-gray-600 dark:text-gray-400">
             {{ backboneLabel(batch.backbone) }}, {{ timeLine(batch) }}
+            <template v-if="batch.filesFailed > 0">, {{ batch.filesFailed }} failed</template>
           </p>
         </div>
 
         <div class="flex shrink-0 items-center gap-2">
-          <div class="h-1 w-12 overflow-hidden rounded-full bg-gray-500/15">
+          <div class="flex h-1 w-12 overflow-hidden rounded-full bg-gray-500/15">
             <div
-              class="h-full rounded-full bg-gray-600 dark:bg-gray-400"
-              :style="{ width: progress(batch) }"
+              class="h-full bg-gray-600 dark:bg-gray-400"
+              :style="{ width: share(batch.filesSucceeded, batch) }"
+            />
+            <div
+              class="h-full"
+              :style="{ background: FAILED_COLOR, width: share(batch.filesFailed, batch) }"
             />
           </div>
-          <span class="w-14 text-right text-xs tabular-nums text-gray-600 dark:text-gray-400">
-            {{ batch.filesCompleted }} / {{ batch.filesTotal }}
+          <span
+            class="w-14 text-right text-xs tabular-nums text-gray-600 dark:text-gray-400"
+            :title="`${batch.filesSucceeded} of ${formatCount(batch.filesTotal, 'file')} analyzed`"
+          >
+            {{ batch.filesSucceeded }} / {{ batch.filesTotal }}
           </span>
         </div>
       </li>
@@ -83,7 +91,12 @@ import type { EnrichmentBatchRow } from "@/api/audioAnalysis";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import InfoHint from "@/components/common/InfoHint.vue";
 import { useTheme } from "@/composables/useTheme";
-import { backboneColor, backboneLabel } from "@/features/monitoring/analysis-dashboard";
+import {
+  FAILED_COLOR,
+  backboneColor,
+  backboneLabel,
+} from "@/features/monitoring/analysis-dashboard";
+import { formatCount } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 
 const { batches, loading = false } = defineProps<{
@@ -122,9 +135,9 @@ const timeLine = (batch: EnrichmentBatchRow) => {
   return `created ${formatTimeAgo(batch.createdAt)}`;
 };
 
-const progress = (batch: EnrichmentBatchRow) => {
+const share = (files: number, batch: EnrichmentBatchRow) => {
   if (batch.filesTotal <= 0) return "0%";
 
-  return `${Math.round((batch.filesCompleted / batch.filesTotal) * 100)}%`;
+  return `${(files / batch.filesTotal) * 100}%`;
 };
 </script>

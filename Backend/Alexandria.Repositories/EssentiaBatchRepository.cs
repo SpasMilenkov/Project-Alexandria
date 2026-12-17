@@ -115,8 +115,10 @@ public class EssentiaBatchRepository(AlexandriaDbContext context) : IEssentiaBat
                 DispatchedAt = b.DispatchedAt,
                 CompletedAt = b.CompletedAt,
                 CreatedAt = b.CreatedAt,
-                FilesCompleted = b.Files.Count(f => f.Job.Status == JobStatus.Ready
-                                                    || f.Job.Status == JobStatus.Failed),
+                FilesSucceeded = b.Files.Count(f => f.Job.Status == JobStatus.Ready),
+                // Requeueing a failed file cancels its old attempt, which still failed in this batch.
+                FilesFailed = b.Files.Count(f => f.Job.Status == JobStatus.Failed
+                                                 || f.Job.Status == JobStatus.Cancelled),
                 FilesTotal = b.Files.Count,
             })
             .ToListAsync(ct);

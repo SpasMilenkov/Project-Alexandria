@@ -32,7 +32,7 @@ public interface IEssentiaBatchRepository : IRepository<EssentiaBatch>
 
     /// <summary>
     /// The most recent <paramref name="limit"/> batches (by <c>CreatedAt</c> desc) with the
-    /// number of files that reached a terminal outcome and the total file count.
+    /// number of files that succeeded, the number that failed and the total file count.
     /// </summary>
     Task<IReadOnlyList<EnrichmentBatchDto>> GetRecentBatchesAsync(int limit, CancellationToken ct = default);
 }
