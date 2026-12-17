@@ -6,7 +6,7 @@ defineSlots<{ default: () => unknown; footer?: () => unknown }>();
 
 <template>
   <aside
-    class="frosted-glass glass-surface flex flex-col rounded-3xl border border-gray-200/70 p-6 sm:p-8 dark:border-gray-700/70"
+    class="frosted-glass glass-surface flex flex-col rounded-3xl border border-gray-200/70 p-6 sm:p-10 dark:border-gray-700/70"
   >
     <header
       class="flex items-baseline justify-between gap-4 border-b-4 border-double border-gray-300/80 pb-3 dark:border-gray-600/80"
@@ -24,7 +24,7 @@ defineSlots<{ default: () => unknown; footer?: () => unknown }>();
       <slot />
     </dl>
 
-    <div v-if="$slots.footer" class="mt-6">
+    <div v-if="$slots.footer" class="mt-auto pt-6">
       <slot name="footer" />
     </div>
   </aside>

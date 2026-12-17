@@ -7,6 +7,7 @@ import ErrorScene from "@/components/common/errors/ErrorScene.vue";
 import ErrorSlip from "@/components/common/errors/ErrorSlip.vue";
 import ErrorSlipRow from "@/components/common/errors/ErrorSlipRow.vue";
 import ReportProblemModal from "@/components/modals/ReportProblemModal.vue";
+import { describeError } from "@/features/app-errors/error-message";
 import { isPageBreakingError } from "@/features/app-errors/page-failures";
 import { isStaleChunkError } from "@/features/app-errors/stale-chunks";
 import { useAuthStore } from "@/stores/auth";
@@ -31,12 +32,6 @@ const attempt = ref(0);
 
 const homePath = computed(() => (authStore.isSessionVerified ? "/home" : "/"));
 const failedAt = computed(() => (failure.value ? formatClockTime(failure.value.at) : undefined));
-
-const describeError = (error: unknown): string => {
-  if (error instanceof Error && error.message) return error.message;
-
-  return "No details were given.";
-};
 
 onErrorCaptured((error, _instance, info) => {
   if (!isPageBreakingError(info)) return;
@@ -99,13 +94,15 @@ const reportProblem = async () => {
         <ErrorSlip title="Details" :stamp="failedAt">
           <ErrorSlipRow label="This tab">Older version</ErrorSlipRow>
           <ErrorSlipRow label="The server">Newer version</ErrorSlipRow>
-          <ErrorSlipRow label="Your files">Safe</ErrorSlipRow>
         </ErrorSlip>
       </template>
     </ErrorScene>
 
     <ErrorScene v-else eyebrow="Something went wrong" title="This page failed to load" role="alert">
-      <template #mark>Oops</template>
+      <template #mark>
+        <!-- Keeps the tail of the "p" clear of the title below. -->
+        <span class="pb-[0.1em]">Oops</span>
+      </template>
 
       <template #description>
         Something broke while loading it. The rest of the app still works, and trying again usually
@@ -126,19 +123,21 @@ const reportProblem = async () => {
             <span class="font-mono break-all">{{ failure.path }}</span>
           </ErrorSlipRow>
 
-          <ErrorSlipRow label="Error">
-            <span class="line-clamp-4 font-mono break-words">{{ failure.message }}</span>
+          <ErrorSlipRow label="Error" stacked>
+            <div class="rounded-xl bg-gray-500/10 px-4 py-3">
+              <p class="line-clamp-4 text-base leading-relaxed break-words">
+                {{ failure.message }}
+              </p>
+            </div>
           </ErrorSlipRow>
-
-          <ErrorSlipRow label="Your files">Safe</ErrorSlipRow>
 
           <template v-if="authStore.isSessionVerified" #footer>
             <UButton
               icon="i-lucide-life-buoy"
               color="neutral"
               variant="outline"
-              size="sm"
-              class="rounded-full px-4"
+              block
+              class="rounded-full px-5"
               @click="reportProblem"
             >
               Report this problem
