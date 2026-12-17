@@ -24,6 +24,9 @@ describe("describeUserAgent", () => {
       "Safari on iOS",
       true,
     ],
+    ["Parchment/0.1.0 (linux)", "Parchment on Linux", false],
+    ["Parchment/0.1.0 (android)", "Parchment on Android", true],
+    ["Parchment/0.1.0 (fuchsia)", "Parchment on fuchsia", false],
   ])("reads %s", (userAgent, label, isMobile) => {
     expect(describeUserAgent(userAgent)).toEqual({ isMobile, label });
   });
