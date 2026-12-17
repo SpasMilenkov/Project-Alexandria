@@ -12,7 +12,8 @@ public interface IJobRequeueService
     Task<JobRequeueOutcome> RequeueAsync(Guid jobId, CancellationToken ct);
 
     /// <summary>
-    /// Requeues up to <paramref name="limit"/> Failed jobs of one type.
+    /// Requeues up to <paramref name="limit"/> Failed jobs of one type. For enrichment that is one
+    /// job per file that is still failed.
     /// </summary>
     /// <returns>The number of jobs requeued.</returns>
     Task<int> RequeueFailedAsync(JobType type, int limit, CancellationToken ct);

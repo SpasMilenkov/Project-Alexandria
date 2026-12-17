@@ -187,6 +187,11 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
             .ToList();
     }
 
+    public async Task<bool> IsNewestAttemptAsync(Guid jobId, CancellationToken ct = default)
+    {
+        return await NewestAttempts().AnyAsync(f => f.JobId == jobId, ct);
+    }
+
     // Every retry adds a row and leaves the earlier ones as they were, so a file's state is its newest
     // attempt. An attempt is dated by when its job finished, or by when it was created until then.
     private IQueryable<EssentiaBatchFile> NewestAttempts() =>

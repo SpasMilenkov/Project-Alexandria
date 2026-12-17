@@ -39,6 +39,11 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
     Task<IReadOnlyList<EnrichmentFailureRow>> GetCurrentFailuresAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// True when no later attempt exists for the file that <paramref name="jobId"/> analysed.
+    /// </summary>
+    Task<bool> IsNewestAttemptAsync(Guid jobId, CancellationToken ct = default);
+
+    /// <summary>
     /// True while an enrichment attempt for the file is Queued or Processing, so a duplicate
     /// trigger would only analyse the same file a second time.
     /// </summary>

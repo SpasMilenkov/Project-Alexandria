@@ -8,6 +8,7 @@ using Alexandria.Dto.Enrichment;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
 using AwesomeAssertions;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -65,6 +66,37 @@ public class EnrichmentFailureAdminTests(AlexandriaFixture fixture) : FullStackT
 
         var json = await response.Content.ReadAsStringAsync(Ct);
         json.Should().NotContain("my-song").And.NotContain("their-demo");
+    }
+
+    [Fact]
+    public async Task Requeue_failed_leaves_files_alone_that_have_since_succeeded()
+    {
+        var admin = Factory.CreateAuthenticatedClient(UserId, "Admin");
+
+        var failed = await SeedFileWithVersionAsync(f => f.WithName("failed.mp3"));
+        var recovered = await SeedFileWithVersionAsync(f => f.WithName("recovered.mp3"));
+        var older = await SeedAttemptAsync(failed.Id, JobStatus.Failed, Day);
+        var newest = await SeedAttemptAsync(failed.Id, JobStatus.Failed, Day.AddDays(1));
+        var settled = await SeedAttemptAsync(recovered.Id, JobStatus.Failed, Day);
+        await SeedAttemptAsync(recovered.Id, JobStatus.Ready, Day.AddDays(1));
+
+        var all = await admin.PostAsJsonAsync("/api/admin/jobs/requeue-failed",
+            new { Type = JobType.MetadataEnrichment }, Ct);
+        var single = await admin.PostAsync($"/api/admin/jobs/{settled}/requeue", null, Ct);
+
+        all.StatusCode.Should().Be(HttpStatusCode.OK);
+        single.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
+        var jobs = await db.Jobs.AsNoTracking().ToDictionaryAsync(j => j.Id, Ct);
+        jobs[newest].Status.Should().Be(JobStatus.Cancelled);
+        jobs[older].Status.Should().Be(JobStatus.Cancelled);
+        jobs[older].CompletedAt.Should().Be(Day);
+        jobs[settled].Status.Should().Be(JobStatus.Failed);
+
+        var afterwards = await admin.GetFromJsonAsync<EnrichmentFailuresResponse>(FailuresRoute, Ct);
+        afterwards!.Failures.TotalCount.Should().Be(0);
     }
 
     [Fact]

@@ -44,17 +44,30 @@ public class JobRequeueService(
     {
         MessageBrokerUnavailableException.ThrowIfDisabled(brokerStatus);
 
-        var failed = await unitOfWork.Jobs.FindJobsAsync(
-            new JobQuery { Status = JobStatus.Failed, Type = type, PageSize = Math.Clamp(limit, 1, 500) }, ct);
-
         var requeued = 0;
-        foreach (var job in failed.Items)
+        foreach (var jobId in await FindFailedJobIdsAsync(type, Math.Clamp(limit, 1, 500), ct))
         {
-            if (await RequeueAsync(job.Id, ct) == JobRequeueOutcome.Requeued)
+            if (await RequeueAsync(jobId, ct) == JobRequeueOutcome.Requeued)
                 requeued++;
         }
 
         return requeued;
+    }
+
+    // Oldest first, so repeated calls work through a backlog larger than the limit.
+    private async Task<IReadOnlyList<Guid>> FindFailedJobIdsAsync(JobType type, int limit, CancellationToken ct)
+    {
+        // Each enrichment retry is a new job, so a file can leave failed jobs behind after it
+        // succeeded. Only files that are still failed are worth analysing again.
+        if (type == JobType.MetadataEnrichment)
+        {
+            var failures = await unitOfWork.EssentiaBatchFiles.GetCurrentFailuresAsync(ct);
+            return failures.OrderBy(f => f.LastAttemptAt).Take(limit).Select(f => f.JobId).ToList();
+        }
+
+        var failed = await unitOfWork.Jobs.FindJobsAsync(
+            new JobQuery { Status = JobStatus.Failed, Type = type, PageSize = limit }, ct);
+        return failed.Items.Select(j => j.Id).ToList();
     }
 
     private Task<JobRequeueOutcome> RequeuePreviewAsync(Guid jobId, JobType type, CancellationToken ct)
@@ -108,13 +121,26 @@ public class JobRequeueService(
         if (attempt is null)
             return JobRequeueOutcome.SourceUnavailable;
 
+        // The file has been tried again since, so this attempt no longer says how it is doing.
+        if (!await unitOfWork.EssentiaBatchFiles.IsNewestAttemptAsync(jobId, ct))
+            return JobRequeueOutcome.NotEligible;
+
         return await unitOfWork.InTransactionAsync(async () =>
         {
             await outbox.EnqueueAsync(EnrichRoutingKey, Encoding.UTF8.GetBytes(attempt.FileId.ToString()), ct);
 
-            // Retire the old attempt so it leaves the failed list and no longer counts toward the
-            // automatic retry cap; the new trigger creates its own job.
-            await unitOfWork.Jobs.UpdateStatusAsync(jobId, JobStatus.Cancelled, errorDetail: SupersededError, ct: ct);
+            // Retire every failed attempt, not only the newest, so the file leaves the failed list and
+            // gets all its automatic retries back; the new trigger creates its own job.
+            var failedAttempts = await unitOfWork.EssentiaBatchFiles.FindAsync(
+                f => f.FileId == attempt.FileId && f.DeletedAt == null && f.Job.Status == JobStatus.Failed, ct);
+
+            // One by one, because the bulk update would move their finish times to now.
+            foreach (var failedJobId in failedAttempts.Select(f => f.JobId).ToList())
+            {
+                await unitOfWork.Jobs.UpdateStatusAsync(failedJobId, JobStatus.Cancelled,
+                    errorDetail: SupersededError, ct: ct);
+            }
+
             return JobRequeueOutcome.Requeued;
         }, ct);
     }

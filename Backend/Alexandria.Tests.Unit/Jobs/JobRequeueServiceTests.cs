@@ -191,13 +191,18 @@ public class JobRequeueServiceTests
     }
 
     [Fact]
-    public async Task requeue_enrichment_triggers_file_and_retires_old_attempt()
+    public async Task requeue_enrichment_triggers_file_once_and_retires_every_failed_attempt()
     {
         var job = GivenJob(JobType.MetadataEnrichment);
         var fileId = Guid.NewGuid();
+        var newest = new EssentiaBatchFile { FileId = fileId, JobId = job.Id };
+        var older = new EssentiaBatchFile { FileId = fileId, JobId = Guid.NewGuid() };
         _batchFiles.FirstOrDefaultAsync(Arg.Any<Expression<Func<EssentiaBatchFile, bool>>>(),
                 Arg.Any<CancellationToken>())
-            .Returns(new EssentiaBatchFile { FileId = fileId, JobId = job.Id });
+            .Returns(newest);
+        _batchFiles.FindAsync(Arg.Any<Expression<Func<EssentiaBatchFile, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns([older, newest]);
+        _batchFiles.IsNewestAttemptAsync(job.Id, Arg.Any<CancellationToken>()).Returns(true);
 
         var outcome = await CreateSut().RequeueAsync(job.Id, TestContext.Current.CancellationToken);
 
@@ -208,6 +213,23 @@ public class JobRequeueServiceTests
             Arg.Any<CancellationToken>());
         await _jobs.Received(1).UpdateStatusAsync(job.Id, JobStatus.Cancelled, Arg.Any<int?>(),
             JobRequeueService.SupersededError, Arg.Any<CancellationToken>());
+        await _jobs.Received(1).UpdateStatusAsync(older.JobId, JobStatus.Cancelled, Arg.Any<int?>(),
+            JobRequeueService.SupersededError, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task requeue_enrichment_attempt_the_file_has_moved_past_is_not_eligible()
+    {
+        var job = GivenJob(JobType.MetadataEnrichment);
+        _batchFiles.FirstOrDefaultAsync(Arg.Any<Expression<Func<EssentiaBatchFile, bool>>>(),
+                Arg.Any<CancellationToken>())
+            .Returns(new EssentiaBatchFile { FileId = Guid.NewGuid(), JobId = job.Id });
+        _batchFiles.IsNewestAttemptAsync(job.Id, Arg.Any<CancellationToken>()).Returns(false);
+
+        var outcome = await CreateSut().RequeueAsync(job.Id, TestContext.Current.CancellationToken);
+
+        outcome.Should().Be(JobRequeueOutcome.NotEligible);
+        await NothingEnqueued();
     }
 
     [Fact]
