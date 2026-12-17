@@ -1,6 +1,7 @@
 <template>
   <UForm :schema="schema" :state="state" class="flex min-h-0 flex-1 flex-col" @submit="onSubmit">
     <div class="min-h-0 overflow-y-auto overscroll-contain p-6 md:p-8" :style="coverWash">
+      <slot name="heading" />
       <div class="grid grid-cols-1 gap-6 md:grid-cols-[13rem_minmax(0,1fr)] md:gap-8">
         <div class="flex min-w-0 flex-col gap-6 md:col-start-2 md:row-start-1">
           <UFormField label="Name" name="name" required>
@@ -150,6 +151,7 @@ export interface PlaylistFormPayload extends CreatePlaylistSchema {
 
 const props = defineProps<{
   initial?: PlaylistResponse;
+  suggestedName?: string;
   loading?: boolean;
 }>();
 
@@ -163,7 +165,7 @@ const isEdit = computed(() => Boolean(props.initial));
 const schema = computed(() => (isEdit.value ? updatePlaylistSchema : createPlaylistSchema));
 
 const state = reactive({
-  name: props.initial?.name ?? "",
+  name: props.initial?.name ?? props.suggestedName ?? "",
   description: props.initial?.description ?? "",
   coverFile: undefined as File | undefined,
 });
