@@ -131,7 +131,8 @@ Each backend project needs an `appsettings.json` next to its template — full J
 - `Jwt:AccessTokenExpiryMinutes` / `RefreshTokenExpiryDays` — session lifetimes (15 min / 7 days)
 - `HealthChecks:Workers[]` — which worker health endpoints the API probes
 - `Features:Autotagging` — enables the audio-analysis tagging pipeline
-- `Monitoring:Enrichment:StuckThresholdMinutes` — stuck-batch detection window
+- `Monitoring:Enrichment:StuckThresholdMinutes` — how long a file may wait in a batch, while its audio model finishes no other batch, before the admin page lists it as stuck (`30`)
+- `Essentia:EffnetTimeoutSeconds` / `Essentia:MaestTimeoutSeconds` — in the media metadata worker: how long the audio model may finish no batch before the waiting ones are marked failed (`3600` each)
 - `DocumentTextSweep:*` — pacing of the document text sweep in the document worker: `Enabled` (`true`), `BatchSize` (`10`), `BatchDelaySeconds` (`2`), `IdleDelaySeconds` (`30`, also how long a new upload waits to become searchable), `RetryFailedAfterHours` (`6`), `MaxAttempts` (`3`). The API reads `MaxAttempts` too, for the admin page, so set it on both or neither
 
 ---

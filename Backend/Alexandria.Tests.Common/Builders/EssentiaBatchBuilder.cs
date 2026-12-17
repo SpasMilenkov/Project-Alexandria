@@ -40,6 +40,12 @@ public class EssentiaBatchBuilder
         return this;
     }
 
+    public EssentiaBatchBuilder WithCompletedAt(DateTime? completedAt)
+    {
+        _completedAt = completedAt;
+        return this;
+    }
+
     public EssentiaBatchBuilder WithFiles(ICollection<EssentiaBatchFile> files)
     {
         _files = files;

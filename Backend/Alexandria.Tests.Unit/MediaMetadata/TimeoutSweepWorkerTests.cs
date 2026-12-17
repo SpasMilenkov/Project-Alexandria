@@ -67,7 +67,7 @@ public class TimeoutSweepWorkerTests
     [Fact]
     public async Task no_overdue_batches_is_noop()
     {
-        _batches.GetDispatchedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _batches.GetStalledAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new List<EssentiaBatch>());
 
         await _sut.SweepAsync(NewScope(), TestContext.Current.CancellationToken);
@@ -83,7 +83,7 @@ public class TimeoutSweepWorkerTests
         var (_, readyFile, readyJob) = StoredFile(JobStatus.Ready);
         readyFile.BatchId = batch.Id;
         batch.Files.Add(readyFile);
-        _batches.GetDispatchedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _batches.GetStalledAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new List<EssentiaBatch> { batch });
         _batchFiles.GetByBatchAsync(batch.Id, Arg.Any<CancellationToken>())
             .Returns(new List<EssentiaBatchFile> { pendingFile, readyFile });
@@ -105,7 +105,7 @@ public class TimeoutSweepWorkerTests
     public async Task overdue_batch_without_pending_files_skips_file_updates()
     {
         var (batch, _, _) = StoredFile(JobStatus.Ready);
-        _batches.GetDispatchedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+        _batches.GetStalledAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(new List<EssentiaBatch> { batch });
         _batchFiles.GetByBatchAsync(batch.Id, Arg.Any<CancellationToken>())
             .Returns(new List<EssentiaBatchFile>());
@@ -133,7 +133,7 @@ public class TimeoutSweepWorkerTests
                 Substitute.For<IServiceProvider>());
 
             var (batch, file, _) = StoredFile(JobStatus.Queued);
-            _batches.GetDispatchedSinceAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
+            _batches.GetStalledAsync(Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
                 .Returns(new List<EssentiaBatch> { batch });
             _batchFiles.GetByBatchAsync(batch.Id, Arg.Any<CancellationToken>())
                 .Returns(new List<EssentiaBatchFile> { file });

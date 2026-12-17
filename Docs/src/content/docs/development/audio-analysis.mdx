@@ -47,7 +47,7 @@ The Python worker message contract (one message per batch) and result shape are 
 
 | Mechanism | Behavior |
 |---|---|
-| `TimeoutSweepWorker` | Dispatched batches past the backbone timeout → `TimedOut`; pending files → failed enrichment rows. Runs at startup too, recovering batches stranded by restarts |
+| `TimeoutSweepWorker` | Dispatched batches past the backbone timeout → `TimedOut`, unless the backbone completed another batch within that time (then they are only waiting their turn); pending files → failed enrichment rows. Runs at startup too, recovering batches stranded by restarts |
 | `AutoTagSweepWorker` | Backstop sweeper: retries failed enrichments after `RetryCooldownHours` (default 24 h), re-publishing `media-metadata.enrich` |
 | Per-file failures | A file that fails inference doesn't fail the batch; its own JSON records why |
 

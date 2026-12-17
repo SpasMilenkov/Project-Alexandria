@@ -12,10 +12,16 @@ public interface IEssentiaBatchRepository : IRepository<EssentiaBatch>
     Task<EssentiaBatch?> GetWithFilesAsync(Guid batchId, CancellationToken ct = default);
 
     /// <summary>
-    /// Returns all dispatched batches that were dispatched before the given cutoff
-    /// (candidates for the timeout sweep).
+    /// Returns all dispatched batches that were dispatched before the given cutoff.
     /// </summary>
     Task<IEnumerable<EssentiaBatch>> GetDispatchedSinceAsync(DateTime cutoff, CancellationToken ct = default);
+
+    /// <summary>
+    /// Returns the batches dispatched before the given cutoff whose backbone has not completed
+    /// any batch since then (candidates for the timeout sweep). While batches keep completing,
+    /// the older ones are only waiting for their turn in the queue.
+    /// </summary>
+    Task<IEnumerable<EssentiaBatch>> GetStalledAsync(DateTime cutoff, CancellationToken ct = default);
 
     /// <summary>
     /// Atomically transitions all batches in <paramref name="batchIds"/> from

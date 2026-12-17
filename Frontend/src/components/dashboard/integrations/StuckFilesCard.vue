@@ -15,8 +15,8 @@
         Stuck files
       </h2>
       <InfoHint title="Stuck files" icon="i-lucide-clock-alert">
-        Files still waiting in a batch the worker received over 30 minutes ago (the server's default
-        limit). If the batch times out, they are marked failed.
+        Files that have waited in a batch for over 30 minutes (the server's default limit) while
+        their model finished no other batch. If the batch times out, they are marked failed.
       </InfoHint>
       <UBadge v-if="rows.length > 0" color="warning" variant="subtle" size="sm" class="ml-auto">
         {{ rows.length }}

@@ -9,7 +9,7 @@ namespace Alexandria.Api.Features.Admin.Enrichment;
 
 /// <summary>
 /// Batch-files still <c>Pending</c> inside a dispatched batch past the configured stuck
-/// threshold — the admin "stuck" panel.
+/// threshold, while their backbone completes nothing. Feeds the admin "stuck" panel.
 /// </summary>
 internal sealed class GetStuckEndpoint(
     IEssentiaBatchFileRepository repository,

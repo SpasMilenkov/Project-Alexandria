@@ -231,7 +231,10 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
             .Where(f => f.DeletedAt == null
                         && f.Job.Status == JobStatus.Queued
                         && f.CreatedAt < olderThan
-                        && f.Batch.Status == EssentiaBatchStatus.Dispatched)
+                        && f.Batch.Status == EssentiaBatchStatus.Dispatched
+                        && !context.EssentiaBatches.Any(other => other.Backbone == f.Batch.Backbone
+                                                                 && other.Status == EssentiaBatchStatus.Completed
+                                                                 && other.CompletedAt >= olderThan))
             .Select(f => new EnrichmentStuckDto
             {
                 FileId = f.FileId,

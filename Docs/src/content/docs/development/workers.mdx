@@ -52,7 +52,7 @@ flowchart LR
 | `TriggerConsumerWorker` | Consumes `media-metadata.enrich.#`; feeds candidate files into the buffer |
 | `AccumulatorBuffer` + `AccumulatorWorker` | Drains buffer; flushes a batch on `BatchSize` or `MaxBatchWaitSeconds`; persists an `EssentiaBatch` (`Dispatched`) with `Pending` batch-files and enqueues the dispatch for the active backbone queue in the same transaction; triggers are acked after that commit |
 | `ResultsConsumerWorker` | Consumes `media-metadata.completed.#`; updates batch/batch-file states; writes `FileEnrichment` analyzer rows with model versions reported by Python |
-| `TimeoutSweepWorker` | Marks dispatched batches past backbone timeout as `TimedOut`, fails still-pending files; also runs once at startup to recover batches stranded while the worker was down |
+| `TimeoutSweepWorker` | Marks dispatched batches past backbone timeout as `TimedOut` once the backbone has stopped completing batches, fails still-pending files; also runs once at startup to recover batches stranded while the worker was down |
 | `AutoTagSweepWorker` | Re-enqueues enrich messages for files whose enrichment previously failed (bounded retry) |
 | `AutoTagSyncWorker` | Applies tags from enrichment rows — see [Audio Analysis](/development/audio-analysis/) |
 

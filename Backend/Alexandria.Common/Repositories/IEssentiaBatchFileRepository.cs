@@ -60,7 +60,8 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
 
     /// <summary>
     /// Batch-files still <c>Queued</c> inside a dispatched batch that were created before
-    /// <paramref name="olderThan"/> — candidates for the admin "stuck" panel.
+    /// <paramref name="olderThan"/>, for the admin "stuck" panel. Left out while the backbone has
+    /// completed a batch since then, because those files are only waiting for their turn.
     /// </summary>
     Task<IReadOnlyList<EnrichmentStuckDto>> GetStuckAsync(DateTime olderThan, CancellationToken ct = default);
 
