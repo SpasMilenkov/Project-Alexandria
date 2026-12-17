@@ -1,8 +1,6 @@
 import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
-import type { JobType } from "@/enums";
-
-import { jobsApi } from "@/api/jobs";
+import { type RequeueFailedRequest, jobsApi } from "@/api/jobs";
 import { JOBS_QUERY_KEYS } from "@/queries/jobs";
 
 // Requeues move jobs between status counts, so the per-service stats refresh too.
@@ -35,7 +33,7 @@ export const useRequeueFailedJobs = defineMutation(() => {
   const queryCache = useQueryCache();
 
   return useMutation({
-    mutation: (type: JobType) => jobsApi.requeueFailed(type),
+    mutation: (request: RequeueFailedRequest) => jobsApi.requeueFailed(request),
     onSettled() {
       invalidateJobViews(queryCache);
     },
