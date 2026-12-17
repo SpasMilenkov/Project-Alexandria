@@ -1,5 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Api.Features.Streaming.Playlists.GetPlaylist;
+using Alexandria.Common.Playlists;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using FastEndpoints;
@@ -13,21 +14,25 @@ internal sealed class CreatePlaylistRequest
     public string? Description { get; init; }
     public string? AmbientTheme { get; init; }
     public bool HasCover { get; init; } = false;
-    public Guid[] InitialTranspilationJobIds { get; init; } = [];
+    public Guid[] FileIds { get; init; } = [];
+    public Guid[] DirectoryIds { get; init; } = [];
 }
 
 internal sealed class CreatePlaylistRequestValidator : Validator<CreatePlaylistRequest>
 {
-    // Every id becomes an ownership lookup and an inserted row, so this should be kept bounded.
-    public const int MaxInitialJobs = 500;
-
     public CreatePlaylistRequestValidator()
     {
-        RuleFor(x => x.InitialTranspilationJobIds)
+        RuleFor(x => x.FileIds)
             .Cascade(CascadeMode.Stop)
             .NotNull()
-            .Must(ids => ids.Length <= MaxInitialJobs)
-            .WithMessage($"A new playlist can start with at most {MaxInitialJobs} tracks.");
+            .Must(ids => ids.Length <= PlaylistLimits.MaxSongsPerRequest)
+            .WithMessage($"You can add up to {PlaylistLimits.MaxSongsPerRequest} files at a time.");
+
+        RuleFor(x => x.DirectoryIds)
+            .Cascade(CascadeMode.Stop)
+            .NotNull()
+            .Must(ids => ids.Length <= PlaylistLimits.MaxSongsPerRequest)
+            .WithMessage($"You can add up to {PlaylistLimits.MaxSongsPerRequest} folders at a time.");
 
         RuleFor(x => x.Name)
             .NotEmpty()
@@ -40,7 +45,7 @@ internal sealed class CreatePlaylistRequestValidator : Validator<CreatePlaylistR
 }
 
 internal sealed class CreatePlaylistEndpoint(IPlaylistService playlistService)
-    : Endpoint<CreatePlaylistRequest, PlaylistDto>
+    : Endpoint<CreatePlaylistRequest, CreatedPlaylistDto>
 {
     public override void Configure()
     {
@@ -52,16 +57,22 @@ internal sealed class CreatePlaylistEndpoint(IPlaylistService playlistService)
     {
         var userId = User.GetUserId();
 
+        var selection = new PlaylistSongSelection
+        {
+            FileIds = req.FileIds,
+            DirectoryIds = req.DirectoryIds,
+        };
+
         var result = await playlistService.CreateAsync(
             req.Name,
             req.Description,
             req.AmbientTheme,
             req.HasCover,
-            req.InitialTranspilationJobIds,
             userId,
+            selection,
             ct);
 
         await Send.CreatedAtAsync<GetPlaylistEndpoint>(
-            new { Id = result.Id }, result, cancellation: ct);
+            new { Id = result.Playlist.Id }, result, cancellation: ct);
     }
 }
