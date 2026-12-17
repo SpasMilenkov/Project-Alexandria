@@ -2,7 +2,9 @@ import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
 import {
   type AddPlaylistItemRequest,
+  type AddPlaylistSongsRequest,
   type CreatePlaylistRequest,
+  type CreatedPlaylistResponse,
   type ReorderPlaylistItemsRequest,
   type UpdatePlaylistRequest,
   playlistApi,
@@ -10,10 +12,45 @@ import {
 import { PLAYLIST_QUERY_KEYS } from "@/queries/playlist";
 import { usePlayerStore } from "@/stores/stream-player";
 
+export interface CreatePlaylistVars {
+  req: Omit<CreatePlaylistRequest, "ambientTheme" | "hasCover">;
+  coverFile?: File;
+  ambientTheme?: string;
+}
+
+export interface CreatedPlaylist extends CreatedPlaylistResponse {
+  // Set when the playlist was created but its cover didn't upload.
+  coverError: unknown;
+}
+
+const createWithCover = async ({
+  req,
+  coverFile,
+  ambientTheme,
+}: CreatePlaylistVars): Promise<CreatedPlaylist> => {
+  const created = await playlistApi.create({ ...req, hasCover: Boolean(coverFile) });
+
+  if (!coverFile) return { ...created, coverError: null };
+
+  const { id } = created.playlist;
+
+  // The playlist already exists at this point, so a cover failure must not read as a failed create.
+  try {
+    await playlistApi.uploadPlaylistCover(id, coverFile);
+
+    if (ambientTheme) await playlistApi.update(id, { ambientTheme });
+  } catch (err) {
+    return { ...created, coverError: err };
+  }
+
+  return { ...created, coverError: null };
+};
+
 export const createPlaylist = defineMutation(() => {
   const queryCache = useQueryCache();
   return useMutation({
-    mutation: (req: CreatePlaylistRequest) => playlistApi.create(req),
+    // Lists refresh only after the upload: a cover requested too early is a 404 that nginx caches.
+    mutation: createWithCover,
     onSettled() {
       queryCache.invalidateQueries({ key: PLAYLIST_QUERY_KEYS.root });
     },
@@ -62,6 +99,22 @@ export const addPlaylistItem = defineMutation(() => {
   return useMutation({
     mutation: ({ playlistId, req }: { playlistId: string; req: AddPlaylistItemRequest }) =>
       playlistApi.addItem(playlistId, req),
+    onSuccess(_data, vars) {
+      usePlayerStore().contextSourceChanged(vars.playlistId, {});
+    },
+    onSettled(_data, _error, vars) {
+      queryCache.invalidateQueries({ key: PLAYLIST_QUERY_KEYS.detail(vars.playlistId) });
+      // itemCount on the list card changes
+      queryCache.invalidateQueries({ key: [...PLAYLIST_QUERY_KEYS.root, "list"] });
+    },
+  });
+});
+
+export const addPlaylistSongs = defineMutation(() => {
+  const queryCache = useQueryCache();
+  return useMutation({
+    mutation: ({ playlistId, req }: { playlistId: string; req: AddPlaylistSongsRequest }) =>
+      playlistApi.addSongs(playlistId, req),
     onSuccess(_data, vars) {
       usePlayerStore().contextSourceChanged(vars.playlistId, {});
     },

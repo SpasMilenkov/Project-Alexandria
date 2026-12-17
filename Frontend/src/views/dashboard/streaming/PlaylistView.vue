@@ -630,7 +630,7 @@ watch(
   },
 );
 
-const { mutateAsync: create, isLoading: isCreateLoading, state: createState } = createPlaylist();
+const { mutateAsync: create, isLoading: isCreateLoading } = createPlaylist();
 const { mutateAsync: update, isLoading: isUpdateLoading, state: updateState } = updatePlaylist();
 const { mutateAsync: remove, isLoading: isDeleteLoading, state: deleteState } = deletePlaylist();
 const { mutateAsync: setFavorite, isLoading: isFavoritePending } = setPlaylistFavorite();
@@ -723,47 +723,31 @@ const openPlaylistAction = (id: string) => ({
 });
 
 const handleCreate = async (payload: PlaylistFormPayload) => {
+  if (isCreateLoading.value) return;
+
   const name = quoted(payload.name);
-  const playlist = await playlistApi
-    .create({
-      name: payload.name,
-      description: payload.description,
-      hasCover: Boolean(payload.coverFile),
-    })
-    .catch((err: unknown) => {
-      toast.error(`Couldn't create ${name}`, err);
-      return null;
+
+  try {
+    const { coverError, playlist } = await create({
+      ambientTheme: payload.ambientTheme,
+      coverFile: payload.coverFile,
+      req: { description: payload.description, name: payload.name },
     });
 
-  if (!playlist) return;
+    showCreateModal.value = false;
 
-  // The playlist already exists at this point, so a cover failure must not read as a failed create.
-  let coverError: unknown = null;
-
-  if (payload.coverFile) {
-    try {
-      await playlistApi.uploadPlaylistCover(playlist.id, payload.coverFile);
-
-      if (payload.ambientTheme) {
-        await playlistApi.update(playlist.id, { ambientTheme: payload.ambientTheme });
-      }
-    } catch (err) {
-      coverError = err;
+    if (coverError) {
+      toast.warning(`Created ${name} without its cover`, {
+        actions: [openPlaylistAction(playlist.id)],
+        description: "The cover image didn't upload. Edit the playlist to try again.",
+      });
+      return;
     }
+
+    toast.success(`Created ${name}`, { actions: [openPlaylistAction(playlist.id)] });
+  } catch (err) {
+    toast.error(`Couldn't create ${name}`, err);
   }
-
-  await queryCache.invalidateQueries({ key: PLAYLIST_QUERY_KEYS.root });
-  showCreateModal.value = false;
-
-  if (coverError) {
-    toast.warning(`Created ${name} without its cover`, {
-      actions: [openPlaylistAction(playlist.id)],
-      description: "The cover image didn't upload. Edit the playlist to try again.",
-    });
-    return;
-  }
-
-  toast.success(`Created ${name}`, { actions: [openPlaylistAction(playlist.id)] });
 };
 
 const handleUpdate = async (payload: PlaylistFormPayload) => {
