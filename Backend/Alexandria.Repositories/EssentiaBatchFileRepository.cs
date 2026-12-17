@@ -144,27 +144,57 @@ public class EssentiaBatchFileRepository(AlexandriaDbContext context) : IEssenti
         // linked job older than the cutoff, and the file's current version is not
         // client-encrypted. Recency is driven by the linked Job (CompletedAt once
         // terminal, otherwise the attempt row's CreatedAt), since batch-file rows
-        // are append-only and never mutated after dispatch. The NOT EXISTS guard
-        // makes "newest" correct across attempts: a newer Ready or Queued attempt
-        // disqualifies the file entirely.
-        return await _batchFiles
-            .Where(f => f.DeletedAt == null
-                        && retryStatuses.Contains(f.Job.Status)
+        // are append-only and never mutated after dispatch. A newer Ready or Queued
+        // attempt disqualifies the file entirely.
+        return await NewestAttempts()
+            .Where(f => retryStatuses.Contains(f.Job.Status)
                         && f.Job.CompletedAt != null
                         && f.Job.CompletedAt < attemptCutoff
                         && f.File.DeletedAt == null
                         && (f.File.CurrentVersion == null || !f.File.CurrentVersion.IsEncrypted)
                         && _batchFiles.Count(other => other.DeletedAt == null
                                                       && other.FileId == f.FileId
-                                                      && other.Job.Status == JobStatus.Failed) < maxFailedAttempts
-                        && !_batchFiles.Any(other => other.DeletedAt == null
-                                                     && other.FileId == f.FileId
-                                                     && (other.Job.CompletedAt ?? other.CreatedAt) >
-                                                     (f.Job.CompletedAt ?? f.CreatedAt)))
+                                                      && other.Job.Status == JobStatus.Failed) < maxFailedAttempts)
             .Select(f => f.FileId)
             .Distinct()
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<EnrichmentFailureRow>> GetCurrentFailuresAsync(CancellationToken ct = default)
+    {
+        var rows = await NewestAttempts()
+            .AsNoTracking()
+            .Where(f => f.Job.Status == JobStatus.Failed
+                        && f.File.DeletedAt == null
+                        && (f.File.CurrentVersion == null || !f.File.CurrentVersion.IsEncrypted))
+            .Select(f => new EnrichmentFailureRow(
+                f.FileId,
+                f.JobId,
+                f.Batch.Backbone.ToString(),
+                f.Job.ErrorDetail,
+                _batchFiles.Count(other => other.DeletedAt == null
+                                           && other.FileId == f.FileId
+                                           && other.Job.Status == JobStatus.Failed),
+                f.Job.CompletedAt ?? f.CreatedAt))
+            .ToListAsync(ct);
+
+        // Two batches holding the same file can time out in the same sweep, which leaves it with two
+        // equally new attempts.
+        return rows
+            .OrderByDescending(r => r.LastAttemptAt)
+            .ThenBy(r => r.JobId)
+            .DistinctBy(r => r.FileId)
+            .ToList();
+    }
+
+    // Every retry adds a row and leaves the earlier ones as they were, so a file's state is its newest
+    // attempt. An attempt is dated by when its job finished, or by when it was created until then.
+    private IQueryable<EssentiaBatchFile> NewestAttempts() =>
+        _batchFiles.Where(f => f.DeletedAt == null
+                               && !_batchFiles.Any(other => other.DeletedAt == null
+                                                            && other.FileId == f.FileId
+                                                            && (other.Job.CompletedAt ?? other.CreatedAt) >
+                                                            (f.Job.CompletedAt ?? f.CreatedAt)));
 
     public async Task<IReadOnlyList<EnrichmentBackfillCandidate>> GetEnrichmentBackfillCandidatesAsync(
         IReadOnlyCollection<Guid> directoryIds,

@@ -74,7 +74,7 @@ Normal tagging happens in-process right after enrichment commits; `AutoTagSyncIn
 
 ## Observing the Pipeline
 
-Admin endpoints under `/admin/enrichment/` power the Audio Analysis admin pages: queue depth, stuck batches, failure rate, duration, and batch listings (`GetBatchesEndpoint`, `GetQueueDepthEndpoint`, `GetStuckEndpoint`, …). Per-file enrichment is exposed via the file `Enrichment` feature endpoint.
+Admin endpoints under `/admin/enrichment/` power the Audio Analysis admin pages: queue depth, stuck batches, failed files, failure rate, duration, and batch listings (`GetBatchesEndpoint`, `GetQueueDepthEndpoint`, `GetStuckEndpoint`, …). Per-file enrichment is exposed via the file `Enrichment` feature endpoint.
 
 <Aside type="caution">
   The integrations/audio-analysis UI is under active development; endpoint shapes may still shift. Treat <code>plans/audio-analysis-monitoring-backend-plan.md</code> as the authoritative spec while it stabilizes.

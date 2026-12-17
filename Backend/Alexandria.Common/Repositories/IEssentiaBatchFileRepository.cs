@@ -32,6 +32,13 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Every live file whose newest attempt failed, across all owners, newest failure first. Earlier
+    /// failures of a file that has since succeeded or is being tried again are left out, and so are
+    /// files whose current version is client-encrypted, since trying those again can't succeed.
+    /// </summary>
+    Task<IReadOnlyList<EnrichmentFailureRow>> GetCurrentFailuresAsync(CancellationToken ct = default);
+
+    /// <summary>
     /// True while an enrichment attempt for the file is Queued or Processing, so a duplicate
     /// trigger would only analyse the same file a second time.
     /// </summary>

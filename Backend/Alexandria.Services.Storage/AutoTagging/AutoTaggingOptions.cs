@@ -31,6 +31,9 @@ public sealed class AutoTaggingOptions
     /// must be older than this for the file to be a retry candidate.
     /// </summary>
     public int RetryCooldownHours { get; set; } = 24;
+
+    /// <summary><see cref="RetryCooldownHours"/> as the sweeper applies it, never under an hour.</summary>
+    public TimeSpan RetryCooldown => TimeSpan.FromHours(Math.Max(RetryCooldownHours, 1));
 }
 
 public sealed class GenreTaggingOptions

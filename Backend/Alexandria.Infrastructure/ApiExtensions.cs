@@ -2,6 +2,7 @@ using Alexandria.Common.Services;
 using Alexandria.Common.Settings;
 using Alexandria.Infrastructure.Converters;
 using Alexandria.Services.Monitoring;
+using Alexandria.Services.Storage.AutoTagging;
 using FastEndpoints;
 using FastEndpoints.Swagger;
 using Microsoft.AspNetCore.Http.Json;
@@ -63,6 +64,7 @@ public static class ApiExtensions
         services.Configure<AuditOptions>(config.GetSection("Audit"));
         services.AddScoped<JobRecoveryService>();
         services.AddScoped<IJobRequeueService, JobRequeueService>();
+        services.AddScoped<IEnrichmentFailureService, EnrichmentFailureService>();
         services.AddHostedService<JobRecoveryWorker>();
 
         return services;

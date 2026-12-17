@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -98,7 +99,7 @@ public partial class TimeoutSweepWorker(
                 await UpsertTimeoutFailureAsync(unitOfWork, file.FileId, batch.Backbone, batch.Id, ct);
 
             await unitOfWork.Jobs.UpdateStatusForJobsAsync(
-                pendingFiles.Select(f => f.JobId), JobStatus.Failed, "batch timed out", ct);
+                pendingFiles.Select(f => f.JobId), JobStatus.Failed, EnrichmentErrors.BatchTimedOut, ct);
 
             LogBatchFilesTimedOut(logger, batch.Id, pendingFiles.Count);
         }
@@ -123,7 +124,7 @@ public partial class TimeoutSweepWorker(
         IUnitOfWork unitOfWork, Guid fileId, EssentiaBackbone backbone, Guid batchId, CancellationToken ct)
     {
         var payload = JsonSerializer.Serialize(
-            new { success = false, error = "batch timed out", batch_id = batchId }, JsonOptions);
+            new { success = false, error = EnrichmentErrors.BatchTimedOut, batch_id = batchId }, JsonOptions);
 
         await unitOfWork.FileEnrichments.UpsertAsync(new FileEnrichment
         {
