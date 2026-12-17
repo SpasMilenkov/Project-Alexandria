@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Policies;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -17,6 +18,10 @@ namespace Alexandria.Workers.MediaMetadata.Workers;
 /// and writes failure-visible <c>FileEnrichment</c> rows. Runs once at startup to
 /// re-check batches that were left dispatched while the worker was down.
 /// </summary>
+/// <remarks>
+/// The classifier takes one batch at a time, so a large group of files leaves batches waiting far
+/// longer than the timeout. They only time out once the backbone has stopped completing batches.
+/// </remarks>
 public partial class TimeoutSweepWorker(
     ILogger<TimeoutSweepWorker> logger,
     IOptions<EssentiaConfig> essentiaOptions,
@@ -69,7 +74,7 @@ public partial class TimeoutSweepWorker(
             : config.EffnetTimeoutSeconds;
 
         var cutoff = DateTime.UtcNow.AddSeconds(-timeoutSeconds);
-        var overdue = (await unitOfWork.EssentiaBatches.GetDispatchedSinceAsync(cutoff, ct)).ToList();
+        var overdue = (await unitOfWork.EssentiaBatches.GetStalledAsync(cutoff, ct)).ToList();
         if (overdue.Count == 0)
             return;
 
@@ -94,7 +99,7 @@ public partial class TimeoutSweepWorker(
                 await UpsertTimeoutFailureAsync(unitOfWork, file.FileId, batch.Backbone, batch.Id, ct);
 
             await unitOfWork.Jobs.UpdateStatusForJobsAsync(
-                pendingFiles.Select(f => f.JobId), JobStatus.Failed, "batch timed out", ct);
+                pendingFiles.Select(f => f.JobId), JobStatus.Failed, EnrichmentErrors.BatchTimedOut, ct);
 
             LogBatchFilesTimedOut(logger, batch.Id, pendingFiles.Count);
         }
@@ -119,7 +124,7 @@ public partial class TimeoutSweepWorker(
         IUnitOfWork unitOfWork, Guid fileId, EssentiaBackbone backbone, Guid batchId, CancellationToken ct)
     {
         var payload = JsonSerializer.Serialize(
-            new { success = false, error = "batch timed out", batch_id = batchId }, JsonOptions);
+            new { success = false, error = EnrichmentErrors.BatchTimedOut, batch_id = batchId }, JsonOptions);
 
         await unitOfWork.FileEnrichments.UpsertAsync(new FileEnrichment
         {

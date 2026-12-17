@@ -1,3 +1,6 @@
+import type { PaginatedResponse } from "@/api/directory";
+import type { EnrichmentFailureReason } from "@/enums";
+
 import { api } from "@/api/client";
 
 export interface EnrichmentQueueDepthRow {
@@ -37,8 +40,35 @@ export interface EnrichmentBatchRow {
   dispatchedAt: string | null;
   completedAt: string | null;
   createdAt: string;
-  filesCompleted: number;
+  filesSucceeded: number;
+  filesFailed: number;
   filesTotal: number;
+}
+
+// A file whose newest analysis attempt failed.
+export interface EnrichmentFailure {
+  fileId: string;
+  jobId: string;
+  backbone: string;
+  reason: EnrichmentFailureReason;
+  errorDetail: string | null;
+  failedAttempts: number;
+  lastAttemptAt: string;
+  // Null when only a requeue will try the file again.
+  nextAttemptAt: string | null;
+}
+
+export interface EnrichmentFailureReasonCount {
+  reason: EnrichmentFailureReason;
+  count: number;
+}
+
+export interface EnrichmentFailuresResponse {
+  failures: PaginatedResponse<EnrichmentFailure>;
+  // These two cover every page.
+  reasons: EnrichmentFailureReasonCount[];
+  needsRequeueCount: number;
+  maxAttempts: number;
 }
 
 export type EnrichmentBucket = "hour" | "day";
@@ -87,6 +117,11 @@ export const audioAnalysisApi = {
   getBatches: (limit?: number): Promise<EnrichmentBatchRow[]> =>
     api.get<EnrichmentBatchRow[]>("/admin/enrichment/batches", {
       params: limit === undefined ? {} : { limit },
+    }),
+
+  getFailures: (page: number, pageSize: number): Promise<EnrichmentFailuresResponse> =>
+    api.get<EnrichmentFailuresResponse>("/admin/enrichment/failures", {
+      params: { page, pageSize },
     }),
 
   getFileAudioAnalysis: (fileId: string): Promise<GetFileAudioAnalysisResponse> =>

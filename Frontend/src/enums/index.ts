@@ -11,6 +11,7 @@ import { BackupHealth } from "./backup-health";
 import { BackupRunOutcome } from "./backup-run-outcome";
 import { DirectorySystemKind } from "./directory-system-kind";
 import { DocumentTextStatus } from "./document-text-status";
+import { EnrichmentFailureReason } from "./enrichment-failure-reason";
 import { EntityType } from "./entity-type";
 import { GallerySort } from "./gallery-sort";
 import {
@@ -66,6 +67,7 @@ export {
   BackupRunOutcome,
   DirectorySystemKind,
   DocumentTextStatus,
+  EnrichmentFailureReason,
   EntityType,
   LogSource,
   LoginFailureReason,

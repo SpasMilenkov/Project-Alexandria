@@ -24,7 +24,7 @@ public sealed class EnrichmentStuckDto
 }
 
 /// <summary>
-/// Recent batch with the number of files that reached a terminal outcome.
+/// Recent batch with how many of its files succeeded and how many failed.
 /// </summary>
 public sealed class EnrichmentBatchDto
 {
@@ -34,7 +34,8 @@ public sealed class EnrichmentBatchDto
     public DateTime? DispatchedAt { get; init; }
     public DateTime? CompletedAt { get; init; }
     public DateTime CreatedAt { get; init; }
-    public int FilesCompleted { get; init; }
+    public int FilesSucceeded { get; init; }
+    public int FilesFailed { get; init; }
     public int FilesTotal { get; init; }
 }
 

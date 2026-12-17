@@ -106,7 +106,7 @@ const handleRequeue = async (job: AdminJob) => {
 
 const handleRequeueAll = async () => {
   try {
-    const result = await requeueFailed(type);
+    const result = await requeueFailed({ type });
     if (result.requeued === 0) {
       toast.info("No failed jobs to requeue");
       return;

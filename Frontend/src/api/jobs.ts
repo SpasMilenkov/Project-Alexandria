@@ -23,6 +23,12 @@ export interface AdminJobsQuery {
   pageSize: number;
 }
 
+export interface RequeueFailedRequest {
+  type: JobType;
+  // The server takes 100 when left out, and at most 500.
+  limit?: number;
+}
+
 export interface RequeueFailedResult {
   requeued: number;
 }
@@ -33,10 +39,8 @@ export const jobsApi = {
       params: query,
     }),
 
-  requeueFailed: (type: JobType): Promise<RequeueFailedResult> =>
-    api.post<RequeueFailedResult>("/admin/jobs/requeue-failed", {
-      type,
-    }),
+  requeueFailed: (request: RequeueFailedRequest): Promise<RequeueFailedResult> =>
+    api.post<RequeueFailedResult>("/admin/jobs/requeue-failed", request),
 
   requeueJob: async (jobId: string): Promise<void> => {
     await api.post(`/admin/jobs/${jobId}/requeue`);

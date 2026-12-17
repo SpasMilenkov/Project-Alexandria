@@ -32,6 +32,18 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
         CancellationToken ct = default);
 
     /// <summary>
+    /// Every live file whose newest attempt failed, across all owners, newest failure first. Earlier
+    /// failures of a file that has since succeeded or is being tried again are left out, and so are
+    /// files whose current version is client-encrypted, since trying those again can't succeed.
+    /// </summary>
+    Task<IReadOnlyList<EnrichmentFailureRow>> GetCurrentFailuresAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// True when no later attempt exists for the file that <paramref name="jobId"/> analysed.
+    /// </summary>
+    Task<bool> IsNewestAttemptAsync(Guid jobId, CancellationToken ct = default);
+
+    /// <summary>
     /// True while an enrichment attempt for the file is Queued or Processing, so a duplicate
     /// trigger would only analyse the same file a second time.
     /// </summary>
@@ -60,7 +72,8 @@ public interface IEssentiaBatchFileRepository : IRepository<EssentiaBatchFile>
 
     /// <summary>
     /// Batch-files still <c>Queued</c> inside a dispatched batch that were created before
-    /// <paramref name="olderThan"/> — candidates for the admin "stuck" panel.
+    /// <paramref name="olderThan"/>, for the admin "stuck" panel. Left out while the backbone has
+    /// completed a batch since then, because those files are only waiting for their turn.
     /// </summary>
     Task<IReadOnlyList<EnrichmentStuckDto>> GetStuckAsync(DateTime olderThan, CancellationToken ct = default);
 

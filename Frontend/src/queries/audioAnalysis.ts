@@ -12,6 +12,12 @@ export const INTEGRATIONS_QUERY_KEYS = {
     to,
     bucket,
   ],
+  failures: (page: number, pageSize: number) => [
+    ...INTEGRATIONS_QUERY_KEYS.root,
+    "failures",
+    page,
+    pageSize,
+  ],
   file: (fileId: string) => [...INTEGRATIONS_QUERY_KEYS.root, "file", fileId],
   queueDepth: () => [...INTEGRATIONS_QUERY_KEYS.root, "queue-depth"],
   root: ["audio-analysis"] as const,
@@ -48,6 +54,13 @@ export const duration = defineQueryOptions(() => ({
 export const batches = defineQueryOptions((limit?: number) => ({
   key: INTEGRATIONS_QUERY_KEYS.batches(limit ?? null),
   query: () => audioAnalysisApi.getBatches(limit),
+  staleTime: 10000,
+}));
+
+export const analysisFailures = defineQueryOptions((query: { page: number; pageSize: number }) => ({
+  key: INTEGRATIONS_QUERY_KEYS.failures(query.page, query.pageSize),
+  placeholderData: (prev) => prev,
+  query: () => audioAnalysisApi.getFailures(query.page, query.pageSize),
   staleTime: 10000,
 }));
 

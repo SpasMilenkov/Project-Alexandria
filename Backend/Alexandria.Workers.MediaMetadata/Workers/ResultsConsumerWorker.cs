@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Alexandria.Common;
 using Alexandria.Common.Config;
+using Alexandria.Common.Policies;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Infrastructure.Messaging;
@@ -150,7 +151,7 @@ public partial class ResultsConsumerWorker(
             {
                 if (!lateCompletion)
                 {
-                    MarkFailed(batchFile, "output directory missing");
+                    MarkFailed(batchFile, EnrichmentErrors.OutputDirectoryMissing);
                     LogMissingOutput(logger, batchFile.FileId, completion.BatchId);
                 }
 
@@ -162,7 +163,7 @@ public partial class ResultsConsumerWorker(
             {
                 if (!lateCompletion)
                 {
-                    MarkFailed(batchFile, "output file missing");
+                    MarkFailed(batchFile, EnrichmentErrors.OutputFileMissing);
                     LogMissingOutput(logger, batchFile.FileId, completion.BatchId);
                 }
 
@@ -184,7 +185,7 @@ public partial class ResultsConsumerWorker(
             {
                 if (!lateCompletion)
                 {
-                    MarkFailed(batchFile, "malformed per-file output");
+                    MarkFailed(batchFile, EnrichmentErrors.MalformedOutput);
                     LogMalformedPerFile(logger, batchFile.FileId, completion.BatchId);
                 }
 

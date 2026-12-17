@@ -13,8 +13,8 @@ import {
 import { computed, ref } from "vue";
 import { Bar } from "vue-chartjs";
 
-import JobRecoveryPanel from "@/components/dashboard/admin/monitoring/JobRecoveryPanel.vue";
 import AnalysisBatchesPanel from "@/components/dashboard/integrations/AnalysisBatchesPanel.vue";
+import AnalysisFailuresPanel from "@/components/dashboard/integrations/AnalysisFailuresPanel.vue";
 import ChartFrame from "@/components/dashboard/integrations/ChartFrame.vue";
 import IntegrationPageHeader from "@/components/dashboard/integrations/IntegrationPageHeader.vue";
 import IntegrationPanel from "@/components/dashboard/integrations/IntegrationPanel.vue";
@@ -25,7 +25,7 @@ import WorkerJobCard from "@/components/dashboard/integrations/WorkerJobCard.vue
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useRollingNow } from "@/composables/useRollingNow";
 import { useTheme } from "@/composables/useTheme";
-import { JobType, ServiceType } from "@/enums";
+import { ServiceType } from "@/enums";
 import {
   FAILED_COLOR,
   activeBackbones,
@@ -264,11 +264,7 @@ const chartOptions = computed<ChartOptions<"bar">>(() => ({
               :loading="recent.isPending.value"
               class="lg:min-h-0"
             />
-            <JobRecoveryPanel
-              :type="JobType.MetadataEnrichment"
-              title="Enrichment jobs"
-              class="lg:min-h-0"
-            />
+            <AnalysisFailuresPanel class="lg:min-h-0" />
           </div>
         </div>
       </div>

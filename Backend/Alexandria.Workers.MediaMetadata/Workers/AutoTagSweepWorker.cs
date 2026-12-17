@@ -72,7 +72,7 @@ public partial class AutoTagSweepWorker(
             return;
 
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
-        var cooldown = TimeSpan.FromHours(Math.Max(taggingOptions.Value.RetryCooldownHours, 1));
+        var cooldown = taggingOptions.Value.RetryCooldown;
 
         // Job A — backstop: recovery for files the in-process queue missed.
         var backstop = (await unitOfWork.EssentiaBatchFiles.GetAutoTagBackstopCandidatesAsync(ct)).ToList();

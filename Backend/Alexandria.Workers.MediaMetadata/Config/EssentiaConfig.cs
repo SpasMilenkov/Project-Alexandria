@@ -27,12 +27,14 @@ public class EssentiaConfig
     public int SweepIntervalSeconds { get; set; } = 60;
 
     /// <summary>
-    /// How long an effnet-dispatched batch may run before the sweep marks it timed out.
+    /// How long effnet may go without completing a batch before the sweep marks the batches
+    /// dispatched before that as timed out.
     /// </summary>
-    public int EffnetTimeoutSeconds { get; set; } = 120;
+    public int EffnetTimeoutSeconds { get; set; } = 3600;
 
     /// <summary>
-    /// How long a maest-dispatched batch may run before the sweep marks it timed out.
+    /// How long maest may go without completing a batch before the sweep marks the batches
+    /// dispatched before that as timed out.
     /// </summary>
     public int MaestTimeoutSeconds { get; set; } = 3600;
 
