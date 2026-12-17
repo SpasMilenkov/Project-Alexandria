@@ -14,6 +14,8 @@ interface ExplorerMenuSnapshot {
   totalCount: number;
   // Every selected item is a favorite already, so the menu offers to remove them.
   isAllStarred: boolean;
+  // The selection holds a song, or a folder that may hold some, and streaming is on.
+  canAddToPlaylist: boolean;
 }
 
 interface ExplorerMenuActions {
@@ -30,6 +32,7 @@ interface ExplorerMenuActions {
   renameDirectory: (directoryId: string) => void;
   favoriteDirectory: (directory: DirectorySummaryDto) => void;
   favoriteSelection: () => void;
+  addToPlaylist: () => void;
   isFavoritePending: () => boolean;
   downloadDirectory: () => void;
   uploadFile: () => void;
@@ -92,6 +95,21 @@ const buildExplorerMenuItems = (
   }
   if (!snapshot.targetDirectory) return [];
   return buildDirectoryItems(snapshot, snapshot.targetDirectory, actions);
+};
+
+const playlistItems = (
+  snapshot: ExplorerMenuSnapshot,
+  actions: ExplorerMenuActions,
+): DropdownMenuItem[] => {
+  if (!snapshot.canAddToPlaylist) return [];
+
+  return [
+    {
+      icon: "i-lucide-list-music",
+      label: "Add to playlist…",
+      onSelect: () => actions.addToPlaylist(),
+    },
+  ];
 };
 
 const buildBackgroundItems = (actions: ExplorerMenuActions): DropdownMenuItem[][] => [
@@ -158,6 +176,7 @@ const buildFileItems = (
           label: target.isStarred ? "Remove from favorites" : "Add to favorites",
           onSelect: () => actions.favoriteFile(target),
         },
+        ...playlistItems(snapshot, actions),
       ],
       [
         {
@@ -218,6 +237,7 @@ const buildFileItems = (
         label: snapshot.isAllStarred ? "Remove all from favorites" : "Add all to favorites",
         onSelect: () => actions.favoriteSelection(),
       },
+      ...playlistItems(snapshot, actions),
     ],
     [
       {
@@ -281,6 +301,7 @@ const buildDirectoryItems = (
           label: target.isStarred ? "Remove from favorites" : "Add to favorites",
           onSelect: () => actions.favoriteDirectory(target),
         },
+        ...playlistItems(snapshot, actions),
       ],
       [
         {
@@ -358,6 +379,7 @@ const buildDirectoryItems = (
           : `Add ${count} items to favorites`,
         onSelect: () => actions.favoriteSelection(),
       },
+      ...playlistItems(snapshot, actions),
     ],
     [
       {

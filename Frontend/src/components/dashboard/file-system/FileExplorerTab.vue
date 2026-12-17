@@ -704,6 +704,7 @@ import SearchModal from "@/components/dashboard/file-system/Modals/SearchModal.v
 import ShareLinkModal from "@/components/dashboard/file-system/Modals/ShareLinkModal.vue";
 import UpdateDirectoryModal from "@/components/dashboard/file-system/Modals/UpdateDirectoryModal.vue";
 import UpdateFileModal from "@/components/dashboard/file-system/Modals/UpdateFileModal.vue";
+import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useCreateNote } from "@/composables/useCreateNote";
 import { useDropZone } from "@/composables/useDropZone";
@@ -733,6 +734,7 @@ import {
 } from "@/features/explorer/context-menu";
 import { EXPLORER_PAGE_SIZES } from "@/features/explorer/preferences";
 import { type ExplorerTooltipTarget, isTooltipTargetFor } from "@/features/explorer/tooltip-target";
+import { type SongSelection, isSongFile } from "@/features/playlists/add-songs";
 import { describeExplorerItems, quoted } from "@/features/toast/format";
 import {
   copyDirectory,
@@ -1056,7 +1058,22 @@ const isSelectionStarred = () => {
   return starredFiles.length + starredDirectories.length === selectedCount.value;
 };
 
+const streamingEnabled = import.meta.env.VITE_STREAMING_ENABLED === "true";
+
+// A folder's contents aren't known here, so any folder that can hold songs counts.
+const canAddSelectionToPlaylist = () => {
+  if (!streamingEnabled) return false;
+
+  return (
+    filesList.value.some((file) => selectedFiles.value.has(file.fileId) && isSongFile(file)) ||
+    directoriesList.value.some(
+      (dir) => selectedDirectories.value.has(dir.id) && !isSystemFolder(dir),
+    )
+  );
+};
+
 const backgroundSnapshot = (): ExplorerMenuSnapshot => ({
+  canAddToPlaylist: false,
   directoryIds: [...selectedDirectories.value],
   fileIds: [...selectedFiles.value],
   isAllStarred: false,
@@ -1067,6 +1084,11 @@ const backgroundSnapshot = (): ExplorerMenuSnapshot => ({
 });
 
 const explorerMenuActions: ExplorerMenuActions = {
+  addToPlaylist: () => {
+    const snap = menuSnapshot.value;
+    if (!snap) return;
+    openAddToPlaylist(snap.fileIds, snap.directoryIds);
+  },
   copySelection: () => {
     const snap = menuSnapshot.value;
     if (!snap) return;
@@ -1161,6 +1183,7 @@ const captureMenuTarget = (event: Event) => {
       ? (directoriesList.value.find((dir) => dir.id === resolved.id) ?? null)
       : null;
   menuSnapshot.value = {
+    canAddToPlaylist: canAddSelectionToPlaylist(),
     directoryIds: [...selectedDirectories.value],
     fileIds: [...selectedFiles.value],
     isAllStarred: isSelectionStarred(),
@@ -1353,6 +1376,27 @@ const fileTransferModal = useLazyModal<
   TransferResult | false
 >(FileTransferModal);
 const shareLinkModal = useLazyModal<{ fileId: string; fileName: string }, boolean>(ShareLinkModal);
+const addToPlaylistModal = useLazyModal<
+  { selection: SongSelection; selectionLabel: string; suggestedName?: string },
+  boolean
+>(AddToPlaylistModal);
+
+const openAddToPlaylist = (fileIds: string[], directoryIds: string[]) => {
+  // Selections remember click order, but songs should land in the order shown on screen.
+  const picked = new Set(fileIds);
+  const songIds = filesList.value
+    .filter((file) => picked.has(file.fileId) && isSongFile(file))
+    .map((file) => file.fileId);
+
+  const isSingleFolder = songIds.length === 0 && directoryIds.length === 1;
+  const folder = directoriesList.value.find((dir) => dir.id === directoryIds[0]);
+
+  addToPlaylistModal.open({
+    selection: { directoryIds, fileIds: songIds },
+    selectionLabel: describeExplorerItems(songIds.length, directoryIds.length),
+    suggestedName: isSingleFolder ? folder?.name : undefined,
+  });
+};
 
 const openTransferModal = async (
   mode: "move" | "copy",

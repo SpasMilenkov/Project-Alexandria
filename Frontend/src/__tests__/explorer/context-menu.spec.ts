@@ -43,6 +43,7 @@ const makeDir = (id: string): DirectorySummaryDto => ({
 });
 
 const spies = {
+  addToPlaylist: vi.fn(),
   copySelection: vi.fn(),
   createDirectory: vi.fn(),
   deleteSelection: vi.fn(),
@@ -68,6 +69,7 @@ const spies = {
 const makeActions = (): ExplorerMenuActions => ({ ...spies });
 
 const fileSnapshot = (fileId = "f1", totalCount = 1): ExplorerMenuSnapshot => ({
+  canAddToPlaylist: false,
   directoryIds: [],
   fileIds: [fileId],
   isAllStarred: false,
@@ -78,6 +80,7 @@ const fileSnapshot = (fileId = "f1", totalCount = 1): ExplorerMenuSnapshot => ({
 });
 
 const dirSnapshot = (id = "d1", totalCount = 1): ExplorerMenuSnapshot => ({
+  canAddToPlaylist: false,
   directoryIds: [id],
   fileIds: [],
   isAllStarred: false,
@@ -88,6 +91,7 @@ const dirSnapshot = (id = "d1", totalCount = 1): ExplorerMenuSnapshot => ({
 });
 
 const backgroundSnapshot = (): ExplorerMenuSnapshot => ({
+  canAddToPlaylist: false,
   directoryIds: [],
   fileIds: [],
   isAllStarred: false,
@@ -235,6 +239,21 @@ describe("buildExplorerMenuItems", () => {
     expect(disabledOf("Delete")).toBe(true);
     expect(disabledOf("Rename")).toBe(true);
     expect(disabledOf("Copy to…")).toBe(false);
+  });
+
+  it.each([
+    ["one file", fileSnapshot()],
+    ["several files", fileSnapshot("f1", 3)],
+    ["one folder", dirSnapshot()],
+    ["several folders", dirSnapshot("d1", 2)],
+  ])("offers playlists for %s only when the selection can hold songs", (_name, snapshot) => {
+    const label = "Add to playlist…";
+    expect(labels(buildExplorerMenuItems(snapshot, makeActions()))).not.toContain(label);
+
+    const items = buildExplorerMenuItems({ ...snapshot, canAddToPlaylist: true }, makeActions());
+    findItem(items, label).onSelect?.();
+
+    expect(spies.addToPlaylist).toHaveBeenCalledTimes(1);
   });
 
   it("freezes actions to the opening snapshot", () => {
