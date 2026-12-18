@@ -6,7 +6,6 @@ using Builder.Backups.Schedule;
 using Builder.Backups.Services;
 using Builder.Backups.Status;
 using Builder.Restores.Services;
-using Builder.Certificates;
 using Builder.Common;
 using Builder.Configuration;
 using Builder.Credentials;
@@ -151,43 +150,7 @@ public class MainFlow
 
             try
             {
-                var inspection = InstallationConfigurationResolver.Inspect(Context);
-                var source = Context.SourceRoot;
-                var target = Context.InstallPath;
-
-                Context.Config = inspection.SavedConfiguration ?? new InstallationConfig
-                {
-                    Features = Context.Features,
-                };
-                Context.SourceRoot = source;
-                Context.InstallPath = target;
-                Context.IsRepair = inspection.HasEnvironment;
-                Context.OwnedHttpsPort = inspection.HasEnvironment
-                    ? Context.Config.Ports.GetValueOrDefault("HTTPS_PORT", Context.Config.PublicEndpoint.HttpsPort)
-                    : null;
-                Context.OwnsHttpRedirectPort = inspection.HasEnvironment &&
-                                               Context.Config.Ports.ContainsKey(PublicEndpoint.HttpRedirectPortKey);
-                Context.InspectedTarget = target;
-                Context.InstalledVideoGpu = inspection.ExistingEnvironment.GetValueOrDefault(VideoEncodingEnvironment.DeviceKey);
-
-                if (string.IsNullOrEmpty(Context.Config.PublicEndpoint.Host) &&
-                    Uri.TryCreate(inspection.ExistingEnvironment.GetValueOrDefault("BASE_URL"), UriKind.Absolute, out var existingOrigin) &&
-                    PublicEndpoint.TryNormalizeHost(existingOrigin.Host, out var existingHost, out _))
-                {
-                    Context.Config.PublicEndpoint.Host = existingHost;
-                    Context.Config.PublicEndpoint.HttpsPort = Context.OwnedHttpsPort ?? existingOrigin.Port;
-                }
-
-                if (inspection.HasEnvironment)
-                {
-                    Context.AdminAccount = new AdminAccountInput
-                    {
-                        Email = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_EMAIL", string.Empty),
-                        Username = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_USERNAME", string.Empty),
-                        Password = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_PASSWORD", string.Empty),
-                    };
-                    Context.AdminUsernameCustomized = true;
-                }
+                InstallationLoader.Load(Context);
 
                 return outcome;
             }
@@ -209,20 +172,7 @@ public class MainFlow
     {
         try
         {
-            var inspection = InstallationConfigurationResolver.Inspect(Context);
-            LegacyInstallationIdentity? identity = null;
-
-            if (inspection.IsLegacy)
-            {
-                identity = _dockerService.DiscoverLegacyIdentity(Context.InstallPath,
-                    cancellationToken: Context.Cancellation.Token);
-            }
-
-            var config = InstallationConfigurationResolver.Resolve(Context, _credentialService, identity);
-            new CertificateService().Validate(Context.InstallPath, config.PublicEndpoint.Host, config.Certificates);
-            _dockerService.Configure(config, Context.Cancellation.Token);
-            _dockerService.VerifyInstallationOwnership(Context.InstallPath, config);
-            Context.ApprovedEnvironmentContent = inspection.ExistingEnvContent;
+            var inspection = InstallationLoader.Resolve(Context, _credentialService, _dockerService);
             Context.ExistingStackReady = false;
 
             if (inspection.HasEnvironment && File.Exists(Path.Combine(Context.InstallPath, "docker-compose.yml")))
