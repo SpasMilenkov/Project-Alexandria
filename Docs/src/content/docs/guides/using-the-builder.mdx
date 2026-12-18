@@ -77,7 +77,7 @@ The theme choice is saved in `alexandria-installer/theme.json` under your user c
 
 ## The setup flow
 
-The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers to set up Alexandria, [update it](#updating-to-a-newer-version), back up the database, upgrade the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
+The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers to set up Alexandria, [update it](#updating-to-a-newer-version), set up regular backups, back up the database, restore it, upgrade it, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
 
 <Steps>
 
@@ -264,7 +264,7 @@ The Builder stops and offers a menu: show container status, retry that stage (th
   - models/  verified audio model cache (analysis only)
   - init-output/  temporary storage bootstrap handoff
   - installer-logs/  one log per run, secrets redacted
-  - versions/  Builder and source of each version you updated to, with the settings from before the last update
+  - versions/  Builder and source of the installed version and the one before it, with the settings from before the last update
 
 </FileTree>
 
