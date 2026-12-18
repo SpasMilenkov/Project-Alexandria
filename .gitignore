@@ -29,3 +29,12 @@ garage.local.toml
 .pnpm-store/v11/
 # Release builds from scripts/release
 /dist/
+# What the Builder writes when its settings folder is this checkout
+/versions/
+/installer-logs/
+/recovery/
+/prometheus/secrets/
+/nginx/CLIENT-TRUST.txt
+/alexandria-config.json
+/.alexandria-generation.json
+/INSTALLATION.txt

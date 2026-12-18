@@ -95,6 +95,20 @@ rm -rf -- "$staging" "dist/$archive.tar.gz"
 mkdir -p "$staging"
 cp "$binary" "$staging/"
 cp -a "$publish/Templates" "$staging/"
+# The source this Builder installs from when it updates an installation. A test build also takes
+# uncommitted work, but never the untracked database dumps in backups/ or the old settings with their
+# passwords that the Builder keeps in recovery/.
+mkdir "$staging/Source"
+git ls-files -z --cached --others --exclude-standard -- . ':!backups' ':!recovery' |
+  while IFS= read -r -d '' file; do
+    if [[ -e "$file" ]]; then printf '%s\0' "$file"; fi
+  done |
+  xargs -0 cp --parents --preserve=mode,timestamps -t "$staging/Source"
+if [[ "$release" == true ]] && ! diff <(git ls-files | LC_ALL=C sort) \
+  <(cd "$staging/Source" && find . -type f | sed 's#^\./##' | LC_ALL=C sort); then
+  fail "the packaged source differs from the tracked files"
+fi
+echo "Source with $(find "$staging/Source" -type f | wc -l) files"
 sed "s/<version>/$version/g" scripts/release/builder-archive-readme.md > "$staging/README.md"
 printf '%s\n' "$label" > "$staging/VERSION"
 # Owned by root in the archive: extracting as root restores the recorded owner, and the builder's
