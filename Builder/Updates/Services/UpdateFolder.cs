@@ -21,6 +21,9 @@ public sealed class UpdateFolder(string settingsFolder)
     // Holds the new Compose file and its environment only while the images are built.
     public string Staged => Path.Combine(_root, "staged");
 
+    // Holds a new release only until it is complete.
+    public string Download => Path.Combine(_root, "download");
+
     public string ForVersion(string label) => Path.Combine(_root, label);
 
     public UpdateRecord? Read()

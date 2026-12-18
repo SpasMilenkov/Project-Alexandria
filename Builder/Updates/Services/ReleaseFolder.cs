@@ -8,6 +8,8 @@ public sealed record ReleaseFolder
 {
     public const string SourceName = "Source";
 
+    public const string ExecutableName = "Builder";
+
     private const string TemplatesName = "Templates";
     private const string PartialSuffix = ".partial";
 
@@ -17,7 +19,7 @@ public sealed record ReleaseFolder
     public required string Commit { get; init; }
 
     public string Source => Path.Combine(Folder, SourceName);
-    public string Executable => Path.Combine(Folder, "Builder");
+    public string Executable => Path.Combine(Folder, ExecutableName);
 
     // Null for a Builder that runs from a checkout, whose user keeps the source and the backups in hand.
     // Known without the Source folder, so a release that lost it does not pass for a checkout.
