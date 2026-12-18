@@ -65,7 +65,9 @@ in place when you did not re-run that check.
   longer contains it (`InfrastructureBootstrapTests` seen again 2026-12-11, same cause). The other
   opt-in fixtures were not all run. On 2026-12-10
   `RegularBackupRuntimeTests` (3) and `DatabaseUpgradeRuntimeTests` (4) passed, using the cached
-  `alexandria-local-postgres:latest` image.
+  `alexandria-local-postgres:latest` image. On 2026-12-18 all 4 `DatabaseUpgradeRuntimeTests` failed
+  during setup with "No such image: postgres:16-alpine": they never pull it, so run
+  `docker pull postgres:16-alpine` first.
 - `pnpm test:e2e` (Chromium), observed 2026-11-02 (not re-run since): 265 of 268 pass. The
   three failures are real or unresolved, not stale tests, so do not weaken them:
   - `home/widgets/library-reorder` touch reorder on a phone: inside the mobile editing drawer the
