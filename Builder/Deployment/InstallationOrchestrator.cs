@@ -14,7 +14,7 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
     IHttpsEndpointVerifier? httpsVerifier = null, IInstallationModelPreparation? modelPreparation = null,
     IAdminLoginVerifier? adminLoginVerifier = null)
 {
-    private static readonly TimeSpan ReadinessTimeout = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan ReadinessTimeout = DeploymentSteps.ReadinessTimeout;
 
     // Stages run for every install, plus one each for audio models, the GPU test and
     // monitoring checks when those apply; Execute must stay in step
@@ -44,53 +44,11 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
         var checker = systemChecker ?? new SystemChecker();
         checker.ConfigureCancellation(token);
 
-        runStage("Checking the supported platform", _ =>
-        {
-            token.ThrowIfCancellationRequested();
-            var hostError = checker.GetHostPlatformError();
+        runStage("Checking the supported platform", _ => DeploymentSteps.CheckPlatform(checker, token));
 
-            if (!string.IsNullOrWhiteSpace(hostError)) throw new InvalidOperationException(hostError);
+        runStage("Writing configuration files", _ => DeploymentSteps.WriteConfiguration(context, configuration, docker));
 
-            var contextError = checker.GetDockerContextError();
-
-            if (!string.IsNullOrWhiteSpace(contextError)) throw new InvalidOperationException(contextError);
-
-            var daemonError = checker.GetDockerPlatformError();
-
-            if (!string.IsNullOrWhiteSpace(daemonError)) throw new InvalidOperationException(daemonError);
-        });
-
-        runStage("Writing configuration files", _ =>
-        {
-            token.ThrowIfCancellationRequested();
-            var pathError = PathResolver.ValidateTarget(target, probeWritable: false);
-            if (pathError is not null) throw new InvalidOperationException(pathError);
-            docker.VerifyInstallationOwnership(target, config);
-
-            var environmentPath = Path.Combine(target, ".env");
-            var currentEnvironment = File.Exists(environmentPath) ? File.ReadAllText(environmentPath) : null;
-
-            if (currentEnvironment != context.ApprovedEnvironmentContent)
-            {
-                throw new InvalidOperationException("The environment file changed after review. Return to the summary and review the current settings before replacing any files.");
-            }
-
-            config.Stage = "configuration";
-            configuration.BeginGeneration(config, target);
-            EnvGenerator.WriteFile(environmentPath, config.EnvironmentValues);
-            configuration.WriteAllConfigFiles(config, target);
-        });
-
-        runStage("Validating the deployment", output =>
-        {
-            Require(docker.ValidateConfiguration(target, output), "Compose rejected the generated configuration.");
-            var actual = docker.GetExpectedServices(target, output);
-            var missing = capabilities.ServiceIds.Except(actual, StringComparer.Ordinal).ToArray();
-            var unexpected = actual.Except(capabilities.ServiceIds, StringComparer.Ordinal).ToArray();
-
-            if (missing.Length > 0) throw new InvalidOperationException("Deployment is missing required services: " + string.Join(", ", missing));
-            if (unexpected.Length > 0) throw new InvalidOperationException("Deployment includes services outside the reviewed selection: " + string.Join(", ", unexpected));
-        });
+        runStage("Validating the deployment", output => DeploymentSteps.Validate(target, capabilities, docker, output));
 
         if (capabilities.AudioAnalysisEnabled)
         {
@@ -113,12 +71,7 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
 
         runStage("Starting storage and messaging", output =>
         {
-            context.DeploymentStarted = true;
-            Require(docker.ComposeUpCore(target, output), "Infrastructure could not start.");
-            Require(docker.WaitForServices(target, capabilities.InfrastructureServiceIds, ReadinessTimeout, capabilities.OneShotServiceIds,
-                _ => poll?.Invoke(), output), "Infrastructure initialization did not complete successfully.");
-            var actualCapacity = StorageCapacityReceipt.Commit(context);
-            output($"Garage layout capacity: {actualCapacity / 1_000_000_000.0:0.###} GB; existing data preserved.");
+            DeploymentSteps.StartInfrastructure(context, capabilities, docker, output, poll);
             SaveStage("infrastructure-started");
         });
 
@@ -140,20 +93,7 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
         {
             docker.VerifyInstallationOwnership(target, config);
 
-            if (!checker.IsPortAvailable(config.PublicEndpoint.HttpsPort) &&
-                !docker.IsHttpsPortOwned(target, config.PublicEndpoint.HttpsPort))
-            {
-                throw new InvalidOperationException($"HTTPS port {config.PublicEndpoint.HttpsPort} became occupied by another service. " +
-                    "Existing services were preserved. Return to network access and choose a free port before retrying.");
-            }
-
-            if (config.Ports.TryGetValue(PublicEndpoint.HttpRedirectPortKey, out var redirectPort) &&
-                !checker.IsPortAvailable(redirectPort) && !docker.IsHttpRedirectPortOwned(target, redirectPort))
-            {
-                throw new InvalidOperationException($"Port {redirectPort} for the http:// redirect became occupied by another service. " +
-                    "Existing services were preserved. Return to network access so the installer can skip the redirect, then retry.");
-            }
-
+            DeploymentSteps.RequirePorts(context, checker, docker);
             Require(docker.ComposeUpAll(target, output), "Alexandria services could not start.");
             SaveStage("services-started");
         });
@@ -226,8 +166,5 @@ public sealed class InstallationOrchestrator(IConfigurationService configuration
         output?.Invoke("Storage keys are persisted and verified.");
     }
 
-    private static void Require(bool succeeded, string error)
-    {
-        if (!succeeded) throw new InvalidOperationException(error);
-    }
+    private static void Require(bool succeeded, string error) => DeploymentSteps.Require(succeeded, error);
 }
