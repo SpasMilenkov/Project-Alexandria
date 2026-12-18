@@ -1,7 +1,10 @@
+using Builder.Configuration;
 using Builder.Preferences;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens.Components;
 using Builder.UI.Theming;
+using Builder.Updates.Models;
+using Builder.Updates.Services;
 using Spectre.Console;
 using Spectre.Console.Rendering;
 
@@ -20,6 +23,8 @@ public static class IntroScreen
     private const string Restore = "Restore the database";
     private const string Upgrade = "Upgrade the database";
     private const string ChangeLook = "Change the look";
+    private const string StopChecking = "Stop looking for new versions";
+    private const string StartChecking = "Look for new versions";
 
     // Reached with its key only, so it is not one of the listed choices
     private const string GpuCheck = "Check the video GPU";
@@ -67,20 +72,25 @@ public static class IntroScreen
         Action<Shell>? setUpBackups = null,
         Action<Shell>? restoreDatabase = null,
         Action<Shell>? updateAlexandria = null,
-        Func<string?>? findNotice = null)
+        Func<string?>? findNotice = null,
+        UpdateNotice? updates = null)
     {
-        var choices = new List<string> { SetUp, Production };
+        var tools = new List<string> { SetUp, Production };
 
-        if (updateAlexandria is not null) choices.Add(Update);
-        if (setUpBackups is not null) choices.Add(SetUpBackups);
-        if (backUpDatabase is not null) choices.Add(BackUp);
-        if (restoreDatabase is not null) choices.Add(Restore);
-        if (upgradeDatabase is not null) choices.Add(Upgrade);
+        if (updateAlexandria is not null) tools.Add(Update);
+        if (setUpBackups is not null) tools.Add(SetUpBackups);
+        if (backUpDatabase is not null) tools.Add(BackUp);
+        if (restoreDatabase is not null) tools.Add(Restore);
+        if (upgradeDatabase is not null) tools.Add(Upgrade);
 
-        choices.Add(ChangeLook);
+        tools.Add(ChangeLook);
 
         while (true)
         {
+            List<string> choices = [.. tools];
+
+            if (updates is { Available: true }) choices.Add(updates.Enabled ? StopChecking : StartChecking);
+
             var rows = new List<IRenderable>
             {
                 Views.Banner(),
@@ -93,6 +103,11 @@ public static class IntroScreen
             {
                 rows.Add(Views.WarningPanel(notice));
                 rows.Add(Views.Blank());
+            }
+            else if (updates is not null)
+            {
+                // The answer can arrive while the menu is already open
+                rows.Add(new ThemedView(() => NewVersion(updates.Newer)));
             }
 
             var header = new Rows(rows);
@@ -151,14 +166,41 @@ public static class IntroScreen
                 case ChangeLook:
                     PickTheme(shell, saveTheme ?? UiPreferencesStore.Save);
                     break;
+
+                case StopChecking:
+                case StartChecking:
+                    SwitchChecking(shell, updates!);
+                    break;
             }
         }
+    }
+
+    private static IRenderable NewVersion(AvailableRelease? release)
+    {
+        if (release is null) return new Rows();
+
+        var text = $"This Builder is {BuilderVersion.Current}. \"Update Alexandria\" gets the newer one for an existing installation.";
+
+        if (release.Notes is { } notes) text += $"\nWhat is new: {notes}";
+
+        return new Rows(Views.InfoPanel($"Alexandria {release.Label} is available", Markup.Escape(text)), Views.Blank());
+    }
+
+    private static void SwitchChecking(Shell shell, UpdateNotice updates)
+    {
+        if (updates.Switch(shell.Context.Cancellation.Token)) return;
+
+        shell.SetMain(new Rows(
+            Views.Banner(),
+            Views.WarningPanel("Your choice counts until you close the Builder, but it could not be saved for the next time.")));
+        Widgets.WaitForEnter(shell);
+        shell.TakeEscape();
     }
 
     private static ChoiceSection SectionOf(string choice) => choice switch
     {
         SetUp or Production => NewInstall,
-        ChangeLook => Installer,
+        ChangeLook or StopChecking or StartChecking => Installer,
         _ => Existing,
     };
 
@@ -172,6 +214,8 @@ public static class IntroScreen
             SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
             Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",
             Upgrade => "Moves the database to a newer Postgres after you update Alexandria's source.",
+            StopChecking => "The Builder asks for the newest version when it starts, and sends nothing about this machine. Pick this to stop it.",
+            StartChecking => "Asks for the newest version when the Builder starts, and says here when there is one.",
             _ => "Preview the color themes. T switches the look on any screen.",
         };
 

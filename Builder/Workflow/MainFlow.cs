@@ -48,6 +48,7 @@ public class MainFlow
     private readonly TestRestore _testRestore;
     private readonly ChangeFileSwitch _changeFileSwitch;
     private readonly UpdateScreen _updateScreen;
+    private readonly UpdateNotice _updateNotice;
     private readonly ReleaseFolder? _release = ReleaseFolder.Current();
 
     // Each request has its own limit, since a download can take long on a slow connection.
@@ -85,6 +86,8 @@ public class MainFlow
         var update = new AlexandriaUpdate(_configService, _dockerService, updateDocker, updateBackups, _systemChecker,
             new InstallationModelPreparation(), new HttpsEndpointVerifier(), new ServerStart(updateDocker, TimeProvider.System), TimeProvider.System);
         var feed = new ReleaseFeed(_releases, ReleaseFeed.Address);
+        _updateNotice = new UpdateNotice(feed.FindNewest, ReleaseFolder.CurrentNumber, IsInstalled, UiPreferencesStore.ChecksForUpdates(),
+            UiPreferencesStore.SaveChecksForUpdates);
         _updateScreen = new UpdateScreen(_systemChecker, _backupDocker, _dockerService, _credentialService, _resourceCalculator,
             new UpdateCheck(_dockerService, updateDocker, pgBackRestDocker), update, _release, SettingsScreens, feed.FindNewest,
             new ReleaseDownload(_releases, runner));
@@ -110,6 +113,7 @@ public class MainFlow
             return;
         }
 
+        _updateNotice.Start(context.Cancellation.Token);
         shell.RunAll(
         [
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
@@ -122,7 +126,8 @@ public class MainFlow
                 open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore),
                 // One that was cut off is continued without choosing it, since its containers can be gone.
                 open => _updateScreen.Run(open, InterruptedUpdate() is null ? null : SettingsFolder()),
-                InterruptedUpdate)),
+                InterruptedUpdate,
+                _updateNotice)),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
             ("System check", s => SystemCheckScreen.Run(s, _systemChecker, _resourceCalculator)),
@@ -270,6 +275,15 @@ public class MainFlow
         {
             return error.Message;
         }
+    }
+
+    // In the folder the welcome screen looks at. Without an installation there, there may still be one elsewhere.
+    private bool IsInstalled(AvailableRelease release)
+    {
+        var folder = SettingsFolder();
+
+        return File.Exists(Path.Combine(folder, "alexandria-config.json")) &&
+               !InstalledVersion.Of(InstallationLoader.ReadSaved(folder)).IsOlderThan(release.Number);
     }
 
     private string SettingsFolder() =>
