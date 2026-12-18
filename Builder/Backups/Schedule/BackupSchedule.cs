@@ -75,6 +75,20 @@ public sealed class BackupSchedule(IProcessRunner runner, string? unitFolder = n
         Require(Systemctl(["daemon-reload"], cancellationToken), "systemd did not forget the schedule.");
     }
 
+    // Stopped without being turned off, so a restart of the machine brings it back even if nothing else does.
+    public void Pause(string project, CancellationToken cancellationToken) =>
+        Require(Systemctl(["stop", Unit(project, ".timer")], cancellationToken), "systemd did not pause the schedule.");
+
+    public void Resume(string project, CancellationToken cancellationToken) =>
+        Require(Systemctl(["start", Unit(project, ".timer")], cancellationToken), "systemd did not start the schedule again.");
+
+    // systemctl answers with an error code for anything but a running unit, so only its word counts.
+    public bool IsRunning(string project, CancellationToken cancellationToken) =>
+        Systemctl(["is-active", Unit(project, ".service")], cancellationToken).StandardOutput.Trim() is "active" or "activating";
+
+    // The same schedule for another copy of the Builder.
+    public BackupSchedule For(string builder) => new(runner, _unitFolder, [builder]);
+
     public string LogCommand(string project) => $"journalctl --user --unit {Unit(project, ".service")}";
 
     // A user's timers stop at logout unless lingering is on. Turning it on for yourself needs no
