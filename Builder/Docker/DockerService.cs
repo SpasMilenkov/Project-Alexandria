@@ -28,6 +28,24 @@ public interface IDockerService
     bool ComposeUpApi(string target, Action<string>? onOutput = null) => false;
     bool IsHttpsPortOwned(string target, int port) => false;
 
+    // Reads the Compose file and environment from another folder, so a version can be built before
+    // its files replace the ones in use. Null goes back to the installation's own files.
+    void UseComposeFiles(string? folder) { }
+
+    // Gives every command a session of its own, so neither Ctrl+C nor a closed terminal ends work that
+    // has to be completed.
+    void UseOwnSession(bool enabled) { }
+
+    // Everything but this one service, so it can be started on its own once the rest is ready.
+    bool ComposeUpWithout(string target, string service, Action<string>? onOutput = null) => false;
+
+    // Starts what the Compose file describes, without comparing it with this Builder's own services,
+    // because the file can be from another version.
+    bool ComposeUpAsWritten(string target, Action<string>? onOutput = null) => false;
+
+    // Lets the web server read its configuration without opening a port.
+    bool CheckWebServer(string target, Action<string>? onOutput = null) => false;
+
     // Runs the built transcoding worker's GPU probe on the given devices, through the generated
     // compose file so the test sees exactly the mounts and groups the worker will get.
     ProcessResult ProbeVideoGpus(string target, IReadOnlyList<string> devices, Action<string>? onOutput = null) =>
@@ -68,6 +86,8 @@ public class DockerService : IDockerService
     private string? _projectName;
     private CancellationToken _cancellationToken;
     private InstallationConfig? _config;
+    private string? _composeFolder;
+    private bool _ownSession;
     private Action<ProcessStartInfo, ProcessResult?>? _onCommand;
 
     internal TimeSpan QueryTimeout { get; init; } = TimeSpan.FromSeconds(30);
@@ -106,6 +126,10 @@ public class DockerService : IDockerService
 
     public void ConfigureDiagnostics(Action<ProcessStartInfo, ProcessResult?>? onCommand) => _onCommand = onCommand;
 
+    public void UseComposeFiles(string? folder) => _composeFolder = folder;
+
+    public void UseOwnSession(bool enabled) => _ownSession = enabled;
+
     public bool ComposeBuild(string target, Action<string>? onOutput = null) =>
         RunCompose(target, ["build"], onOutput, BuildTimeout).Succeeded;
 
@@ -121,7 +145,17 @@ public class DockerService : IDockerService
     public bool ComposeUpApi(string target, Action<string>? onOutput = null) =>
         RunCompose(target, [.. StartArguments, "api"], onOutput, StartTimeout).Succeeded;
 
-    public bool ComposeUpAll(string target, Action<string>? onOutput = null)
+    public bool ComposeUpAll(string target, Action<string>? onOutput = null) => ComposeUp(target, null, onOutput);
+
+    public bool ComposeUpWithout(string target, string service, Action<string>? onOutput = null) => ComposeUp(target, service, onOutput);
+
+    public bool ComposeUpAsWritten(string target, Action<string>? onOutput = null) =>
+        RunCompose(target, StartArguments, onOutput, StartTimeout).Succeeded;
+
+    public bool CheckWebServer(string target, Action<string>? onOutput = null) =>
+        RunCompose(target, ["run", "--rm", "--no-deps", "--no-TTY", "--pull", "never", "nginx", "nginx", "-t"], onOutput, TimeSpan.FromMinutes(1)).Succeeded;
+
+    private bool ComposeUp(string target, string? without, Action<string>? onOutput)
     {
         if (_config is null) throw new InvalidOperationException("Configure the reviewed installation before starting its services.");
 
@@ -155,7 +189,9 @@ public class DockerService : IDockerService
             }
         }
 
-        return RunCompose(target, StartArguments, onOutput, StartTimeout).Succeeded;
+        var services = without is null ? [] : actual.Where(service => service != without);
+
+        return RunCompose(target, [.. StartArguments, .. services], onOutput, StartTimeout).Succeeded;
     }
 
     public bool WaitForMonitoring(string target, TimeSpan timeout, Action<string>? onOutput = null)
@@ -500,7 +536,7 @@ public class DockerService : IDockerService
             }
         }
 
-        var path = Path.Combine(target, ".env");
+        var path = Path.Combine(_composeFolder ?? target, ".env");
 
         if (File.Exists(path))
         {
@@ -540,7 +576,7 @@ public class DockerService : IDockerService
         var command = new[]
         {
             "compose", "--project-name", _projectName, "--project-directory", target,
-            "-f", Path.Combine(target, "docker-compose.yml"), "--env-file", Path.Combine(target, ".env"),
+            "-f", Path.Combine(_composeFolder ?? target, "docker-compose.yml"), "--env-file", Path.Combine(_composeFolder ?? target, ".env"),
         }.Concat(arguments).ToArray();
 
         return RunCommand(target, command, timeout ?? QueryTimeout, _cancellationToken, onOutput, captureOutput);
@@ -565,13 +601,15 @@ public class DockerService : IDockerService
         token.ThrowIfCancellationRequested();
         var info = new ProcessStartInfo
         {
-            FileName = "docker",
+            FileName = _ownSession ? "setsid" : "docker",
             WorkingDirectory = target,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
             CreateNoWindow = true,
         };
+
+        if (_ownSession) info.ArgumentList.Add("docker");
 
         foreach (var argument in arguments)
         {
@@ -580,7 +618,7 @@ public class DockerService : IDockerService
 
         if (arguments.Count > 0 && arguments[0] == "compose")
         {
-            var environmentPath = Path.Combine(target, ".env");
+            var environmentPath = Path.Combine(_composeFolder ?? target, ".env");
 
             if (File.Exists(environmentPath))
             {
@@ -600,7 +638,7 @@ public class DockerService : IDockerService
         Action<string>? report = onOutput is null ? null : line => onOutput(redactor.Redact(line));
         report?.Invoke($"$ docker {string.Join(" ", arguments.Select(QuoteForDisplay))}");
 
-        var metadata = new ProcessStartInfo { FileName = info.FileName, WorkingDirectory = info.WorkingDirectory };
+        var metadata = new ProcessStartInfo { FileName = "docker", WorkingDirectory = info.WorkingDirectory };
         metadata.Environment.Clear();
 
         foreach (var argument in arguments)
