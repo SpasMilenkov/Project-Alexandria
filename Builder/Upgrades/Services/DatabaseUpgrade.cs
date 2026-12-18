@@ -6,6 +6,7 @@ using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.Backups.Status;
+using Builder.Updates.Services;
 using Builder.Upgrades.Models;
 
 namespace Builder.Upgrades.Services;
@@ -66,6 +67,7 @@ public sealed class DatabaseUpgrade(IUpgradeDocker docker, IPgBackRestDocker bac
     {
         if (!database.Running) throw new UpgradeException($"The database of {database.Project} is not running. Start it first.");
 
+        UpdateFolder.RequireSettled(database.Folder);
         Report(onStage, UpgradeStage.Building);
         var target = docker.ReadTarget(database, cancellationToken);
         var version = docker.BuildImage(target, cancellationToken);
