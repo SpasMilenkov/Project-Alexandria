@@ -9,6 +9,11 @@ public static class UpdateText
         "This Builder cannot update, because it was not downloaded as a release or its Source folder is missing. " +
         "Download the newest release, unpack it and run the update from there.";
 
+    public const string NothingChanged = "Nothing was changed.";
+
+    // Messages from the system end with a full stop or without one.
+    public static string Sentence(string message) => message.TrimEnd('.', ' ') + ".";
+
     public const string NotABuilderInstallation =
         "This Alexandria was not set up with the Builder, so the Builder cannot update it.";
 

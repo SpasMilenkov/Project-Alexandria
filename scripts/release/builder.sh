@@ -116,10 +116,14 @@ printf '%s\n' "$label" > "$staging/VERSION"
 tar --owner=0 --group=0 --numeric-owner -C dist -czf "dist/$archive.tar.gz" "$archive"
 
 # What a later update reads to know which version is on offer. Published images will add their
-# digests to the empty list.
+# digests to the empty list. A test build has no page with its changes.
+notes=""
+if [[ "$release" == true ]]; then
+  notes="https://github.com/SpasMilenkov/Project-Alexandria/releases/tag/v$version"
+fi
 sha="$(sha256sum "dist/$archive.tar.gz" | cut -d ' ' -f 1)"
-printf '{\n  "version": "%s",\n  "commit": "%s",\n  "builder": {\n    "file": "%s",\n    "sha256": "%s"\n  },\n  "images": []\n}\n' \
-  "$label" "$commit" "$archive.tar.gz" "$sha" > dist/release-manifest.json
+printf '{\n  "version": "%s",\n  "commit": "%s",\n  "notes": "%s",\n  "builder": {\n    "file": "%s",\n    "sha256": "%s"\n  },\n  "images": []\n}\n' \
+  "$label" "$commit" "$notes" "$archive.tar.gz" "$sha" > dist/release-manifest.json
 (cd dist && sha256sum "$archive.tar.gz" release-manifest.json > SHA256SUMS)
 
 glibc="$(getconf GNU_LIBC_VERSION | cut -d ' ' -f 2)"

@@ -23,7 +23,7 @@ public sealed record InstalledVersion
 
     internal static InstalledVersion Of(string recorded, Version? builder)
     {
-        var number = Parse(recorded.Split('-', 2)[0]);
+        var number = NumberOf(recorded);
 
         if (number is null || (number == Draft && builder < Draft)) return new InstalledVersion { Label = "before-0.1.0" };
 
@@ -31,6 +31,9 @@ public sealed record InstalledVersion
     }
 
     public bool IsOlderThan(Version version) => Number is null || Number < version;
+
+    // Without the suffix of a test build.
+    internal static Version? NumberOf(string label) => Parse(label.Split('-', 2)[0]);
 
     internal static Version? Parse(string value) => Version.TryParse(value, out var version) ? version : null;
 }
