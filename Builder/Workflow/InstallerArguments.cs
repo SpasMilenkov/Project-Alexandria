@@ -2,6 +2,7 @@ using Builder.Backups;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Configuration;
+using Builder.Updates.Models;
 using Builder.Upgrades.Models;
 
 namespace Builder.Workflow;
@@ -13,6 +14,7 @@ public static class InstallerArguments
                                 "       Builder --backup database [--project <name>] [--name <text>] [--to <folder>]\n" +
                                 "       Builder --backup database --type full|incremental|auto|test [--project <name>]\n" +
                                 "       Builder --upgrade database [--project <name>]\n" +
+                                "       Builder --update [--settings <installation-settings-folder>]\n" +
                                 "       Builder --version\n" +
                                 "Select an existing settings folder to review and repair the same installation.\n" +
                                 "--diagnose gpu tests which GPUs the transcoding worker can encode video on,\n" +
@@ -25,6 +27,8 @@ public static class InstallerArguments
                                 "with all later changes into a throwaway database and checks it, changing nothing.\n" +
                                 "--upgrade database moves the database to the Postgres version of the updated source, after a\n" +
                                 "backup. Alexandria is stopped meanwhile.\n" +
+                                "--update opens the update of an existing installation to this Builder's release. It goes back to\n" +
+                                "the previous version by itself when anything fails before the new one is open.\n" +
                                 "--version prints this Builder's version, followed by the commit it was built from for a\n" +
                                 "downloaded release. A release only installs from source at that same version.";
 
@@ -56,6 +60,14 @@ public static class InstallerArguments
         if (arguments is ["--upgrade", "database", .. var upgradeOptions])
         {
             context.Upgrade = new UpgradeRequest { Project = ReadOptions(upgradeOptions, "--project").GetValueOrDefault("--project") };
+
+            return true;
+        }
+
+        if (arguments is ["--update", .. var updateOptions])
+        {
+            var folder = ReadOptions(updateOptions, "--settings").GetValueOrDefault("--settings");
+            context.Update = new UpdateRequest { SettingsFolder = folder is null ? null : Resolve(folder, context) };
 
             return true;
         }

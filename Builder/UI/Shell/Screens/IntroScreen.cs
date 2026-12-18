@@ -14,6 +14,7 @@ public static class IntroScreen
 {
     private const string SetUp = "Set up Alexandria on this machine";
     private const string Production = "Production deployment · coming soon";
+    private const string Update = "Update Alexandria";
     private const string SetUpBackups = "Set up regular backups";
     private const string BackUp = "Back up now";
     private const string Restore = "Restore the database";
@@ -64,10 +65,13 @@ public static class IntroScreen
         Action<Shell>? backUpDatabase = null,
         Action<Shell>? upgradeDatabase = null,
         Action<Shell>? setUpBackups = null,
-        Action<Shell>? restoreDatabase = null)
+        Action<Shell>? restoreDatabase = null,
+        Action<Shell>? updateAlexandria = null,
+        Func<string?>? findNotice = null)
     {
         var choices = new List<string> { SetUp, Production };
 
+        if (updateAlexandria is not null) choices.Add(Update);
         if (setUpBackups is not null) choices.Add(SetUpBackups);
         if (backUpDatabase is not null) choices.Add(BackUp);
         if (restoreDatabase is not null) choices.Add(Restore);
@@ -77,10 +81,21 @@ public static class IntroScreen
 
         while (true)
         {
-            var header = new Rows(
+            var rows = new List<IRenderable>
+            {
                 Views.Banner(),
                 Views.Note("Pick what to do. Each one asks before it changes anything."),
-                Views.Blank());
+                Views.Blank(),
+            };
+
+            // Looked up again each time, since the tool that was just open may have settled it.
+            if (findNotice?.Invoke() is { } notice)
+            {
+                rows.Add(Views.WarningPanel(notice));
+                rows.Add(Views.Blank());
+            }
+
+            var header = new Rows(rows);
 
             var choice = Widgets.AskSingleSelect(
                 shell,
@@ -104,6 +119,10 @@ public static class IntroScreen
             {
                 case SetUp:
                     return ScreenOutcome.Continue;
+
+                case Update:
+                    updateAlexandria!(shell);
+                    break;
 
                 case BackUp:
                     backUpDatabase!(shell);
@@ -144,6 +163,7 @@ public static class IntroScreen
         var text = choice switch
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account. Nothing is installed until you confirm the final summary.",
+            Update => "Moves an installation to the version of this Builder, with a backup first. If anything fails before it is open again, the old version comes back by itself.",
             BackUp => "Saves a tested copy of the database right away. Uploaded files are not included.",
             SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
             Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",

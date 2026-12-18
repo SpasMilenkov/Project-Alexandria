@@ -4,6 +4,7 @@ using Builder.Configuration;
 using Builder.Credentials;
 using Builder.Network;
 using Builder.SystemCheck;
+using Builder.Updates.Models;
 using Builder.Upgrades.Models;
 
 namespace Builder.Workflow;
@@ -40,6 +41,9 @@ public class InstallationContext
 
     // Started as `--upgrade database`: move the database to a newer Postgres instead.
     public UpgradeRequest? Upgrade { get; set; }
+
+    // Started as `--update`: move an installation to this Builder's release instead.
+    public UpdateRequest? Update { get; set; }
 
     // Said on the way out after Ctrl+C, when the usual message about the installation does not fit.
     public string? CancelledMessage { get; set; }
