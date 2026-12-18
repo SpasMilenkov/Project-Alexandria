@@ -9,9 +9,10 @@ as on Ubuntu 24.04, and no .NET runtime. Keep `Builder`, `Templates` and `Source
 ./Builder --update
 ```
 
-It moves the installation to the version in `VERSION`, built from the `Source` folder here. The
-database is backed up first, and if anything fails before the new version is open, the previous
-one comes back by itself. Nothing changes until you confirm it.
+It moves the installation to the version in `VERSION`, built from the `Source` folder here, or
+offers to download a newer one when there is one. The database is backed up first, and if anything
+fails before the new version is open, the previous one comes back by itself. Nothing changes until
+you confirm it.
 
 ## Install Alexandria
 

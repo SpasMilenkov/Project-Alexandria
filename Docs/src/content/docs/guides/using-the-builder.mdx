@@ -73,7 +73,7 @@ Every screen shows its own key hints. The common ones:
 | PageUp and PageDown | Scroll a screen that is taller than the terminal. |
 | Ctrl+C | Cancel and restore the terminal. |
 
-The theme choice is saved in `alexandria-installer/theme.json` under your user configuration folder (normally `~/.config`). A broken or unwritable preference never blocks setup.
+The theme choice, and whether to [look for new versions](#looking-for-new-versions), are saved in `alexandria-installer/theme.json` under your user configuration folder (normally `~/.config`). A broken or unwritable preference never blocks setup.
 
 ## The setup flow
 
@@ -328,14 +328,18 @@ A repair is not a way to move an installation. The project and volume identity, 
 
 ### Updating to a newer version
 
-Download the newest [release](https://github.com/SpasMilenkov/Project-Alexandria/releases), unpack it and start its Builder on the machine that runs Alexandria. The archive holds everything the update needs, including the source, so your own checkout stays as it is.
+Start the Builder you have on the machine that runs Alexandria, and choose **Update Alexandria** on the welcome screen. `Builder --update` opens the same thing.
+
+When there is a newer version, the Builder offers to download it into the `versions` folder of your installation's settings folder, about 10 MB. It checks the download and that the new version's Builder runs on this machine, and then that Builder opens in the same window. A download that fails or is cancelled changes nothing.
+
+Builders from before 0.2.0 cannot do this, and neither can a server that does not reach GitHub. In those cases, download the newest [release](https://github.com/SpasMilenkov/Project-Alexandria/releases) by hand and start its Builder on the machine that runs Alexandria:
 
 ```bash
 tar -xzf alexandria-builder-<version>-linux-x64.tar.gz
 ./alexandria-builder-<version>-linux-x64/Builder --update
 ```
 
-**Update Alexandria** on the welcome screen opens the same thing. If you pick an older installation in the setup wizard instead, the Builder leads you to the update. Alexandria has to be fully running when you start.
+A release comes with its own source, so your checkout stays as it is. Building the new version still downloads packages and base images, so the machine needs internet access either way. If you pick an older installation in the setup wizard instead, the Builder leads you to the update. Alexandria has to be fully running when you start.
 
 The Builder shows what is new and asks how to update:
 
@@ -364,6 +368,12 @@ The copies of the previous version stay until the next update, and the last scre
 The update refuses to start, with nothing changed, when not every service is running, such as after a repair that failed, when Docker's disk has too little free space, when the installation is newer than the Builder, or when the new version needs another major version of Postgres.
 
 It needs a downloaded release. If you run the Builder from a checkout instead, update the checkout yourself and [back up](/operations/backup-and-restore/) first, then run the Builder on the same settings folder. Nothing goes back by itself in that case: the server changes the database when it starts, and older images may not work with it afterwards.
+
+#### Looking for new versions
+
+The Builder asks GitHub for the newest version when the welcome screen opens, and names it there when yours is older. The request says nothing about your machine or installation, though GitHub sees your IP address as with any download. Without a network nothing is shown. **Stop looking for new versions** on the welcome screen switches it off, and choosing **Update Alexandria** still looks.
+
+To get releases from somewhere else, such as a copy on your own network, set `ALEXANDRIA_RELEASES_URL` to the address of a folder that holds a release's `release-manifest.json` and archive. It has to start with `https://`, or point to the same machine.
 
 ### Day-to-day commands
 
