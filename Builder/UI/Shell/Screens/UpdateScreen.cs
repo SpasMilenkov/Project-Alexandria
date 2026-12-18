@@ -187,7 +187,13 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
             shell.TakeEscape();
             var outcome = screens[index](shell);
 
-            if (outcome == ScreenOutcome.Abort) return false;
+            if (outcome == ScreenOutcome.Abort)
+            {
+                // The choices come back instead, and an update that succeeds from there is not a failure.
+                shell.Context.ShouldAbort = false;
+
+                return false;
+            }
 
             if (outcome != ScreenOutcome.Skip) movingBack = outcome == ScreenOutcome.Back;
 

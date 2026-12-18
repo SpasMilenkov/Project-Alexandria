@@ -140,6 +140,18 @@ public sealed class UpdateScreenTests : IDisposable
         draft.Should().BeNull();
     }
 
+    [Fact]
+    public void Run_systemCheckBlockedOnce_isNoFailureAfterTheUpdate()
+    {
+        _fixture.Checker.IsDockerBuildxInstalled().Returns(false, true);
+        using var h = new ShellHarness(new WaitOnlyKeys(new FakeKeys().Enter().Enter().Enter().Enter().Enter().Enter().Enter()));
+
+        Screen(null, true).Run(h.Shell).Should().BeTrue();
+
+        h.Output.Should().Contain("Docker Buildx plugin unavailable").And.Contain("Alexandria 0.2.0 is running");
+        h.Context.ShouldAbort.Should().BeFalse();
+    }
+
     // Versions from before 0.1.0 have no number, but had everything 0.1.0 came with
     [Theory]
     [InlineData(null, "0.1.0", false)]
