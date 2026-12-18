@@ -6,7 +6,7 @@ namespace Builder.Updates;
 public static class UpdateText
 {
     public const string NoRelease =
-        "This Builder cannot update, because it was not downloaded as a release or its Source folder is missing. " +
+        "This Builder runs from a checkout, so it cannot update an installation. " +
         "Download the newest release, unpack it and run the update from there.";
 
     public const string NothingChanged = "Nothing was changed.";

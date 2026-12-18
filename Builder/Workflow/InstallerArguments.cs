@@ -27,8 +27,9 @@ public static class InstallerArguments
                                 "with all later changes into a throwaway database and checks it, changing nothing.\n" +
                                 "--upgrade database moves the database to the Postgres version of the updated source, after a\n" +
                                 "backup. Alexandria is stopped meanwhile.\n" +
-                                "--update opens the update of an existing installation to this Builder's release. It goes back to\n" +
-                                "the previous version by itself when anything fails before the new one is open.\n" +
+                                "--update opens the update of an existing installation to the newest release, which is downloaded\n" +
+                                "after asking when this Builder is older. It goes back to the previous version by itself when\n" +
+                                "anything fails before the new one is open.\n" +
                                 "--version prints this Builder's version, followed by the commit it was built from for a\n" +
                                 "downloaded release. A release only installs from source at that same version.";
 

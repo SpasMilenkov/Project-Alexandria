@@ -5,6 +5,7 @@ using Builder.Credentials;
 using Builder.Network;
 using Builder.SystemCheck;
 using Builder.Updates.Models;
+using Builder.Updates.Services;
 using Builder.Upgrades.Models;
 
 namespace Builder.Workflow;
@@ -44,6 +45,9 @@ public class InstallationContext
 
     // Started as `--update`: move an installation to this Builder's release instead.
     public UpdateRequest? Update { get; set; }
+
+    // Another version's Builder that goes on from here, once this one has given the terminal back.
+    public BuilderHandover? Handover { get; set; }
 
     // Said on the way out after Ctrl+C, when the usual message about the installation does not fit.
     public string? CancelledMessage { get; set; }

@@ -1,11 +1,13 @@
 using AwesomeAssertions;
 using Builder.Catalog;
+using Builder.Common;
 using Builder.SystemCheck;
 using Builder.Tests.Backups;
 using Builder.Tests.Support;
 using Builder.Tests.Updates;
 using Builder.UI.Shell;
 using Builder.UI.Shell.Screens;
+using Builder.Updates;
 using Builder.Updates.Models;
 using Builder.Updates.Services;
 using Builder.Workflow;
@@ -18,6 +20,9 @@ public sealed class UpdateScreenTests : IDisposable
 {
     private readonly UpdateFixture _fixture = new();
     private readonly FakeBackupDocker _databases = new();
+    private Func<AvailableRelease> _findNewest = () => new FakeReleases("0.2.0").Release;
+    private FakeReleases _releases = new();
+    private BuilderHandover? _handover;
     private bool _worked;
 
     public UpdateScreenTests()
@@ -42,6 +47,65 @@ public sealed class UpdateScreenTests : IDisposable
         output.Should().Contain("From 0.1.0 to 0.2.0").And.Contain("Alexandria 0.2.0 is running").And.Contain("Settings that change");
         _worked.Should().BeTrue();
         _fixture.Folder.Read()!.Phase.Should().Be(UpdatePhase.Finished);
+    }
+
+    [Fact]
+    public void Run_newerVersionAvailable_isDownloadedAndGoesOnFromHere()
+    {
+        _findNewest = () => _releases.Release;
+
+        var output = Run(new FakeKeys().Enter().Enter());
+
+        output.Should().Contain("Alexandria 0.3.0 is available");
+        _worked.Should().BeTrue();
+        _fixture.Steps.Should().BeEmpty();
+        _handover!.Executable.Should().Be(Path.Combine(_fixture.Folder.ForVersion("0.3.0"), "Builder"));
+        _handover.Arguments.Should().Equal("--update", "--settings", _fixture.Target);
+    }
+
+    [Fact]
+    public void Run_newerVersionAvailable_canStillUseThisBuilder()
+    {
+        _findNewest = () => _releases.Release;
+
+        Run(new FakeKeys().Enter().Down().Enter().Enter().Enter().Enter().Enter()).Should().Contain("Alexandria 0.2.0 is running");
+
+        _handover.Should().BeNull();
+    }
+
+    [Fact]
+    public void Run_downloadFails_saysWhyAndStaysHere()
+    {
+        _releases = new FakeReleases(withSource: false);
+        _findNewest = () => _releases.Release;
+
+        Run(new FakeKeys().Enter().Enter().Enter()).Should().Contain("is not complete");
+
+        _worked.Should().BeFalse();
+        _handover.Should().BeNull();
+    }
+
+    [Fact]
+    public void Run_newestVersionUnknown_updatesToThisBuildersVersion()
+    {
+        _findNewest = () => throw new UpdateException("No network.");
+
+        Run(new FakeKeys().Enter().Enter().Enter().Enter().Enter()).Should().Contain("could not be checked").And.Contain("Alexandria 0.2.0 is running");
+    }
+
+    // An older Builder does not know the steps of the one that began it
+    [Fact]
+    public void Run_cutOffUpdateOfANewerBuilder_isLeftToThatBuilder()
+    {
+        Interrupt(UpdatePhase.Switching, to: "0.3.0");
+        var builder = Path.Combine(_fixture.Folder.ForVersion("0.3.0"), "Builder");
+        Directory.CreateDirectory(Path.GetDirectoryName(builder)!);
+        File.WriteAllText(builder, "binary");
+
+        Run(new FakeKeys().Enter());
+
+        _handover!.Executable.Should().Be(builder);
+        _fixture.Steps.Should().BeEmpty();
     }
 
     [Fact]
@@ -201,9 +265,9 @@ public sealed class UpdateScreenTests : IDisposable
         h.Context.CancelledMessage.Should().BeNull();
     }
 
-    private void Interrupt(UpdatePhase phase, bool kept = false) => _fixture.Folder.Save(new UpdateRecord
+    private void Interrupt(UpdatePhase phase, bool kept = false, string to = "0.2.0") => _fixture.Folder.Save(new UpdateRecord
     {
-        Phase = phase, Project = UpdateFixture.Project, From = "0.1.0", To = "0.2.0", StartedAt = DateTimeOffset.UnixEpoch, HelperImage = "image",
+        Phase = phase, Project = UpdateFixture.Project, From = "0.1.0", To = to, StartedAt = DateTimeOffset.UnixEpoch, HelperImage = "image",
         Services = ["nginx", "api", "pgbackrest", "postgres", "rabbitmq", "garage"], Kept = kept,
     });
 
@@ -212,6 +276,7 @@ public sealed class UpdateScreenTests : IDisposable
         using var h = new ShellHarness(new WaitOnlyKeys(keys));
         h.Context.PublicHostDraft = draft;
         _worked = Screen(settings, release).Run(h.Shell, folder);
+        _handover = h.Context.Handover;
 
         return h.Output;
     }
@@ -227,7 +292,7 @@ public sealed class UpdateScreenTests : IDisposable
 
         return new UpdateScreen(_fixture.Checker, _databases, _fixture.Stack, _fixture.Credentials, new ResourceCalculator(),
             new UpdateCheck(_fixture.Stack, _fixture.Docker, _fixture.Backups), _fixture.Update, release ? folder : null,
-            _ => settings is null ? [] : [settings]);
+            _ => settings is null ? [] : [settings], _ => _findNewest(), new ReleaseDownload(new HttpClient(_releases), new ProcessRunner()));
     }
 
     private static void WriteSourceFiles(string source)

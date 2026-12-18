@@ -4,6 +4,7 @@ using Builder.Tests.Support;
 using Builder.UI.Shell;
 using Builder.UI.Shell.Screens;
 using Builder.UI.Theming;
+using Builder.Updates.Services;
 using Builder.Workflow;
 
 namespace Builder.Tests.UI.Screens;
@@ -57,6 +58,15 @@ public class IntroScreenTests : IDisposable
         running.Should().BeGreaterThan(firstTime);
         output.IndexOf("Back up now", StringComparison.Ordinal).Should().BeGreaterThan(running);
         installer.Should().BeGreaterThan(output.IndexOf("Back up now", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Run_updateHandedOver_closesTheWizard()
+    {
+        using var h = new ShellHarness(new FakeKeys().Down().Enter());
+
+        IntroScreen.Run(h.Shell, UiPreferencesStore.Save, updateAlexandria: shell => shell.Context.Handover = new BuilderHandover("Builder", []))
+            .Should().Be(ScreenOutcome.Abort);
     }
 
     [Fact]

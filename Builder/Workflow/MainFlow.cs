@@ -50,6 +50,9 @@ public class MainFlow
     private readonly UpdateScreen _updateScreen;
     private readonly ReleaseFolder? _release = ReleaseFolder.Current();
 
+    // Each request has its own limit, since a download can take long on a slow connection.
+    private readonly HttpClient _releases = new() { Timeout = Timeout.InfiniteTimeSpan };
+
     public InstallationContext Context { get; } = new();
 
     public bool ShowSplash { get; set; }
@@ -81,8 +84,10 @@ public class MainFlow
         var updateBackups = new UpdateBackups(pgBackRestDocker, _regularBackup, databaseBackup, _backupFolders, _backupSchedule, _backupStatus, updateDocker);
         var update = new AlexandriaUpdate(_configService, _dockerService, updateDocker, updateBackups, _systemChecker,
             new InstallationModelPreparation(), new HttpsEndpointVerifier(), new ServerStart(updateDocker, TimeProvider.System), TimeProvider.System);
+        var feed = new ReleaseFeed(_releases, ReleaseFeed.Address);
         _updateScreen = new UpdateScreen(_systemChecker, _backupDocker, _dockerService, _credentialService, _resourceCalculator,
-            new UpdateCheck(_dockerService, updateDocker, pgBackRestDocker), update, _release, SettingsScreens);
+            new UpdateCheck(_dockerService, updateDocker, pgBackRestDocker), update, _release, SettingsScreens, feed.FindNewest,
+            new ReleaseDownload(_releases, runner));
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -177,7 +182,7 @@ public class MainFlow
                 {
                     if (LeadToUpdate(shell, Context.InstallPath, "The last update of this installation was not finished", UpdateText.Interrupted(unfinished)))
                     {
-                        return ScreenOutcome.Back;
+                        return AfterUpdate();
                     }
 
                     continue;
@@ -192,7 +197,7 @@ public class MainFlow
                     if (LeadToUpdate(shell, Context.InstallPath, "This installation is older than this Builder",
                             "It is updated instead of set up again, so there is a backup and a way back. You can change its settings on the way."))
                     {
-                        return ScreenOutcome.Back;
+                        return AfterUpdate();
                     }
 
                     continue;
@@ -241,6 +246,8 @@ public class MainFlow
 
         return true;
     }
+
+    private ScreenOutcome AfterUpdate() => Context.Handover is null ? ScreenOutcome.Back : ScreenOutcome.Abort;
 
     // The settings a running installation can change, apart from its storage, which only a repair resizes.
     private IReadOnlyList<Func<Shell, ScreenOutcome>> SettingsScreens(InstalledVersion installed) =>

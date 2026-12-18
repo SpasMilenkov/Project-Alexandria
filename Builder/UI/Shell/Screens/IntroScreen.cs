@@ -122,6 +122,10 @@ public static class IntroScreen
 
                 case Update:
                     updateAlexandria!(shell);
+
+                    // The new version's Builder goes on once this one has closed its window
+                    if (shell.Context.Handover is not null) return ScreenOutcome.Abort;
+
                     break;
 
                 case BackUp:
@@ -163,7 +167,7 @@ public static class IntroScreen
         var text = choice switch
         {
             SetUp => "A guided local install: features, network address, HTTPS and your admin account. Nothing is installed until you confirm the final summary.",
-            Update => "Moves an installation to the version of this Builder, with a backup first. If anything fails before it is open again, the old version comes back by itself.",
+            Update => "Moves an installation to the newest version, with a backup first. If anything fails before it is open again, the old version comes back by itself.",
             BackUp => "Saves a tested copy of the database right away. Uploaded files are not included.",
             SetUpBackups => "Full and incremental backups with every change in between, into a folder and optionally S3, and when they run.",
             Restore => "Brings back a regular backup, a moment in time or a saved copy, and keeps the current database.",

@@ -25,7 +25,8 @@ namespace Builder.UI.Shell.Screens;
 // through the same screens a new installation uses.
 public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases, IDockerService docker, ICredentialService credentials,
     IResourceCalculator calculator, UpdateCheck check, AlexandriaUpdate update, ReleaseFolder? release,
-    Func<InstalledVersion, IReadOnlyList<Func<Shell, ScreenOutcome>>> settingsScreens)
+    Func<InstalledVersion, IReadOnlyList<Func<Shell, ScreenOutcome>>> settingsScreens, Func<CancellationToken, AvailableRelease> findNewest,
+    ReleaseDownload download)
 {
     private const string Title = "Update Alexandria";
     private const string ChooseStep = "Installation";
@@ -37,11 +38,15 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
     private const string ChangeSettings = "Change settings first";
     private const string Start = "Update now";
     private const string Leave = "Go back";
+    private const string Download = "Download it and continue";
     private const string Finish = "Finish the update";
     private const string PutBack = "Put the previous version back";
     private const string StartPrevious = "Start the previous version";
 
     private const int ShownNotes = 14;
+
+    // Null for a Builder that runs from a checkout.
+    private readonly Version? _current = release?.Number ?? ReleaseFolder.CurrentNumber;
 
     // Opened by `--update`, as the only screen. Leaving without updating is not a failure.
     public ScreenOutcome RunAlone(Shell shell) => Run(shell, shell.Context.Update?.SettingsFolder) ? ScreenOutcome.Continue : ScreenOutcome.Abort;
@@ -61,20 +66,45 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
 
             var (target, database) = chosen;
 
-            if (new UpdateFolder(target).Unfinished() is { } record) return Continue(shell, task, target, record);
+            if (new UpdateFolder(target).Unfinished() is { } record)
+            {
+                if (NewerBuilder(target, record) is not { } builder) return Continue(shell, task, target, record);
 
-            if (release is null) throw new UpdateException(UpdateText.NoRelease);
+                HandOver(context, builder, target);
+
+                return true;
+            }
+
+            if (_current is null) throw new UpdateException(UpdateText.NoRelease);
 
             if (database is null) throw new UpdateException("The containers of this installation were not found in Docker. Start Alexandria first.");
 
             if (!database.Running) throw new UpdateException($"The database of {database.Project} is not running. Start Alexandria first.");
 
+            var (newer, problem) = FindNewer(shell, target);
+
+            if (newer is not null)
+            {
+                var choice = OfferDownload(shell, newer, InstalledVersion.Of(InstallationLoader.ReadSaved(target)));
+
+                if (choice is null or Leave) return true;
+
+                if (choice == Download)
+                {
+                    HandOver(context, Fetch(shell, newer, target), target);
+
+                    return true;
+                }
+            }
+
+            var own = release ?? throw new UpdateException(UpdateText.NoRelease);
+
             shell.SetMain(() => Working("Looking at the installation…"), [], animated: true);
-            var plan = shell.RunResponsive(() => check.Run(target, release, database, context.Cancellation.Token));
-            task.Fact("Version", $"{plan.Installed.Label} → {release.Label}");
+            var plan = shell.RunResponsive(() => check.Run(target, own, database, context.Cancellation.Token));
+            task.Fact("Version", $"{plan.Installed.Label} → {own.Label}");
             task.Step(ReviewStep);
 
-            return Review(shell, task, target, plan);
+            return Review(shell, task, target, plan, problem);
         }
         catch (Exception error) when (UpdateException.Explains(error))
         {
@@ -95,15 +125,88 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
         }
     }
 
+    // Null for both when this Builder already brings the newest version. The problem is why that is not
+    // known, which does not stand in the way of an update to this Builder's own version.
+    private (AvailableRelease? Newer, string? Problem) FindNewer(Shell shell, string target)
+    {
+        var installed = InstalledVersion.Of(InstallationLoader.ReadSaved(target));
+        shell.SetMain(() => Working("Looking for the newest version…"), [], animated: true);
+        AvailableRelease newest;
+
+        try
+        {
+            newest = shell.RunResponsive(() => findNewest(shell.Context.Cancellation.Token));
+        }
+        catch (UpdateException error) when (BringsUpdate(installed))
+        {
+            return (null, error.Message);
+        }
+
+        if (installed.IsOlderThan(newest.Number) && (release is null || newest.Number > release.Number)) return (newest, null);
+
+        if (!BringsUpdate(installed)) throw new UpdateException($"There is no newer version than Alexandria {installed.Display}, which is installed already.");
+
+        return (null, null);
+    }
+
+    // Test builds share a number, so only the same label means the same version.
+    private bool BringsUpdate(InstalledVersion installed) =>
+        release is not null && installed.Label != release.Label && !(installed.Number > release.Number);
+
+    private string? OfferDownload(Shell shell, AvailableRelease newer, InstalledVersion installed)
+    {
+        var useThis = $"Update to {_current} with this Builder";
+        var reason = release is null
+            ? "This Builder has lost its Source folder, so it cannot update on its own."
+            : $"This Builder is {release.Label}.";
+        var rows = new List<IRenderable>
+        {
+            Views.Heading(Title, $"Alexandria {newer.Label} is available. {reason}"),
+            Views.Note("Its Builder is downloaded, checked and opened here. It shows what changes and asks before it starts."),
+        };
+
+        if (newer.Notes is { } notes) rows.Add(Views.Note($"What is new: {notes}"));
+
+        rows.Add(Views.Blank());
+        string[] options = BringsUpdate(installed) ? [Download, useThis, Leave] : [Download, Leave];
+        var choice = Widgets.AskSingleSelect(shell, new Rows(rows), $"Get Alexandria {newer.Label}?", options, option => option);
+        shell.TakeEscape();
+
+        return choice;
+    }
+
+    // Returns the new Builder.
+    private string Fetch(Shell shell, AvailableRelease newer, string target)
+    {
+        var context = shell.Context;
+        var status = $"Downloading Alexandria {newer.Label}…";
+        context.CancelledMessage = "The download was cancelled. " + UpdateText.NothingChanged;
+        shell.SetMain(() => Working(Volatile.Read(ref status)), [], animated: true);
+        var folder = shell.RunResponsive(() => download.Run(newer, target, text => Volatile.Write(ref status, text), context.Cancellation.Token));
+
+        return Path.Combine(folder, ReleaseFolder.ExecutableName);
+    }
+
+    // A newer version's Builder began it, so only that one knows how to go on.
+    private string? NewerBuilder(string target, UpdateRecord record)
+    {
+        if (_current is null || InstalledVersion.NumberOf(record.To) is not { } number || number <= _current) return null;
+
+        var builder = Path.Combine(new UpdateFolder(target).ForVersion(record.To), ReleaseFolder.ExecutableName);
+
+        return File.Exists(builder) ? builder : null;
+    }
+
+    private static void HandOver(InstallationContext context, string builder, string target) =>
+        context.Handover = new BuilderHandover(builder, ["--update", "--settings", target]);
+
     // Without a database when the folder's containers are gone, which an update that was cut off does not need.
     private (string Folder, AlexandriaDatabase? Database)? Choose(Shell shell, ShellTask task, string? folder)
     {
         if (folder is null)
         {
-            var notes = release is null
-                ? new[] { "Moves an installation to a newer version." }
-                : [$"Moves an installation to Alexandria {release.Label}.", "Nothing changes until you confirm it."];
-            var chosen = DatabaseTaskPage.Choose(shell, task, Title, notes, checker, databases,
+            var chosen = DatabaseTaskPage.Choose(shell, task, Title,
+                ["Moves an installation to the newest version.", "Nothing changes until you confirm it."], checker, databases,
                 whenStopped: "Not running. Only an update that was cut off can be continued here.");
 
             if (chosen is null) return null;
@@ -135,11 +238,11 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
         }
     }
 
-    private bool Review(Shell shell, ShellTask task, string target, UpdatePlan plan)
+    private bool Review(Shell shell, ShellTask task, string target, UpdatePlan plan, string? problem)
     {
         while (true)
         {
-            var choice = Widgets.AskSingleSelect(shell, Offer(plan), "How do you want to update?", [SameSettings, ChangeSettings, Leave],
+            var choice = Widgets.AskSingleSelect(shell, Offer(plan, problem), "How do you want to update?", [SameSettings, ChangeSettings, Leave],
                 option => option, detailFor: option => option == ChangeSettings
                     ? Views.Note("Opens the features, network, certificate and audio model screens with your current choices. They take effect with the update.")
                     : null);
@@ -434,12 +537,18 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
         DatabaseTaskPage.Show(shell, [.. parts]);
     }
 
-    private static IRenderable Offer(UpdatePlan plan)
+    private static IRenderable Offer(UpdatePlan plan, string? problem)
     {
         var rows = new List<IRenderable>
         {
             Views.Heading(Title, $"From {plan.Installed.Display} to {plan.Release.Label}."),
         };
+
+        if (problem is not null)
+        {
+            rows.Add(Views.WarningPanel($"There may be a newer version, which could not be checked. {problem}"));
+            rows.Add(Views.Blank());
+        }
 
         if (plan.Notes.Count > 0)
         {
