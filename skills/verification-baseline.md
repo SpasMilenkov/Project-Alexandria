@@ -49,12 +49,11 @@ in place when you did not re-run that check.
     not defined". They are not part of the suite; leave them out of counts and verdicts.
 - `vue-tsc -p tsconfig.vitest.json` is not a gate and reports 83 errors as of 2026-11-26,
   mostly in app code; do not use it as evidence either way.
-- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-13 (3233
-  tests; the admin dashboard branch removed three volume-stats tests). Any failure is a
-  regression.
+- Backend `dotnet test Backend/Alexandria.Tests.Unit`: fully green as of 2026-12-18 (3275
+  tests). Any failure is a regression.
 - Backend `dotnet test Backend/Alexandria.Tests.Integration`: fully green as of 2026-12-08 (486
   tests). Any failure is a regression.
-- Builder `Builder.Tests`: 1249 passed, 27 skipped as of 2026-12-13, with the backup branch on
+- Builder `Builder.Tests`: 1415 passed, 32 skipped as of 2026-12-18, with the update branch on
   top of main. The skips are the opt-in Docker tests and are expected.
   `ProcessRunnerTests.Run_timeoutAfterOutput_retainsEvidenceAndStopsDescendant` failed once in a
   full run on 2026-12-11 while other checks loaded the machine, then passed alone and in a full
