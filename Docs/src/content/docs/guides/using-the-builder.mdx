@@ -20,6 +20,7 @@ The Builder targets a single Linux x64 machine with a local Docker engine. It wa
 - Builds the application images from your checkout and starts the services you selected.
 - Verifies the result: every selected service, the HTTPS address and a fresh administrator sign-in.
 - Can be run again on the same settings folder to change features, the address or certificate, or to rebuild after a source update. It will not overwrite credentials or data.
+- Can [update an installation to a newer version](#updating-to-a-newer-version), and goes back by itself if that fails.
 - Can test which GPUs can encode video for the transcoding worker.
 - Can save a tested [backup of the database](/operations/backup-and-restore/#back-up-the-database-with-builder), without uploaded files.
 - Can [move the database to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version).
@@ -54,7 +55,7 @@ A plain launch opens on an animated city splash when the terminal is large enoug
 The Builder's own source is used for the build, so keep the whole checkout together. Copying only `Builder.csproj` elsewhere does not work: the project links `Backend/Alexandria.Common/Auth/AccountValidationRules.cs` and uses `Builder/Directory.Packages.props`.
 
 <Aside type="note">
-`Builder/README.md` also describes publishing the Builder as a native executable. That is a build option, not a download: there is no published binary or image registry release. A native build must stay next to its `Templates/Local` folder, and the source checkout is still needed for Docker builds.
+Each [release](https://github.com/SpasMilenkov/Project-Alexandria/releases) also has the Builder as a native executable, which needs no .NET. Keep it together with the folders it comes with. A new installation still needs a source checkout of the same version, since the images are built on your machine.
 </Aside>
 
 ### Keys
@@ -76,7 +77,7 @@ The theme choice is saved in `alexandria-installer/theme.json` under your user c
 
 ## The setup flow
 
-The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers five choices: set up Alexandria, back up the database, upgrade the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
+The wizard has twelve steps, shown in a sidebar next to a live memory estimate. The welcome screen offers to set up Alexandria, [update it](#updating-to-a-newer-version), back up the database, upgrade the database, change the look, and "Production deployment", which is marked as coming soon and just exits. Press D on the welcome screen to open the [video GPU check](#gpu-and-video-encoding).
 
 <Steps>
 
@@ -263,6 +264,7 @@ The Builder stops and offers a menu: show container status, retry that stage (th
   - models/  verified audio model cache (analysis only)
   - init-output/  temporary storage bootstrap handoff
   - installer-logs/  one log per run, secrets redacted
+  - versions/  Builder and source of each version you updated to, with the settings from before the last update
 
 </FileTree>
 
@@ -278,6 +280,7 @@ Builder --diagnose gpu [--settings <installation-settings-folder>]
 Builder --backup database [--project <name>] [--name <text>] [--to <folder>]
 Builder --backup database --type full|incremental|auto [--project <name>]
 Builder --upgrade database [--project <name>]
+Builder --update [--settings <installation-settings-folder>]
 Builder --help
 ```
 
@@ -289,11 +292,12 @@ Builder --help
 | `--backup database` | Saves a tested copy of the database and exits, without the wizard. The options are described in [Backup & Restore](/operations/backup-and-restore/#back-up-the-database-with-builder). |
 | `--backup database --type full\|incremental\|auto` | Takes a full or incremental regular backup into every backup location and exits. `auto` takes a full one when the last full one is a week old, as the [schedule](/operations/backup-and-restore/#scheduling) does. Needs [regular backups](/operations/backup-and-restore/#regular-backups-with-builder) to be set up, and cannot be combined with `--name` or `--to`. |
 | `--upgrade database` | Moves the database to the Postgres version of the updated source, after a backup. Regular backups are moved along with it. Alexandria is stopped meanwhile. See [Upgrading to a newer Postgres version](/operations/backup-and-restore/#upgrading-to-a-newer-postgres-version). |
+| `--update` | Opens the [update](#updating-to-a-newer-version) of an existing installation to this Builder's version. Add `--settings` to name the installation; without it, you choose from a list. |
 | `--help` or `-h` | Prints the usage text. |
 
 Any other arguments print the usage text to the error stream and exit with status 2.
 
-Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run, and for `--backup database` and `--upgrade database`, if they did not finish), `2` for bad arguments or an unreadable configuration, `129` if its terminal was closed, and `130` when you cancel or the machine shuts down.
+Exit codes: `0` on success, `1` if setup did not complete (or, for `--diagnose gpu`, if the installed GPU fails, the test image cannot be built or no test could run, and for `--backup database`, `--upgrade database` and `--update`, if they did not finish), `2` for bad arguments or an unreadable configuration, `129` if its terminal was closed, and `130` when you cancel or the machine shuts down.
 
 Examples:
 
@@ -310,7 +314,7 @@ Run it again with the same settings folder to change an installation. The Builde
 
 1. Back up first. See [Operations, recovery and backups](/guides/operations/).
 
-2. Launch with `--settings`, or choose the same settings folder on the second screen.
+2. Launch with `--settings`, or choose the same settings folder on the second screen. After an [update](#updating-to-a-newer-version) the source is in the settings folder, under `versions/`, and the Builder uses it when the source folder you choose holds another version.
 
 3. Change what you need: toggle features, pick another audio model, change the address or port, or switch the certificate mode. The Builder recomputes resource limits and the video encoder choice for the current machine and selection.
 
@@ -322,13 +326,44 @@ What a repair preserves: every generated credential, the administrator account a
 
 A repair is not a way to move an installation. The project and volume identity, saved paths and Docker ownership labels must move together, so use the relocation steps in `scripts/installer/README.md`.
 
-### Upgrading to a newer version
+### Updating to a newer version
 
-The Builder never fetches source. Update your checkout yourself, for example with `git pull`, take a backup, then run the Builder against the same settings folder. Every run rebuilds the images (Docker's cache makes unchanged layers quick), restarts the services and runs all the checks again. The source revision and Builder version are recorded in `alexandria-config.json` and `INSTALLATION.txt`.
+Download the newest [release](https://github.com/SpasMilenkov/Project-Alexandria/releases), unpack it and start its Builder on the machine that runs Alexandria. The archive holds everything the update needs, including the source, so your own checkout stays as it is.
 
-<Aside type="caution">
-The Builder does not take a backup for you before an upgrade and cannot roll back a database change. A newer API can migrate the database when it starts, so going back to older images afterwards is not safe on its own. [Back up](/operations/backup-and-restore/) first, so you can restore the database that matches the older images.
+```bash
+tar -xzf alexandria-builder-<version>-linux-x64.tar.gz
+./alexandria-builder-<version>-linux-x64/Builder --update
+```
+
+**Update Alexandria** on the welcome screen opens the same thing. If you pick an older installation in the setup wizard instead, the Builder leads you to the update. Alexandria has to be fully running when you start.
+
+The Builder shows what is new and asks how to update:
+
+- **Update with the same settings** keeps all your choices. Features that came with a newer version stay off.
+- **Change settings first** opens the features, network, certificate and audio model screens with your current choices. New features are marked there. This is also the way to switch something off during the update.
+
+Nothing changes until you confirm the summary. Then:
+
+1. The database is backed up: a full [regular backup](/operations/backup-and-restore/#regular-backups-with-builder) if you have those, otherwise a [tested copy](/operations/backup-and-restore/#back-up-the-database-with-builder).
+2. The new version is built while Alexandria keeps running. This is the long part.
+3. Alexandria closes, and the Builder copies the database, the job queue and your settings.
+4. The new version starts and is checked, and opens to users last. This usually takes a few minutes, or longer when the database has much to change.
+
+If anything fails before the new version is open, or you cancel with Ctrl+C, **the previous version comes back by itself**, with its data from just before it was closed and with your previous settings. Once the new version is open, the Builder no longer goes back, because that would throw away what was saved since.
+
+If the machine or the terminal goes away in the middle, open the update again. It offers to put the previous version back, or to finish when the new one was already opening. The setup wizard leads you there too, and does not repair the installation before that is settled. Restoring and upgrading the database wait for it as well.
+
+Putting the previous version back also puts back its data from when the update closed Alexandria. If you started Alexandria by hand after the interruption and used it, [back up the database](/operations/backup-and-restore/#back-up-the-database-with-builder) first: everything saved since is lost otherwise.
+
+When the new version runs but its address cannot be reached from the server, for example because the server's IP address changed, the update finishes with a warning. Run the new Builder's setup on the same settings folder to enter the right address.
+
+<Aside type="note">
+The copies of the previous version stay until the next update, and the last screen shows how much space they take. Uploaded files are not copied, and the update does not change them.
 </Aside>
+
+The update refuses to start, with nothing changed, when not every service is running, such as after a repair that failed, when Docker's disk has too little free space, when the installation is newer than the Builder, or when the new version needs another major version of Postgres.
+
+It needs a downloaded release. If you run the Builder from a checkout instead, update the checkout yourself and [back up](/operations/backup-and-restore/) first, then run the Builder on the same settings folder. Nothing goes back by itself in that case: the server changes the database when it starts, and older images may not work with it afterwards.
 
 ### Day-to-day commands
 
