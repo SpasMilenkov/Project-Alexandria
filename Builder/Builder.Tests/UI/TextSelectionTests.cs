@@ -38,7 +38,7 @@ public sealed class TextSelectionTests
         string[] rows = ["2026-12-19 pulling the image", "alexandria-api from here", "done"];
         string[] lines = ["2026-12-19 pulling the image alexandria-api from here", "done"];
 
-        All(new LogText(rows, lines, Width)).Should().Be(string.Join("\n", lines));
+        All(new LogText(rows, lines)).Should().Be(string.Join("\n", lines));
     }
 
     [Fact]

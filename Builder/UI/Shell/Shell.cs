@@ -118,8 +118,8 @@ public sealed class Shell : IDisposable
 
     public bool AbortRequested { get; private set; }
 
-    // What was last copied with the mouse
-    public string? CopiedText { get; private set; }
+    // How many times text was copied with the mouse
+    public int MouseCopies { get; private set; }
 
     public int StepIndex { get; private set; }
 
@@ -196,25 +196,54 @@ public sealed class Shell : IDisposable
     {
         var painter = new FramePainter(AnsiConsole.Console);
 
-        lock (_frameGate) _painter = painter;
-
         AnsiConsole.Cursor.Hide();
 
         try
         {
             PlaySplash(painter);
+
+            // Only now, so nothing that is found during the splash draws a page over it
+            lock (_frameGate) _painter = painter;
+
             _keys.Enabled = AnsiConsole.Profile.Capabilities.Ansi;
             AnsiConsole.Console.WriteAnsi(MouseOn);
+            using var suspension = new Suspension(Suspend, Resume);
             StartFrameTimer();
             WalkScreens(screens);
         }
         finally
         {
-            StopFrameTimer();
-            lock (_frameGate) _painter = null;
-            _keys.Enabled = false;
-            AnsiConsole.Console.WriteAnsi(MouseOff);
-            AnsiConsole.Cursor.Show();
+            // Stopping the timer hands on an error from drawing, which must not keep the terminal as it is
+            try
+            {
+                StopFrameTimer();
+            }
+            finally
+            {
+                lock (_frameGate) _painter = null;
+                _keys.Enabled = false;
+                AnsiConsole.Console.WriteAnsi(MouseOff);
+                AnsiConsole.Cursor.Show();
+            }
+        }
+    }
+
+    // Ctrl+Z: the shell the user gets back must not receive mouse reports
+    private void Suspend()
+    {
+        lock (_frameGate) AnsiConsole.Console.WriteAnsi(MouseOff);
+    }
+
+    // Back from Ctrl+Z, with whatever was typed in the meantime on the screen
+    private void Resume()
+    {
+        lock (_frameGate)
+        {
+            if (_painter is null) return;
+
+            AnsiConsole.Console.WriteAnsi(MouseOn);
+            _painter.Forget();
+            Draw();
         }
     }
 
@@ -680,7 +709,7 @@ public sealed class Shell : IDisposable
         }
 
         TerminalClipboard.Copy(text);
-        CopiedText = text;
+        MouseCopies++;
         _copiedAt = Stopwatch.GetTimestamp();
         Refresh();
     }
@@ -702,9 +731,17 @@ public sealed class Shell : IDisposable
         lock (_frameGate)
         {
             // What can be scrolled is only known for a page that was laid out
-            if (_stale) ComposeFrame();
+            var unpainted = _stale;
 
-            if (!_mainOverflows) return false;
+            if (unpainted) ComposeFrame();
+
+            if (!_mainOverflows)
+            {
+                // Laying the page out did not show it
+                _stale = unpainted;
+
+                return false;
+            }
 
             var step = rows ?? Math.Max(1, _scrollPage - 1);
 
@@ -921,7 +958,8 @@ public sealed class Shell : IDisposable
 
     private List<SegmentLine> Viewport(List<SegmentLine> lines, int rows, int width)
     {
-        var lastFirst = lines.Count - rows;
+        // A tiny window keeps three rows even for a page that has fewer
+        var lastFirst = Math.Max(0, lines.Count - rows);
         _scroll = Math.Clamp(_scroll, 0, lastFirst);
         _scrollPage = rows;
 
