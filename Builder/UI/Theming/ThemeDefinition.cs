@@ -33,6 +33,8 @@ public sealed class ThemeDefinition
     public required Color WaterFill { get; init; }
     public required Color WaterColor { get; init; }
 
+    // Text on a block of the accent color
+    public Style FilledStyle => new(Light ? Color.White : Color.Black, Accent);
     public Style AccentStyle => new(Accent);
     public Style BorderStyle => new(BorderColor);
     public Style MutedStyle => new(MutedColor);

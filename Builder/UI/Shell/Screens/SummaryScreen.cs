@@ -41,10 +41,6 @@ public static class SummaryScreen
 
             var rows = new List<IRenderable>
             {
-                Views.Heading("Almost done - quick check", "Nothing has been written yet. Enter starts the installation."),
-                Views.Section("Your setup"),
-                BuildFacts(calculator, context, address),
-                Views.Blank(),
                 Views.Section($"Memory this will use ({(showBarChart ? "bar" : "breakdown")})"),
                 chart,
                 Views.Note("Planning estimate including memory headroom; actual use varies with workload."),
@@ -63,7 +59,12 @@ public static class SummaryScreen
                 rows.Add(note);
             }
 
-            return new Rows(rows);
+            return new SideBySide
+            {
+                Header = Views.Heading("Almost done - quick check", "Nothing has been written yet. Enter starts the installation."),
+                Left = new Rows(Views.Section("Your setup"), BuildFacts(calculator, context, address)),
+                Right = new Rows(rows),
+            };
         }
 
         while (true)

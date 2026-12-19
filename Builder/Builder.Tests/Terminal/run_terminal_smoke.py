@@ -169,16 +169,22 @@ def run_mode(command, repo, scratch, mode):
                 return False
 
         wait_until(theme_changed, "theme switching while the child is running")
+
+        # Only what follows the clear belongs to the new size; the rest of an older frame can still arrive before it
+        def repainted(start, text):
+            clear = output.find(b"\x1b[2J", start)
+
+            return clear >= 0 and text in ANSI.sub(b"", output[clear:])
+
         narrow_start = len(output)
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 18, 70, 0, 0))
         os.kill(pid, signal.SIGWINCH)
-        wait_until(lambda: b"\x1b[2J" in output[narrow_start:] and b"Installing Alexandria" in ANSI.sub(b"", output[narrow_start:]),
-                   "narrow terminal repaint")
+        # The page's heading is scrolled out of a window this short, the running stage is not
+        wait_until(lambda: repainted(narrow_start, b"Building Alexandria"), "narrow terminal repaint")
         wide_start = len(output)
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 30, 100, 0, 0))
         os.kill(pid, signal.SIGWINCH)
-        wait_until(lambda: b"\x1b[2J" in output[wide_start:] and b"Papyrus" in ANSI.sub(b"", output[wide_start:]),
-                   "wide terminal repaint")
+        wait_until(lambda: repainted(wide_start, b"Papyrus"), "wide terminal repaint")
         observed_children.update(descendants(pid))
         os.write(master, b"\x03")
         wait_until(lambda: exit_status is not None, "Ctrl+C cancellation", permit_exit=True)

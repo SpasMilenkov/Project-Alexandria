@@ -351,10 +351,11 @@ public static class RegularBackupScreen
     }
 
     // Shown once and typed back in full, so nothing is encrypted with a passphrase nobody kept.
-    private static string? AgreePassphrase(Shell shell)
+    internal static string? AgreePassphrase(Shell shell)
     {
         var passphrase = BackupPassphrase.Generate();
         var copied = false;
+        var mouseCopies = shell.MouseCopies;
 
         // Cleared only once it has been typed back, so a paste there still works, and history
         // tools keep less of it.
@@ -369,7 +370,8 @@ public static class RegularBackupScreen
         }
         finally
         {
-            if (copied) TerminalClipboard.Clear();
+            // Whatever was dragged over on these pages can hold a part of it
+            if (copied || shell.MouseCopies != mouseCopies) TerminalClipboard.Clear();
         }
     }
 
@@ -388,7 +390,7 @@ public static class RegularBackupScreen
         while (true)
         {
             IRenderable copyNote = copied
-                ? Views.Note("Copied, if your terminal allows it. If pasting gives nothing, select the passphrase with the mouse instead.")
+                ? Views.Note("Copied, if your terminal allows it. If pasting gives nothing, hold Shift while you select the passphrase with the mouse.")
                 : Views.Blank();
 
             shell.SetMain(new Rows(

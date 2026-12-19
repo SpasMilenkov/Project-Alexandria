@@ -73,12 +73,12 @@ public class IntroScreenTests : IDisposable
         });
         await updates.Start(CancellationToken.None);
 
-        // Past the look to the last entry, then set up
-        using var h = new ShellHarness(new FakeKeys().Down().Down().Enter().Enter());
+        // Past the update and the look to the last entry, then set up
+        using var h = new ShellHarness(new FakeKeys().Down().Down().Down().Enter().Enter());
 
-        IntroScreen.Run(h.Shell, UiPreferencesStore.Save, updates: updates);
+        IntroScreen.Run(h.Shell, UiPreferencesStore.Save, updateAlexandria: _ => { }, updates: updates);
 
-        h.Output.Should().Contain("Alexandria 0.3.0 is available").And.Contain("Stop looking for new versions");
+        h.Output.Should().Contain("UPDATE AVAILABLE").And.Contain("Alexandria 0.3.0").And.Contain("● 0.3.0").And.Contain("Stop looking for new versions");
         h.Output[h.Output.LastIndexOf("What would you like to do?", StringComparison.Ordinal)..].Should().Contain("Look for new versions");
         saved.Should().Equal(false);
     }

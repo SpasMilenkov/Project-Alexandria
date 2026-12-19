@@ -49,18 +49,21 @@ public static class SuccessScreen
             facts.Add(("Capabilities", string.Join(", ", FeatureCatalog.All.Where(feature => capabilities.IsEnabled(feature.Id)).Select(feature => feature.Label))));
 
             // The city from the opening splash, now with every block built
-            return new Rows(
-                new CityScene { Height = DeployScreen.CityStripRows, Complete = true },
-                Views.Blank(),
-                new Markup($"[bold {Theme.Active.Su}]✓ Alexandria is up and running[/]"),
-                Views.Highlight(origin),
-                Views.Blank(),
-                Views.Facts(facts),
-                Views.Blank(),
-                TrustNote(context),
-                Views.Note("Data uses Docker-managed volumes. Back up settings and data separately."),
-                Views.Note("Full details, trust fingerprint and start/stop/repair commands: " + Path.Combine(context.InstallPath, InstallationSummary.FileName)),
-                Views.Note("Services keep running after setup closes."));
+            return new SideBySide
+            {
+                Top = new Rows(
+                    new CityScene { Height = DeployScreen.CityStripRows, Complete = true },
+                    Views.Blank(),
+                    new Markup($"[bold {Theme.Active.Su}]✓ Alexandria is up and running[/]"),
+                    Views.Highlight(origin),
+                    Views.Blank()),
+                Left = Views.Facts(facts),
+                Right = new Rows(
+                    TrustNote(context),
+                    Views.Note("Data uses Docker-managed volumes. Back up settings and data separately."),
+                    Views.Note("Full details, trust fingerprint and start/stop/repair commands: " + Path.Combine(context.InstallPath, InstallationSummary.FileName)),
+                    Views.Note("Services keep running after setup closes.")),
+            };
         }
 
         while (true)

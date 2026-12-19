@@ -24,9 +24,12 @@ internal static class MemoryBudget
     // A note explains a highlighted share that the toggle does not change;
     // limitOwner names whose memory the bar is drawn against
     public static IRenderable Build(IReadOnlyList<MemorySegment> segments, long? machineMb, string featureLabel, string? note = null,
-        string limitOwner = "this computer")
+        string limitOwner = "this computer") =>
+        new SizedView(available => Build(segments, machineMb, featureLabel, note, limitOwner, Math.Min(available, MaxBarWidth)));
+
+    private static IRenderable Build(IReadOnlyList<MemorySegment> segments, long? machineMb, string featureLabel, string? note,
+        string limitOwner, int width)
     {
-        var width = Math.Min(Shell.MainContentWidth, MaxBarWidth);
         var usedMb = segments.Where(segment => !segment.Preview).Sum(segment => segment.MemoryMb);
         var previewMb = segments.Where(segment => segment.Preview).Sum(segment => segment.MemoryMb);
         var scaleMb = Math.Max(1, Math.Max(usedMb + previewMb, machineMb ?? 0));

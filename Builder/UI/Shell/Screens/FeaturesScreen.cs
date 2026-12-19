@@ -39,6 +39,7 @@ public static class FeaturesScreen
                 {
                     features.SetEnabled(f.Id, on);
                     lastToggle = (f.Id, on, Stopwatch.GetTimestamp());
+                    shell.RefreshAfter(ServiceChips.FlashLength);
                     PushStats();
                 },
                 f => isNew?.Invoke(f) == true ? f.Label + " · new" : f.Label,

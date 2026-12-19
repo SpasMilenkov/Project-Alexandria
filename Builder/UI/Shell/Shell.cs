@@ -12,13 +12,15 @@ using Spectre.Console.Rendering;
 
 namespace Builder.UI.Shell;
 
-// The persistent frame. One Live session spans the entire wizard; screens
-// swap the main pane and mutate the sidebar without ever tearing chrome down.
+// The persistent frame. One painter spans the entire wizard; screens swap
+// the main pane and mutate the sidebar without ever tearing chrome down.
 //
 // Global keys are handled before screens see anything:
 //   T          cycle the look, apply instantly, persist per press
-//   PgUp/PgDn  scroll the main pane when its content is taller than the window
+//   PgUp/PgDn  scroll the main pane when its content is taller than the window,
+//              as the mouse wheel does
 //   Ctrl+C     graceful abort routed to the cleanup hook
+// Dragging the mouse over the main pane copies the text under it.
 public sealed class Shell : IDisposable
 {
     public const int MinFullWidth = 100;
@@ -36,20 +38,35 @@ public sealed class Shell : IDisposable
     // How long the splash takes to fold away after a full build
     private const double SplashUnwindSeconds = 0.7;
 
+    // The blank row and the border above the main pane's content
+    private const int RowsAboveContent = 2;
+
+    private const int WheelStep = 3;
+
+    // Wide enough that nothing on a page wraps
+    private const int UnwrappedWidth = 10_000;
+
+    // Reports presses, drags and the wheel, with positions past column 223
+    private const string MouseOn = "\u001b[?1002h\u001b[?1006h";
+    private const string MouseOff = "\u001b[?1006l\u001b[?1002l";
+
+    private static readonly TimeSpan CopiedNotice = TimeSpan.FromSeconds(3);
+
     private const string InstallerTitle = "Alexandria setup";
 
     private static readonly KeyHint[] DefaultHints = [new("Enter", "continue"), new("Esc", "back")];
 
     private readonly object _frameGate = new();
-    private readonly Layout _layout = new("root");
-    private readonly IKeySource _keys;
-    private LiveDisplayContext? _liveContext;
+    private readonly MouseKeySource _keys;
+    private FramePainter? _painter;
     private SidebarModel _sidebar = new();
     private string _frameTitle = InstallerTitle;
     private IRenderable _mainContent = new Text(string.Empty);
     private Func<IRenderable>? _mainBuilder;
     private IReadOnlyList<KeyHint> _hints = DefaultHints;
-    private IRenderable? _mainPanel;
+    private IRenderable _mainPanel = new Text(string.Empty);
+    private IRenderable? _sidePanel;
+    private (int Width, int Height) _window;
     private bool _readFromTop;
     private bool _animateMain;
     private int _scroll;
@@ -58,13 +75,24 @@ public sealed class Shell : IDisposable
     private bool _escapeRequested;
     private CancellationTokenSource? _frameTimerCts;
     private Task? _frameTask;
-    private int _lastWidth = -1;
-    private int _lastHeight = -1;
+
+    // A change was left unpainted because more keys were waiting
+    private bool _stale;
+    private bool _resizing;
+    private long? _refreshAt;
+
+    private TextSelection? _selection;
+    private long? _copiedAt;
+
+    // The page as last laid out: all its lines, which of them the window shows and in how many rows
+    private List<SegmentLine> _lines = [];
+    private int _firstLine;
+    private int _contentRows;
 
     public Shell(InstallationContext context, IKeySource? keys = null)
     {
         Context = context;
-        _keys = new CancellableKeySource(keys ?? ConsoleKeySource.Instance, context.Cancellation.Token);
+        _keys = new MouseKeySource(new CancellableKeySource(keys ?? ConsoleKeySource.Instance, context.Cancellation.Token), OnMouse);
     }
 
     public InstallationContext Context { get; }
@@ -76,8 +104,8 @@ public sealed class Shell : IDisposable
     // Test seam: redirects look persistence to a scratch store
     internal Func<string, bool>? ThemeSaver { get; set; }
 
-    // Test seam: TestConsole reports interactive but buffers Live frames away
-    // from Output; harnesses disable Live to assert rendered content
+    // Test seam: TestConsole reports interactive, but a live frame is painted
+    // only inside RunAll; harnesses disable it to assert rendered content
     public bool EnableLive { get; set; } = true;
 
     // Plays the opening city before the first screen; off for repair runs
@@ -89,6 +117,9 @@ public sealed class Shell : IDisposable
     public bool GlobalsSuppressed { get; set; }
 
     public bool AbortRequested { get; private set; }
+
+    // How many times text was copied with the mouse
+    public int MouseCopies { get; private set; }
 
     public int StepIndex { get; private set; }
 
@@ -110,6 +141,17 @@ public sealed class Shell : IDisposable
             var column = width < MinFullWidth ? width : width - SidebarWidth - 1;
 
             return Math.Max(12, Math.Min(MaxContentMeasure, column - 2 - 2 * MainPadding - MainContentInset));
+        }
+    }
+
+    // Whether a page with two columns has room for both, for screens that show less in one
+    public static bool HasTwoColumns
+    {
+        get
+        {
+            var width = AnsiConsole.Profile.Width;
+
+            return width >= MinFullWidth && SideBySide.Fits(width - SidebarWidth - 1 - 2 - 2 * MainPadding - MainContentInset);
         }
     }
 
@@ -147,37 +189,62 @@ public sealed class Shell : IDisposable
         finally
         {
             StopFrameTimer();
-            lock (_frameGate) _liveContext = null;
         }
     }
 
     private void RunLive(IReadOnlyList<(string Title, Func<Shell, ScreenOutcome> Screen)> screens)
     {
-        // The frame is sized to the window, but a resize between measurement
-        // and paint can still overflow; cropping the top keeps the key bar
-        AnsiConsole.Live(_layout)
-            .AutoClear(true)
-            .Overflow(VerticalOverflow.Crop)
-            .Cropping(VerticalOverflowCropping.Top)
-            .Start(liveContext =>
-            {
-                lock (_frameGate) _liveContext = liveContext;
+        var painter = new FramePainter(AnsiConsole.Console);
 
-                try
-                {
-                    PlaySplash(liveContext);
-                    StartFrameTimer();
-                    WalkScreens(screens);
-                }
-                catch (ShellAbortException)
-                {
-                    // Leave Live normally so it restores the terminal itself
-                }
-                finally
-                {
-                    StopFrameTimer();
-                }
-            });
+        AnsiConsole.Cursor.Hide();
+
+        try
+        {
+            PlaySplash(painter);
+
+            // Only now, so nothing that is found during the splash draws a page over it
+            lock (_frameGate) _painter = painter;
+
+            _keys.Enabled = AnsiConsole.Profile.Capabilities.Ansi;
+            AnsiConsole.Console.WriteAnsi(MouseOn);
+            using var suspension = new Suspension(Suspend, Resume);
+            StartFrameTimer();
+            WalkScreens(screens);
+        }
+        finally
+        {
+            // Stopping the timer hands on an error from drawing, which must not keep the terminal as it is
+            try
+            {
+                StopFrameTimer();
+            }
+            finally
+            {
+                lock (_frameGate) _painter = null;
+                _keys.Enabled = false;
+                AnsiConsole.Console.WriteAnsi(MouseOff);
+                AnsiConsole.Cursor.Show();
+            }
+        }
+    }
+
+    // Ctrl+Z: the shell the user gets back must not receive mouse reports
+    private void Suspend()
+    {
+        lock (_frameGate) AnsiConsole.Console.WriteAnsi(MouseOff);
+    }
+
+    // Back from Ctrl+Z, with whatever was typed in the meantime on the screen
+    private void Resume()
+    {
+        lock (_frameGate)
+        {
+            if (_painter is null) return;
+
+            AnsiConsole.Console.WriteAnsi(MouseOn);
+            _painter.Forget();
+            Draw();
+        }
     }
 
     // The splash owns the whole window until a key is pressed. A key then
@@ -185,7 +252,7 @@ public sealed class Shell : IDisposable
     // had got to, so the map folds away into the wizard instead of being cut
     // off. A second key skips the rest. It is left out where it could not
     // look right: small, colorless or non-Unicode terminals.
-    private void PlaySplash(LiveDisplayContext liveContext)
+    private void PlaySplash(FramePainter painter)
     {
         if (!ShowSplash || !SplashFits()) return;
 
@@ -200,14 +267,14 @@ public sealed class Shell : IDisposable
             // A settled scene is repainted only when the window changes size
             if (frame != painted)
             {
-                PaintSplash(liveContext, elapsed);
+                PaintSplash(painter, elapsed);
                 painted = frame.Settled ? frame : default;
             }
 
             if (Keys.Poll() is { } key)
             {
                 AbortOnCtrlC(key);
-                UnwindSplash(liveContext, Math.Min(elapsed, CityScene.Duration));
+                UnwindSplash(painter, Math.Min(elapsed, CityScene.Duration));
 
                 return;
             }
@@ -216,7 +283,7 @@ public sealed class Shell : IDisposable
         }
     }
 
-    private void UnwindSplash(LiveDisplayContext liveContext, double from)
+    private void UnwindSplash(FramePainter painter, double from)
     {
         var duration = SplashUnwindSeconds * from / CityScene.Duration;
         var clock = Stopwatch.StartNew();
@@ -228,7 +295,7 @@ public sealed class Shell : IDisposable
             // Eased at both ends so the fold starts and lands gently
             var eased = progress * progress * (3 - 2 * progress);
 
-            PaintSplash(liveContext, from * (1 - eased));
+            PaintSplash(painter, from * (1 - eased));
 
             if (progress >= 1) return;
 
@@ -243,13 +310,14 @@ public sealed class Shell : IDisposable
         }
     }
 
-    private void PaintSplash(LiveDisplayContext liveContext, double elapsed)
+    private static void PaintSplash(FramePainter painter, double elapsed)
     {
-        ClearOnResize();
-        _layout.Update(new Rows(
-            new CityScene { Height = AnsiConsole.Profile.Height - 2, Splash = true, Elapsed = elapsed },
-            SplashPrompt(elapsed)));
-        liveContext.Refresh();
+        var window = (AnsiConsole.Profile.Width, AnsiConsole.Profile.Height);
+        var splash = new Rows(
+            new CityScene { Height = window.Height - 2, Splash = true, Elapsed = elapsed },
+            SplashPrompt(elapsed));
+
+        painter.Paint(SegmentLines.Render(splash, window.Width), window);
     }
 
     // Ctrl+C keeps its meaning during the splash: it aborts and never returns
@@ -355,13 +423,9 @@ public sealed class Shell : IDisposable
             _animateMain = animated;
             _hints = hints ?? DefaultHints;
             _readFromTop = readFromTop;
-            ComposeFrame();
+            Refresh();
 
-            if (UseLive)
-            {
-                _liveContext?.Refresh();
-            }
-            else if (_mainPanel is not null)
+            if (!UseLive)
             {
                 // Dry mode: emit the composed frame so output is observable
                 AnsiConsole.Write(_mainPanel);
@@ -422,13 +486,36 @@ public sealed class Shell : IDisposable
         }
     }
 
+    // Shows the current state. While more keys are waiting the frame would be
+    // outdated at once, so it is left to the last key or the frame timer.
     public void Refresh()
     {
         lock (_frameGate)
         {
-            ComposeFrame();
-            _liveContext?.Refresh();
+            if (_painter is not null && _keys.Waiting)
+            {
+                _stale = true;
+
+                return;
+            }
+
+            Draw();
         }
+    }
+
+    // For something on the page that changes by itself once, after this long
+    public void RefreshAfter(TimeSpan delay)
+    {
+        lock (_frameGate)
+        {
+            _refreshAt = Stopwatch.GetTimestamp() + (long)(delay.TotalSeconds * Stopwatch.Frequency);
+        }
+    }
+
+    private void Draw()
+    {
+        ComposeFrame();
+        _painter?.Paint(FrameLines(), _window);
     }
 
     // Returns true when the key was consumed as a global command; the caller
@@ -444,10 +531,10 @@ public sealed class Shell : IDisposable
             throw ShellAbortException.Instance;
         }
 
-        if (_mainOverflows && key.Key is ConsoleKey.PageUp or ConsoleKey.PageDown)
-        {
-            Scroll(key.Key == ConsoleKey.PageDown);
+        ClearSelection();
 
+        if (key.Key is ConsoleKey.PageUp or ConsoleKey.PageDown && Scroll(key.Key == ConsoleKey.PageDown))
+        {
             return true;
         }
 
@@ -533,17 +620,138 @@ public sealed class Shell : IDisposable
         return (renderable, inset, rightPad);
     }
 
-    private void Scroll(bool forward)
+    // Returns the key that a turn of the wheel stands for on a page with nothing to scroll, as
+    // terminals themselves do for full-screen programs
+    private ConsoleKeyInfo? OnMouse(MouseInput mouse)
     {
         lock (_frameGate)
         {
-            var step = Math.Max(1, _scrollPage - 1);
+            switch (mouse.Kind)
+            {
+                case MouseKind.WheelUp or MouseKind.WheelDown:
+                    var down = mouse.Kind == MouseKind.WheelDown;
+
+                    if (Scroll(down, WheelStep)) return null;
+
+                    return new ConsoleKeyInfo('\0', down ? ConsoleKey.DownArrow : ConsoleKey.UpArrow, false, false, false);
+                case MouseKind.Press:
+                    ClearSelection();
+
+                    if (IsOnContent(mouse)) _selection = StartSelection(mouse);
+
+                    break;
+                case MouseKind.Drag when _selection is not null:
+                    _selection = _selection with { Focus = PositionOf(mouse, _selection.Area) };
+                    Refresh();
+
+                    break;
+                case MouseKind.Release when _selection is not null:
+                    CopySelection();
+
+                    break;
+            }
+
+            return null;
+        }
+    }
+
+    private bool IsOnContent(MouseInput mouse)
+    {
+        var width = _sidePanel is null ? _window.Width : _window.Width - SidebarWidth - 1;
+        var row = mouse.Row - RowsAboveContent;
+
+        return mouse.Column > 0 && mouse.Column < width - 1 && row >= 0 && row < _contentRows;
+    }
+
+    private TextSelection StartSelection(MouseInput mouse)
+    {
+        var innerWidth = _window.Width - (_sidePanel is null ? 0 : SidebarWidth + 1) - 2 - 2 * MainPadding;
+        var contentWidth = Math.Min(innerWidth - MainContentInset, Measure(innerWidth));
+        var areas = _mainContent is SideBySide page ? page.Areas(contentWidth, MainContentInset) : [TextArea.Page];
+        var (line, column) = PositionOf(mouse, TextArea.Page);
+
+        // The last one that starts before the mouse, so the gap between two columns belongs to the left one
+        var area = areas.Last(area => line >= area.FirstLine && (column >= area.FirstColumn || area.FirstColumn == MainContentInset));
+
+        return new TextSelection { Anchor = PositionOf(mouse, area), Area = area };
+    }
+
+    // The place in the page's text, kept within the area and what the window shows of it
+    private (int Line, int Column) PositionOf(MouseInput mouse, TextArea area)
+    {
+        var line = _firstLine + mouse.Row - RowsAboveContent;
+        var first = Math.Max(_firstLine, area.FirstLine);
+        var last = Math.Min(Math.Min(_firstLine + _contentRows, _lines.Count), area.EndLine) - 1;
+
+        if (line < first) return (first, area.FirstColumn);
+        if (line > last) return (last, int.MaxValue - 1);
+
+        return (line, Math.Max(area.FirstColumn, mouse.Column - 1 - MainPadding));
+    }
+
+    private void CopySelection()
+    {
+        if (_selection?.Focus is null)
+        {
+            _selection = null;
+
+            return;
+        }
+
+        var (unwrapped, _, _) = FixedInset(_mainContent, UnwrappedWidth, MainContentInset, UnwrappedWidth);
+        var text = _selection.Text(_lines, SegmentLines.Render(unwrapped, UnwrappedWidth));
+
+        if (text.Length == 0)
+        {
+            ClearSelection();
+
+            return;
+        }
+
+        TerminalClipboard.Copy(text);
+        MouseCopies++;
+        _copiedAt = Stopwatch.GetTimestamp();
+        Refresh();
+    }
+
+    private void ClearSelection()
+    {
+        lock (_frameGate)
+        {
+            if (_selection?.Focus is not null) _stale = true;
+
+            _selection = null;
+            _copiedAt = null;
+        }
+    }
+
+    // False when the page fits and there is nothing to scroll
+    private bool Scroll(bool forward, int? rows = null)
+    {
+        lock (_frameGate)
+        {
+            // What can be scrolled is only known for a page that was laid out
+            var unpainted = _stale;
+
+            if (unpainted) ComposeFrame();
+
+            if (!_mainOverflows)
+            {
+                // Laying the page out did not show it
+                _stale = unpainted;
+
+                return false;
+            }
+
+            var step = rows ?? Math.Max(1, _scrollPage - 1);
 
             // The offset counts away from the anchor, so "forward" means
             // toward it only when reading from the bottom
             _scroll += forward == _readFromTop ? step : -step;
             _scroll = Math.Max(0, _scroll);
             Refresh();
+
+            return true;
         }
     }
 
@@ -568,8 +776,8 @@ public sealed class Shell : IDisposable
         }
     }
 
-    // Live only paints on explicit Refresh() and ReadKey never sees resizes;
-    // this timer is the single repaint heartbeat. Screens stay stateless:
+    // Frames are painted on explicit Refresh() and ReadKey never sees resizes;
+    // this timer covers what happens without a key. Screens stay stateless:
     // animated glyphs derive from wall-clock time, not from ticks raised here.
     private void StartFrameTimer()
     {
@@ -587,17 +795,7 @@ public sealed class Shell : IDisposable
             {
                 while (await timer.WaitForNextTickAsync(token))
                 {
-                    lock (_frameGate)
-                    {
-                        ClearOnResize();
-
-                        if (_animateMain && _mainBuilder is not null)
-                        {
-                            _mainContent = _mainBuilder();
-                        }
-
-                        Refresh();
-                    }
+                    lock (_frameGate) RefreshIfNeeded();
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -629,37 +827,31 @@ public sealed class Shell : IDisposable
         }
     }
 
-    // Resizes are invisible to a blocking ReadKey loop; the heartbeat notices
-    // dimension changes and clears so the next paint is a full recompose
-    private void ClearOnResize()
+    // Draws only with a reason to. A page that changes without a key has to
+    // say so: SetMain's animated, RefreshAfter() or its own Refresh().
+    private void RefreshIfNeeded()
     {
-        int width, height;
+        if (_painter is null) return;
 
-        try
-        {
-            width = Console.WindowWidth;
-            height = Console.WindowHeight;
-        }
-        catch (Exception error) when (error is IOException or PlatformNotSupportedException or InvalidOperationException)
-        {
-            // Redirected output has no window metrics to compare
-            return;
-        }
+        var resized = _painter.WindowChanged;
+        var due = _refreshAt is { } at && Stopwatch.GetTimestamp() >= at;
 
-        if (width == _lastWidth && height == _lastHeight)
-        {
-            return;
-        }
+        // The highlight and the notice go together, a moment after copying
+        if (_copiedAt is { } copied && Stopwatch.GetElapsedTime(copied) >= CopiedNotice) ClearSelection();
 
-        var first = _lastWidth == -1;
+        // A window dragged smaller and back between two ticks has lost cells
+        // without its size showing it, so the tick after a resize paints again
+        if (resized || _resizing) _painter.Forget();
 
-        _lastWidth = width;
-        _lastHeight = height;
+        if (!resized && !_resizing && !due && !_animateMain && !_stale) return;
 
-        if (!first)
-        {
-            AnsiConsole.Clear();
-        }
+        _resizing = resized;
+
+        if (due) _refreshAt = null;
+
+        if (_animateMain && _mainBuilder is not null) _mainContent = _mainBuilder();
+
+        Draw();
     }
 
     // Pure layout update; repainting happens only through Refresh() or
@@ -667,14 +859,16 @@ public sealed class Shell : IDisposable
     private void ComposeFrame()
     {
         var width = AnsiConsole.Profile.Width;
-        // One row stays blank above the frame so the last frame row never
-        // lands on the terminal's final line, where a newline would scroll it
-        var rows = Math.Max(8, AnsiConsole.Profile.Height - 1);
+        var height = AnsiConsole.Profile.Height;
+        // One row stays blank above the frame
+        var rows = Math.Max(8, height - 1);
         var narrow = width < MinFullWidth;
         var mainWidth = narrow ? width : width - SidebarWidth - 1;
 
-        var mainPanel = BuildMainPanel(mainWidth, rows);
-        IRenderable body = mainPanel;
+        _stale = false;
+        _window = (width, height);
+        _mainPanel = BuildMainPanel(mainWidth, rows);
+        _sidePanel = null;
 
         if (!narrow)
         {
@@ -683,18 +877,42 @@ public sealed class Shell : IDisposable
 
             var frameTitle = $"[bold]{Markup.Escape(_frameTitle)}[/]";
 
-            body = new Columns(mainPanel, Frame(sidebar, frameTitle, SidebarWidth, SidebarPadding)).Collapse();
+            _sidePanel = Frame(sidebar, frameTitle, SidebarWidth, SidebarPadding);
+        }
+    }
+
+    // Both panes have a fixed width, so their lines are joined directly; a
+    // Spectre layout would draw each of them again only to measure it
+    private List<SegmentLine> FrameLines()
+    {
+        var mainWidth = _sidePanel is null ? _window.Width : _window.Width - SidebarWidth - 1;
+        var main = SegmentLines.Render(_mainPanel, mainWidth);
+        var side = _sidePanel is null ? [] : SegmentLines.Render(_sidePanel, SidebarWidth);
+        var lines = new List<SegmentLine> { new() };
+
+        for (var row = 0; row < Math.Max(main.Count, side.Count); row++)
+        {
+            var line = new SegmentLine();
+
+            if (row < main.Count) line.AddRange(main[row]);
+
+            if (row < side.Count)
+            {
+                line.Add(new Segment(new string(' ', mainWidth + 1 - line.CellCount())));
+                line.AddRange(side[row]);
+            }
+
+            lines.Add(line);
         }
 
-        _layout.Update(new Rows(new Text(string.Empty), body));
-        _mainPanel = mainPanel;
+        return lines;
     }
 
     private IRenderable BuildMainPanel(int columnWidth, int totalRows)
     {
         var innerWidth = Math.Max(8, columnWidth - 2 - 2 * MainPadding);
         var innerRows = Math.Max(3, totalRows - 2);
-        var (content, _, _) = FixedInset(_mainContent, innerWidth, MainContentInset, MaxContentMeasure);
+        var (content, _, _) = FixedInset(_mainContent, innerWidth, MainContentInset, Measure(innerWidth));
         var lines = SegmentLines.Render(content, innerWidth);
         var hints = new List<KeyHint>(_hints);
         var footer = Footer(hints, innerWidth);
@@ -703,14 +921,24 @@ public sealed class Shell : IDisposable
         // Only a live window has a height to respect; dry output prints the
         // whole page so nothing is lost when stdout is not a terminal
         _mainOverflows = UseLive && lines.Count > available;
+        _lines = lines;
+
+        if (_selection is not null) lines = _selection.Highlight(lines, Theme.Active.FilledStyle);
 
         if (_mainOverflows)
         {
             hints.Add(new KeyHint("PgUp/PgDn", "scroll"));
             footer = Footer(hints, innerWidth);
             available = innerRows - footer.Count;
-            lines = Viewport(lines, Math.Max(3, available), innerWidth);
+            available = Math.Max(3, available);
+            lines = Viewport(lines, available, innerWidth);
         }
+        else
+        {
+            _firstLine = 0;
+        }
+
+        _contentRows = available;
 
         var parts = new List<IRenderable> { new SegmentLines(lines) };
 
@@ -724,14 +952,20 @@ public sealed class Shell : IDisposable
         return Frame(new Rows(parts), Header(), columnWidth, MainPadding);
     }
 
+    // Only a page with two columns goes past the readable width of one
+    private int Measure(int innerWidth) =>
+        _mainContent is SideBySide && SideBySide.Fits(innerWidth - MainContentInset) ? SideBySide.MaxWidth : MaxContentMeasure;
+
     private List<SegmentLine> Viewport(List<SegmentLine> lines, int rows, int width)
     {
-        var lastFirst = lines.Count - rows;
+        // A tiny window keeps three rows even for a page that has fewer
+        var lastFirst = Math.Max(0, lines.Count - rows);
         _scroll = Math.Clamp(_scroll, 0, lastFirst);
         _scrollPage = rows;
 
         var first = _readFromTop ? _scroll : lastFirst - _scroll;
         var view = lines.Skip(first).Take(rows).ToList();
+        _firstLine = first;
 
         if (first > 0)
         {
@@ -794,18 +1028,21 @@ public sealed class Shell : IDisposable
 
     private string Header()
     {
+        // In the frame, so nothing on the page moves. A terminal that does not take the text says nothing.
+        var copied = _copiedAt is null ? string.Empty : $"  {Ui.Success("✓ Copied")} {Ui.Muted("· nothing to paste? use Shift+drag")}";
+
         // The terminal's own text color, which suits its background whether it is dark or light
         var title = $"[bold]{Markup.Escape(ScreenTitle)}[/]";
 
         if (TotalSteps == 0)
         {
-            return title;
+            return title + copied;
         }
 
         var done = new string('█', StepIndex);
         var left = new string('░', TotalSteps - StepIndex);
 
-        return $"[{Theme.Active.Ac}]{done}[/][{Theme.Active.Bo}]{left}[/]  {title}  {Ui.Muted($"{StepIndex}/{TotalSteps}")}";
+        return $"[{Theme.Active.Ac}]{done}[/][{Theme.Active.Bo}]{left}[/]  {title}  {Ui.Muted($"{StepIndex}/{TotalSteps}")}{copied}";
     }
 
     private static Panel Frame(IRenderable content, string header, int width, int padding)

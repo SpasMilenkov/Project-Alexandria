@@ -27,7 +27,7 @@ public static class DeployScreen
     // seconds per real second, so each step builds in rather than jumping
     private const double CityCatchUpRate = 1.5;
 
-    private sealed record Stage(string Label, string State, string? Detail, TimeSpan Elapsed)
+    private sealed record Stage(string Label, string State, TimeSpan Elapsed)
     {
         public long Started { get; } = Stopwatch.GetTimestamp();
     }
@@ -38,6 +38,7 @@ public static class DeployScreen
         var context = shell.Context;
         var stages = new List<Stage>();
         var recent = new Queue<string>();
+        var output = new WorkOutput();
         var redactor = new SecretRedactor(() => context.Config.EnvironmentValues);
         var stateGate = new object();
         var completedPreparation = new HashSet<string>(StringComparer.Ordinal);
@@ -151,7 +152,8 @@ public static class DeployScreen
             lock (stateGate)
             {
                 index = stages.Count;
-                stages.Add(new Stage(label, "running", null, TimeSpan.Zero));
+                stages.Add(new Stage(label, "running", TimeSpan.Zero));
+                output.Clear();
             }
 
             log.Write("stage", label);
@@ -167,14 +169,15 @@ public static class DeployScreen
                     {
                         recent.Enqueue(safeLine);
                         while (recent.Count > 12) recent.Dequeue();
-                        stages[index] = stages[index] with { Detail = safeLine, Elapsed = clock.Elapsed };
+                        output.Add(safeLine);
+                        stages[index] = stages[index] with { Elapsed = clock.Elapsed };
                     }
                 });
                 context.Cancellation.Token.ThrowIfCancellationRequested();
 
                 lock (stateGate)
                 {
-                    stages[index] = stages[index] with { State = "done", Detail = null, Elapsed = clock.Elapsed };
+                    stages[index] = stages[index] with { State = "done", Elapsed = clock.Elapsed };
                     finishedStages.Add(label);
                 }
 
@@ -197,11 +200,13 @@ public static class DeployScreen
         void Render()
         {
             Stage[] snapshot;
+            IRenderable? work;
             double built;
 
             lock (stateGate)
             {
                 snapshot = stages.TakeLast(6).ToArray();
+                work = output.View(Shell.HasTwoColumns);
 
                 // A running stage counts for part of its share, so the
                 // drawing moves when a long stage starts, not only when it ends
@@ -210,12 +215,11 @@ public static class DeployScreen
                 built = Math.Min(1, (finishedStages.Count + running) / Math.Max(1, expectedStages));
             }
 
-            var rows = new List<IRenderable>
+            var top = new List<IRenderable>
             {
                 Views.Heading("Installing Alexandria",
                     "This takes a while on the first run: images are built from your source code."),
             };
-            var current = snapshot.LastOrDefault();
 
             // The city from the splash is laid out as the install advances
             // and only moves when a stage does; a failure leaves it where it got to
@@ -224,8 +228,8 @@ public static class DeployScreen
 
             if (AnsiConsole.Profile.Height >= CityStripMinHeight)
             {
-                rows.Add(new CityScene { Height = CityStripRows, Complete = true, Elapsed = cityShown });
-                rows.Add(Views.Blank());
+                top.Add(new CityScene { Height = CityStripRows, Complete = true, Elapsed = cityShown });
+                top.Add(Views.Blank());
             }
 
             var grid = new Grid()
@@ -249,20 +253,9 @@ public static class DeployScreen
                 grid.AddRow(new Markup(icon), new Markup(label), new Markup(Ui.Muted($"{elapsed.TotalSeconds:0}s")));
             }
 
-            rows.Add(grid);
-
-            if (current?.Detail is not null)
-            {
-                var detail = current.Detail.Length > 600 ? current.Detail[..600] : current.Detail;
-
-                rows.Add(Views.Blank());
-                rows.Add(new Callout(new Text(detail, Theme.Active.MutedStyle), Theme.Active.BorderStyle));
-            }
-
-            rows.Add(Views.Blank());
-            rows.Add(Views.Note("Ctrl+C stops child work and preserves services and data."));
-            rows.Add(Views.Note("Log: " + log.FilePath));
-            shell.SetMain(new Rows(rows), []);
+            shell.SetMain(Views.Working(new Rows(top), grid, work,
+                Views.Note("Ctrl+C stops child work and preserves services and data."),
+                Views.Note("Log: " + log.FilePath)), []);
         }
 
         void ValidateResume()
@@ -454,7 +447,7 @@ public static class DeployScreen
             offset = Math.Clamp(offset, 0, Math.Max(0, wrapped.Length - pageSize));
             shell.SetMain(new Rows(
                     new Markup($"[bold]{Markup.Escape(title)}[/]  {Ui.Muted($"lines {offset + 1}–{Math.Min(wrapped.Length, offset + pageSize)} of {wrapped.Length}")}"),
-                    new Text(string.Join("\n", wrapped.Skip(offset).Take(pageSize))),
+                    new LogText(wrapped.Skip(offset).Take(pageSize).ToArray(), lines),
                     Views.Note("Log: " + logPath)),
                 [new KeyHint("↑↓", "scroll"), new KeyHint("PgUp/PgDn", "page"), new KeyHint("Home/End", "jump"), new KeyHint("Enter", "back")]);
             var key = shell.Keys.Wait();
