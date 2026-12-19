@@ -37,6 +37,8 @@ Keep the whole checkout: Builder's project links `Backend/Alexandria.Common/Auth
 
 The wizard asks for separate source and installation settings folders, six feature toggles plus Off/Effnet/MAEST, storage capacity, one HTTPS address, certificates and an administrator account. Uploaded files/database state live in Docker-managed named volumes, outside the settings folder. Select that same settings folder on rerun to preserve the project's credentials, volumes and trust identity.
 
+Drag over text in the main pane to copy it; wrapped paths, commands and log lines come out as one line. The copy goes through the terminal (OSC 52), so it also works over SSH, but some terminals do not accept it. Hold Shift while dragging to use the terminal's own selection instead.
+
 Preselect an established installation explicitly, including when launching from another folder:
 
 ```bash

@@ -369,7 +369,7 @@ public static class RegularBackupScreen
         }
         finally
         {
-            if (copied) TerminalClipboard.Clear();
+            if (copied || shell.CopiedText?.Contains(passphrase, StringComparison.Ordinal) == true) TerminalClipboard.Clear();
         }
     }
 
@@ -388,7 +388,7 @@ public static class RegularBackupScreen
         while (true)
         {
             IRenderable copyNote = copied
-                ? Views.Note("Copied, if your terminal allows it. If pasting gives nothing, select the passphrase with the mouse instead.")
+                ? Views.Note("Copied, if your terminal allows it. If pasting gives nothing, hold Shift while you select the passphrase with the mouse.")
                 : Views.Blank();
 
             shell.SetMain(new Rows(

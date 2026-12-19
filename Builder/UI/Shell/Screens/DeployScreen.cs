@@ -454,7 +454,7 @@ public static class DeployScreen
             offset = Math.Clamp(offset, 0, Math.Max(0, wrapped.Length - pageSize));
             shell.SetMain(new Rows(
                     new Markup($"[bold]{Markup.Escape(title)}[/]  {Ui.Muted($"lines {offset + 1}–{Math.Min(wrapped.Length, offset + pageSize)} of {wrapped.Length}")}"),
-                    new Text(string.Join("\n", wrapped.Skip(offset).Take(pageSize))),
+                    new LogText(wrapped.Skip(offset).Take(pageSize).ToArray(), lines, width),
                     Views.Note("Log: " + logPath)),
                 [new KeyHint("↑↓", "scroll"), new KeyHint("PgUp/PgDn", "page"), new KeyHint("Home/End", "jump"), new KeyHint("Enter", "back")]);
             var key = shell.Keys.Wait();

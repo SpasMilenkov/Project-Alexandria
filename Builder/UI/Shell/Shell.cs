@@ -17,8 +17,10 @@ namespace Builder.UI.Shell;
 //
 // Global keys are handled before screens see anything:
 //   T          cycle the look, apply instantly, persist per press
-//   PgUp/PgDn  scroll the main pane when its content is taller than the window
+//   PgUp/PgDn  scroll the main pane when its content is taller than the window,
+//              as the mouse wheel does
 //   Ctrl+C     graceful abort routed to the cleanup hook
+// Dragging the mouse over the main pane copies the text under it.
 public sealed class Shell : IDisposable
 {
     public const int MinFullWidth = 100;
@@ -36,12 +38,26 @@ public sealed class Shell : IDisposable
     // How long the splash takes to fold away after a full build
     private const double SplashUnwindSeconds = 0.7;
 
+    // The blank row and the border above the main pane's content
+    private const int RowsAboveContent = 2;
+
+    private const int WheelStep = 3;
+
+    // Wide enough that nothing on a page wraps
+    private const int UnwrappedWidth = 10_000;
+
+    // Reports presses, drags and the wheel, with positions past column 223
+    private const string MouseOn = "\u001b[?1002h\u001b[?1006h";
+    private const string MouseOff = "\u001b[?1006l\u001b[?1002l";
+
+    private static readonly TimeSpan CopiedNotice = TimeSpan.FromSeconds(3);
+
     private const string InstallerTitle = "Alexandria setup";
 
     private static readonly KeyHint[] DefaultHints = [new("Enter", "continue"), new("Esc", "back")];
 
     private readonly object _frameGate = new();
-    private readonly IKeySource _keys;
+    private readonly MouseKeySource _keys;
     private FramePainter? _painter;
     private SidebarModel _sidebar = new();
     private string _frameTitle = InstallerTitle;
@@ -65,10 +81,18 @@ public sealed class Shell : IDisposable
     private bool _resizing;
     private long? _refreshAt;
 
+    private TextSelection? _selection;
+    private long? _copiedAt;
+
+    // The page as last laid out: all its lines, which of them the window shows and in how many rows
+    private List<SegmentLine> _lines = [];
+    private int _firstLine;
+    private int _contentRows;
+
     public Shell(InstallationContext context, IKeySource? keys = null)
     {
         Context = context;
-        _keys = new CancellableKeySource(keys ?? ConsoleKeySource.Instance, context.Cancellation.Token);
+        _keys = new MouseKeySource(new CancellableKeySource(keys ?? ConsoleKeySource.Instance, context.Cancellation.Token), OnMouse);
     }
 
     public InstallationContext Context { get; }
@@ -93,6 +117,9 @@ public sealed class Shell : IDisposable
     public bool GlobalsSuppressed { get; set; }
 
     public bool AbortRequested { get; private set; }
+
+    // What was last copied with the mouse
+    public string? CopiedText { get; private set; }
 
     public int StepIndex { get; private set; }
 
@@ -165,6 +192,8 @@ public sealed class Shell : IDisposable
         try
         {
             PlaySplash(painter);
+            _keys.Enabled = AnsiConsole.Profile.Capabilities.Ansi;
+            AnsiConsole.Console.WriteAnsi(MouseOn);
             StartFrameTimer();
             WalkScreens(screens);
         }
@@ -172,6 +201,8 @@ public sealed class Shell : IDisposable
         {
             StopFrameTimer();
             lock (_frameGate) _painter = null;
+            _keys.Enabled = false;
+            AnsiConsole.Console.WriteAnsi(MouseOff);
             AnsiConsole.Cursor.Show();
         }
     }
@@ -460,6 +491,8 @@ public sealed class Shell : IDisposable
             throw ShellAbortException.Instance;
         }
 
+        ClearSelection();
+
         if (key.Key is ConsoleKey.PageUp or ConsoleKey.PageDown && Scroll(key.Key == ConsoleKey.PageDown))
         {
             return true;
@@ -547,8 +580,99 @@ public sealed class Shell : IDisposable
         return (renderable, inset, rightPad);
     }
 
+    // Returns the key that a turn of the wheel stands for on a page with nothing to scroll, as
+    // terminals themselves do for full-screen programs
+    private ConsoleKeyInfo? OnMouse(MouseInput mouse)
+    {
+        lock (_frameGate)
+        {
+            switch (mouse.Kind)
+            {
+                case MouseKind.WheelUp or MouseKind.WheelDown:
+                    var down = mouse.Kind == MouseKind.WheelDown;
+
+                    if (Scroll(down, WheelStep)) return null;
+
+                    return new ConsoleKeyInfo('\0', down ? ConsoleKey.DownArrow : ConsoleKey.UpArrow, false, false, false);
+                case MouseKind.Press:
+                    ClearSelection();
+
+                    if (IsOnContent(mouse)) _selection = new TextSelection { Anchor = PositionOf(mouse) };
+
+                    break;
+                case MouseKind.Drag when _selection is not null:
+                    _selection = _selection with { Focus = PositionOf(mouse) };
+                    Refresh();
+
+                    break;
+                case MouseKind.Release when _selection is not null:
+                    CopySelection();
+
+                    break;
+            }
+
+            return null;
+        }
+    }
+
+    private bool IsOnContent(MouseInput mouse)
+    {
+        var width = _sidePanel is null ? _window.Width : _window.Width - SidebarWidth - 1;
+        var row = mouse.Row - RowsAboveContent;
+
+        return mouse.Column > 0 && mouse.Column < width - 1 && row >= 0 && row < _contentRows;
+    }
+
+    // The place in the page's text, kept within what the window shows of it
+    private (int Line, int Column) PositionOf(MouseInput mouse)
+    {
+        var line = _firstLine + mouse.Row - RowsAboveContent;
+        var last = Math.Min(_firstLine + _contentRows, _lines.Count) - 1;
+
+        if (line < _firstLine) return (_firstLine, MainContentInset);
+        if (line > last) return (last, int.MaxValue - 1);
+
+        return (line, Math.Max(MainContentInset, mouse.Column - 1 - MainPadding));
+    }
+
+    private void CopySelection()
+    {
+        if (_selection?.Focus is null)
+        {
+            _selection = null;
+
+            return;
+        }
+
+        var (unwrapped, _, _) = FixedInset(_mainContent, UnwrappedWidth, MainContentInset, UnwrappedWidth);
+        var text = _selection.Text(_lines, SegmentLines.Render(unwrapped, UnwrappedWidth));
+
+        if (text.Length == 0)
+        {
+            ClearSelection();
+
+            return;
+        }
+
+        TerminalClipboard.Copy(text);
+        CopiedText = text;
+        _copiedAt = Stopwatch.GetTimestamp();
+        Refresh();
+    }
+
+    private void ClearSelection()
+    {
+        lock (_frameGate)
+        {
+            if (_selection?.Focus is not null) _stale = true;
+
+            _selection = null;
+            _copiedAt = null;
+        }
+    }
+
     // False when the page fits and there is nothing to scroll
-    private bool Scroll(bool forward)
+    private bool Scroll(bool forward, int? rows = null)
     {
         lock (_frameGate)
         {
@@ -557,7 +681,7 @@ public sealed class Shell : IDisposable
 
             if (!_mainOverflows) return false;
 
-            var step = Math.Max(1, _scrollPage - 1);
+            var step = rows ?? Math.Max(1, _scrollPage - 1);
 
             // The offset counts away from the anchor, so "forward" means
             // toward it only when reading from the bottom
@@ -650,6 +774,9 @@ public sealed class Shell : IDisposable
         var resized = _painter.WindowChanged;
         var due = _refreshAt is { } at && Stopwatch.GetTimestamp() >= at;
 
+        // The highlight and the notice go together, a moment after copying
+        if (_copiedAt is { } copied && Stopwatch.GetElapsedTime(copied) >= CopiedNotice) ClearSelection();
+
         // A window dragged smaller and back between two ticks has lost cells
         // without its size showing it, so the tick after a resize paints again
         if (resized || _resizing) _painter.Forget();
@@ -732,14 +859,24 @@ public sealed class Shell : IDisposable
         // Only a live window has a height to respect; dry output prints the
         // whole page so nothing is lost when stdout is not a terminal
         _mainOverflows = UseLive && lines.Count > available;
+        _lines = lines;
+
+        if (_selection is not null) lines = _selection.Highlight(lines, SelectionStyle());
 
         if (_mainOverflows)
         {
             hints.Add(new KeyHint("PgUp/PgDn", "scroll"));
             footer = Footer(hints, innerWidth);
             available = innerRows - footer.Count;
-            lines = Viewport(lines, Math.Max(3, available), innerWidth);
+            available = Math.Max(3, available);
+            lines = Viewport(lines, available, innerWidth);
         }
+        else
+        {
+            _firstLine = 0;
+        }
+
+        _contentRows = available;
 
         var parts = new List<IRenderable> { new SegmentLines(lines) };
 
@@ -761,6 +898,7 @@ public sealed class Shell : IDisposable
 
         var first = _readFromTop ? _scroll : lastFirst - _scroll;
         var view = lines.Skip(first).Take(rows).ToList();
+        _firstLine = first;
 
         if (first > 0)
         {
@@ -821,20 +959,25 @@ public sealed class Shell : IDisposable
         return SegmentLines.Render(new Rows(new Rule().RuleStyle(Theme.Active.BorderStyle), new Markup(string.Join("\n", lines))), width);
     }
 
+    private static Style SelectionStyle() => new(Theme.Active.Light ? Color.White : Color.Black, Theme.Active.Accent);
+
     private string Header()
     {
+        // In the frame, so nothing on the page moves. A terminal that does not take the text says nothing.
+        var copied = _copiedAt is null ? string.Empty : $"  {Ui.Success("✓ Copied")} {Ui.Muted("· nothing to paste? use Shift+drag")}";
+
         // The terminal's own text color, which suits its background whether it is dark or light
         var title = $"[bold]{Markup.Escape(ScreenTitle)}[/]";
 
         if (TotalSteps == 0)
         {
-            return title;
+            return title + copied;
         }
 
         var done = new string('█', StepIndex);
         var left = new string('░', TotalSteps - StepIndex);
 
-        return $"[{Theme.Active.Ac}]{done}[/][{Theme.Active.Bo}]{left}[/]  {title}  {Ui.Muted($"{StepIndex}/{TotalSteps}")}";
+        return $"[{Theme.Active.Ac}]{done}[/][{Theme.Active.Bo}]{left}[/]  {title}  {Ui.Muted($"{StepIndex}/{TotalSteps}")}{copied}";
     }
 
     private static Panel Frame(IRenderable content, string header, int width, int padding)
