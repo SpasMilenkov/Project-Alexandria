@@ -113,6 +113,7 @@ public class MainFlow
             return;
         }
 
+        _updateNotice.Found = shell.Refresh;
         _updateNotice.Start(context.Cancellation.Token);
         shell.RunAll(
         [

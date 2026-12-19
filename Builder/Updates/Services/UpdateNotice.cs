@@ -17,6 +17,9 @@ public sealed class UpdateNotice(Func<CancellationToken, AvailableRelease> findN
 
     public AvailableRelease? Newer => Enabled ? _newer : null;
 
+    // Called once a newer release was found, from the thread that looked for it
+    public Action? Found { get; set; }
+
     public Task Start(CancellationToken cancellationToken)
     {
         if (!Available || !Enabled) return Task.CompletedTask;
@@ -28,7 +31,10 @@ public sealed class UpdateNotice(Func<CancellationToken, AvailableRelease> findN
                 var newest = findNewest(cancellationToken);
 
                 // An old Builder can be started again after the installation has moved on.
-                if (newest.Number > current && !isInstalled(newest)) _newer = newest;
+                if (newest.Number <= current || isInstalled(newest)) return;
+
+                _newer = newest;
+                Found?.Invoke();
             }
             catch (Exception error)
             {

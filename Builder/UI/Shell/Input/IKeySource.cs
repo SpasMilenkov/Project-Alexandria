@@ -15,4 +15,7 @@ public interface IKeySource
     }
 
     ConsoleKeyInfo? Poll();
+
+    // Whether a key was already pressed that nobody has read yet
+    bool Waiting => false;
 }

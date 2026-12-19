@@ -7,7 +7,7 @@ using Spectre.Console.Rendering;
 namespace Builder.UI.Shell.Input;
 
 // In-frame replacements for Spectre prompts, which cannot run inside the
-// persistent Live frame. Every control redraws the whole main pane on each
+// persistent frame. Every control redraws the whole main pane on each
 // keystroke through the shell, so the sidebar never stops being live.
 public static class Widgets
 {

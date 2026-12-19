@@ -7,11 +7,11 @@ namespace Builder.UI.Shell.Screens.Components;
 
 // The services a feature runs, one chip each. Right after the feature is
 // toggled they light up once, green when added and red when removed, then
-// settle; the shell's repaint heartbeat carries the change, so nothing
-// keeps moving once it has played.
+// settle; the screen asks the shell for one refresh after FlashLength, so
+// nothing keeps moving once it has played.
 internal sealed class ServiceChips : Renderable
 {
-    private static readonly TimeSpan FlashLength = TimeSpan.FromMilliseconds(600);
+    public static readonly TimeSpan FlashLength = TimeSpan.FromMilliseconds(600);
 
     public required IReadOnlyList<string> Names { get; init; }
 
