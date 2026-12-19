@@ -3,8 +3,9 @@
 # fresh checkout lacks, so parallel work gets their own bin/obj while sharing docs.
 #
 #   Copied (per worktree, safe to diverge): appsettings*.json, .env files, local stack config.
-#   Linked (one shared copy):               plans/, completed/, Essentia model files, and
-#                                           skills/ on branches that do not track it yet.
+#   Linked (one shared copy):               plans/, completed/, and skills/ on branches that
+#                                           do not track it yet.
+#   Hard-linked (no extra disk space):      Essentia model files.
 #
 # It never overwrites or deletes: an existing target path aborts the run, and any file the
 # branch already tracks is left as checked out. Remove a worktree with `git worktree remove`.
@@ -24,7 +25,7 @@ die() {
 }
 
 usage() {
-  sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -71,6 +72,7 @@ run() {
 
 COPIED=()
 LINKED=()
+HARD_LINKED=()
 START_REF=""
 
 # Checked against the branch's tree rather than the disk, so a dry run gives the same answer.
@@ -104,6 +106,27 @@ link_item() {
   run mkdir -p "$(dirname "$dest")"
   run ln -s "$src" "$dest"
   LINKED+=("$rel")
+}
+
+# The Essentia workers refuse symbolic links, whose targets do not exist inside the container
+# anyway. Another disk cannot share a hard link, so a worktree there gets a copy.
+hard_link_item() {
+  local rel="$1"
+  local src="$MAIN/$rel"
+  local dest="$TARGET/$rel"
+
+  [[ -f "$src" ]] || return 0
+  is_tracked "$rel" && return 0
+  [[ -e "$dest" || -L "$dest" ]] && return 0
+
+  run mkdir -p "$(dirname "$dest")"
+
+  if run ln "$src" "$dest" 2>/dev/null; then
+    HARD_LINKED+=("$rel")
+  else
+    run cp -a "$src" "$dest"
+    COPIED+=("$rel")
+  fi
 }
 
 # A pattern such as `completed/**` ignores a real folder's contents but not a symlink with
@@ -187,7 +210,7 @@ done
 # The folder tracks models.sha256, so link the large model files individually.
 for model in "$MAIN"/classificators/essentia/models/*; do
   [[ -e "$model" ]] || continue
-  link_item "${model#"$MAIN"/}"
+  hard_link_item "${model#"$MAIN"/}"
 done
 
 exclude_unignored_links
@@ -200,6 +223,11 @@ done
 
 echo "Linked ${#LINKED[@]} item(s) to the main checkout:"
 for item in "${LINKED[@]}"; do
+  echo "  $item"
+done
+
+echo "Hard-linked ${#HARD_LINKED[@]} model file(s):"
+for item in "${HARD_LINKED[@]}"; do
   echo "  $item"
 done
 
