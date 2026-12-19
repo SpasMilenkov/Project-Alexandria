@@ -1,3 +1,4 @@
+using Builder.AudioModels;
 using Builder.Backups.Commands;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
@@ -6,7 +7,6 @@ using Builder.Backups.Schedule;
 using Builder.Backups.Services;
 using Builder.Backups.Status;
 using Builder.Restores.Services;
-using Builder.Certificates;
 using Builder.Common;
 using Builder.Configuration;
 using Builder.Credentials;
@@ -19,6 +19,9 @@ using Builder.UI.Shell;
 using Builder.UI.Shell.Input;
 using Builder.UI.Shell.Screens;
 using Builder.UI.Shell.Screens.Components;
+using Builder.Updates;
+using Builder.Updates.Models;
+using Builder.Updates.Services;
 using Builder.Upgrades.Commands;
 using Builder.Upgrades.Models;
 using Builder.Upgrades.Services;
@@ -44,6 +47,12 @@ public class MainFlow
     private readonly BackupStatusReporter _backupStatus;
     private readonly TestRestore _testRestore;
     private readonly ChangeFileSwitch _changeFileSwitch;
+    private readonly UpdateScreen _updateScreen;
+    private readonly UpdateNotice _updateNotice;
+    private readonly ReleaseFolder? _release = ReleaseFolder.Current();
+
+    // Each request has its own limit, since a download can take long on a slow connection.
+    private readonly HttpClient _releases = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public InstallationContext Context { get; } = new();
 
@@ -63,8 +72,8 @@ public class MainFlow
         var pgBackRestDocker = new PgBackRestDocker(runner);
         _backupSchedule = new BackupSchedule(runner);
         _backupStatus = new BackupStatusReporter(pgBackRestDocker, _backupSchedule, TimeProvider.System);
-        _databaseUpgrade = new DatabaseUpgrade(upgradeDocker, pgBackRestDocker,
-            new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System), _backupFolders, _backupStatus);
+        var databaseBackup = new DatabaseBackup(_backupDocker, _backupFolders, TimeProvider.System);
+        _databaseUpgrade = new DatabaseUpgrade(upgradeDocker, pgBackRestDocker, databaseBackup, _backupFolders, _backupStatus);
         _regularBackup = new RegularBackup(pgBackRestDocker);
         _backupSetup = new BackupSetup(pgBackRestDocker, _backupFolders, TimeProvider.System);
         var restoreDocker = new RestoreDocker(runner);
@@ -72,6 +81,16 @@ public class MainFlow
         _testRestore = new TestRestore(pgBackRestDocker, restoreDocker, _regularBackup);
         _changeFileSwitch = new ChangeFileSwitch(pgBackRestDocker, _regularBackup, _backupStatus);
         _backupRecovery = new BackupRecovery(pgBackRestDocker, _backupSetup, _databaseRestore, TimeProvider.System);
+        var updateDocker = new UpdateDocker(runner);
+        var updateBackups = new UpdateBackups(pgBackRestDocker, _regularBackup, databaseBackup, _backupFolders, _backupSchedule, _backupStatus, updateDocker);
+        var update = new AlexandriaUpdate(_configService, _dockerService, updateDocker, updateBackups, _systemChecker,
+            new InstallationModelPreparation(), new HttpsEndpointVerifier(), new ServerStart(updateDocker, TimeProvider.System), TimeProvider.System);
+        var feed = new ReleaseFeed(_releases, ReleaseFeed.Address);
+        _updateNotice = new UpdateNotice(feed.FindNewest, ReleaseFolder.CurrentNumber, IsInstalled, UiPreferencesStore.ChecksForUpdates(),
+            UiPreferencesStore.SaveChecksForUpdates);
+        _updateScreen = new UpdateScreen(_systemChecker, _backupDocker, _dockerService, _credentialService, _resourceCalculator,
+            new UpdateCheck(_dockerService, updateDocker, pgBackRestDocker), update, _release, SettingsScreens, feed.FindNewest,
+            new ReleaseDownload(_releases, runner));
     }
 
     internal MainFlow(IDockerService dockerService) : this()
@@ -87,6 +106,14 @@ public class MainFlow
 
         shell.OnAbort = () => Cleanup();
 
+        if (context.Update is not null)
+        {
+            shell.RunAll([("Update", _updateScreen.RunAlone)]);
+
+            return;
+        }
+
+        _updateNotice.Start(context.Cancellation.Token);
         shell.RunAll(
         [
             ("Welcome", s => IntroScreen.Run(s, UiPreferencesStore.Save,
@@ -96,7 +123,11 @@ public class MainFlow
                 open => DatabaseUpgradeScreen.Run(open, _systemChecker, _backupDocker, _databaseUpgrade),
                 open => RegularBackupScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _backupSetup, _backupRecovery,
                     _backupSchedule, _backupStatus, _changeFileSwitch),
-                open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore))),
+                open => DatabaseRestoreScreen.Run(open, _systemChecker, _backupDocker, _backupFolders, _regularBackup, _databaseRestore),
+                // One that was cut off is continued without choosing it, since its containers can be gone.
+                open => _updateScreen.Run(open, InterruptedUpdate() is null ? null : SettingsFolder()),
+                InterruptedUpdate,
+                _updateNotice)),
             ("Where to install", SelectTarget),
             ("Features", s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb())),
             ("System check", s => SystemCheckScreen.Run(s, _systemChecker, _resourceCalculator)),
@@ -133,7 +164,7 @@ public class MainFlow
     public int UpgradeDatabase(UpgradeRequest request, TextWriter output, TextWriter errors) =>
         new DatabaseUpgradeCommand(_systemChecker, _backupDocker, _databaseUpgrade).Run(request, output, errors, Context.Cancellation.Token);
 
-    private ScreenOutcome SelectTarget(Shell shell)
+    internal ScreenOutcome SelectTarget(Shell shell)
     {
         while (true)
         {
@@ -151,47 +182,37 @@ public class MainFlow
 
             try
             {
-                var inspection = InstallationConfigurationResolver.Inspect(Context);
-                var source = Context.SourceRoot;
-                var target = Context.InstallPath;
-
-                Context.Config = inspection.SavedConfiguration ?? new InstallationConfig
+                // A repair would go on with half an update, and going back later would undo what was saved since.
+                if (new UpdateFolder(Context.InstallPath).Unfinished() is { } unfinished)
                 {
-                    Features = Context.Features,
-                };
-                Context.SourceRoot = source;
-                Context.InstallPath = target;
-                Context.IsRepair = inspection.HasEnvironment;
-                Context.OwnedHttpsPort = inspection.HasEnvironment
-                    ? Context.Config.Ports.GetValueOrDefault("HTTPS_PORT", Context.Config.PublicEndpoint.HttpsPort)
-                    : null;
-                Context.OwnsHttpRedirectPort = inspection.HasEnvironment &&
-                                               Context.Config.Ports.ContainsKey(PublicEndpoint.HttpRedirectPortKey);
-                Context.InspectedTarget = target;
-                Context.InstalledVideoGpu = inspection.ExistingEnvironment.GetValueOrDefault(VideoEncodingEnvironment.DeviceKey);
-
-                if (string.IsNullOrEmpty(Context.Config.PublicEndpoint.Host) &&
-                    Uri.TryCreate(inspection.ExistingEnvironment.GetValueOrDefault("BASE_URL"), UriKind.Absolute, out var existingOrigin) &&
-                    PublicEndpoint.TryNormalizeHost(existingOrigin.Host, out var existingHost, out _))
-                {
-                    Context.Config.PublicEndpoint.Host = existingHost;
-                    Context.Config.PublicEndpoint.HttpsPort = Context.OwnedHttpsPort ?? existingOrigin.Port;
-                }
-
-                if (inspection.HasEnvironment)
-                {
-                    Context.AdminAccount = new AdminAccountInput
+                    if (LeadToUpdate(shell, Context.InstallPath, "The last update of this installation was not finished", UpdateText.Interrupted(unfinished)))
                     {
-                        Email = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_EMAIL", string.Empty),
-                        Username = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_USERNAME", string.Empty),
-                        Password = inspection.ExistingEnvironment.GetValueOrDefault("ADMIN_PASSWORD", string.Empty),
-                    };
-                    Context.AdminUsernameCustomized = true;
+                        return AfterUpdate();
+                    }
+
+                    continue;
                 }
+
+                var inspection = InstallationConfigurationResolver.Inspect(Context);
+
+                // A repair by a newer Builder would move it to the new version without a backup or a way back.
+                if (ReleaseFolder.CurrentNumber is { } number &&
+                    NeedsUpdate(inspection, File.Exists(Path.Combine(Context.InstallPath, InstallationSummary.FileName)), number))
+                {
+                    if (LeadToUpdate(shell, Context.InstallPath, "This installation is older than this Builder",
+                            "It is updated instead of set up again, so there is a backup and a way back. You can change its settings on the way."))
+                    {
+                        return AfterUpdate();
+                    }
+
+                    continue;
+                }
+
+                InstallationLoader.Load(Context);
 
                 return outcome;
             }
-            catch (Exception ex) when (ex is IOException or InvalidOperationException or FormatException or System.Text.Json.JsonException)
+            catch (Exception ex) when (ex is IOException || UpdateException.Explains(ex))
             {
                 var message = ex.Message;
 
@@ -205,24 +226,74 @@ public class MainFlow
         }
     }
 
+    // One that never finished installing has nothing to lose, and the old layout is adopted by a repair.
+    // A repair that failed leaves another stage behind, but the summary of the finished installation stays.
+    internal static bool NeedsUpdate(InstallationInspection inspection, bool hasSummary, Version builder) =>
+        inspection is { IsLegacy: false, HasEnvironment: true, SavedConfiguration: { } saved } &&
+        (hasSummary || saved.Stage == "complete") && InstalledVersion.Of(saved).IsOlderThan(builder);
+
+    // False to choose another folder.
+    private bool LeadToUpdate(Shell shell, string folder, string title, string reason)
+    {
+        shell.SetMain(() => new Spectre.Console.Rows(
+                Views.InfoPanel(title, reason),
+                Views.Note(folder)),
+            [new KeyHint("Enter", "go to the update"), new KeyHint("Esc", "choose another folder")]);
+
+        if (Widgets.WaitForEnter(shell))
+        {
+            shell.TakeEscape();
+
+            return false;
+        }
+
+        _updateScreen.Run(shell, folder);
+
+        return true;
+    }
+
+    private ScreenOutcome AfterUpdate() => Context.Handover is null ? ScreenOutcome.Back : ScreenOutcome.Abort;
+
+    // The settings a running installation can change, apart from its storage, which only a repair resizes.
+    private IReadOnlyList<Func<Shell, ScreenOutcome>> SettingsScreens(InstalledVersion installed) =>
+    [
+        s => FeaturesScreen.Run(s, _resourceCalculator, MachineMemoryMb(), feature => UpdateScreen.IsNew(feature, installed)),
+        s => PortsScreen.Run(s, _portResolver, _systemChecker),
+        s => CertificateScreen.Run(s),
+        ModelSourceScreen.Run,
+    ];
+
+    // Only looks in the folder that was chosen, or where an installation would be by default. The
+    // update itself finds all of them.
+    private string? InterruptedUpdate()
+    {
+        try
+        {
+            return new UpdateFolder(SettingsFolder()).Unfinished() is { } record ? UpdateText.Notice(record) : null;
+        }
+        catch (Exception error) when (UpdateException.Explains(error))
+        {
+            return error.Message;
+        }
+    }
+
+    // In the folder the welcome screen looks at. Without an installation there, there may still be one elsewhere.
+    private bool IsInstalled(AvailableRelease release)
+    {
+        var folder = SettingsFolder();
+
+        return File.Exists(Path.Combine(folder, "alexandria-config.json")) &&
+               !InstalledVersion.Of(InstallationLoader.ReadSaved(folder)).IsOlderThan(release.Number);
+    }
+
+    private string SettingsFolder() =>
+        string.IsNullOrEmpty(Context.InstallPath) ? InstallerArguments.DefaultSettingsFolder(Context) : Context.InstallPath;
+
     private ScreenOutcome ReviewConfiguration(Shell shell)
     {
         try
         {
-            var inspection = InstallationConfigurationResolver.Inspect(Context);
-            LegacyInstallationIdentity? identity = null;
-
-            if (inspection.IsLegacy)
-            {
-                identity = _dockerService.DiscoverLegacyIdentity(Context.InstallPath,
-                    cancellationToken: Context.Cancellation.Token);
-            }
-
-            var config = InstallationConfigurationResolver.Resolve(Context, _credentialService, identity);
-            new CertificateService().Validate(Context.InstallPath, config.PublicEndpoint.Host, config.Certificates);
-            _dockerService.Configure(config, Context.Cancellation.Token);
-            _dockerService.VerifyInstallationOwnership(Context.InstallPath, config);
-            Context.ApprovedEnvironmentContent = inspection.ExistingEnvContent;
+            var inspection = InstallationLoader.Resolve(Context, _credentialService, _dockerService);
             Context.ExistingStackReady = false;
 
             if (inspection.HasEnvironment && File.Exists(Path.Combine(Context.InstallPath, "docker-compose.yml")))

@@ -167,8 +167,8 @@ importers:
   .:
     dependencies:
       '@iconify/vue':
-        specifier: 5.0.3
-        version: 5.0.3(vue@3.5.47(typescript@5.8.3))
+        specifier: 5.0.6
+        version: 5.0.6(vue@3.5.47(typescript@5.8.3))
       '@internationalized/date':
         specifier: 3.11.0
         version: 3.11.0
@@ -883,11 +883,6 @@ packages:
 
   '@iconify/utils@3.1.8':
     resolution: {integrity: sha512-+O6OVI44LJv3GEgH9SLfRiT0lII6WQtIaoUDj3/likUG8+Dc9DR6Q9UXs3d63wi7bYi+ogAlqZ/L2EhDeebHTA==}
-
-  '@iconify/vue@5.0.3':
-    resolution: {integrity: sha512-e9x6QZe2/HyeHUog0jzZJSZts7m/YntPYp/p4OqtZEXpHznxWnQpcX30YpuaUH43h69l3YeR1FCJ8V1t3qd7qA==}
-    peerDependencies:
-      vue: '>=3.0.0'
 
   '@iconify/vue@5.0.6':
     resolution: {integrity: sha512-Ed63Difh5rXCDC1XysRb2vP0f+sg4zG9tcQL5FJEvQZF9dVCBaq8NH13T6CUPrh0vXGxzajiuH5kU9tZfTZI3w==}
@@ -4925,11 +4920,6 @@ snapshots:
       '@antfu/install-pkg': 2.1.0
       '@iconify/types': 2.0.0
       import-meta-resolve: 4.2.0
-
-  '@iconify/vue@5.0.3(vue@3.5.47(typescript@5.8.3))':
-    dependencies:
-      '@iconify/types': 2.0.0
-      vue: 3.5.47(typescript@5.8.3)
 
   '@iconify/vue@5.0.6(vue@3.5.47(typescript@5.8.3))':
     dependencies:

@@ -4,8 +4,8 @@ using Builder.UI.Theming;
 
 namespace Builder.Preferences;
 
-// Loads and saves the installer's appearance preference from the user-level
-// config directory. Reading failures fall back to defaults silently (a broken
+// Loads and saves the installer's preferences from the user-level config
+// directory. Reading failures fall back to defaults silently (a broken
 // preference must never block install); saving failures are reported to the
 // caller so the user can be told their choice will not stick.
 public static class UiPreferencesStore
@@ -22,7 +22,25 @@ public static class UiPreferencesStore
         return SaveTo(PreferencesDirectory(), themeId);
     }
 
+    public static bool ChecksForUpdates() => ChecksForUpdatesIn(PreferencesDirectory());
+
+    public static bool SaveChecksForUpdates(bool enabled) => SaveChecksForUpdatesTo(PreferencesDirectory(), enabled);
+
     internal static string? LoadFrom(string directory)
+    {
+        var theme = Read(directory)?.Theme;
+
+        return string.IsNullOrWhiteSpace(theme) ? null : theme;
+    }
+
+    internal static bool SaveTo(string directory, string themeId) => Write(directory, preferences => preferences.Theme = themeId);
+
+    internal static bool ChecksForUpdatesIn(string directory) => Read(directory)?.CheckForUpdates ?? true;
+
+    internal static bool SaveChecksForUpdatesTo(string directory, bool enabled) =>
+        Write(directory, preferences => preferences.CheckForUpdates = enabled);
+
+    private static UiPreferences? Read(string directory)
     {
         try
         {
@@ -33,28 +51,27 @@ public static class UiPreferencesStore
                 return null;
             }
 
-            var preferences = JsonSerializer.Deserialize(
+            return JsonSerializer.Deserialize(
                 File.ReadAllText(path),
                 AlexandriaJsonContext.Default.UiPreferences);
-
-            return string.IsNullOrWhiteSpace(preferences?.Theme) ? null : preferences.Theme;
         }
         catch
         {
-            // Corrupt or unreadable preferences fall back to the default look
+            // Corrupt or unreadable preferences fall back to the defaults
             return null;
         }
     }
 
-    internal static bool SaveTo(string directory, string themeId)
+    // The other preferences share the file, so they are written back as they were
+    private static bool Write(string directory, Action<UiPreferences> change)
     {
         try
         {
             Directory.CreateDirectory(directory);
 
-            var json = JsonSerializer.Serialize(
-                new UiPreferences { Theme = themeId },
-                AlexandriaJsonContext.Default.UiPreferences);
+            var preferences = Read(directory) ?? new UiPreferences();
+            change(preferences);
+            var json = JsonSerializer.Serialize(preferences, AlexandriaJsonContext.Default.UiPreferences);
 
             File.WriteAllText(Path.Combine(directory, FileName), json);
 

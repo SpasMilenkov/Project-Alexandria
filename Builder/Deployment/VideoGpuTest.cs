@@ -18,7 +18,7 @@ public static partial class VideoGpuTest
     public const string StageLabel = "Testing the GPU for video";
 
     public static void Run(InstallationContext context, ResolvedCapabilities capabilities, IConfigurationService configuration,
-        IDockerService docker, Action<string> output)
+        IDockerService docker, Action<string> output, Action? rewrite = null)
     {
         var resources = context.Resources;
         var candidates = resources.VideoGpus;
@@ -33,7 +33,7 @@ public static partial class VideoGpuTest
             if (!VideoEncodingEnvironment.IsWiredTo(context.Config.EnvironmentValues, gpu))
             {
                 output($"Trying {gpu.Description} instead.");
-                Rewire(context, capabilities, configuration, docker, candidates.Skip(i).ToArray(), output);
+                Rewire(context, capabilities, configuration, docker, candidates.Skip(i).ToArray(), output, rewrite);
             }
 
             var result = docker.ProbeVideoGpus(context.InstallPath, [gpu.Path], output);
@@ -65,13 +65,13 @@ public static partial class VideoGpuTest
             resources.VideoGpuUnavailableReason = "no detected GPU could encode in the test after the build";
         }
 
-        Rewire(context, capabilities, configuration, docker, [], output);
+        Rewire(context, capabilities, configuration, docker, [], output, rewrite);
         context.VideoEncodingOutcome = "On the CPU, because " + lastFailure;
         output($"Video will be encoded on the CPU: {lastFailure}. Resource limits were recalculated for that.");
     }
 
     private static void Rewire(InstallationContext context, ResolvedCapabilities capabilities, IConfigurationService configuration,
-        IDockerService docker, IReadOnlyList<RenderNode> gpus, Action<string> output)
+        IDockerService docker, IReadOnlyList<RenderNode> gpus, Action<string> output, Action? rewrite)
     {
         var config = context.Config;
         var target = context.InstallPath;
@@ -80,9 +80,17 @@ public static partial class VideoGpuTest
         ResourceBudget.ApplyEnvironment(config.EnvironmentValues, capabilities, wiring);
         VideoEncodingEnvironment.Apply(config.EnvironmentValues, capabilities, wiring);
 
-        configuration.BeginGeneration(config, target);
-        EnvGenerator.WriteFile(Path.Combine(target, ".env"), config.EnvironmentValues);
-        configuration.WriteAllConfigFiles(config, target);
+        // An update tests before the installation's own files may change, and writes elsewhere.
+        if (rewrite is not null)
+        {
+            rewrite();
+        }
+        else
+        {
+            configuration.BeginGeneration(config, target);
+            EnvGenerator.WriteFile(Path.Combine(target, ".env"), config.EnvironmentValues);
+            configuration.WriteAllConfigFiles(config, target);
+        }
 
         if (!docker.ValidateConfiguration(target, output))
             throw new InvalidOperationException("Compose rejected the configuration rewritten after the GPU test.");

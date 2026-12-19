@@ -24,7 +24,7 @@ public static class Views
 
     private const string SpinnerGlyphs = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
-    public static IRenderable Banner()
+    public static IRenderable Banner() => new ThemedView(() =>
     {
         var wordmark = string.Join("\n", Wordmark.Select(line => $"[bold {Theme.Active.Ac}]{line}[/]"));
 
@@ -32,7 +32,7 @@ public static class Views
             new Markup(wordmark),
             new Markup($"[{Theme.Active.As}]{Tagline}[/]  {Ui.Muted(InstallerVersion)}"),
             Blank());
-    }
+    });
 
     public static IRenderable Title(string text)
     {
@@ -52,19 +52,19 @@ public static class Views
 
     public static IRenderable Section(string title)
     {
-        return new Rule($"[{Theme.Active.Ac}]{Markup.Escape(title)}[/]")
+        return new ThemedView(() => new Rule($"[{Theme.Active.Ac}]{Markup.Escape(title)}[/]")
             .LeftJustified()
-            .RuleStyle(Theme.Active.BorderStyle);
+            .RuleStyle(Theme.Active.BorderStyle));
     }
 
     public static IRenderable Note(string text)
     {
-        return new Markup(Ui.Muted(text));
+        return new ThemedView(() => new Markup(Ui.Muted(text)));
     }
 
     public static IRenderable Highlight(string text)
     {
-        return new Markup($"[bold {Theme.Active.Ac}]{Markup.Escape(text)}[/]");
+        return new ThemedView(() => new Markup($"[bold {Theme.Active.Ac}]{Markup.Escape(text)}[/]"));
     }
 
     public static IRenderable Blank()
@@ -89,22 +89,22 @@ public static class Views
     // Body arguments are markup; callers escape any value they did not write
     public static IRenderable InfoPanel(string title, string body)
     {
-        return Notice("●", Theme.Active.As, title, body);
+        return new ThemedView(() => Notice("●", Theme.Active.As, title, body));
     }
 
     public static IRenderable WarningPanel(string body)
     {
-        return Notice("!", Theme.Active.Wa, null, Markup.Escape(body));
+        return new ThemedView(() => Notice("!", Theme.Active.Wa, null, Markup.Escape(body)));
     }
 
     public static IRenderable ErrorPanel(string title, string body)
     {
-        return Notice("✗", Theme.Active.Er, title, body);
+        return new ThemedView(() => Notice("✗", Theme.Active.Er, title, body));
     }
 
     public static IRenderable SuccessPanel(string title, string body)
     {
-        return Notice("✓", Theme.Active.Su, title, body);
+        return new ThemedView(() => Notice("✓", Theme.Active.Su, title, body));
     }
 
     private static IRenderable Notice(string icon, string color, string? title, string body)
@@ -126,6 +126,13 @@ public static class Views
 
     public static IRenderable CheckList(IEnumerable<(string Label, bool Ok, string? Detail)> checks)
     {
+        var made = checks.ToArray();
+
+        return new ThemedView(() => CheckGrid(made));
+    }
+
+    private static IRenderable CheckGrid(IReadOnlyList<(string Label, bool Ok, string? Detail)> checks)
+    {
         var grid = new Grid()
             .AddColumn(new GridColumn().NoWrap().PadRight(1))
             .AddColumn(new GridColumn().NoWrap().PadRight(2))
@@ -145,14 +152,12 @@ public static class Views
     // marks a problem setup can continue past but should not ignore
     public static IRenderable AttentionPanel(string title, IReadOnlyList<string> points, bool severe)
     {
-        var color = severe ? Theme.Active.Er : Theme.Active.Wa;
-
-        return PointsCallout("!", color, title, points);
+        return new ThemedView(() => PointsCallout("!", severe ? Theme.Active.Er : Theme.Active.Wa, title, points));
     }
 
     public static IRenderable InfoPointsPanel(string title, IReadOnlyList<string> points)
     {
-        return PointsCallout("●", Theme.Active.As, title, points);
+        return new ThemedView(() => PointsCallout("●", Theme.Active.As, title, points));
     }
 
     private static IRenderable PointsCallout(string icon, string color, string title, IReadOnlyList<string> points)
@@ -224,6 +229,13 @@ public static class Views
 
     // Label/value pairs with the labels in one aligned, muted column
     public static IRenderable Facts(IEnumerable<(string Label, string Value)> facts)
+    {
+        var known = facts.ToArray();
+
+        return new ThemedView(() => FactGrid(known));
+    }
+
+    private static IRenderable FactGrid(IReadOnlyList<(string Label, string Value)> facts)
     {
         var grid = new Grid()
             .AddColumn(new GridColumn().NoWrap().PadRight(3))

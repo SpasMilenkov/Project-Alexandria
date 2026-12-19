@@ -77,6 +77,7 @@ export default defineConfig(({ mode }) => {
       exclude: ["@tiptap/core", "@tiptap/vue-3"],
     },
     resolve: {
+      dedupe: ['@iconify/vue'],
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
       },

@@ -12,8 +12,10 @@ namespace Builder.UI.Shell.Screens;
 public static class FeaturesScreen
 {
     // The computer's memory arrives as a parameter so tests stay independent
-    // of the machine running them; null leaves the bar unscaled
-    public static ScreenOutcome Run(Shell shell, IResourceCalculator calculator, long? machineMemoryMb = null)
+    // of the machine running them; null leaves the bar unscaled. During an update isNew marks what
+    // the installed version did not have.
+    public static ScreenOutcome Run(Shell shell, IResourceCalculator calculator, long? machineMemoryMb = null,
+        Func<InstallFeature, bool>? isNew = null)
     {
         var features = shell.Context.Features;
         (string Id, bool TurnedOn, long At)? lastToggle = null;
@@ -39,7 +41,7 @@ public static class FeaturesScreen
                     lastToggle = (f.Id, on, Stopwatch.GetTimestamp());
                     PushStats();
                 },
-                f => f.Label,
+                f => isNew?.Invoke(f) == true ? f.Label + " · new" : f.Label,
                 detailFor: index => Detail(features, FeatureCatalog.ToggleFeatures[index], machineMemoryMb, lastToggle));
 
             if (shell.TakeEscape())

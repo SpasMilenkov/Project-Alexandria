@@ -23,6 +23,21 @@ public class UiPreferencesStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_onePreference_keepsTheOther()
+    {
+        UiPreferencesStore.ChecksForUpdatesIn(_directory).Should().BeTrue();
+
+        UiPreferencesStore.SaveChecksForUpdatesTo(_directory, false);
+        UiPreferencesStore.LoadFrom(_directory).Should().BeNull();
+        UiPreferencesStore.SaveTo(_directory, "aurora");
+
+        UiPreferencesStore.ChecksForUpdatesIn(_directory).Should().BeFalse();
+
+        UiPreferencesStore.SaveChecksForUpdatesTo(_directory, true);
+        UiPreferencesStore.LoadFrom(_directory).Should().Be("aurora");
+    }
+
+    [Fact]
     public void Load_missingFile_returnsNull()
     {
         var loaded = UiPreferencesStore.LoadFrom(_directory);

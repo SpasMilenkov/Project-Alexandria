@@ -33,16 +33,22 @@ internal static partial class MigrationCheck
     }
 
     // The newest migration in the source checkout the stack runs from, or null without one.
-    public static string? FromSource(string sourceFolder)
+    public static string? FromSource(string sourceFolder) => AllFromSource(sourceFolder).Max(StringComparer.Ordinal);
+
+    // How many of the source's migrations a database at this one has not applied.
+    public static int CountNewer(string sourceFolder, string? applied) =>
+        AllFromSource(sourceFolder).Count(migration => applied is null || string.CompareOrdinal(migration, applied) > 0);
+
+    private static IEnumerable<string> AllFromSource(string sourceFolder)
     {
         var folder = Path.Combine([sourceFolder, .. MigrationsFolder]);
 
-        if (!Directory.Exists(folder)) return null;
+        if (!Directory.Exists(folder)) return [];
 
         return Directory.EnumerateFiles(folder, "*.cs")
             .Select(Path.GetFileNameWithoutExtension)
-            .Where(name => name is not null && MigrationName().IsMatch(name))
-            .Max(StringComparer.Ordinal);
+            .OfType<string>()
+            .Where(name => MigrationName().IsMatch(name));
     }
 
     // Migration IDs start with their UTC time, so ordinal order is the order they were made in.

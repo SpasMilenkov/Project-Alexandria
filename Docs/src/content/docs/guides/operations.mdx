@@ -68,7 +68,7 @@ Run Builder again, select the existing settings folder and its source checkout, 
 - **Retry** on a failure screen revalidates the environment and ownership and keeps verified preparation from that session. After an exit or cancellation, rerun with the same folder to resume.
 - Services that already started keep running after a failure, and cancelling stops installer work without tearing the stack down.
 - Repair does not reset an established administrator password, change an existing Garage capacity, or restore missing data. Restore a [backup](/operations/backup-and-restore/) for that.
-- Builder is not an upgrade rollback manager and cannot downgrade the database schema. Take a backup before changing source or image versions.
+- A repair does not move an installation to a newer version. Use the [update](/guides/using-the-builder/#updating-to-a-newer-version) for that: it takes a backup first and goes back by itself if it fails.
 
 To move an installation to another folder, follow the relocation procedure in `scripts/installer/README.md` in the source checkout.
 

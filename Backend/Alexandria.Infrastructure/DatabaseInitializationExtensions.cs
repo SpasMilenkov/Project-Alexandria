@@ -10,13 +10,18 @@ namespace Alexandria.Infrastructure;
 
 public static class DatabaseInitializationExtensions
 {
+    // A migration can rewrite or index a large table, which takes far longer than any request may.
+    private static readonly TimeSpan MigrationCommandTimeout = TimeSpan.FromHours(1);
+
     public static async Task InitializeDatabaseAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
         var logger = scope.ServiceProvider.GetRequiredService<ILogger<AlexandriaDbContext>>();
 
+        db.Database.SetCommandTimeout(MigrationCommandTimeout);
         await MigrateWithRetryAsync(db, logger);
+        db.Database.SetCommandTimeout((int?)null);
 
         var seeder = scope.ServiceProvider.GetRequiredService<AdminSeeder>();
         await seeder.SeedAsync();
@@ -37,7 +42,8 @@ public static class DatabaseInitializationExtensions
                 await db.Database.MigrateAsync();
                 return;
             }
-            catch (NpgsqlException ex) when (attempt < maxRetries)
+            // A migration that fails on the data itself fails the same way every time.
+            catch (NpgsqlException ex) when (ex.IsTransient && attempt < maxRetries)
             {
                 logger.LogWarning(ex,
                     "Database not ready (attempt {Attempt}/{Max}). Retrying in {Delay}s. Error: {Message}",

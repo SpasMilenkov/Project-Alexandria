@@ -111,6 +111,8 @@ try
         return 130;
     }
 
+    if (flow.Context.Handover is { } handover) return handover.Run(Console.Error);
+
     return flow.Context.Completed && !flow.Context.ShouldAbort ? 0 : 1;
 }
 catch (IOException error) when (terminalClosed)

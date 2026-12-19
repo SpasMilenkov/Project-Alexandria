@@ -1,5 +1,6 @@
 using System.Text.Json;
 using AwesomeAssertions;
+using Builder.Backups;
 using Builder.Backups.Files;
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
@@ -13,6 +14,8 @@ using Builder.Restores.Services;
 using Builder.Tests.Backups;
 using Builder.Tests.Backups.PgBackRest;
 using Builder.Tests.Upgrades;
+using Builder.Updates.Models;
+using Builder.Updates.Services;
 using NSubstitute;
 
 namespace Builder.Tests.Restores;
@@ -213,6 +216,21 @@ public sealed class DatabaseRestoreTests : IDisposable
 
         run.Should().Throw<RestoreException>();
         _steps.Should().EndWith(["report", "stop db-1", "copy back", "start api nginx"]);
+    }
+
+    // Going back later would replace what was restored
+    [Fact]
+    public void Run_updateWasCutOff_isRefusedBeforeAnythingStops()
+    {
+        new UpdateFolder(_root).Save(new UpdateRecord
+        {
+            Phase = UpdatePhase.Switching, Project = "p", From = "0.1.0", To = "0.2.0", StartedAt = DateTimeOffset.UnixEpoch, HelperImage = "image", Services = [],
+        });
+
+        var run = () => new DatabaseRestore(_backups, _docker, _stack, TimeProvider.System).Run(FakeBackupDocker.Local with { Folder = _root }, Latest, null, _token);
+
+        run.Should().Throw<BackupException>().WithMessage("*cut off*");
+        _steps.Should().BeEmpty();
     }
 
     private RestoreResult Run(RestorePoint point, bool running = true) =>

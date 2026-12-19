@@ -18,7 +18,7 @@
     "fmt:check": "oxfmt --check"
   },
   "dependencies": {
-    "@iconify/vue": "5.0.3",
+    "@iconify/vue": "5.0.6",
     "@internationalized/date": "3.11.0",
     "@nuxt/ui": "4.13.1",
     "@pinia/colada": "1.4.8",

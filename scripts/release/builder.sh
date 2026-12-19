@@ -95,6 +95,20 @@ rm -rf -- "$staging" "dist/$archive.tar.gz"
 mkdir -p "$staging"
 cp "$binary" "$staging/"
 cp -a "$publish/Templates" "$staging/"
+# The source this Builder installs from when it updates an installation. A test build also takes
+# uncommitted work, but never the untracked database dumps in backups/ or the old settings with their
+# passwords that the Builder keeps in recovery/.
+mkdir "$staging/Source"
+git ls-files -z --cached --others --exclude-standard -- . ':!backups' ':!recovery' |
+  while IFS= read -r -d '' file; do
+    if [[ -e "$file" ]]; then printf '%s\0' "$file"; fi
+  done |
+  xargs -0 cp --parents --preserve=mode,timestamps -t "$staging/Source"
+if [[ "$release" == true ]] && ! diff <(git ls-files | LC_ALL=C sort) \
+  <(cd "$staging/Source" && find . -type f | sed 's#^\./##' | LC_ALL=C sort); then
+  fail "the packaged source differs from the tracked files"
+fi
+echo "Source with $(find "$staging/Source" -type f | wc -l) files"
 sed "s/<version>/$version/g" scripts/release/builder-archive-readme.md > "$staging/README.md"
 printf '%s\n' "$label" > "$staging/VERSION"
 # Owned by root in the archive: extracting as root restores the recorded owner, and the builder's
@@ -102,10 +116,14 @@ printf '%s\n' "$label" > "$staging/VERSION"
 tar --owner=0 --group=0 --numeric-owner -C dist -czf "dist/$archive.tar.gz" "$archive"
 
 # What a later update reads to know which version is on offer. Published images will add their
-# digests to the empty list.
+# digests to the empty list. A test build has no page with its changes.
+notes=""
+if [[ "$release" == true ]]; then
+  notes="https://github.com/SpasMilenkov/Project-Alexandria/releases/tag/v$version"
+fi
 sha="$(sha256sum "dist/$archive.tar.gz" | cut -d ' ' -f 1)"
-printf '{\n  "version": "%s",\n  "commit": "%s",\n  "builder": {\n    "file": "%s",\n    "sha256": "%s"\n  },\n  "images": []\n}\n' \
-  "$label" "$commit" "$archive.tar.gz" "$sha" > dist/release-manifest.json
+printf '{\n  "version": "%s",\n  "commit": "%s",\n  "notes": "%s",\n  "builder": {\n    "file": "%s",\n    "sha256": "%s"\n  },\n  "images": []\n}\n' \
+  "$label" "$commit" "$notes" "$archive.tar.gz" "$sha" > dist/release-manifest.json
 (cd dist && sha256sum "$archive.tar.gz" release-manifest.json > SHA256SUMS)
 
 glibc="$(getconf GNU_LIBC_VERSION | cut -d ' ' -f 2)"

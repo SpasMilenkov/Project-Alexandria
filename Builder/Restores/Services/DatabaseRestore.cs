@@ -8,6 +8,7 @@ using Builder.Backups.PgBackRest.Services;
 using Builder.Backups.Services;
 using Builder.Backups.Status;
 using Builder.Restores.Models;
+using Builder.Updates.Services;
 using Builder.Upgrades.Services;
 
 namespace Builder.Restores.Services;
@@ -24,6 +25,7 @@ public sealed class DatabaseRestore(IPgBackRestDocker backups, IRestoreDocker do
     public RestoreResult Run(AlexandriaDatabase database, RestorePoint point, Action<RestoreStage>? onStage, CancellationToken cancellationToken)
     {
         Report(onStage, RestoreStage.Preparing);
+        UpdateFolder.RequireSettled(database.Folder);
         var target = backups.ReadStack(database, cancellationToken);
         var settings = backups.ReadSettings(target, cancellationToken);
         var source = Prepare(target, settings, point, cancellationToken);

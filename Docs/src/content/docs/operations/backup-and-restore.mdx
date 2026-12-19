@@ -562,7 +562,7 @@ The old volume is kept, and Builder prints the command that removes it. Until yo
 
 ## Keeping backups healthy
 
-- Take a backup before any change of source or image versions. Builder has no upgrade rollback and does not downgrade the database schema, so restoring a backup is the way back.
+- Take a backup before any change of source or image versions. The Builder's [update](/guides/using-the-builder/#updating-to-a-newer-version) does that itself and goes back if it fails. Once a newer version is open, or if you changed versions any other way, restoring a backup is the way back, since the database schema cannot be downgraded.
 - Repair does not restore missing data and does not reset an established administrator password.
 - Turn on Builder's [schedule](#scheduling) for regular backups. It takes a full backup weekly, an incremental one on the other days and a test restore every two weeks. Builder schedules nothing for your uploaded files and settings, so schedule the manual procedure for those yourself, for example with cron on the host, and plan for the downtime that a stopped-stack copy needs. Builder's `--backup database` command asks no questions and exits with `0` only when a backup was saved, so cron can also run tested copies.
 - Save the regular backups' passphrase outside the server, and rehearse a restore from the Builder's restore screen on a spare machine. [Test restores](#test-restores) check the backups themselves, but not that you can find the passphrase and run the restore when you need to.

@@ -1,6 +1,7 @@
 using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.Status;
+using Builder.Updates.Services;
 
 namespace Builder.Backups.PgBackRest.Services;
 
@@ -14,6 +15,7 @@ public sealed class ChangeFileSwitch(IPgBackRestDocker docker, RegularBackup reg
     // The backups from before cannot replay past the switch, so a full backup follows at once.
     public RegularBackupResult Run(AlexandriaDatabase database, CancellationToken cancellationToken)
     {
+        UpdateFolder.RequireSettled(database.Folder);
         var (stack, settings, container) = regular.Open(database, cancellationToken);
 
         // Written again so the new timeout starts with the restart too.

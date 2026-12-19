@@ -3,6 +3,7 @@ using Builder.Backups.Models;
 using Builder.Backups.PgBackRest.Models;
 using Builder.Backups.PgBackRest.Services;
 using Builder.Restores.Models;
+using Builder.Updates.Services;
 
 namespace Builder.Restores.Services;
 
@@ -16,6 +17,7 @@ public sealed class BackupRecovery(IPgBackRestDocker docker, BackupSetup setup, 
     public RecoveryConnection Connect(BackupStack stack, BackupSetupRequest request, CancellationToken cancellationToken)
     {
         RequireBucket(request);
+        UpdateFolder.RequireSettled(stack.WorkingDirectory);
         string? container = null;
         var added = false;
 

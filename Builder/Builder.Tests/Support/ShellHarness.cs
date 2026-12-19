@@ -19,7 +19,8 @@ public sealed class ShellHarness : IDisposable
     public InstallationContext Context { get; }
     public Shell Shell { get; }
 
-    public ShellHarness(IKeySource keys)
+    // A test of the whole wizard brings the context its flow works with.
+    public ShellHarness(IKeySource keys, InstallationContext? context = null)
     {
         Keys = keys;
         _original = AnsiConsole.Console;
@@ -28,7 +29,7 @@ public sealed class ShellHarness : IDisposable
         Console.Interactive();
         AnsiConsole.Console = Console;
 
-        Context = new InstallationContext();
+        Context = context ?? new InstallationContext();
         Context.Config.PublicEndpoint = new Builder.Network.PublicEndpoint { Host = "192.0.2.10", HttpsPort = 443 };
         Context.Config.ProjectName = "builder-ui-test";
 

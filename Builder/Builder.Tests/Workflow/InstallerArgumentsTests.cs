@@ -197,4 +197,17 @@ public class InstallerArgumentsTests
         context.InstallPath.Should().BeEmpty();
         context.Cancellation.Dispose();
     }
+
+    [Fact]
+    public void Apply_update_opensTheUpdateForTheGivenFolder()
+    {
+        var context = new InstallationContext { LaunchDirectory = "/srv" };
+
+        InstallerArguments.Apply(["--update", "--settings", "alexandria"], context).Should().BeTrue();
+
+        context.Update!.SettingsFolder.Should().Be("/srv/alexandria");
+        InstallerArguments.Apply(["--update"], context).Should().BeTrue();
+        context.Update.SettingsFolder.Should().BeNull();
+        ((Action)(() => InstallerArguments.Apply(["--update", "--project", "x"], context))).Should().Throw<ArgumentException>();
+    }
 }
