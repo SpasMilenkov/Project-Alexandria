@@ -144,6 +144,17 @@ public sealed class Shell : IDisposable
         }
     }
 
+    // Whether a page with two columns has room for both, for screens that show less in one
+    public static bool HasTwoColumns
+    {
+        get
+        {
+            var width = AnsiConsole.Profile.Width;
+
+            return width >= MinFullWidth && SideBySide.Fits(width - SidebarWidth - 1 - 2 - 2 * MainPadding - MainContentInset);
+        }
+    }
+
     private bool UseLive => EnableLive && AnsiConsole.Profile.Capabilities.Interactive;
 
     public void RunAll(IReadOnlyList<(string Title, Func<Shell, ScreenOutcome> Screen)> screens)
@@ -597,11 +608,11 @@ public sealed class Shell : IDisposable
                 case MouseKind.Press:
                     ClearSelection();
 
-                    if (IsOnContent(mouse)) _selection = new TextSelection { Anchor = PositionOf(mouse) };
+                    if (IsOnContent(mouse)) _selection = StartSelection(mouse);
 
                     break;
                 case MouseKind.Drag when _selection is not null:
-                    _selection = _selection with { Focus = PositionOf(mouse) };
+                    _selection = _selection with { Focus = PositionOf(mouse, _selection.Area) };
                     Refresh();
 
                     break;
@@ -623,16 +634,30 @@ public sealed class Shell : IDisposable
         return mouse.Column > 0 && mouse.Column < width - 1 && row >= 0 && row < _contentRows;
     }
 
-    // The place in the page's text, kept within what the window shows of it
-    private (int Line, int Column) PositionOf(MouseInput mouse)
+    private TextSelection StartSelection(MouseInput mouse)
+    {
+        var innerWidth = _window.Width - (_sidePanel is null ? 0 : SidebarWidth + 1) - 2 - 2 * MainPadding;
+        var contentWidth = Math.Min(innerWidth - MainContentInset, Measure(innerWidth));
+        var areas = _mainContent is SideBySide page ? page.Areas(contentWidth, MainContentInset) : [TextArea.Page];
+        var (line, column) = PositionOf(mouse, TextArea.Page);
+
+        // The last one that starts before the mouse, so the gap between two columns belongs to the left one
+        var area = areas.Last(area => line >= area.FirstLine && (column >= area.FirstColumn || area.FirstColumn == MainContentInset));
+
+        return new TextSelection { Anchor = PositionOf(mouse, area), Area = area };
+    }
+
+    // The place in the page's text, kept within the area and what the window shows of it
+    private (int Line, int Column) PositionOf(MouseInput mouse, TextArea area)
     {
         var line = _firstLine + mouse.Row - RowsAboveContent;
-        var last = Math.Min(_firstLine + _contentRows, _lines.Count) - 1;
+        var first = Math.Max(_firstLine, area.FirstLine);
+        var last = Math.Min(Math.Min(_firstLine + _contentRows, _lines.Count), area.EndLine) - 1;
 
-        if (line < _firstLine) return (_firstLine, MainContentInset);
+        if (line < first) return (first, area.FirstColumn);
         if (line > last) return (last, int.MaxValue - 1);
 
-        return (line, Math.Max(MainContentInset, mouse.Column - 1 - MainPadding));
+        return (line, Math.Max(area.FirstColumn, mouse.Column - 1 - MainPadding));
     }
 
     private void CopySelection()
@@ -850,7 +875,7 @@ public sealed class Shell : IDisposable
     {
         var innerWidth = Math.Max(8, columnWidth - 2 - 2 * MainPadding);
         var innerRows = Math.Max(3, totalRows - 2);
-        var (content, _, _) = FixedInset(_mainContent, innerWidth, MainContentInset, MaxContentMeasure);
+        var (content, _, _) = FixedInset(_mainContent, innerWidth, MainContentInset, Measure(innerWidth));
         var lines = SegmentLines.Render(content, innerWidth);
         var hints = new List<KeyHint>(_hints);
         var footer = Footer(hints, innerWidth);
@@ -861,7 +886,7 @@ public sealed class Shell : IDisposable
         _mainOverflows = UseLive && lines.Count > available;
         _lines = lines;
 
-        if (_selection is not null) lines = _selection.Highlight(lines, SelectionStyle());
+        if (_selection is not null) lines = _selection.Highlight(lines, Theme.Active.FilledStyle);
 
         if (_mainOverflows)
         {
@@ -889,6 +914,10 @@ public sealed class Shell : IDisposable
 
         return Frame(new Rows(parts), Header(), columnWidth, MainPadding);
     }
+
+    // Only a page with two columns goes past the readable width of one
+    private int Measure(int innerWidth) =>
+        _mainContent is SideBySide && SideBySide.Fits(innerWidth - MainContentInset) ? SideBySide.MaxWidth : MaxContentMeasure;
 
     private List<SegmentLine> Viewport(List<SegmentLine> lines, int rows, int width)
     {
@@ -958,8 +987,6 @@ public sealed class Shell : IDisposable
 
         return SegmentLines.Render(new Rows(new Rule().RuleStyle(Theme.Active.BorderStyle), new Markup(string.Join("\n", lines))), width);
     }
-
-    private static Style SelectionStyle() => new(Theme.Active.Light ? Color.White : Color.Black, Theme.Active.Accent);
 
     private string Header()
     {

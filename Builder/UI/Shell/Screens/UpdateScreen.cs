@@ -245,7 +245,7 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
             var choice = Widgets.AskSingleSelect(shell, Offer(plan, problem), "How do you want to update?", [SameSettings, ChangeSettings, Leave],
                 option => option, detailFor: option => option == ChangeSettings
                     ? Views.Note("Opens the features, network, certificate and audio model screens with your current choices. They take effect with the update.")
-                    : null);
+                    : null, aside: Changes(plan), detailBelow: true);
             shell.TakeEscape();
 
             if (choice is null or Leave) return true;
@@ -352,13 +352,13 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
 
         rows.Add(changes.Count == 0 ? Views.Note("None") : Views.Facts(changes));
         rows.Add(Views.Blank());
-        rows.Add(Views.InfoPointsPanel("What happens",
+        var course = new Rows(Views.InfoPointsPanel("What happens",
         [
             "The database is backed up and the new version is built while Alexandria keeps running. That is the long part.",
             "Alexandria is then closed for a few minutes while it switches, longer when the database has much to change. Let uploads finish first.",
             "If anything fails before it is open again, the previous version comes back with its data from just before the switch.",
         ]));
-        var choice = Widgets.AskSingleSelect(shell, new Rows(rows), "Ready?", [Start, Leave], option => option);
+        var choice = Widgets.AskSingleSelect(shell, new Rows(rows), "Ready?", [Start, Leave], option => option, aside: course);
         shell.TakeEscape();
 
         return choice == Start;
@@ -417,7 +417,7 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
         var gate = new object();
         var current = first;
         UpdateStage? failed = null;
-        var last = string.Empty;
+        var output = new WorkOutput();
         var redactor = new SecretRedactor(() => context.Config.EnvironmentValues);
         using var log = new DeploymentLog(context);
 
@@ -432,7 +432,7 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
                     if (stage == UpdateStage.GoingBack && first != stage) failed = current;
 
                     current = stage;
-                    last = string.Empty;
+                    output.Clear();
                 }
             },
             OnOutput = line =>
@@ -440,13 +440,13 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
                 var safe = redactor.Redact(line);
                 log.Write("output", safe);
 
-                lock (gate) last = safe;
+                lock (gate) output.Add(safe);
             },
         };
 
         shell.SetMain(() =>
         {
-            lock (gate) return Progress(heading, first, current, failed, last, log.FilePath);
+            lock (gate) return Progress(heading, first, current, failed, output.View(Shell.HasTwoColumns), log.FilePath);
         }, [], animated: true);
 
         return shell.RunResponsive(() =>
@@ -470,30 +470,19 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
         });
     }
 
-    private static IRenderable Progress(string heading, UpdateStage first, UpdateStage current, UpdateStage? failed, string last, string logPath)
+    private static IRenderable Progress(string heading, UpdateStage first, UpdateStage current, UpdateStage? failed, IRenderable? work, string logPath)
     {
         var stages = Enum.GetValues<UpdateStage>()
             .Where(stage => stage >= first && (stage != UpdateStage.GoingBack || current == UpdateStage.GoingBack)).ToArray();
         var width = stages.Max(stage => UpdateText.Describe(stage).Length);
-        var rows = new List<IRenderable>
-        {
-            Views.Heading(heading),
-            Views.CheckRows(stages.Select(stage => new CheckRow { Label = UpdateText.Describe(stage), State = State(stage, current, failed) }), width),
-        };
+        var checks = Views.CheckRows(stages.Select(stage => new CheckRow { Label = UpdateText.Describe(stage), State = State(stage, current, failed) }), width);
+        var notes = new List<IRenderable>();
 
-        if (last.Length > 0)
-        {
-            rows.Add(Views.Blank());
-            rows.Add(new Callout(new Text(last.Length > 300 ? last[..300] : last, Theme.Active.MutedStyle), Theme.Active.BorderStyle));
-        }
+        if (current < UpdateStage.Opening) notes.Add(Views.Note("Ctrl+C stops the update and keeps or restores the previous version."));
 
-        rows.Add(Views.Blank());
+        notes.Add(Views.Note("Log: " + logPath));
 
-        if (current < UpdateStage.Opening) rows.Add(Views.Note("Ctrl+C stops the update and keeps or restores the previous version."));
-
-        rows.Add(Views.Note("Log: " + logPath));
-
-        return new Rows(rows);
+        return Views.Working(Views.Heading(heading), checks, work, [.. notes]);
     }
 
     private static CheckState State(UpdateStage stage, UpdateStage current, UpdateStage? failed)
@@ -549,6 +538,13 @@ public sealed class UpdateScreen(ISystemChecker checker, IBackupDocker databases
             rows.Add(Views.WarningPanel($"There may be a newer version, which could not be checked. {problem}"));
             rows.Add(Views.Blank());
         }
+
+        return new Rows(rows);
+    }
+
+    private static IRenderable Changes(UpdatePlan plan)
+    {
+        var rows = new List<IRenderable>();
 
         if (plan.Notes.Count > 0)
         {

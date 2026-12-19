@@ -99,17 +99,16 @@ public static class IntroScreen
             };
 
             // Looked up again each time, since the tool that was just open may have settled it.
-            if (findNotice?.Invoke() is { } notice)
+            var notice = findNotice?.Invoke();
+
+            if (notice is not null)
             {
                 rows.Add(Views.WarningPanel(notice));
                 rows.Add(Views.Blank());
             }
-            else if (updates is not null)
-            {
-                // The answer can arrive while the menu is already open
-                rows.Add(new ThemedView(() => NewVersion(updates.Newer)));
-            }
 
+            // The answer can arrive while the menu is already open
+            var newVersion = notice is null && updates is not null ? new ThemedView(() => NewVersion(updates.Newer)) : null;
             var header = new Rows(rows);
 
             var choice = Widgets.AskSingleSelect(
@@ -121,7 +120,9 @@ public static class IntroScreen
                 detailFor: Describe,
                 shortcut: checkVideoGpu is null ? null : (ConsoleKey.D, "video GPU check", GpuCheck),
                 sectionFor: SectionOf,
-                canPick: c => c != Production);
+                canPick: c => c != Production,
+                aside: newVersion,
+                badgeFor: c => c == Update && newVersion is not null ? updates!.Newer?.Label : null);
 
             // Esc on the entry screen has nowhere to go back to; re-render
             if (choice is null)
@@ -177,13 +178,7 @@ public static class IntroScreen
 
     private static IRenderable NewVersion(AvailableRelease? release)
     {
-        if (release is null) return new Rows();
-
-        var text = $"This Builder is {BuilderVersion.Current}. \"Update Alexandria\" gets the newer one for an existing installation.";
-
-        if (release.Notes is { } notes) text += $"\nWhat is new: {notes}";
-
-        return new Rows(Views.InfoPanel($"Alexandria {release.Label} is available", Markup.Escape(text)), Views.Blank());
+        return release is null ? new Rows() : new Rows(UpdateCard.Build(release), Views.Blank());
     }
 
     private static void SwitchChecking(Shell shell, UpdateNotice updates)
@@ -219,7 +214,7 @@ public static class IntroScreen
             _ => "Preview the color themes. T switches the look on any screen.",
         };
 
-        return Views.Note(text);
+        return new Rows(Views.Title(choice), Views.Note(text));
     }
 
     private static void PickTheme(Shell shell, Func<string, bool> saveTheme)

@@ -282,7 +282,7 @@ public static class SystemCheckScreen
         };
     }
 
-    // Everything below the capacity rows once the checks are done: where the
+    // What follows from the checks once the checks are done: where the
     // numbers came from, the memory bar, and the verdict
     private static IRenderable[] FinishedFooter(SystemResources resources, FeatureSelection features,
         IReadOnlyList<string> warnings, bool shortOnMemory)
@@ -308,11 +308,12 @@ public static class SystemCheckScreen
                 .ToList();
             var owner = resources.DockerMemoryMb.HasValue ? "Docker" : "this computer";
 
-            footer.Add(Views.Blank());
+            if (footer.Count > 0) footer.Add(Views.Blank());
+
             footer.Add(MemoryBudget.Build(segments, memoryMb, string.Empty, limitOwner: owner));
         }
 
-        footer.Add(Views.Blank());
+        if (footer.Count > 0) footer.Add(Views.Blank());
 
         if (warnings.Count == 0)
         {
@@ -339,27 +340,24 @@ public static class SystemCheckScreen
 
     private static IRenderable Page(CheckRow[] rows, IReadOnlyList<IRenderable> footer)
     {
-        var parts = new List<IRenderable>
+        return new SideBySide
         {
-            Views.Heading("Checking your machine",
+            Header = Views.Heading("Checking your machine",
                 "Alexandria runs in Docker. These checks confirm it can build and start here."),
-            Views.Section("Docker"),
-            Views.CheckRows(rows.Take(DockerRowCount), LabelWidth),
-            Views.Blank(),
-            Views.Section("Room for your selection"),
-            Views.CheckRows(rows.Skip(DockerRowCount), LabelWidth),
+            Left = new Rows(
+                Views.Section("Docker"),
+                Views.CheckRows(rows.Take(DockerRowCount), LabelWidth),
+                Views.Blank(),
+                Views.Section("Room for your selection"),
+                Views.CheckRows(rows.Skip(DockerRowCount), LabelWidth)),
+            Right = footer.Count == 0 ? null : new Rows(footer),
         };
-
-        parts.AddRange(footer);
-
-        return new Rows(parts);
     }
 
     private static ScreenOutcome? ShowFailure(Shell shell, CheckRow[] rows, string title, string body)
     {
         shell.SetMain(() => Page(rows,
             [
-                Views.Blank(),
                 Views.ErrorPanel(title, Markup.Escape(body)),
                 Views.Note("Fix the issue, then check again. Nothing has been installed."),
             ]),

@@ -22,6 +22,7 @@ public static class Views
     internal const string Tagline = "self-hosted files, media and music";
     internal static readonly string InstallerVersion = "installer v" + BuilderVersion.Current;
 
+    private const int ChartWidth = 60;
     private const string SpinnerGlyphs = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
 
     public static IRenderable Banner() => new ThemedView(() =>
@@ -122,6 +123,23 @@ public static class Views
         }
 
         return new Rows(new Callout(new Rows(rows), Style.Parse(color)), Blank());
+    }
+
+    // A long step: its stages, with what they are doing beside them or, in one column, right below
+    public static IRenderable Working(IRenderable top, IRenderable stages, IRenderable? work, params IRenderable[] notes)
+    {
+        var rows = new List<IRenderable> { stages };
+
+        if (work is not null && !Shell.HasTwoColumns)
+        {
+            rows.Add(Blank());
+            rows.Add(work);
+        }
+
+        rows.Add(Blank());
+        rows.AddRange(notes);
+
+        return new SideBySide { Top = top, Left = new Rows(rows), Right = Shell.HasTwoColumns ? work : null };
     }
 
     public static IRenderable CheckList(IEnumerable<(string Label, bool Ok, string? Detail)> checks)
@@ -273,11 +291,11 @@ public static class Views
             estimate.Label, estimate.MemoryMb / 1024.0,
             MemoryBudget.GroupColor(estimate.Label))).ToArray();
 
-        return new BarChart()
-            .Width(60)
+        return new SizedView(width => new BarChart()
+            .Width(Math.Min(width, ChartWidth))
             .Label(Ui.Muted("gigabytes of memory, including headroom"))
             .WithMaxValue(Math.Max(6, estimates.Max(estimate => estimate.MemoryMb / 1024.0)))
-            .AddItems(items);
+            .AddItems(items));
     }
 
     public static IRenderable MemoryBreakdown(FeatureSelection features)
@@ -287,10 +305,10 @@ public static class Views
                 estimate.MemoryMb / 1024.0,
                 MemoryBudget.GroupColor(estimate.Label))).ToArray();
 
-        return new BreakdownChart()
-            .Width(60)
+        return new SizedView(width => new BreakdownChart()
+            .Width(Math.Min(width, ChartWidth))
             .HideTagValues()
-            .AddItems(items);
+            .AddItems(items));
     }
 
     public static IRenderable FileTree(FeatureSelection features)

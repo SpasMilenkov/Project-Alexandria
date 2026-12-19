@@ -12,6 +12,8 @@ internal sealed partial record TextSelection
 {
     public required (int Line, int Column) Anchor { get; init; }
 
+    public TextArea Area { get; init; } = TextArea.Page;
+
     // Null until the mouse moved, so a plain click picks nothing
     public (int Line, int Column)? Focus { get; init; }
 
@@ -37,7 +39,7 @@ internal sealed partial record TextSelection
 
         foreach (var (line, from, to) in Ranges(lines))
         {
-            var whole = Plain(lines[line]);
+            var whole = Slice(lines[line], Area.FirstColumn, Area.EndColumn);
 
             if (BoxEdge().IsMatch(whole)) continue;
 
@@ -78,8 +80,8 @@ internal sealed partial record TextSelection
 
         for (var line = Math.Max(0, start.Line); line <= Math.Min(end.Line, lines.Count - 1); line++)
         {
-            var from = line == start.Line ? start.Column : Shell.MainContentInset;
-            var length = Plain(lines[line]).TrimEnd().GetCellWidth();
+            var from = line == start.Line ? start.Column : Area.FirstColumn;
+            var length = Area.FirstColumn + Slice(lines[line], Area.FirstColumn, Area.EndColumn).TrimEnd().GetCellWidth();
             var to = line == end.Line ? Math.Min(length, end.Column + 1) : length;
 
             yield return (line, from, Math.Max(from, to));

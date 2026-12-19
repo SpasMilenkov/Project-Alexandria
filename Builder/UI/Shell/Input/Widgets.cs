@@ -121,7 +121,9 @@ public static class Widgets
 
     // Returns null when the user pressed Esc; callers decide whether that
     // means "go back a screen" or "re-render this menu". The detail renderable
-    // describes the highlighted item below the list. A shortcut returns its item,
+    // describes the highlighted item, next to the list in a wide window and below it
+    // otherwise, or always below it with detailBelow. The aside goes next to the
+    // header, or between it and the list. A badge follows its item's name. A shortcut returns its item,
     // which need not be listed, as soon as its key is pressed. Sections group
     // neighbouring items under a heading; items canPick refuses are shown dimmed
     // and the cursor passes over them.
@@ -135,7 +137,10 @@ public static class Widgets
         Func<T, IRenderable?>? detailFor = null,
         (ConsoleKey Key, string Action, T Item)? shortcut = null,
         Func<T, ChoiceSection?>? sectionFor = null,
-        Func<T, bool>? canPick = null) where T : class
+        Func<T, bool>? canPick = null,
+        IRenderable? aside = null,
+        Func<T, string?>? badgeFor = null,
+        bool detailBelow = false) where T : class
     {
         bool Pickable(int i) => canPick?.Invoke(items[i]) ?? true;
 
@@ -166,10 +171,14 @@ public static class Widgets
 
                 var gutter = section is null ? string.Empty : SectionBar(section);
 
-                list.AddRow(new Markup(gutter + ChoiceLine(convert(items[i]), i == index, marker: null, enabled: Pickable(i))));
+                var line = gutter + ChoiceLine(convert(items[i]), i == index, marker: null, enabled: Pickable(i));
+                var item = items[i];
+
+                // Looked up when drawn, since what a badge tells can arrive while the list is open
+                list.AddRow(badgeFor is null ? new Markup(line) : new ThemedView(() => new Markup(line + Badge(badgeFor(item)))));
             }
 
-            shell.SetMain(Compose(header, title, list, detailFor?.Invoke(items[index])), hints);
+            shell.SetMain(Compose(header, title, list, detailFor?.Invoke(items[index]), detailFor is not null && !detailBelow, aside), hints);
 
             var key = shell.Keys.Wait();
 
@@ -254,7 +263,7 @@ public static class Widgets
                 list.AddRow(new Markup(ChoiceLine(convert(items[i]), i == index, marker, enabled)));
             }
 
-            shell.SetMain(Compose(header, title, list, detailFor?.Invoke(index)), ToggleHints);
+            shell.SetMain(Compose(header, title, list, detailFor?.Invoke(index), detailFor is not null), ToggleHints);
 
             var key = shell.Keys.Wait();
 
@@ -323,21 +332,26 @@ public static class Widgets
             : $"  {prefix}{Ui.Muted(label)}";
     }
 
-    private static IRenderable Compose(IRenderable header, string title, IRenderable list, IRenderable? detail)
-    {
-        var rows = new List<IRenderable>
-        {
-            header,
-            new Markup($"[bold]{Markup.Escape(title)}[/]"),
-            list,
-        };
+    private static string Badge(string? text) => text is null ? string.Empty : $"   [{Theme.Active.As}]● {Markup.Escape(text)}[/]";
 
-        if (detail is not null)
+    private static IRenderable Compose(IRenderable header, string title, IRenderable list, IRenderable? detail, bool detailBeside, IRenderable? aside = null)
+    {
+        var rows = new List<IRenderable> { new Markup($"[bold]{Markup.Escape(title)}[/]"), list };
+
+        if (detail is not null && !detailBeside)
         {
             rows.Add(Views.Blank());
             rows.Add(detail);
         }
 
-        return new Rows(rows);
+        if (!detailBeside && aside is null) return new Rows([header, .. rows]);
+
+        return new SideBySide
+        {
+            Header = header,
+            Aside = aside,
+            Left = new Rows(rows),
+            Right = detailBeside ? detail : null,
+        };
     }
 }
