@@ -115,6 +115,18 @@ describe("player chrome", () => {
     expect(store.takeVideoHandover(4)).toBeNull();
   });
 
+  it("starts a closed video again when play is pressed before an engine is back", () => {
+    const store = usePlayerStore();
+    store.leaveVideo({ instanceId: 4, positionSeconds: 95, playing: false });
+    store.play();
+
+    expect(store.takeVideoHandover(4)).toEqual({
+      instanceId: 4,
+      positionSeconds: 95,
+      playing: true,
+    });
+  });
+
   it("toggles the shared lyrics panel", () => {
     const store = usePlayerStore();
     expect(store.lyricsOpen).toBe(false);

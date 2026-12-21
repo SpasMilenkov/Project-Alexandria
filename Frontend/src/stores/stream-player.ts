@@ -195,6 +195,10 @@ export const usePlayerStore = defineStore(
     const play = () => {
       state.queueEnded.value = false;
       state.playerDismissed.value = false;
+      // A closed video may not be loaded, with no engine to press play on yet. The one that
+      // loads it has to start by itself.
+      const handover = state.videoHandover.value;
+      if (handover) state.videoHandover.value = { ...handover, playing: true };
       engine.play(kindOfNowPlaying());
     };
     const pause = () => engine.pause(kindOfNowPlaying());

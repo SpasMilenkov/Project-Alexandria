@@ -104,7 +104,7 @@ const playVideo = async (file: MediaFileDto) => {
   // The player picks up the current track as it mounts.
   if (isCurrent.value) return;
 
-  // Mounting the player first means the video never starts in the hidden fallback engine.
+  // Mounting the player first lets it offer the saved spot, and keeps the floating window away.
   await nextTick();
   await player.playNow([file], { startSeconds });
 };

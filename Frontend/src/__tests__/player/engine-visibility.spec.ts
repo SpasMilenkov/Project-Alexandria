@@ -67,7 +67,7 @@ vi.mock("@/stores/stream-player", () => ({
   },
 }));
 
-vi.mock("shaka-player/dist/shaka-player.ui.js", () => ({
+vi.mock("shaka-player/dist/shaka-player.compiled.js", () => ({
   polyfill: { installAll: vi.fn() },
   Player: class {
     static isBrowserSupported = () => true;
@@ -103,8 +103,7 @@ const createEngine = (mediaKind: "audio" | "video", extra: Partial<PlayerEngineO
   const wrapper = mount(
     defineComponent({
       setup: () => {
-        usePlayerEngine(ref(media), ref<HTMLElement | null>(null), {
-          headless: true,
+        usePlayerEngine(ref(media), {
           mediaKind,
           ...extra,
         });
