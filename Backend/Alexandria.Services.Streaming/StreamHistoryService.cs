@@ -49,11 +49,7 @@ public sealed partial class StreamHistoryService(
     {
         LogStartingSession(request.FileId, userId);
 
-        // History pages show the file's title, artist and album, so only its owner may stream it.
-        // ExistsAsync already skips trashed files.
-        var ownsFile = await unitOfWork.Files.ExistsAsync(
-            f => f.Id == request.FileId && f.OwnerId == userId, ct);
-        if (!ownsFile)
+        if (!await OwnsFileAsync(request.FileId, userId, ct))
             throw new FileRecordNotFoundException(request.FileId);
 
         var history = await unitOfWork.StreamingHistories.GetByUserAndFileAsync(userId, request.FileId, ct);
@@ -104,17 +100,101 @@ public sealed partial class StreamHistoryService(
         if (session.EndedAt.HasValue)
             return StreamHistoryDto.FromEntity(history);
 
-        session.EndPositionSeconds = request.EndPositionSeconds;
-        session.ListenedSeconds = request.ListenedSeconds;
-        session.EndedAt = DateTime.UtcNow;
-
         var fileDurationSeconds = await unitOfWork.MediaMetadata.GetFileDurationAsync(history.FileId, ct);
-        session.IsQualifiedPlay = ListeningPlayQualification.IsQualified(request.ListenedSeconds, fileDurationSeconds);
-        session.PlaybackFinished = HasFinished(request, fileDurationSeconds);
+        End(session, request, DateTime.UtcNow, fileDurationSeconds);
 
         var updated = await unitOfWork.StreamingHistories.CloseSessionAsync(session, userId, ct);
 
         return StreamHistoryDto.FromEntity(updated);
+    }
+
+    public async Task RecordListensAsync(
+        IReadOnlyCollection<FinishedListen> listens,
+        Guid userId,
+        CancellationToken ct = default)
+    {
+        LogRecordingListens(listens.Count, userId);
+
+        foreach (var ofFile in listens.GroupBy(l => l.FileId))
+        {
+            if (!await OwnsFileAsync(ofFile.Key, userId, ct))
+            {
+                LogListensOfMissingFileSkipped(ofFile.Count(), ofFile.Key, userId);
+                continue;
+            }
+
+            // A file whose details were never read is still one that was listened to.
+            var metadata = await unitOfWork.MediaMetadata.FirstOrDefaultAsync(m => m.FileId == ofFile.Key, ct);
+
+            foreach (var listen in ofFile)
+                await RecordListenAsync(listen, metadata?.Duration ?? 0, userId, ct);
+        }
+    }
+
+    private async Task RecordListenAsync(
+        FinishedListen listen,
+        double fileDurationSeconds,
+        Guid userId,
+        CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var startedAt = listen.StartedAt.UtcDateTime;
+        var endedAt = listen.EndedAt.UtcDateTime;
+
+        if (endedAt > now.AddMinutes(StreamingConstants.ClientClockToleranceMinutes))
+        {
+            LogFutureListenSkipped(listen.Id, endedAt, userId);
+            return;
+        }
+
+        // A clock a little ahead still must not leave times in the future behind.
+        if (endedAt > now)
+            endedAt = now;
+        if (startedAt > endedAt)
+            startedAt = endedAt;
+
+        var session = await unitOfWork.StreamingHistories.AddSessionOnceAsync(userId, listen.FileId, new StreamSession
+        {
+            Id = listen.Id,
+            StartPositionSeconds = listen.StartPositionSeconds,
+            StartedAt = startedAt,
+        }, ct);
+
+        if (session is null)
+        {
+            LogListenWithTakenIdSkipped(listen.Id, userId);
+            return;
+        }
+
+        if (session.EndedAt.HasValue)
+            return;
+
+        End(session, new CloseSessionRequest
+        {
+            EndPositionSeconds = listen.EndPositionSeconds,
+            ListenedSeconds = listen.ListenedSeconds,
+            PlaybackFinished = listen.PlaybackFinished,
+        }, endedAt, fileDurationSeconds);
+
+        await unitOfWork.StreamingHistories.CloseSessionAsync(session, userId, ct);
+    }
+
+    // History pages show the file's title, artist and album, so only its owner may stream it.
+    // ExistsAsync already skips trashed files.
+    private Task<bool> OwnsFileAsync(Guid fileId, Guid userId, CancellationToken ct) =>
+        unitOfWork.Files.ExistsAsync(f => f.Id == fileId && f.OwnerId == userId, ct);
+
+    private static void End(
+        StreamSession session,
+        CloseSessionRequest request,
+        DateTime endedAt,
+        double fileDurationSeconds)
+    {
+        session.EndPositionSeconds = request.EndPositionSeconds;
+        session.ListenedSeconds = request.ListenedSeconds;
+        session.EndedAt = endedAt;
+        session.IsQualifiedPlay = ListeningPlayQualification.IsQualified(request.ListenedSeconds, fileDurationSeconds);
+        session.PlaybackFinished = HasFinished(request, fileDurationSeconds);
     }
 
     private static bool HasFinished(CloseSessionRequest request, double durationSeconds)

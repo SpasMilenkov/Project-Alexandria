@@ -37,6 +37,15 @@ public interface IStreamHistoryRepository : IRepository<StreamHistory>
     /// <summary>Creates and persists a new session row, returning the saved instance.</summary>
     Task<StreamSession> CreateSessionAsync(StreamSession session, CancellationToken ct = default);
 
+    /// <summary>
+    /// Adds an open session under the id it already has, and the history row when this is the
+    /// user's first listen of the file. Whatever is there already is left as it is, so repeating
+    /// this is safe, also at the same time. Returns the saved session, or <c>null</c> when its id
+    /// is taken by a session of another file or user.
+    /// </summary>
+    Task<StreamSession?> AddSessionOnceAsync(Guid userId, Guid fileId, StreamSession session,
+        CancellationToken ct = default);
+
     /// <summary>Updates playback position and access time without rewriting listening counters.</summary>
     Task UpdatePositionAsync(Guid historyId, Guid userId, long positionSeconds, CancellationToken ct = default);
 
