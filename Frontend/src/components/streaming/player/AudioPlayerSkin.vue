@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useElementSize } from "@vueuse/core";
 import { storeToRefs } from "pinia";
-import { computed, onUnmounted, ref, watch } from "vue";
+import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
 import "@/assets/player-range.css";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
+import { useFloatingPlayer } from "@/composables/useFloatingPlayer";
 import { usePlayerModeTransition } from "@/composables/usePlayerModeTransition";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
@@ -20,7 +21,6 @@ const store = usePlayerStore();
 const {
   activeFile,
   isAudio,
-  snapCorner,
   hasNext,
   hasPrevious,
   repeatMode,
@@ -187,121 +187,9 @@ watch(isCompactVolume, (compact) => {
   if (!compact) volumePopoverOpen.value = false;
 });
 
-// Drag / snap (pip mode)
-
-const isDragging = ref(false);
-const cardPos = ref({ x: 0, y: 0 });
-const CARD_W = 320;
-const MARGIN = 24;
-
-let dragOffset = { x: 0, y: 0 };
-
-const cardHeight = () => cardRef.value?.offsetHeight ?? 180;
-const cardWidth = () => cardRef.value?.offsetWidth ?? CARD_W;
-
-const cornerPos = (c: "tl" | "tr" | "bl" | "br") =>
-  ({
-    tl: { x: MARGIN, y: MARGIN },
-    tr: { x: window.innerWidth - cardWidth() - MARGIN, y: MARGIN },
-    bl: { x: MARGIN, y: window.innerHeight - cardHeight() - MARGIN },
-    br: {
-      x: window.innerWidth - cardWidth() - MARGIN,
-      y: window.innerHeight - cardHeight() - MARGIN,
-    },
-  })[c];
-
-const nearestCorner = (): "tl" | "tr" | "bl" | "br" => {
-  const cx = cardPos.value.x + cardWidth() / 2;
-  const cy = cardPos.value.y + cardHeight() / 2;
-  const right = cx > window.innerWidth / 2;
-  const bottom = cy > window.innerHeight / 2;
-  if (right && bottom) return "br";
-  if (right) return "tr";
-  if (bottom) return "bl";
-  return "tl";
-};
-
-const snapTo = (c: "tl" | "tr" | "bl" | "br") => {
-  store.setSnapCorner(c);
-  cardPos.value = cornerPos(c);
-};
-
-// Mouse drag
-
-const onMouseDown = (e: MouseEvent) => {
-  if (!isMinimized.value || isSwitching.value) return;
-  e.stopPropagation();
-  const rect = cardRef.value!.getBoundingClientRect();
-  dragOffset = { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  isDragging.value = true;
-  window.addEventListener("mousemove", onMouseMove);
-  window.addEventListener("mouseup", onMouseUp);
-};
-
-const onMouseMove = (e: MouseEvent) => {
-  if (!isDragging.value) return;
-  e.preventDefault();
-  const maxX = window.innerWidth - CARD_W;
-  const maxY = window.innerHeight - cardHeight();
-  cardPos.value = {
-    x: Math.max(0, Math.min(maxX, e.clientX - dragOffset.x)),
-    y: Math.max(0, Math.min(maxY, e.clientY - dragOffset.y)),
-  };
-};
-
-const onMouseUp = () => {
-  if (!isDragging.value) return;
-  isDragging.value = false;
-  snapTo(nearestCorner());
-  window.removeEventListener("mousemove", onMouseMove);
-  window.removeEventListener("mouseup", onMouseUp);
-};
-
-// Touch drag (mobile)
-
-const onTouchStart = (e: TouchEvent) => {
-  if (!isMinimized.value || isSwitching.value) return;
-  e.stopPropagation();
-  const touch = e.touches[0];
-  const rect = cardRef.value!.getBoundingClientRect();
-  dragOffset = { x: touch.clientX - rect.left, y: touch.clientY - rect.top };
-  isDragging.value = true;
-  window.addEventListener("touchmove", onTouchMove, { passive: false });
-  window.addEventListener("touchend", onTouchEnd);
-};
-
-const onTouchMove = (e: TouchEvent) => {
-  if (!isDragging.value) return;
-  e.preventDefault();
-  const touch = e.touches[0];
-  const maxX = window.innerWidth - CARD_W;
-  const maxY = window.innerHeight - cardHeight();
-  cardPos.value = {
-    x: Math.max(0, Math.min(maxX, touch.clientX - dragOffset.x)),
-    y: Math.max(0, Math.min(maxY, touch.clientY - dragOffset.y)),
-  };
-};
-
-const onTouchEnd = () => {
-  if (!isDragging.value) return;
-  isDragging.value = false;
-  snapTo(nearestCorner());
-  window.removeEventListener("touchmove", onTouchMove);
-  window.removeEventListener("touchend", onTouchEnd);
-};
-
-const cardStyle = computed(() => {
-  if (playerMode.value !== "pip") return {};
-  return {
-    position: "fixed" as const,
-    top: `${cardPos.value.y}px`,
-    left: `${cardPos.value.x}px`,
-    width: `${CARD_W}px`,
-    transition:
-      isDragging.value || isSwitching.value
-        ? "none"
-        : "top 420ms cubic-bezier(0.34,1.4,0.64,1), left 420ms cubic-bezier(0.34,1.4,0.64,1)",
-  };
+const { floatingStyle, isDragging } = useFloatingPlayer({
+  card: cardRef,
+  isFloating: () => isMinimized.value,
 });
 
 const modeIcon = computed(() => {
@@ -311,12 +199,10 @@ const modeIcon = computed(() => {
 
 const cardVariantClass = computed(() => {
   if (isStrip.value) return "w-full rounded-3xl shadow-xl";
-  return "rounded-2xl";
-});
 
-const dragCursorClass = computed(() => {
-  if (isDragging.value) return "cursor-grabbing";
-  return "cursor-grab";
+  const floating = "w-84 rounded-2xl shadow-2xl touch-none select-none";
+  if (isDragging.value) return `${floating} cursor-grabbing`;
+  return `${floating} cursor-grab`;
 });
 
 const playerAreaClass = computed(() => {
@@ -328,20 +214,10 @@ const { isSwitching, toggle: cycleMode } = usePlayerModeTransition({
   card: cardRef,
   layout: layoutRef,
   mode: playerMode,
-  positionFloating: () => {
-    if (!isDragging.value) snapTo(snapCorner.value);
-  },
   beforeChange: () => store.closeTransientSurfaces(),
 });
 
 watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
-
-onUnmounted(() => {
-  window.removeEventListener("mousemove", onMouseMove);
-  window.removeEventListener("mouseup", onMouseUp);
-  window.removeEventListener("touchmove", onTouchMove);
-  window.removeEventListener("touchend", onTouchEnd);
-});
 </script>
 
 <template>
@@ -358,112 +234,73 @@ onUnmounted(() => {
     <div
       ref="cardRef"
       class="@container player-card frosted-glass glass-surface-strong border border-gray-200/70 dark:border-gray-700/70 overflow-hidden"
-      :class="[
-        cardVariantClass,
-        {
-          minimized: isMinimized,
-          strip: isStrip,
-          'is-dragging': isDragging,
-        },
-      ]"
-      :style="cardStyle"
+      :class="[cardVariantClass, { minimized: isMinimized, strip: isStrip }]"
+      :style="floatingStyle"
     >
-      <!-- Floating header: drag handle, identity, dock and close -->
-      <div
-        v-show="isMinimized"
-        class="flex items-center justify-between px-3 py-2 border-b border-gray-200/70 dark:border-white/[0.07] select-none"
-      >
-        <div class="flex items-center gap-1 min-w-0">
-          <span
-            aria-hidden="true"
-            class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 dark:text-white/40 hover:text-gray-700 dark:hover:text-white/80 touch-none select-none"
-            :class="dragCursorClass"
-            @mousedown="onMouseDown"
-            @touchstart.prevent="onTouchStart"
-          >
-            <UIcon name="i-lucide-grip-vertical" class="w-5 h-5" />
-          </span>
-          <p
-            class="font-semibold truncate text-sm text-gray-800 dark:text-white/90"
-            :title="activeFileName ?? 'Unknown'"
-          >
-            {{ activeFileName ?? "Unknown" }}
-          </p>
-        </div>
-
-        <div class="flex items-center gap-1 shrink-0">
-          <button
-            class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 dark:text-white/40 hover:text-gray-700 dark:hover:text-white/80 transition-colors"
-            title="Dock to strip"
-            aria-label="Dock to strip"
-            data-player-mode-toggle="pip"
-            @click="cycleMode"
-          >
-            <UIcon :name="modeIcon" class="w-5 h-5" />
-          </button>
-          <button
-            class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-400 dark:text-white/40 hover:text-red-500 dark:hover:text-red-400 transition-colors"
-            title="Close player"
-            aria-label="Close player"
-            @click="store.closePlayer()"
-          >
-            <UIcon name="i-lucide-x" class="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
       <!--
         Player area.
-        Pip: artwork with overlaid transport, seek row, and utility row.
+        Pip: the mini player card, dragged by any part that is not a control.
         Strip: the grid zone below spans the full row width.
       -->
       <div class="relative" :class="playerAreaClass">
-        <!-- Floating body -->
-        <div v-if="!isStrip" class="flex flex-col">
-          <div data-player-artwork-frame class="relative aspect-video overflow-hidden bg-black">
-            <PlayerArtwork
-              :file="activeFile"
-              :alt="activeFileName ?? ''"
-              icon-class="w-12 h-12 text-gray-400 dark:text-white/30"
-            />
-            <div
-              class="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent pointer-events-none"
-              aria-hidden="true"
-            />
-            <div class="absolute inset-x-0 bottom-0 flex items-center justify-center gap-2 pb-2">
-              <button
-                class="w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                :disabled="!hasPrevious"
-                title="Previous"
-                aria-label="Previous"
-                @click="store.previous()"
+        <!-- Mini player: what is playing, the seek row, and one row of controls -->
+        <div v-if="!isStrip" class="flex flex-col gap-1 p-3">
+          <div class="flex items-start gap-3">
+            <RouterLink
+              v-if="trackDetailsTo"
+              :to="trackDetailsTo"
+              data-player-artwork-frame
+              class="size-14 rounded-xl overflow-hidden bg-gray-500/15 flex-shrink-0"
+              aria-label="Open track details"
+              @click="goToTrackDetails"
+            >
+              <PlayerArtwork
+                :file="activeFile"
+                :alt="activeFileName ?? ''"
+                icon-class="w-6 h-6 text-gray-500 dark:text-gray-400"
+              />
+            </RouterLink>
+            <div class="flex-1 min-w-0 self-center">
+              <RouterLink
+                v-if="trackDetailsTo"
+                :to="trackDetailsTo"
+                class="block text-sm font-semibold truncate text-gray-900 dark:text-gray-100 hover:underline"
+                :title="activeFileName ?? 'Unknown'"
+                @click="goToTrackDetails"
               >
-                <UIcon name="i-lucide-skip-back" class="w-6 h-6 icon-solid" />
+                {{ activeFileName ?? "Unknown" }}
+              </RouterLink>
+              <p
+                v-if="activeArtistName"
+                class="text-xs truncate text-gray-600 dark:text-gray-400 m-0"
+                :title="activeArtistName"
+              >
+                {{ activeArtistName }}
+              </p>
+            </div>
+            <div class="-mt-1 -mr-1 flex flex-shrink-0">
+              <button
+                class="size-8 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors"
+                title="Dock to strip"
+                aria-label="Dock to strip"
+                data-player-mode-toggle="pip"
+                @click="cycleMode"
+              >
+                <UIcon :name="modeIcon" class="size-4" />
               </button>
               <button
-                class="w-12 h-12 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
-                :disabled="!activeFile"
-                :title="playPauseLabel"
-                :aria-label="playPauseLabel"
-                data-player-transport-focus
-                @click="store.togglePlay()"
+                class="size-8 rounded-lg flex items-center justify-center text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                title="Close player"
+                aria-label="Close player"
+                @click="store.closePlayer()"
               >
-                <BlockSpinner v-if="isBuffering" :size="24" />
-                <UIcon v-else :name="playPauseIcon" class="w-6 h-6 icon-solid" />
-              </button>
-              <button
-                class="w-10 h-10 rounded-full flex items-center justify-center text-white/80 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                :disabled="!hasNext"
-                title="Next"
-                aria-label="Next"
-                @click="store.next()"
-              >
-                <UIcon name="i-lucide-skip-forward" class="w-6 h-6 icon-solid" />
+                <UIcon name="i-lucide-x" class="size-4" />
               </button>
             </div>
           </div>
-          <div class="flex items-center gap-2 px-3 pt-2">
-            <span class="seek-time flex-shrink-0 text-gray-500 dark:text-gray-500">{{
+
+          <div class="flex items-center gap-2">
+            <span class="seek-time flex-shrink-0 text-gray-600 dark:text-gray-400">{{
               formatPlaybackTime(currentTime)
             }}</span>
             <input
@@ -477,33 +314,71 @@ onUnmounted(() => {
               :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
               @input="onSeekInput"
             />
-            <span class="seek-time flex-shrink-0 text-gray-500 dark:text-gray-500">{{
+            <span class="seek-time flex-shrink-0 text-gray-600 dark:text-gray-400">{{
               formatPlaybackTime(duration)
             }}</span>
           </div>
-          <div class="flex items-center justify-center gap-0.5 px-3 pb-2">
-            <button
-              class="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-              :class="shuffleToggleClass"
-              :disabled="orderBusy"
-              :title="shuffleTitle"
-              :aria-label="shuffleTitle"
-              @click="store.toggleShuffle()"
-            >
-              <BlockSpinner v-if="orderBusy" :size="16" />
-              <UIcon v-else name="i-lucide-shuffle" class="w-4 h-4" />
-            </button>
-            <button
-              class="w-9 h-9 rounded-lg flex items-center justify-center transition-colors"
-              :class="repeatToggleClass"
-              title="Repeat"
-              aria-label="Repeat"
-              @click="store.toggleLoop()"
-            >
-              <UIcon :name="repeatIcon" class="w-4 h-4" />
-            </button>
-            <PlayerQueue />
-            <PlayerSettings />
+
+          <div class="grid grid-cols-[1fr_auto_1fr] items-center">
+            <div class="flex items-center">
+              <button
+                class="size-8 rounded-lg flex items-center justify-center transition-colors"
+                :class="shuffleToggleClass"
+                :disabled="orderBusy"
+                :title="shuffleTitle"
+                :aria-label="shuffleTitle"
+                @click="store.toggleShuffle()"
+              >
+                <BlockSpinner v-if="orderBusy" :size="16" />
+                <UIcon v-else name="i-lucide-shuffle" class="size-4" />
+              </button>
+              <button
+                class="size-8 rounded-lg flex items-center justify-center transition-colors"
+                :class="repeatToggleClass"
+                title="Repeat"
+                aria-label="Repeat"
+                @click="store.toggleLoop()"
+              >
+                <UIcon :name="repeatIcon" class="size-4" />
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button
+                class="size-9 rounded-lg flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                :disabled="!hasPrevious"
+                title="Previous"
+                aria-label="Previous"
+                @click="store.previous()"
+              >
+                <UIcon name="i-lucide-skip-back" class="size-5 icon-solid" />
+              </button>
+              <button
+                class="size-10 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
+                :disabled="!activeFile"
+                :title="playPauseLabel"
+                :aria-label="playPauseLabel"
+                data-player-transport-focus
+                @click="store.togglePlay()"
+              >
+                <BlockSpinner v-if="isBuffering" :size="20" />
+                <UIcon v-else :name="playPauseIcon" class="size-5 icon-solid" />
+              </button>
+              <button
+                class="size-9 rounded-lg flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                :disabled="!hasNext"
+                title="Next"
+                aria-label="Next"
+                @click="store.next()"
+              >
+                <UIcon name="i-lucide-skip-forward" class="size-5 icon-solid" />
+              </button>
+            </div>
+
+            <div class="flex items-center justify-end">
+              <PlayerQueue compact />
+              <PlayerSettings compact />
+            </div>
           </div>
         </div>
 

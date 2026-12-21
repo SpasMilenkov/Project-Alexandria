@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { placePlayerPanel } from "@/features/player/panel-placement";
 import { usePlayerStore } from "@/stores/stream-player";
 
 import SettingsContent from "./SettingsContent.vue";
+
+const { compact = false } = defineProps<{
+  compact?: boolean;
+}>();
 
 const store = usePlayerStore();
 
@@ -12,31 +17,9 @@ const btnRef = ref<HTMLButtonElement | null>(null);
 const panelStyle = ref<Record<string, string>>({});
 
 const PANEL_W = 256;
-const PANEL_MARGIN = 16;
 
 const reposition = () => {
-  if (!btnRef.value) return;
-  const r = btnRef.value.getBoundingClientRect();
-
-  // Align panel's right edge with the button's right edge, then clamp
-  // so it never bleeds off the left or right side of the viewport.
-  const left = Math.min(
-    Math.max(r.right - PANEL_W, PANEL_MARGIN),
-    window.innerWidth - PANEL_W - PANEL_MARGIN,
-  );
-
-  // Anchor above the strip row itself so the panel never sits on the strip
-  // edge. Falls back to the trigger button when the strip is not mounted.
-  const stripTop = document.getElementById("audio-strip")?.getBoundingClientRect().top ?? r.top;
-  const bottom = window.innerHeight - stripTop + PANEL_MARGIN;
-
-  panelStyle.value = {
-    position: "fixed",
-    bottom: `${bottom}px`,
-    left: `${left}px`,
-    width: `${PANEL_W}px`,
-    zIndex: "40",
-  };
+  if (btnRef.value) panelStyle.value = placePlayerPanel(btnRef.value, PANEL_W);
 };
 
 const toggle = () => {
@@ -79,16 +62,17 @@ watch(
   <div class="relative">
     <button
       ref="btnRef"
-      class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
-      :class="
+      class="rounded-lg flex items-center justify-center transition-colors"
+      :class="[
+        compact ? 'size-8' : 'size-10',
         isOpen
           ? 'text-primary'
-          : 'text-gray-400 dark:text-white/40 hover:text-gray-700 dark:hover:text-white/80'
-      "
+          : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100',
+      ]"
       title="Player settings"
       @click.stop="toggle"
     >
-      <UIcon name="i-lucide-sliders-horizontal" class="w-4 h-4" />
+      <UIcon name="i-lucide-sliders-horizontal" :class="compact ? 'size-4' : 'size-5'" />
     </button>
 
     <Teleport to="body">
