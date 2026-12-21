@@ -11,6 +11,7 @@ import { useHomeStore } from "@/stores/home";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
@@ -102,11 +103,7 @@ const {
   },
 });
 
-const progress = computed(() => {
-  if (!duration.value) return 0;
-
-  return (seekSeconds.value / duration.value) * 100;
-});
+const progress = computed(() => percentOf(seekSeconds.value, duration.value));
 </script>
 
 <template>

@@ -8,10 +8,12 @@ import "@/assets/player-range.css";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useFloatingPlayer } from "@/composables/useFloatingPlayer";
+import { usePlayerControls } from "@/composables/usePlayerControls";
 import { usePlayerModeTransition } from "@/composables/usePlayerModeTransition";
 import { useSeekScrub } from "@/composables/useSeekScrub";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 import PlayerArtwork from "./PlayerArtwork.vue";
 import PlayerQueue from "./PlayerQueue.vue";
@@ -27,7 +29,6 @@ const {
   repeatMode,
   context,
   orderBusy,
-  isPlaying,
   currentTime,
   duration,
   volume,
@@ -75,15 +76,7 @@ const shuffleTitle = computed(() => {
   return `Shuffle ${label}`;
 });
 
-const playPauseIcon = computed(() => {
-  if (isPlaying.value) return "i-lucide-pause";
-  return "i-lucide-play";
-});
-
-const playPauseLabel = computed(() => {
-  if (isPlaying.value) return "Pause";
-  return "Play";
-});
+const { playIcon, playLabel, muteLabel, volumeIcon, toggleMute } = usePlayerControls();
 
 const repeatIcon = computed(() => {
   if (repeatMode.value === "one") return "i-lucide-repeat-1";
@@ -98,11 +91,6 @@ const shuffleToggleClass = computed(() => {
 const repeatToggleClass = computed(() => {
   if (repeatMode.value === "all" || repeatMode.value === "one") return "text-primary";
   return "text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100";
-});
-
-const muteLabel = computed(() => {
-  if (isMuted.value) return "Unmute";
-  return "Mute";
 });
 
 const lyricsEnabled = import.meta.env.VITE_LYRICS_ENABLED === "true";
@@ -120,34 +108,7 @@ const {
   onRangeChange: onSeekChange,
 } = useSeekScrub({ currentTime, seek: (seconds) => store.seek(seconds) });
 
-const seekProgress = computed(() => {
-  if (
-    !Number.isFinite(duration.value) ||
-    duration.value <= 0 ||
-    !Number.isFinite(seekSeconds.value)
-  )
-    return 0;
-
-  return Math.max(0, Math.min(100, (seekSeconds.value / duration.value) * 100));
-});
-
-const premuteVolume = ref(1);
-const isMuted = computed(() => volume.value === 0);
-
-const volumeIcon = computed(() => {
-  if (volume.value === 0) return "i-lucide-volume-x";
-  if (volume.value < 0.5) return "i-lucide-volume-1";
-  return "i-lucide-volume-2";
-});
-
-const toggleMute = () => {
-  if (isMuted.value) {
-    store.setVolume(premuteVolume.value > 0 ? premuteVolume.value : 1);
-  } else {
-    premuteVolume.value = volume.value;
-    store.setVolume(0);
-  }
-};
+const seekProgress = computed(() => percentOf(seekSeconds.value, duration.value));
 
 const onVolumeInput = (e: Event) => {
   store.setVolume(Number((e.target as HTMLInputElement).value));
@@ -361,13 +322,13 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
               <button
                 class="size-10 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
                 :disabled="!activeFile"
-                :title="playPauseLabel"
-                :aria-label="playPauseLabel"
+                :title="playLabel"
+                :aria-label="playLabel"
                 data-player-transport-focus
                 @click="store.togglePlay()"
               >
                 <BlockSpinner v-if="isBuffering" :size="20" />
-                <UIcon v-else :name="playPauseIcon" class="size-5 icon-solid" />
+                <UIcon v-else :name="playIcon" class="size-5 icon-solid" />
               </button>
               <button
                 class="size-9 rounded-lg flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -465,13 +426,13 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
               <button
                 class="size-10 mx-1 rounded-full flex-shrink-0 flex items-center justify-center bg-primary text-white shadow-md hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
                 :disabled="!activeFile"
-                :title="playPauseLabel"
-                :aria-label="playPauseLabel"
+                :title="playLabel"
+                :aria-label="playLabel"
                 data-player-transport-focus
                 @click="store.togglePlay()"
               >
                 <BlockSpinner v-if="isBuffering" :size="24" />
-                <UIcon v-else :name="playPauseIcon" class="w-6 h-6 icon-solid" />
+                <UIcon v-else :name="playIcon" class="w-6 h-6 icon-solid" />
               </button>
               <button
                 class="size-9 rounded-lg flex items-center justify-center text-gray-700 dark:text-gray-200 hover:text-gray-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"

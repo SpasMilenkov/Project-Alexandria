@@ -7,6 +7,7 @@ import { useRouter } from "vue-router";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import VideoSeekBar from "@/components/streaming/video/VideoSeekBar.vue";
 import { useFloatingPlayer } from "@/composables/useFloatingPlayer";
+import { usePlayerControls } from "@/composables/usePlayerControls";
 import { useVideoSurface } from "@/composables/useSharedVideo";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
@@ -103,19 +104,7 @@ const overlayClass = computed(() => {
   return "pointer-events-none opacity-0 has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100";
 });
 
-const playIcon = computed(() => {
-  if (isPlaying.value) return "i-lucide-pause";
-  return "i-lucide-play";
-});
-
-const playLabel = computed(() => {
-  if (isPlaying.value) return "Pause";
-  return "Play";
-});
-
-const seekTo = (seconds: number) => {
-  store.seek(Math.min(duration.value || 0, Math.max(0, seconds)));
-};
+const { playIcon, playLabel, seekTo } = usePlayerControls();
 
 let isTouch = false;
 

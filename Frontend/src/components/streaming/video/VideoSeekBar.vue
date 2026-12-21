@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 
 import { useSeekScrub } from "@/composables/useSeekScrub";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 const { currentTime, duration, bufferedEnd } = defineProps<{
   currentTime: number;
@@ -21,13 +22,8 @@ const { shownSeconds, onRangeInput, onRangeChange } = useSeekScrub({
   seek: (seconds) => emit("seek", seconds),
 });
 
-const toPercent = (seconds: number) => {
-  if (!duration || duration <= 0) return 0;
-  return Math.min(100, Math.max(0, (seconds / duration) * 100));
-};
-
-const playedPercent = computed(() => toPercent(shownSeconds.value));
-const bufferedPercent = computed(() => toPercent(bufferedEnd));
+const playedPercent = computed(() => percentOf(shownSeconds.value, duration));
+const bufferedPercent = computed(() => percentOf(bufferedEnd, duration));
 
 const showTip = computed(() => hoverFraction.value !== null && duration > 0);
 const tipPercent = computed(() => (hoverFraction.value ?? 0) * 100);

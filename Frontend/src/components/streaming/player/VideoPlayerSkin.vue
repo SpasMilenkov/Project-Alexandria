@@ -8,6 +8,7 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import VideoAutoplayCard from "@/components/streaming/video/VideoAutoplayCard.vue";
 import VideoSeekBar from "@/components/streaming/video/VideoSeekBar.vue";
 import VideoSettingsMenu from "@/components/streaming/video/VideoSettingsMenu.vue";
+import { usePlayerControls } from "@/composables/usePlayerControls";
 import { useVideoSurface } from "@/composables/useSharedVideo";
 import { useVideoFullscreen } from "@/composables/useVideoFullscreen";
 import { usePlayerStore } from "@/stores/stream-player";
@@ -96,10 +97,7 @@ const syncBuffered = () => {
 watch(video, syncBuffered, { immediate: true });
 useEventListener(video, ["progress", "timeupdate"], syncBuffered);
 
-const seekTo = (seconds: number) => {
-  const max = duration.value || 0;
-  store.seek(Math.min(max, Math.max(0, seconds)));
-};
+const { playLabel, muteLabel, volumeIcon, toggleMute, seekTo } = usePlayerControls();
 
 const seekBy = (delta: number) => {
   seekTo(currentTime.value + delta);
@@ -165,37 +163,9 @@ const onToggleTheatre = () => emit("toggleTheatre");
 
 // Volume
 
-const premuteVolume = ref(1);
-const isMuted = computed(() => volume.value === 0);
-
-const toggleMute = () => {
-  if (isMuted.value) {
-    store.setVolume(premuteVolume.value > 0 ? premuteVolume.value : 1);
-    return;
-  }
-  premuteVolume.value = volume.value;
-  store.setVolume(0);
-};
-
 const onVolumeInput = (event: Event) => {
   store.setVolume(Number((event.target as HTMLInputElement).value));
 };
-
-const volumeIcon = computed(() => {
-  if (volume.value === 0) return "i-lucide-volume-x";
-  if (volume.value < 0.5) return "i-lucide-volume-1";
-  return "i-lucide-volume-2";
-});
-
-const muteLabel = computed(() => {
-  if (isMuted.value) return "Unmute";
-  return "Mute";
-});
-
-const playLabel = computed(() => {
-  if (isPlaying.value) return "Pause";
-  return "Play";
-});
 
 // Settings menu
 

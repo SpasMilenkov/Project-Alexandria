@@ -6,6 +6,7 @@ import type { VideoResumeCandidate } from "@/features/player/video-resume";
 
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 const { candidates } = defineProps<{
   candidates: VideoResumeCandidate[];
@@ -66,9 +67,9 @@ const eyebrow = computed(() => {
 
 const progressPercent = computed(() => {
   const candidate = current.value;
-  const total = candidate?.file.duration ?? 0;
-  if (!candidate || candidate.positionSeconds === null || total <= 0) return 0;
-  return Math.min(100, Math.max(0, (candidate.positionSeconds / total) * 100));
+  if (!candidate || candidate.positionSeconds === null) return 0;
+
+  return percentOf(candidate.positionSeconds, candidate.file.duration ?? 0);
 });
 
 const metaText = computed(() => {

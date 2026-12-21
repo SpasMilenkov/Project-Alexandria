@@ -15,6 +15,7 @@ import { coverSeed } from "@/features/media/generated-cover";
 import { mediaOverviewHistory, mediaOverviewLibrary } from "@/queries/media-overview";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 import MediaArtwork from "./MediaArtwork.vue";
 import MediaEqualizer from "./MediaEqualizer.vue";
@@ -107,9 +108,9 @@ const resolving = computed(() => {
 const isPlaying = computed(() => subject.value?.kind === "active" && player.isPlaying);
 const progress = computed(() => {
   const current = subject.value;
-  if (!current || current.duration <= 0) return 0;
+  if (!current) return 0;
 
-  return Math.min(100, (current.position / current.duration) * 100);
+  return percentOf(current.position, current.duration);
 });
 
 const meta = computed(() =>

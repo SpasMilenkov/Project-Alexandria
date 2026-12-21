@@ -6,6 +6,7 @@ import { isNavigationFailure, useRouter } from "vue-router";
 import type { MediaFileDto } from "@/api/streaming";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import { usePlayerControls } from "@/composables/usePlayerControls";
 import { useSeekScrub } from "@/composables/useSeekScrub";
 import { useVideoSurface } from "@/composables/useSharedVideo";
 import { usePlayerStore } from "@/stores/stream-player";
@@ -78,30 +79,7 @@ const timeLabel = computed(
   () => `${formatPlaybackTime(position.value)} / ${formatPlaybackTime(duration.value)}`,
 );
 
-const volumeBeforeMute = ref(1);
-const isMuted = computed(() => player.volume === 0);
-
-const muteIcon = computed(() => {
-  if (isMuted.value) return "i-lucide-volume-x";
-
-  return "i-lucide-volume-2";
-});
-
-const muteLabel = computed(() => {
-  if (isMuted.value) return "Unmute";
-
-  return "Mute";
-});
-
-const toggleMute = () => {
-  if (isMuted.value) {
-    player.setVolume(volumeBeforeMute.value || 1);
-    return;
-  }
-
-  volumeBeforeMute.value = player.volume;
-  player.setVolume(0);
-};
+const { muteLabel, volumeIcon, toggleMute } = usePlayerControls();
 
 const isFullscreen = ref(false);
 
@@ -246,7 +224,7 @@ onBeforeUnmount(() => {
       />
 
       <UButton
-        :icon="muteIcon"
+        :icon="volumeIcon"
         size="sm"
         color="neutral"
         variant="ghost"

@@ -5,6 +5,7 @@ import type { MediaFileDto } from "@/api/streaming";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
+import { percentOf } from "@/utils/math";
 
 const { file, positionSeconds } = defineProps<{
   file: MediaFileDto;
@@ -28,10 +29,7 @@ const showSpinner = computed(() => !thumbnailLoaded.value && !thumbnailErrored.v
 const displayName = computed(() => file.title ?? file.fileName);
 const subtitle = computed(() => file.album ?? file.artist ?? "Video");
 
-const progressPercent = computed(() => {
-  if (!file.duration || file.duration <= 0) return 0;
-  return Math.min(100, Math.max(0, (positionSeconds / file.duration) * 100));
-});
+const progressPercent = computed(() => percentOf(positionSeconds, file.duration ?? 0));
 
 const leftLabel = computed(() => {
   if (!file.duration || file.duration <= 0) return null;
