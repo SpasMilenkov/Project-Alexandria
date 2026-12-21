@@ -109,6 +109,7 @@
             <MobilePlayerIsland
               v-if="
                 MobilePlayerIsland &&
+                isMobile &&
                 streamingEnabled &&
                 player.isAudio &&
                 player.hasActiveFile &&
@@ -152,7 +153,13 @@
             <component
               :is="AudioSkin"
               class="shrink-0"
-              v-if="AudioSkin && player.isAudio && player.hasActiveFile && !player.playerDismissed"
+              v-if="
+                AudioSkin &&
+                !isMobile &&
+                player.isAudio &&
+                player.hasActiveFile &&
+                !player.playerDismissed
+              "
               :style="{ visibility: player.hasActiveFile ? 'visible' : 'hidden' }"
             />
           </template>
@@ -163,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { useMediaQuery } from "@vueuse/core";
 import { computed, defineAsyncComponent, ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -207,6 +215,10 @@ const MobilePlayerIsland = streamingEnabled
   : null;
 
 const player = usePlayerStore();
+
+// Only the surface for this screen size is mounted. A hidden one would keep its panes alive,
+// and the island's lyrics pane polls for every track.
+const isMobile = useMediaQuery("(max-width: 767px)");
 
 useSettingsSync();
 useOnboardingGuard(OnboardingStep.Done);
