@@ -115,6 +115,37 @@ public class StreamHistoryRepository(AlexandriaDbContext context) : IStreamHisto
         return entry.Entity;
     }
 
+    public async Task<StreamSession?> AddSessionOnceAsync(Guid userId, Guid fileId, StreamSession session,
+        CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "StreamHistory" (
+                "Id", "UserId", "FileId", "PositionSeconds", "LastAccessedAt", "CreatedAt")
+            VALUES (
+                {Guid.NewGuid()}, {userId}, {fileId}, {session.StartPositionSeconds}, {session.StartedAt}, {now})
+            ON CONFLICT ("UserId", "FileId") DO NOTHING
+            """, ct);
+
+        var history = await GetByUserAndFileAsync(userId, fileId, ct);
+        if (history is null)
+            return null;
+
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "StreamSession" (
+                "Id", "StreamHistoryId", "StartPositionSeconds", "StartedAt", "CreatedAt")
+            VALUES (
+                {session.Id}, {history.Id}, {session.StartPositionSeconds}, {session.StartedAt}, {now})
+            ON CONFLICT ("Id") DO NOTHING
+            """, ct);
+
+        return await _sessions.AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == session.Id
+                                      && s.StreamHistoryId == history.Id
+                                      && s.DeletedAt == null, ct);
+    }
+
     public async Task UpdatePositionAsync(Guid historyId, Guid userId, long positionSeconds,
         CancellationToken ct = default)
     {

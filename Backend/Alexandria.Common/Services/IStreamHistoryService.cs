@@ -42,4 +42,12 @@ public interface IStreamHistoryService
     /// </summary>
     Task<StreamHistoryDto> CloseSessionAsync(Guid sessionId, CloseSessionRequest request, Guid userId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// Records listens that are already over, in any order, by the same play and finish rules as
+    /// <see cref="CloseSessionAsync"/>. One that was recorded before changes nothing, and one whose
+    /// id belongs to a session still open closes it. Listens of files the user does not have, and
+    /// ones dated in the future, are skipped without failing the rest.
+    /// </summary>
+    Task RecordListensAsync(IReadOnlyCollection<FinishedListen> listens, Guid userId, CancellationToken ct = default);
 }

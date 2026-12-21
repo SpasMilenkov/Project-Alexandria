@@ -10,6 +10,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using File = Alexandria.Data.Models.File;
+using FileMetadata = Alexandria.Data.Models.MediaMetadata;
 
 namespace Alexandria.Tests.Unit.Streaming;
 
@@ -195,5 +196,92 @@ public class StreamHistoryServiceTests
         await act.Should().ThrowAsync<FileRecordNotFoundException>();
         await _histories.DidNotReceive().CreateAsync(Arg.Any<StreamHistory>(), Arg.Any<CancellationToken>());
         await _histories.DidNotReceive().CreateSessionAsync(Arg.Any<StreamSession>(), Arg.Any<CancellationToken>());
+    }
+
+    private static FinishedListen Listen(Guid fileId, DateTimeOffset endedAt, long listened = 60) => new()
+    {
+        Id = Guid.NewGuid(), FileId = fileId, StartedAt = endedAt.AddSeconds(-listened), EndedAt = endedAt,
+        EndPositionSeconds = listened, ListenedSeconds = listened,
+    };
+
+    private void AddsSessions() =>
+        _histories.AddSessionOnceAsync(Owner, Arg.Any<Guid>(), Arg.Any<StreamSession>(), Arg.Any<CancellationToken>())
+            .Returns(call => call.Arg<StreamSession>());
+
+    [Fact]
+    public async Task RecordListensAsync_keeps_the_times_it_is_given()
+    {
+        var sut = CreateSut(600);
+        AddsSessions();
+        var listen = Listen(_history.FileId, new DateTimeOffset(2026, 1, 2, 14, 0, 0, TimeSpan.FromHours(2)));
+
+        await sut.RecordListensAsync([listen], Owner, TestContext.Current.CancellationToken);
+
+        await _histories.Received(1).CloseSessionAsync(
+            Arg.Is<StreamSession>(s => s.Id == listen.Id
+                                       && s.StartedAt == new DateTime(2026, 1, 2, 11, 59, 0, DateTimeKind.Utc)
+                                       && s.EndedAt == new DateTime(2026, 1, 2, 12, 0, 0, DateTimeKind.Utc)
+                                       && s.IsQualifiedPlay),
+            Owner, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task RecordListensAsync_already_recorded_is_not_counted_again()
+    {
+        var sut = CreateSut(600);
+        _histories.AddSessionOnceAsync(Owner, _history.FileId, Arg.Any<StreamSession>(), Arg.Any<CancellationToken>())
+            .Returns(new StreamSession { Id = Guid.NewGuid(), EndedAt = PreviousPlay });
+
+        await sut.RecordListensAsync([Listen(_history.FileId, PreviousPlay)], Owner,
+            TestContext.Current.CancellationToken);
+
+        await _histories.DidNotReceive().CloseSessionAsync(Arg.Any<StreamSession>(), Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordListensAsync_id_of_another_session_is_skipped()
+    {
+        var sut = CreateSut(600);
+        _histories.AddSessionOnceAsync(Owner, _history.FileId, Arg.Any<StreamSession>(), Arg.Any<CancellationToken>())
+            .Returns((StreamSession?)null);
+
+        await sut.RecordListensAsync([Listen(_history.FileId, PreviousPlay)], Owner,
+            TestContext.Current.CancellationToken);
+
+        await _histories.DidNotReceive().CloseSessionAsync(Arg.Any<StreamSession>(), Arg.Any<Guid>(),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordListensAsync_clock_slightly_ahead_is_pulled_back_and_far_ahead_is_skipped()
+    {
+        var sut = CreateSut(600);
+        AddsSessions();
+        var slightly = Listen(_history.FileId, DateTimeOffset.UtcNow.AddMinutes(2));
+        var far = Listen(_history.FileId, DateTimeOffset.UtcNow.AddHours(1));
+
+        await sut.RecordListensAsync([slightly, far], Owner, TestContext.Current.CancellationToken);
+
+        await _histories.Received(1).CloseSessionAsync(
+            Arg.Is<StreamSession>(s => s.Id == slightly.Id && s.EndedAt <= DateTime.UtcNow && s.StartedAt <= s.EndedAt),
+            Owner, TestContext.Current.CancellationToken);
+        await _histories.DidNotReceive().AddSessionOnceAsync(Arg.Any<Guid>(), Arg.Any<Guid>(),
+            Arg.Is<StreamSession>(s => s.Id == far.Id), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task RecordListensAsync_file_without_metadata_uses_the_rule_for_an_unknown_length()
+    {
+        var sut = CreateSut(600);
+        AddsSessions();
+        _metadata.FirstOrDefaultAsync(Arg.Any<Expression<Func<FileMetadata, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns((FileMetadata?)null);
+
+        await sut.RecordListensAsync([Listen(_history.FileId, PreviousPlay, 30)], Owner,
+            TestContext.Current.CancellationToken);
+
+        await _histories.Received(1).CloseSessionAsync(
+            Arg.Is<StreamSession>(s => s.IsQualifiedPlay), Owner, TestContext.Current.CancellationToken);
     }
 }

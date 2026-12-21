@@ -1,9 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
 using AwesomeAssertions;
@@ -292,5 +294,59 @@ public class StreamingSourceTests(AlexandriaFixture fixture) : FullStackTestBase
         page.TotalCount.Should().Be(2);
         page.Items.Select(i => i.FileId).Should().Equal(titled.FileId, lyricsOnly.FileId);
         page.Items.Last().LyricsSnippet.Should().Be("Обичам те завинаги");
+    }
+
+    [Fact]
+    public async Task Size_is_the_current_versions_in_every_listing()
+    {
+        const long currentSize = 5_000;
+        var ct = TestContext.Current.CancellationToken;
+        var seed = (await SeedAudioAsync(1)).Single();
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
+
+        // Not transcoded yet, so the track still plays from its first version.
+        var newer = new FileVersionBuilder()
+            .WithContentObject(new ContentObjectBuilder().Build())
+            .WithCreatedBy(UserId)
+            .WithMimeType("audio/mpeg")
+            .WithVersionNumber(2)
+            .WithSize(currentSize)
+            .Build();
+        var file = await db.Files.SingleAsync(f => f.Id == seed.FileId, ct);
+        newer.FileId = file.Id;
+        newer.File = file;
+        db.FileVersions.Add(newer);
+        await db.SaveChangesAsync(ct);
+
+        file.CurrentVersionId = newer.Id;
+        await db.SaveChangesAsync(ct);
+
+        var (playlistId, itemIds) = await StreamingSeedHelper.SeedPlaylistAsync(
+            db, UserId, "mix", [seed.JobId], ct);
+
+        var single = await Auth.GetFromJsonAsync<MediaFileDto>($"{Route}/{seed.FileId}", ct);
+        var library = await GetPageAsync("page=1&pageSize=10&isVideo=false");
+        var playlist = await GetPageAsync($"playlistId={playlistId}&page=1&pageSize=10&isVideo=false");
+
+        var files = scope.ServiceProvider.GetRequiredService<IFileRepository>();
+        var libraryEntries = await files.GetPlaybackEntriesAsync(
+            UserId,
+            new PlaybackSourceDto { IsVideo = false },
+            [new PlaybackSourceEntryRef { FileId = seed.FileId }],
+            ct);
+        var playlistEntries = await files.GetPlaybackEntriesAsync(
+            UserId,
+            new PlaybackSourceDto { IsVideo = false, PlaylistId = playlistId },
+            [new PlaybackSourceEntryRef { FileId = seed.FileId, PlaylistItemId = itemIds[0] }],
+            ct);
+
+        single!.PlaybackVersionId.Should().Be(seed.VersionId);
+        single.Size.Should().Be(currentSize);
+        library.Items.Single().Size.Should().Be(currentSize);
+        playlist.Items.Single().Size.Should().Be(currentSize);
+        libraryEntries.Single().Size.Should().Be(currentSize);
+        playlistEntries.Single().Size.Should().Be(currentSize);
     }
 }

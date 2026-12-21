@@ -1040,6 +1040,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileId = pi.TranspilationJob!.FileVersion.FileId,
                 FileName = pi.TranspilationJob!.FileVersion.File.Name,
                 MimeType = pi.TranspilationJob!.FileVersion.File.MimeType,
+                Size = pi.TranspilationJob!.FileVersion.File.CurrentVersion.Size,
                 CurrentVersionId = pi.TranspilationJob!.FileVersion.File.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == pi.TranspilationJob!.FileVersion.File.CurrentVersionId &&
@@ -1165,6 +1166,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             Id = f.Id,
             Name = f.Name,
             MimeType = f.MimeType,
+            Size = f.CurrentVersion.Size,
             CurrentVersionId = f.CurrentVersionId!.Value,
             CoverUpdatedAt = context.Previews
                 .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1209,6 +1211,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileId = row.Id,
             FileName = row.Name,
             MimeType = row.MimeType,
+            Size = row.Size,
             CurrentVersionId = row.CurrentVersionId,
             CoverUpdatedAt = row.CoverUpdatedAt,
             PlaybackVersionId = row.Job!.VersionId,
@@ -1234,6 +1237,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileId = row.FileId,
             FileName = row.FileName,
             MimeType = row.MimeType,
+            Size = row.Size,
             CurrentVersionId = row.CurrentVersionId,
             CoverUpdatedAt = row.CoverUpdatedAt,
             PlaybackVersionId = row.PlaybackVersionId,
@@ -1347,6 +1351,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 Id = f.Id,
                 Name = f.Name,
                 MimeType = f.MimeType,
+                Size = f.CurrentVersion.Size,
                 CurrentVersionId = f.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1416,6 +1421,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileId = row.Id,
                 FileName = row.Name,
                 MimeType = row.MimeType,
+                Size = row.Size,
                 CurrentVersionId = row.CurrentVersionId,
                 CoverUpdatedAt = row.CoverUpdatedAt,
                 PlaybackVersionId = chosen.VersionId,
@@ -1482,6 +1488,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileId = pi.TranspilationJob!.FileVersion.FileId,
                 FileName = pi.TranspilationJob!.FileVersion.File.Name,
                 MimeType = pi.TranspilationJob!.FileVersion.File.MimeType,
+                Size = pi.TranspilationJob!.FileVersion.File.CurrentVersion.Size,
                 CurrentVersionId = pi.TranspilationJob!.FileVersion.File.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == pi.TranspilationJob!.FileVersion.File.CurrentVersionId &&
@@ -1542,6 +1549,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 f.Id,
                 f.Name,
                 f.MimeType,
+                f.CurrentVersion.Size,
                 CurrentVersionId = f.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1594,6 +1602,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileId = file.Id,
             FileName = file.Name,
             MimeType = file.MimeType,
+            Size = file.Size,
             CurrentVersionId = file.CurrentVersionId,
             CoverUpdatedAt = file.CoverUpdatedAt,
             PlaybackVersionId = job.VersionId,
