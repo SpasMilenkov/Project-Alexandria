@@ -9,6 +9,7 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useFloatingPlayer } from "@/composables/useFloatingPlayer";
 import { usePlayerModeTransition } from "@/composables/usePlayerModeTransition";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
@@ -113,20 +114,22 @@ const lyricsToggleClass = computed(() => {
 const cardRef = ref<HTMLDivElement | null>(null);
 const layoutRef = ref<HTMLDivElement | null>(null);
 
+const {
+  shownSeconds: seekSeconds,
+  onRangeInput: onSeekInput,
+  onRangeChange: onSeekChange,
+} = useSeekScrub({ currentTime, seek: (seconds) => store.seek(seconds) });
+
 const seekProgress = computed(() => {
   if (
     !Number.isFinite(duration.value) ||
     duration.value <= 0 ||
-    !Number.isFinite(currentTime.value)
+    !Number.isFinite(seekSeconds.value)
   )
     return 0;
 
-  return Math.max(0, Math.min(100, (currentTime.value / duration.value) * 100));
+  return Math.max(0, Math.min(100, (seekSeconds.value / duration.value) * 100));
 });
-
-const onSeekInput = (e: Event) => {
-  store.seek(Number((e.target as HTMLInputElement).value));
-};
 
 const premuteVolume = ref(1);
 const isMuted = computed(() => volume.value === 0);
@@ -301,18 +304,20 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
 
           <div class="flex items-center gap-2">
             <span class="seek-time flex-shrink-0 text-gray-600 dark:text-gray-400">{{
-              formatPlaybackTime(currentTime)
+              formatPlaybackTime(seekSeconds)
             }}</span>
             <input
               type="range"
               class="audio-player-range transport-seek flex-1 min-w-0"
               :style="{ '--player-range-fill': `${seekProgress}%` }"
+              min="0"
               :max="duration || 0"
-              :step="0.5"
-              :value="currentTime"
+              step="1"
+              :value="seekSeconds"
               aria-label="Seek"
-              :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
+              :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${formatPlaybackTime(duration)}`"
               @input="onSeekInput"
+              @change="onSeekChange"
             />
             <span class="seek-time flex-shrink-0 text-gray-600 dark:text-gray-400">{{
               formatPlaybackTime(duration)
@@ -489,18 +494,20 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
             </div>
             <div class="-mb-1.5 flex items-center gap-2">
               <span class="seek-time flex-shrink-0 text-gray-500 dark:text-gray-500">{{
-                formatPlaybackTime(currentTime)
+                formatPlaybackTime(seekSeconds)
               }}</span>
               <input
                 type="range"
                 class="audio-player-range transport-seek flex-1 min-w-0"
                 :style="{ '--player-range-fill': `${seekProgress}%` }"
+                min="0"
                 :max="duration || 0"
-                :step="0.5"
-                :value="currentTime"
+                step="1"
+                :value="seekSeconds"
                 aria-label="Seek"
-                :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
+                :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${formatPlaybackTime(duration)}`"
                 @input="onSeekInput"
+                @change="onSeekChange"
               />
               <span class="seek-time flex-shrink-0 text-gray-500 dark:text-gray-500">{{
                 formatPlaybackTime(duration)

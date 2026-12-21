@@ -5,6 +5,7 @@ import type { HomeWidget } from "@/types/home";
 
 import HomePlayerRecord from "@/components/dashboard/home/widgets/player/HomePlayerRecord.vue";
 import { useHomeWidgetPreview, useHomeWidgetThumbnail } from "@/composables/useHomeWidgetPreview";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { HomePlayerStyle } from "@/enums/home-widget";
 import { useHomeStore } from "@/stores/home";
 import { useSettingsStore } from "@/stores/settings";
@@ -72,12 +73,6 @@ const position = computed(() => {
   return player.currentTime;
 });
 
-const progress = computed(() => {
-  if (!duration.value) return 0;
-
-  return (position.value / duration.value) * 100;
-});
-
 const failure = computed(() => player.engineLoadError ?? player.error?.message ?? null);
 
 const disabled = computed(
@@ -100,19 +95,24 @@ const control = (action: "togglePlay" | "previous" | "next") => {
   void player[action]();
 };
 
-const seek = (event: Event) => {
-  if (
-    disabled.value ||
-    failure.value ||
-    !duration.value ||
-    !(event.target instanceof HTMLInputElement)
-  )
-    return;
+const {
+  shownSeconds: seekSeconds,
+  onRangeInput: onSeekInput,
+  onRangeChange: onSeekChange,
+} = useSeekScrub({
+  currentTime: position,
+  seek: (seconds) => {
+    if (disabled.value || failure.value || !duration.value) return;
 
-  const value = event.target.valueAsNumber;
+    player.seek(Math.max(0, Math.min(duration.value, seconds)));
+  },
+});
 
-  if (Number.isFinite(value)) player.seek(Math.max(0, Math.min(duration.value, value)));
-};
+const progress = computed(() => {
+  if (!duration.value) return 0;
+
+  return (seekSeconds.value / duration.value) * 100;
+});
 </script>
 
 <template>
@@ -176,20 +176,21 @@ const seek = (event: Event) => {
           min="0"
           :max="duration || 1"
           step="1"
-          :value="position"
+          :value="seekSeconds"
           :disabled="disabled || Boolean(failure) || !duration"
           :tabindex="home.isEditing ? -1 : undefined"
           aria-label="Seek playback"
-          :aria-valuetext="`${formatPlaybackTime(position)} of ${duration ? formatPlaybackTime(duration) : 'unknown duration'}`"
+          :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${duration ? formatPlaybackTime(duration) : 'unknown duration'}`"
           class="player-seek block w-full"
           :style="{ '--player-progress': `${progress}%` }"
-          @input="seek"
+          @input="onSeekInput"
+          @change="onSeekChange"
         />
 
         <div
           class="player-times flex justify-between gap-2 text-xs tabular-nums text-gray-200 dark:text-gray-200"
         >
-          <span>{{ formatPlaybackTime(position) }}</span>
+          <span>{{ formatPlaybackTime(seekSeconds) }}</span>
           <span>{{ duration ? formatPlaybackTime(duration) : "--:--" }}</span>
         </div>
       </div>

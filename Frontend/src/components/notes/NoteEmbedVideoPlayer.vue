@@ -6,6 +6,7 @@ import { isNavigationFailure, useRouter } from "vue-router";
 import type { MediaFileDto } from "@/api/streaming";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { useVideoSurface } from "@/composables/useSharedVideo";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
@@ -58,21 +59,19 @@ const playLabel = computed(() => {
   return "Play";
 });
 
-// The seek bar follows playback except while it is being dragged, so a drag seeks once, where
-// it is let go.
-const scrubTo = ref<number | null>(null);
 const duration = computed(() => player.duration || media.duration || 0);
-const position = computed(() => scrubTo.value ?? player.currentTime);
+
+const {
+  shownSeconds: position,
+  scrub,
+  release: commitScrub,
+} = useSeekScrub({
+  currentTime: () => player.currentTime,
+  seek: (seconds) => player.seek(seconds),
+});
 
 const onScrub = (value: number | number[] | undefined) => {
-  if (typeof value === "number") scrubTo.value = value;
-};
-
-const commitScrub = () => {
-  if (scrubTo.value === null) return;
-
-  player.seek(scrubTo.value);
-  scrubTo.value = null;
+  if (typeof value === "number") scrub(value);
 };
 
 const timeLabel = computed(

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { computed, ref } from "vue";
 
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
 const { currentTime, duration, bufferedEnd } = defineProps<{
@@ -13,35 +14,12 @@ const emit = defineEmits<{
   seek: [seconds: number];
 }>();
 
-// Dragging only moves the bar; the stream seeks once on release.
-const scrubSeconds = ref<number | null>(null);
 const hoverFraction = ref<number | null>(null);
 
-// The reported time lags a seek by a timeupdate or two, so the bar holds the target until the
-// player catches up instead of snapping back to where it was.
-const SEEK_SETTLE_SECONDS = 1.5;
-const SEEK_SETTLE_TIMEOUT_MS = 2000;
-
-const pendingSeconds = ref<number | null>(null);
-let pendingTimer: ReturnType<typeof setTimeout> | null = null;
-
-const clearPending = () => {
-  if (pendingTimer !== null) clearTimeout(pendingTimer);
-  pendingTimer = null;
-  pendingSeconds.value = null;
-};
-
-watch(
-  () => currentTime,
-  (time) => {
-    if (pendingSeconds.value === null) return;
-    if (Math.abs(time - pendingSeconds.value) <= SEEK_SETTLE_SECONDS) clearPending();
-  },
-);
-
-onBeforeUnmount(clearPending);
-
-const shownSeconds = computed(() => scrubSeconds.value ?? pendingSeconds.value ?? currentTime);
+const { shownSeconds, onRangeInput, onRangeChange } = useSeekScrub({
+  currentTime: () => currentTime,
+  seek: (seconds) => emit("seek", seconds),
+});
 
 const toPercent = (seconds: number) => {
   if (!duration || duration <= 0) return 0;
@@ -70,21 +48,6 @@ const onPointerMove = (event: PointerEvent) => {
 
 const onPointerLeave = () => {
   hoverFraction.value = null;
-};
-
-const onInput = (event: Event) => {
-  scrubSeconds.value = Number((event.target as HTMLInputElement).value);
-};
-
-const onChange = (event: Event) => {
-  const target = Number((event.target as HTMLInputElement).value);
-
-  clearPending();
-  pendingSeconds.value = target;
-  pendingTimer = setTimeout(clearPending, SEEK_SETTLE_TIMEOUT_MS);
-
-  scrubSeconds.value = null;
-  emit("seek", target);
 };
 </script>
 
@@ -115,8 +78,8 @@ const onChange = (event: Event) => {
       :value="shownSeconds"
       aria-label="Seek"
       :aria-valuetext="valueText"
-      @input="onInput"
-      @change="onChange"
+      @input="onRangeInput"
+      @change="onRangeChange"
     />
   </div>
 </template>

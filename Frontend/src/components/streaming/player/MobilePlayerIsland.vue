@@ -131,17 +131,19 @@
                   type="range"
                   class="audio-player-range w-full"
                   :style="{ '--player-range-fill': `${progress}%` }"
+                  min="0"
                   :max="duration || 0"
-                  :step="0.5"
-                  :value="currentTime"
+                  step="1"
+                  :value="seekSeconds"
                   aria-label="Seek"
-                  :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
+                  :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${formatPlaybackTime(duration)}`"
                   @input="onSeekInput"
+                  @change="onSeekChange"
                 />
 
                 <div class="flex justify-between">
                   <span class="seek-time text-gray-500 dark:text-gray-500">{{
-                    formatPlaybackTime(currentTime)
+                    formatPlaybackTime(seekSeconds)
                   }}</span>
                   <span class="seek-time text-gray-500 dark:text-gray-500">{{
                     formatPlaybackTime(duration)
@@ -255,6 +257,7 @@ import LyricsContent from "@/components/streaming/player/lyrics/LyricsContent.vu
 import PlayerArtwork from "@/components/streaming/player/PlayerArtwork.vue";
 import QueueContent from "@/components/streaming/player/QueueContent.vue";
 import SettingsContent from "@/components/streaming/player/SettingsContent.vue";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
@@ -293,9 +296,15 @@ const trackTitle = computed(
 );
 const trackArtist = computed(() => activeFile.value?.artist ?? null);
 const pillLabel = computed(() => `Open player: ${trackTitle.value}`);
+const {
+  shownSeconds: seekSeconds,
+  onRangeInput: onSeekInput,
+  onRangeChange: onSeekChange,
+} = useSeekScrub({ currentTime, seek: (seconds) => store.seek(seconds) });
+
 const progress = computed(() => {
   if (!duration.value) return 0;
-  return Math.max(0, Math.min(100, (currentTime.value / duration.value) * 100));
+  return Math.max(0, Math.min(100, (seekSeconds.value / duration.value) * 100));
 });
 const isShuffled = computed(() => context.value?.shuffled ?? false);
 
@@ -353,10 +362,6 @@ const allTabs: { id: Pane; label: string; icon: string }[] = [
 ];
 
 const tabs = allTabs.filter((tab) => lyricsEnabled || tab.id !== "lyrics");
-
-const onSeekInput = (e: Event) => {
-  store.seek(Number((e.target as HTMLInputElement).value));
-};
 
 const openCard = () => {
   presentation.value = "card";

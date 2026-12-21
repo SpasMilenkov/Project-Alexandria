@@ -113,6 +113,7 @@ describe("Home Player uses the shared engine", () => {
       await wrapper.vm.$nextTick();
       await wrapper.get('[aria-label="Pause"]').trigger("click");
       await wrapper.get('input[type="range"]').setValue(120);
+      await wrapper.get('input[type="range"]').trigger("change");
 
       expect(engine.pause).toHaveBeenCalledOnce();
       expect(engine.seek).toHaveBeenCalledWith(120);
@@ -168,6 +169,7 @@ describe("Home Player uses the shared engine", () => {
     await wrapper.vm.$nextTick();
     await wrapper.get('[aria-label="Play"]').trigger("click");
     await wrapper.get("input").setValue(150);
+    await wrapper.get("input").trigger("change");
 
     expect(wrapper.get('[aria-label="Play"]').attributes("disabled")).toBeDefined();
     expect(engine.play).not.toHaveBeenCalled();
