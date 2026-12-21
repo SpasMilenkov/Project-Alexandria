@@ -19,8 +19,10 @@ const settings = useSettingsStore();
 const player = useHomeWidgetPreview()?.player ?? usePlayerStore();
 const streamingEnabled = import.meta.env.VITE_STREAMING_ENABLED === "true";
 
+// A music player only. A playing video has its own window, and this card has no room to show it.
 const file = computed(() => {
   if (!home.ownerId || player.playbackOwnerId !== home.ownerId) return null;
+  if (player.activeFile?.isVideo) return null;
 
   return player.activeFile;
 });
@@ -48,17 +50,9 @@ const artworkStyle = computed(() => {
 
 const title = computed(() => file.value?.title ?? file.value?.fileName ?? "");
 
-const subtitle = computed(() => {
-  if (file.value?.isVideo) return "Video";
-
-  return [file.value?.artist, file.value?.album].filter(Boolean).join(" · ") || "Audio";
-});
-
-const mediaIcon = computed(() => {
-  if (file.value?.isVideo) return "i-lucide-film";
-
-  return "i-lucide-music";
-});
+const subtitle = computed(
+  () => [file.value?.artist, file.value?.album].filter(Boolean).join(" · ") || "Audio",
+);
 
 const duration = computed(() => {
   if (!Number.isFinite(player.duration) || player.duration <= 0) return 0;
@@ -135,14 +129,14 @@ const progress = computed(() => {
       :src="showArtwork ? thumbnail.thumbnailUrl.value : null"
       :loaded="thumbnail.thumbnailLoaded.value"
       :spinning="spinning"
-      :icon="mediaIcon"
+      icon="i-lucide-music"
       @load="thumbnail.onThumbnailLoad"
       @error="thumbnail.onThumbnailError"
     />
 
     <div v-else class="player-artwork relative shrink-0 overflow-hidden rounded-xl bg-white/10">
       <UIcon
-        :name="mediaIcon"
+        name="i-lucide-music"
         class="absolute inset-0 m-auto size-12 text-gray-200 dark:text-gray-200"
         aria-hidden="true"
       />
@@ -258,21 +252,18 @@ const progress = computed(() => {
       v-if="streamingEnabled"
       class="player-empty-description text-sm text-gray-600 dark:text-gray-400"
     >
-      Start music or a video from your library.
+      Start music from your library.
     </p>
 
-    <div
+    <UButton
       v-if="streamingEnabled"
-      class="flex flex-wrap justify-center gap-2"
+      to="/streaming/music"
+      color="neutral"
+      variant="outline"
       :class="{ 'pointer-events-none': home.isEditing }"
+      :disabled="home.isEditing"
+      >Music</UButton
     >
-      <UButton to="/streaming/music" color="neutral" variant="outline" :disabled="home.isEditing"
-        >Music</UButton
-      >
-      <UButton to="/streaming/videos" color="neutral" variant="outline" :disabled="home.isEditing"
-        >Videos</UButton
-      >
-    </div>
   </div>
 </template>
 

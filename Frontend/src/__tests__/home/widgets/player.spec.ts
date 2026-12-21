@@ -101,27 +101,35 @@ describe("Home Player uses the shared engine", () => {
     dispose();
   });
 
-  it.each([false, true])(
-    "routes play, pause and seek to the existing engine (video: %s)",
-    async (video) => {
-      const { wrapper, player, engine, dispose } = mountPlayer(video);
+  it("routes play, pause and seek to the existing engine", async () => {
+    const { wrapper, player, engine, dispose } = mountPlayer();
 
-      await wrapper.get('[aria-label="Play"]').trigger("click");
+    await wrapper.get('[aria-label="Play"]').trigger("click");
 
-      expect(engine.play).toHaveBeenCalledOnce();
-      player.setIsPlaying(true);
-      await wrapper.vm.$nextTick();
-      await wrapper.get('[aria-label="Pause"]').trigger("click");
-      await wrapper.get('input[type="range"]').setValue(120);
-      await wrapper.get('input[type="range"]').trigger("change");
+    expect(engine.play).toHaveBeenCalledOnce();
+    player.setIsPlaying(true);
+    await wrapper.vm.$nextTick();
+    await wrapper.get('[aria-label="Pause"]').trigger("click");
+    await wrapper.get('input[type="range"]').setValue(120);
+    await wrapper.get('input[type="range"]').trigger("change");
 
-      expect(engine.pause).toHaveBeenCalledOnce();
-      expect(engine.seek).toHaveBeenCalledWith(120);
-      expect(wrapper.find("video, audio").exists()).toBe(false);
-      wrapper.unmount();
-      dispose();
-    },
-  );
+    expect(engine.pause).toHaveBeenCalledOnce();
+    expect(engine.seek).toHaveBeenCalledWith(120);
+    expect(wrapper.find("video, audio").exists()).toBe(false);
+    wrapper.unmount();
+    dispose();
+  });
+
+  it("leaves a playing video to the floating window", () => {
+    const { wrapper, engine, dispose } = mountPlayer(true);
+
+    expect(wrapper.text()).toContain("Nothing playing");
+    expect(wrapper.find('[aria-label="Play"]').exists()).toBe(false);
+    expect(wrapper.find('input[type="range"]').exists()).toBe(false);
+    expect(engine.play).not.toHaveBeenCalled();
+    wrapper.unmount();
+    dispose();
+  });
 
   it("dispatches next/previous through the existing navigation commands", async () => {
     const { wrapper, player, dispose } = mountPlayer();
@@ -236,13 +244,12 @@ describe("Home Player uses the shared engine", () => {
     dispose();
   });
 
-  it("offers library links when empty and a noninteractive state when streaming is disabled", () => {
+  it("offers the music library when empty and a noninteractive state when streaming is disabled", () => {
     const empty = mountPlayer(false, true);
 
     expect(empty.wrapper.text()).toContain("Nothing playing");
     expect(empty.wrapper.findAll("button").map((button) => button.attributes("to"))).toEqual([
       "/streaming/music",
-      "/streaming/videos",
     ]);
     empty.wrapper.unmount();
     empty.dispose();
