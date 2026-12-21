@@ -6,6 +6,7 @@ import type { MediaFileDto } from "@/api/streaming";
 import { coverSeed } from "@/features/media/generated-cover";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 import MediaArtwork from "./MediaArtwork.vue";
 import MediaEqualizer from "./MediaEqualizer.vue";
@@ -40,13 +41,13 @@ const isActiveVideo = computed(() => isActive.value && file.isVideo);
 
 const progress = computed(() => {
   if (isActiveVideo.value && player.duration > 0) {
-    return Math.min(100, (player.currentTime / player.duration) * 100);
+    return percentOf(player.currentTime, player.duration);
   }
 
   if (!file.isVideo || file.hasFinished) return 0;
   if (!file.duration || !file.positionSeconds) return 0;
 
-  return Math.min(100, (file.positionSeconds / file.duration) * 100);
+  return percentOf(file.positionSeconds, file.duration);
 });
 
 const play = () => {

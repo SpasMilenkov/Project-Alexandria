@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // oxlint-disable max-lines
+import { useEventListener } from "@vueuse/core";
 import { storeToRefs } from "pinia";
-import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-import { fileApi } from "@/api/file";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import VideoAutoplayCard from "@/components/streaming/video/VideoAutoplayCard.vue";
 import VideoSeekBar from "@/components/streaming/video/VideoSeekBar.vue";
 import VideoSettingsMenu from "@/components/streaming/video/VideoSettingsMenu.vue";
-import { VIDEO_SHAKA_UI_CONFIG, usePlayerEngine } from "@/composables/usePlayerEngine";
+import { usePlayerControls } from "@/composables/usePlayerControls";
+import { useVideoSurface } from "@/composables/useSharedVideo";
+import { useVideoFullscreen } from "@/composables/useVideoFullscreen";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
@@ -43,23 +45,13 @@ const {
   autoplayCountdown,
   volume,
   upNextItems,
+  engineBuffering: isBuffering,
+  engineLoadError: loadError,
 } = storeToRefs(store);
 
 const rootRef = ref<HTMLDivElement | null>(null);
-const containerRef = ref<HTMLDivElement | null>(null);
-const videoRef = ref<HTMLVideoElement | null>(null);
+const slotRef = ref<HTMLDivElement | null>(null);
 
-const thumbnailUrl = computed(() => {
-  const file = activeFile.value;
-  if (!file) return null;
-  return fileApi.getThumbnailUrlForVersion(
-    file.fileId,
-    file.playbackVersionId ?? file.currentVersionId,
-  );
-});
-
-// Shaka stays as the gesture layer (click to play, double click for fullscreen); every
-// visible control and the keyboard belong to this skin and the page.
 const consumeRestart = (fileId: string) => {
   if (restartFileId !== fileId) return false;
 
@@ -67,27 +59,8 @@ const consumeRestart = (fileId: string) => {
   return true;
 };
 
-const { isBuffering, loadError, autoResumedAt, toggleShakaFullscreen } = usePlayerEngine(
-  videoRef,
-  containerRef,
-  {
-    getThumbnailUrl: () => thumbnailUrl.value,
-    mediaKind: "video",
-    autoResume: true,
-    consumeRestart,
-    fullscreenElementRef: rootRef,
-    shakaUiConfig: {
-      ...VIDEO_SHAKA_UI_CONFIG,
-      addSeekBar: false,
-      bigButtons: [],
-      controlPanelElements: [],
-      enableKeyboardPlaybackControls: false,
-      overflowMenuButtons: [],
-      seekOnTaps: false,
-      showBufferingSpinner: false,
-    },
-  },
-);
+const { video, autoResumedAt } = useVideoSurface({ consumeRestart, slot: slotRef });
+const { isFullscreen, toggleFullscreen } = useVideoFullscreen(rootRef, video);
 
 const hasFile = computed(() => activeFile.value?.isVideo ?? false);
 
@@ -107,7 +80,7 @@ const showBigPlay = computed(
 const bufferedEnd = ref(0);
 
 const syncBuffered = () => {
-  const element = videoRef.value;
+  const element = video.value;
   if (!element) return;
 
   const position = element.currentTime;
@@ -121,10 +94,10 @@ const syncBuffered = () => {
   bufferedEnd.value = end;
 };
 
-const seekTo = (seconds: number) => {
-  const max = duration.value || 0;
-  store.seek(Math.min(max, Math.max(0, seconds)));
-};
+watch(video, syncBuffered, { immediate: true });
+useEventListener(video, ["progress", "timeupdate"], syncBuffered);
+
+const { playLabel, muteLabel, volumeIcon, toggleMute, seekTo } = usePlayerControls();
 
 const seekBy = (delta: number) => {
   seekTo(currentTime.value + delta);
@@ -180,29 +153,6 @@ const handlePlayToggle = () => {
   store.togglePlay();
 };
 
-// Fullscreen
-
-const isFullscreen = ref(false);
-
-const toggleFullscreen = () => {
-  // Route through Shaka so the button, the F key, and double click all enter
-  // and exit the same fullscreen element. Shaka owns exit while it owns the
-  // element; the root fallback only covers the not-yet-loaded edge.
-  if (document.fullscreenElement) {
-    if (!toggleShakaFullscreen()) {
-      void document.exitFullscreen();
-    }
-    return;
-  }
-  if (!toggleShakaFullscreen()) {
-    void rootRef.value?.requestFullscreen();
-  }
-};
-
-const onFullscreenChange = () => {
-  isFullscreen.value = document.fullscreenElement !== null;
-};
-
 const showTheatreButton = computed(() => canTheatre && !isFullscreen.value);
 const theatreLabel = computed(() => {
   if (theatre) return "Default view";
@@ -213,37 +163,9 @@ const onToggleTheatre = () => emit("toggleTheatre");
 
 // Volume
 
-const premuteVolume = ref(1);
-const isMuted = computed(() => volume.value === 0);
-
-const toggleMute = () => {
-  if (isMuted.value) {
-    store.setVolume(premuteVolume.value > 0 ? premuteVolume.value : 1);
-    return;
-  }
-  premuteVolume.value = volume.value;
-  store.setVolume(0);
-};
-
 const onVolumeInput = (event: Event) => {
   store.setVolume(Number((event.target as HTMLInputElement).value));
 };
-
-const volumeIcon = computed(() => {
-  if (volume.value === 0) return "i-lucide-volume-x";
-  if (volume.value < 0.5) return "i-lucide-volume-1";
-  return "i-lucide-volume-2";
-});
-
-const muteLabel = computed(() => {
-  if (isMuted.value) return "Unmute";
-  return "Mute";
-});
-
-const playLabel = computed(() => {
-  if (isPlaying.value) return "Pause";
-  return "Play";
-});
 
 // Settings menu
 
@@ -313,7 +235,11 @@ const onStagePointerLeave = () => {
   pointerActive.value = false;
 };
 
+let isTouch = false;
+
 const onStagePointerDown = (event: PointerEvent) => {
+  isTouch = event.pointerType === "touch";
+
   if (event.pointerType !== "touch") {
     wakeChrome();
     return;
@@ -329,6 +255,26 @@ const onStagePointerDown = (event: PointerEvent) => {
   pointerActive.value = false;
 };
 
+// Touch screens use the buttons, since a tap there brings the controls up.
+let wasPlaying = false;
+
+const onPictureClick = (event: MouseEvent) => {
+  if (!hasFile.value || isTouch || event.detail > 1) return;
+
+  wasPlaying = isPlaying.value;
+  store.togglePlay();
+};
+
+// The first click of the pair already played or paused, so that is put back.
+const onPictureDoubleClick = () => {
+  if (hasFile.value && !isTouch) {
+    if (wasPlaying) store.play();
+    else store.pause();
+  }
+
+  toggleFullscreen();
+};
+
 const stageClass = computed(() => ({
   "vps-theatre": theatre,
   "vps-chrome-hidden": hasFile.value && !chromeShown.value,
@@ -336,27 +282,12 @@ const stageClass = computed(() => ({
 
 // Lifecycle
 
-let observedVideo: HTMLVideoElement | null = null;
-
 onMounted(() => {
-  document.addEventListener("fullscreenchange", onFullscreenChange);
   document.addEventListener("pointerdown", onDocumentPointerDown, { capture: true });
   document.addEventListener("keydown", onDocumentKeydown);
-
-  observedVideo = videoRef.value;
-  observedVideo?.addEventListener("progress", syncBuffered);
-  observedVideo?.addEventListener("timeupdate", syncBuffered);
-});
-
-// The template ref is already cleared by the time onUnmounted runs.
-onBeforeUnmount(() => {
-  observedVideo?.removeEventListener("progress", syncBuffered);
-  observedVideo?.removeEventListener("timeupdate", syncBuffered);
-  observedVideo = null;
 });
 
 onUnmounted(() => {
-  document.removeEventListener("fullscreenchange", onFullscreenChange);
   document.removeEventListener("pointerdown", onDocumentPointerDown, { capture: true });
   document.removeEventListener("keydown", onDocumentKeydown);
   clearIdleTimer();
@@ -375,10 +306,12 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
       @pointerleave="onStagePointerLeave"
       @pointerdown="onStagePointerDown"
     >
-      <!-- Automatic setup attributes would race with usePlayerEngine's manual attachment. -->
-      <div ref="containerRef" class="vps-shaka-container">
-        <video ref="videoRef" class="vps-video" playsinline disablepictureinpicture />
-      </div>
+      <div
+        ref="slotRef"
+        class="vps-picture"
+        @click="onPictureClick"
+        @dblclick="onPictureDoubleClick"
+      />
 
       <Transition name="vps-fade">
         <div v-if="!hasFile" class="vps-placeholder">
@@ -614,8 +547,6 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
 </template>
 
 <style>
-@import "shaka-player/dist/controls.css";
-
 .vps-root {
   position: relative;
   width: 100%;
@@ -660,32 +591,10 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
   cursor: none;
 }
 
-/* Shaka container: its wrappers must fill the stage so the video has a box to scale into. */
-.vps-shaka-container {
+/* Holds the shared video element while this player is on screen. */
+.vps-picture {
   position: absolute;
   inset: 0;
-}
-
-.vps-shaka-container .shaka-video-container {
-  width: 100% !important;
-  height: 100% !important;
-  background: transparent !important;
-}
-
-.vps-shaka-container .shaka-controls-container {
-  z-index: 10 !important;
-}
-
-.vps-shaka-container .shaka-bottom-controls,
-.vps-shaka-container .shaka-spinner-container {
-  display: none !important;
-}
-
-.vps-video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
 /* Center layers */

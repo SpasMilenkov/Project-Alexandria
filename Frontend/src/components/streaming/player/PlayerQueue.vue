@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { placePlayerPanel } from "@/features/player/panel-placement";
 import { usePlayerStore } from "@/stores/stream-player";
 
 import QueueContent from "./QueueContent.vue";
+
+const { compact = false } = defineProps<{
+  compact?: boolean;
+}>();
 
 const store = usePlayerStore();
 
@@ -15,28 +20,9 @@ const contentRef = ref<InstanceType<typeof QueueContent> | null>(null);
 const panelStyle = ref<Record<string, string>>({});
 
 const PANEL_W = 340;
-const PANEL_MARGIN = 16; // gap between strip top edge and panel bottom
 
 const reposition = () => {
-  if (!btnRef.value) return;
-  const r = btnRef.value.getBoundingClientRect();
-
-  // Anchor above the strip row itself so the panel never sits on the strip
-  // edge. Falls back to the trigger button when the strip is not mounted.
-  const stripTop = document.getElementById("audio-strip")?.getBoundingClientRect().top ?? r.top;
-  const bottom = window.innerHeight - stripTop + PANEL_MARGIN;
-  const left = Math.min(
-    Math.max(r.right - PANEL_W, PANEL_MARGIN),
-    window.innerWidth - PANEL_W - PANEL_MARGIN,
-  );
-
-  panelStyle.value = {
-    position: "fixed",
-    bottom: `${bottom}px`,
-    left: `${left}px`,
-    width: `${PANEL_W}px`,
-    zIndex: "40",
-  };
+  if (btnRef.value) panelStyle.value = placePlayerPanel(btnRef.value, PANEL_W);
 };
 
 const toggle = () => {
@@ -87,16 +73,17 @@ defineExpose({ toggle, close, isOpen });
     <!-- Toggle button -->
     <button
       ref="btnRef"
-      class="queue-toggle w-10 h-10 rounded-lg flex items-center justify-center transition-colors"
-      :class="
+      class="queue-toggle rounded-lg flex items-center justify-center transition-colors"
+      :class="[
+        compact ? 'size-8' : 'size-10',
         isOpen
           ? 'text-primary dark:text-primary'
-          : 'text-gray-400 dark:text-white/40 hover:text-gray-700 dark:hover:text-white/80'
-      "
+          : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100',
+      ]"
       :title="isOpen ? 'Close queue' : 'Show queue'"
       @click.stop="toggle"
     >
-      <UIcon name="i-lucide-list-video" class="w-5 h-5" />
+      <UIcon name="i-lucide-list-video" :class="compact ? 'size-4' : 'size-5'" />
     </button>
 
     <!--

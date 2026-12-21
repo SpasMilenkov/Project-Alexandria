@@ -5,11 +5,13 @@ import type { HomeWidget } from "@/types/home";
 
 import HomePlayerRecord from "@/components/dashboard/home/widgets/player/HomePlayerRecord.vue";
 import { useHomeWidgetPreview, useHomeWidgetThumbnail } from "@/composables/useHomeWidgetPreview";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { HomePlayerStyle } from "@/enums/home-widget";
 import { useHomeStore } from "@/stores/home";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { percentOf } from "@/utils/math";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
@@ -18,8 +20,10 @@ const settings = useSettingsStore();
 const player = useHomeWidgetPreview()?.player ?? usePlayerStore();
 const streamingEnabled = import.meta.env.VITE_STREAMING_ENABLED === "true";
 
+// A music player only. A playing video has its own window, and this card has no room to show it.
 const file = computed(() => {
   if (!home.ownerId || player.playbackOwnerId !== home.ownerId) return null;
+  if (player.activeFile?.isVideo) return null;
 
   return player.activeFile;
 });
@@ -47,17 +51,9 @@ const artworkStyle = computed(() => {
 
 const title = computed(() => file.value?.title ?? file.value?.fileName ?? "");
 
-const subtitle = computed(() => {
-  if (file.value?.isVideo) return "Video";
-
-  return [file.value?.artist, file.value?.album].filter(Boolean).join(" · ") || "Audio";
-});
-
-const mediaIcon = computed(() => {
-  if (file.value?.isVideo) return "i-lucide-film";
-
-  return "i-lucide-music";
-});
+const subtitle = computed(
+  () => [file.value?.artist, file.value?.album].filter(Boolean).join(" · ") || "Audio",
+);
 
 const duration = computed(() => {
   if (!Number.isFinite(player.duration) || player.duration <= 0) return 0;
@@ -70,12 +66,6 @@ const position = computed(() => {
   if (duration.value) return Math.min(player.currentTime, duration.value);
 
   return player.currentTime;
-});
-
-const progress = computed(() => {
-  if (!duration.value) return 0;
-
-  return (position.value / duration.value) * 100;
 });
 
 const failure = computed(() => player.engineLoadError ?? player.error?.message ?? null);
@@ -100,19 +90,20 @@ const control = (action: "togglePlay" | "previous" | "next") => {
   void player[action]();
 };
 
-const seek = (event: Event) => {
-  if (
-    disabled.value ||
-    failure.value ||
-    !duration.value ||
-    !(event.target instanceof HTMLInputElement)
-  )
-    return;
+const {
+  shownSeconds: seekSeconds,
+  onRangeInput: onSeekInput,
+  onRangeChange: onSeekChange,
+} = useSeekScrub({
+  currentTime: position,
+  seek: (seconds) => {
+    if (disabled.value || failure.value || !duration.value) return;
 
-  const value = event.target.valueAsNumber;
+    player.seek(Math.max(0, Math.min(duration.value, seconds)));
+  },
+});
 
-  if (Number.isFinite(value)) player.seek(Math.max(0, Math.min(duration.value, value)));
-};
+const progress = computed(() => percentOf(seekSeconds.value, duration.value));
 </script>
 
 <template>
@@ -135,14 +126,14 @@ const seek = (event: Event) => {
       :src="showArtwork ? thumbnail.thumbnailUrl.value : null"
       :loaded="thumbnail.thumbnailLoaded.value"
       :spinning="spinning"
-      :icon="mediaIcon"
+      icon="i-lucide-music"
       @load="thumbnail.onThumbnailLoad"
       @error="thumbnail.onThumbnailError"
     />
 
     <div v-else class="player-artwork relative shrink-0 overflow-hidden rounded-xl bg-white/10">
       <UIcon
-        :name="mediaIcon"
+        name="i-lucide-music"
         class="absolute inset-0 m-auto size-12 text-gray-200 dark:text-gray-200"
         aria-hidden="true"
       />
@@ -176,20 +167,21 @@ const seek = (event: Event) => {
           min="0"
           :max="duration || 1"
           step="1"
-          :value="position"
+          :value="seekSeconds"
           :disabled="disabled || Boolean(failure) || !duration"
           :tabindex="home.isEditing ? -1 : undefined"
           aria-label="Seek playback"
-          :aria-valuetext="`${formatPlaybackTime(position)} of ${duration ? formatPlaybackTime(duration) : 'unknown duration'}`"
+          :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${duration ? formatPlaybackTime(duration) : 'unknown duration'}`"
           class="player-seek block w-full"
           :style="{ '--player-progress': `${progress}%` }"
-          @input="seek"
+          @input="onSeekInput"
+          @change="onSeekChange"
         />
 
         <div
           class="player-times flex justify-between gap-2 text-xs tabular-nums text-gray-200 dark:text-gray-200"
         >
-          <span>{{ formatPlaybackTime(position) }}</span>
+          <span>{{ formatPlaybackTime(seekSeconds) }}</span>
           <span>{{ duration ? formatPlaybackTime(duration) : "--:--" }}</span>
         </div>
       </div>
@@ -257,21 +249,18 @@ const seek = (event: Event) => {
       v-if="streamingEnabled"
       class="player-empty-description text-sm text-gray-600 dark:text-gray-400"
     >
-      Start music or a video from your library.
+      Start music from your library.
     </p>
 
-    <div
+    <UButton
       v-if="streamingEnabled"
-      class="flex flex-wrap justify-center gap-2"
+      to="/streaming/music"
+      color="neutral"
+      variant="outline"
       :class="{ 'pointer-events-none': home.isEditing }"
+      :disabled="home.isEditing"
+      >Music</UButton
     >
-      <UButton to="/streaming/music" color="neutral" variant="outline" :disabled="home.isEditing"
-        >Music</UButton
-      >
-      <UButton to="/streaming/videos" color="neutral" variant="outline" :disabled="home.isEditing"
-        >Videos</UButton
-      >
-    </div>
   </div>
 </template>
 

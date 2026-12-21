@@ -21,7 +21,6 @@ const flush = async () => {
 
 const createPlayer = () => {
   const beforeChange = vi.fn();
-  const positionFloating = vi.fn();
   let transition: ReturnType<typeof usePlayerModeTransition>;
   const mode = ref<"pip" | "strip">("strip");
   const wrapper = mount(
@@ -34,7 +33,6 @@ const createPlayer = () => {
           layout,
           mode,
           beforeChange,
-          positionFloating,
         });
         const content = computed(() =>
           h("section", { key: mode.value }, [
@@ -55,7 +53,7 @@ const createPlayer = () => {
     { attachTo: document.body },
   );
   wrappers.push(wrapper);
-  return { wrapper, mode, beforeChange, positionFloating, transition: transition! };
+  return { wrapper, mode, beforeChange, transition: transition! };
 };
 
 beforeEach(() => {
@@ -176,12 +174,12 @@ describe("player mode transition", () => {
     await finished;
   });
 
-  it("skips motion but positions the floating player when reduced motion is enabled", async () => {
+  it("switches without motion when reduced motion is enabled", async () => {
     reduced = true;
-    const { wrapper, transition, positionFloating } = createPlayer();
+    const { wrapper, transition, mode } = createPlayer();
     await transition.toggle();
     expect(pending).toHaveLength(0);
-    expect(positionFloating).toHaveBeenCalledOnce();
+    expect(mode.value).toBe("pip");
     expect(transition.isSwitching.value).toBe(false);
     expect(wrapper.element.style.height).toBe("");
   });

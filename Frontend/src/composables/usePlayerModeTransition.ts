@@ -4,7 +4,6 @@ interface PlayerModeTransitionOptions {
   card: Ref<HTMLElement | null>;
   layout: Ref<HTMLElement | null>;
   mode: Ref<"pip" | "strip">;
-  positionFloating: () => void;
   beforeChange: () => void;
 }
 
@@ -61,15 +60,9 @@ export const usePlayerModeTransition = (options: PlayerModeTransitionOptions) =>
     if (options.layout.value) options.layout.value.style.height = "";
   };
 
-  const settle = async () => {
-    const token = ++generation;
+  const settle = () => {
+    ++generation;
     cleanup();
-    isSwitching.value = true;
-    await nextTick();
-    if (disposed || token !== generation) return;
-    if (options.mode.value === "pip") options.positionFloating();
-    await nextTick();
-    if (disposed || token !== generation) return;
     isSwitching.value = false;
   };
 
@@ -109,11 +102,6 @@ export const usePlayerModeTransition = (options: PlayerModeTransitionOptions) =>
 
     await nextTick();
     if (disposed || token !== generation) return;
-    if (options.mode.value === "pip") {
-      options.positionFloating();
-      await nextTick();
-      if (disposed || token !== generation) return;
-    }
 
     const to = card.getBoundingClientRect();
     if (
@@ -201,7 +189,7 @@ export const usePlayerModeTransition = (options: PlayerModeTransitionOptions) =>
     observer = new ResizeObserver(([entry]) => {
       if (!entry || entry.contentRect.width === width) return;
       width = entry.contentRect.width;
-      void settle();
+      settle();
     });
     if (options.layout.value) observer.observe(options.layout.value);
   });

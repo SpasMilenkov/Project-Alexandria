@@ -35,11 +35,11 @@
       </p>
       <button
         class="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center bg-primary text-white hover:opacity-90 transition-opacity"
-        :aria-label="playPauseLabel"
+        :aria-label="playLabel"
         @click.stop="store.togglePlay()"
       >
         <BlockSpinner v-if="isBuffering" :size="16" />
-        <UIcon v-else :name="playPauseIcon" class="w-4 h-4 icon-solid" />
+        <UIcon v-else :name="playIcon" class="w-4 h-4 icon-solid" />
       </button>
     </div>
 
@@ -131,17 +131,19 @@
                   type="range"
                   class="audio-player-range w-full"
                   :style="{ '--player-range-fill': `${progress}%` }"
+                  min="0"
                   :max="duration || 0"
-                  :step="0.5"
-                  :value="currentTime"
+                  step="1"
+                  :value="seekSeconds"
                   aria-label="Seek"
-                  :aria-valuetext="`${formatPlaybackTime(currentTime)} of ${formatPlaybackTime(duration)}`"
+                  :aria-valuetext="`${formatPlaybackTime(seekSeconds)} of ${formatPlaybackTime(duration)}`"
                   @input="onSeekInput"
+                  @change="onSeekChange"
                 />
 
                 <div class="flex justify-between">
                   <span class="seek-time text-gray-500 dark:text-gray-500">{{
-                    formatPlaybackTime(currentTime)
+                    formatPlaybackTime(seekSeconds)
                   }}</span>
                   <span class="seek-time text-gray-500 dark:text-gray-500">{{
                     formatPlaybackTime(duration)
@@ -173,12 +175,12 @@
                 <button
                   class="w-12 h-12 rounded-full flex items-center justify-center bg-primary text-white hover:opacity-90 disabled:opacity-30 disabled:cursor-not-allowed transition-opacity"
                   :disabled="!activeFile"
-                  :title="playPauseLabel"
-                  :aria-label="playPauseLabel"
+                  :title="playLabel"
+                  :aria-label="playLabel"
                   @click="store.togglePlay()"
                 >
                   <BlockSpinner v-if="isBuffering" :size="24" />
-                  <UIcon v-else :name="playPauseIcon" class="w-6 h-6 icon-solid" />
+                  <UIcon v-else :name="playIcon" class="w-6 h-6 icon-solid" />
                 </button>
                 <button
                   class="w-10 h-10 rounded-lg flex items-center justify-center text-gray-700 dark:text-white/85 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -255,9 +257,12 @@ import LyricsContent from "@/components/streaming/player/lyrics/LyricsContent.vu
 import PlayerArtwork from "@/components/streaming/player/PlayerArtwork.vue";
 import QueueContent from "@/components/streaming/player/QueueContent.vue";
 import SettingsContent from "@/components/streaming/player/SettingsContent.vue";
+import { usePlayerControls } from "@/composables/usePlayerControls";
+import { useSeekScrub } from "@/composables/useSeekScrub";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
+import { percentOf } from "@/utils/math";
 
 type Presentation = "pill" | "card" | "sheet";
 type Pane = "lyrics" | "queue" | "settings";
@@ -270,7 +275,6 @@ const {
   repeatMode,
   context,
   orderBusy,
-  isPlaying,
   engineBuffering: isBuffering,
   currentTime,
   duration,
@@ -293,10 +297,13 @@ const trackTitle = computed(
 );
 const trackArtist = computed(() => activeFile.value?.artist ?? null);
 const pillLabel = computed(() => `Open player: ${trackTitle.value}`);
-const progress = computed(() => {
-  if (!duration.value) return 0;
-  return Math.max(0, Math.min(100, (currentTime.value / duration.value) * 100));
-});
+const {
+  shownSeconds: seekSeconds,
+  onRangeInput: onSeekInput,
+  onRangeChange: onSeekChange,
+} = useSeekScrub({ currentTime, seek: (seconds) => store.seek(seconds) });
+
+const progress = computed(() => percentOf(seekSeconds.value, duration.value));
 const isShuffled = computed(() => context.value?.shuffled ?? false);
 
 const shuffleTitle = computed(() => {
@@ -307,15 +314,7 @@ const shuffleTitle = computed(() => {
   return `Shuffle ${label}`;
 });
 
-const playPauseIcon = computed(() => {
-  if (isPlaying.value) return "i-lucide-pause";
-  return "i-lucide-play";
-});
-
-const playPauseLabel = computed(() => {
-  if (isPlaying.value) return "Pause";
-  return "Play";
-});
+const { playIcon, playLabel } = usePlayerControls();
 
 const repeatIcon = computed(() => {
   if (repeatMode.value === "one") return "i-lucide-repeat-1";
@@ -353,10 +352,6 @@ const allTabs: { id: Pane; label: string; icon: string }[] = [
 ];
 
 const tabs = allTabs.filter((tab) => lyricsEnabled || tab.id !== "lyrics");
-
-const onSeekInput = (e: Event) => {
-  store.seek(Number((e.target as HTMLInputElement).value));
-};
 
 const openCard = () => {
   presentation.value = "card";

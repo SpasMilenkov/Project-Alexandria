@@ -31,8 +31,11 @@ export const describeSource = (descriptor: SourceDescriptor): string =>
     ? `playlist:${descriptor.playlistId}`
     : `library:${descriptor.isVideo ? "video" : "audio"}`;
 
+export const isAudioFile = (file: MediaFileDto | null): boolean =>
+  (file?.mimeType ?? "").startsWith("audio/");
+
 export const descriptorForFile = (file: MediaFileDto): SourceDescriptor => ({
-  isVideo: !file.mimeType.startsWith("audio/"),
+  isVideo: !isAudioFile(file),
   playlistId: null,
 });
 
@@ -102,9 +105,6 @@ export const anchorForFile = (file: MediaFileDto): SourceAnchor =>
   file.playlistItemId
     ? { fileId: file.fileId, playlistItemId: file.playlistItemId }
     : { fileId: file.fileId };
-
-export const isAudioFile = (file: MediaFileDto | null): boolean =>
-  (file?.mimeType ?? "").startsWith("audio/");
 
 export const toAnchor = (ref: SourceDescriptor, file: MediaFileDto): SourceAnchor => {
   if (ref.playlistId && file.playlistItemId) {

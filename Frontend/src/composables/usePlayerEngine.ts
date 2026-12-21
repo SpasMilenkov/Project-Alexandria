@@ -4,28 +4,28 @@ import { type Ref, computed, onBeforeUnmount, onUnmounted, ref, watch } from "vu
 import { attemptRefresh } from "@/api/client";
 import { type MediaFileDto, streamingApi } from "@/api/streaming";
 import { ListeningHistoryTracker } from "@/features/player/history-tracker";
+import { isAudioFile } from "@/features/player/source";
+import { RESUME_CUTOFF_FROM_END, RESUME_MIN_SECONDS } from "@/features/player/video-resume";
 import { closeSession, startSession } from "@/mutations/streaming";
 import { usePlayerStore } from "@/stores/stream-player";
+import { logger } from "@/utils/logger";
 
 const REFRESH_INTERVAL_MS = 10 * 30 * 1_000;
-const RESUME_CUTOFF_FROM_END = 10;
-const RESUME_MIN_POSITION = 5;
 
 export interface PlayerEngineOptions {
   getThumbnailUrl?: () => string | null | undefined;
-  shakaUiConfig?: Record<string, unknown>;
-  fullscreenElementRef?: Ref<HTMLElement | null>;
   mediaKind: "audio" | "video";
-  headless?: boolean;
-  // Continue at the saved spot without asking. Headless engines always do.
-  autoResume?: boolean;
+  // A file is only loaded once this says so.
+  isWanted?: () => boolean;
+  // Offer the saved spot instead of continuing from it. Asked as each file loads.
+  asksToResume?: () => boolean;
   // Asked once per auto-resumed load; true starts the file from the beginning instead.
   consumeRestart?: (fileId: string) => boolean;
 }
 
 // A few seconds in counts as not started, the last few as finished.
 const resumableSpot = (position: number, duration: number | null): number | null => {
-  if (position <= RESUME_MIN_POSITION) return null;
+  if (position <= RESUME_MIN_SECONDS) return null;
 
   const nearEnd =
     duration !== null && duration > 0 && position >= duration - RESUME_CUTOFF_FROM_END;
@@ -34,30 +34,8 @@ const resumableSpot = (position: number, duration: number | null): number | null
   return position;
 };
 
-const BASE_SHAKA_UI_CONFIG = {
-  addSeekBar: true,
-  fadeDelay: 3,
-  enableTooltips: true,
-  seekBarColors: {
-    base: "var(--seek-base)",
-    buffered: "var(--seek-buffered)",
-    played: "var(--seek-played)",
-  },
-};
-
-export const AUDIO_SHAKA_UI_CONFIG = {
-  ...BASE_SHAKA_UI_CONFIG,
-  controlPanelElements: ["play_pause", "time_and_duration", "spacer", "mute", "volume"],
-};
-
-export const VIDEO_SHAKA_UI_CONFIG = {
-  ...BASE_SHAKA_UI_CONFIG,
-  controlPanelElements: ["spacer", "mute", "volume"],
-};
-
 export const usePlayerEngine = (
   videoRef: Ref<HTMLVideoElement | null>,
-  containerRef: Ref<HTMLElement | null>,
   options: PlayerEngineOptions,
 ) => {
   const store = usePlayerStore();
@@ -77,14 +55,12 @@ export const usePlayerEngine = (
     currentFileId: () => store.nowPlaying?.file.fileId ?? null,
   });
   const disposeHistoryFlush = store.registerHistoryFlush(() => historyTracker.flush());
-  const disposeVideoSurface =
-    options.mediaKind === "video" && !options.headless ? store.registerVideoSurface() : null;
 
   // Every engine hears store changes, but only the one whose kind matches the
   // playing file may report back. Otherwise a paused audio element keeps
   // writing transport state, media session and ended events over the video.
   const isActiveEngine = () =>
-    (store.nowPlaying?.file.mimeType.startsWith("audio/") ?? true) ===
+    (store.nowPlaying === null || isAudioFile(store.nowPlaying.file)) ===
     (options.mediaKind === "audio");
 
   const playerReady = computed(() => store.engineReady);
@@ -92,12 +68,13 @@ export const usePlayerEngine = (
   const loadError = computed(() => store.engineLoadError);
   const resumePrompt = ref<{ positionSeconds: number } | null>(null);
   const autoResumedAt = ref<number | null>(null);
-  const resumesWithoutPrompt = Boolean(options.headless || options.autoResume);
+  // Loading or about to play, as opposed to paused.
+  const isStarting = ref(false);
 
   let shakaPlayer: any = null;
-  let shakaUi: any = null;
   let shakaInitPromise: Promise<void> | null = null;
   let disposeEngine: (() => void) | null = null;
+  let requestedInstanceId: number | null = null;
   let loadedInstanceId: number | null = null;
   let loadedFileId: string | null = null;
   let loadedVersionId: string | null = null;
@@ -199,24 +176,13 @@ export const usePlayerEngine = (
     videoRef.value?.play();
   };
 
-  // Fullscreen through Shaka so the button, double-tap, and Shaka's own
-  // gestures all enter and exit the same element. Returns false when the
-  // Shaka UI is not ready yet so callers can fall back.
-  const toggleShakaFullscreen = (): boolean => {
-    const controls = shakaUi?.getControls?.() ?? null;
-    const toggle = controls?.toggleFullScreen;
-    if (typeof toggle !== "function") return false;
-    toggle.call(controls);
-    return true;
-  };
-
   const dismissResumePrompt = () => {
     resumePrompt.value = null;
     videoRef.value?.play();
   };
 
   const syncVariantTracks = () => {
-    if (!shakaPlayer) return;
+    if (!shakaPlayer || !isActiveEngine()) return;
     const tracks = shakaPlayer.getVariantTracks();
     store.setVariantTracks(tracks);
     const active = tracks.find((t: any) => t.active);
@@ -293,7 +259,7 @@ export const usePlayerEngine = (
 
     shakaInitPromise = (async () => {
       try {
-        const shaka = (await import("shaka-player/dist/shaka-player.ui.js")) as any;
+        const shaka = (await import("shaka-player/dist/shaka-player.compiled.js")) as any;
         shaka.polyfill?.installAll?.();
 
         if (!shaka.Player.isBrowserSupported()) {
@@ -301,10 +267,6 @@ export const usePlayerEngine = (
           return;
         }
 
-        if (shakaUi) {
-          shakaUi.destroy();
-          shakaUi = null;
-        }
         if (shakaPlayer) {
           await shakaPlayer.destroy();
           shakaPlayer = null;
@@ -333,9 +295,10 @@ export const usePlayerEngine = (
             pos !== null &&
             dur &&
             isFinite(dur) &&
-            pos > RESUME_MIN_POSITION &&
+            pos > RESUME_MIN_SECONDS &&
             pos < dur - RESUME_CUTOFF_FROM_END
           ) {
+            isStarting.value = false;
             resumePrompt.value = { positionSeconds: pos };
             el.pause();
           } else {
@@ -348,6 +311,7 @@ export const usePlayerEngine = (
             videoRef.value?.pause();
             return;
           }
+          isStarting.value = false;
           store.setIsPlaying(true);
           openNewSession();
           syncPositionState();
@@ -389,16 +353,8 @@ export const usePlayerEngine = (
           if (loadedInstanceId !== null) store.handleTrackEnded(loadedInstanceId);
         });
 
-        if (!options.headless && containerRef.value) {
-          shakaUi = new shaka.ui.Overlay(shakaPlayer, containerRef.value, videoRef.value);
-          shakaUi.configure({
-            ...(options.shakaUiConfig ?? AUDIO_SHAKA_UI_CONFIG),
-            fullScreenElement: options.fullscreenElementRef?.value ?? containerRef.value,
-          });
-        }
-
         shakaPlayer.addEventListener("buffering", (e: any) => {
-          store.setEngineBuffering(e.buffering);
+          if (isActiveEngine()) store.setEngineBuffering(e.buffering);
 
           if (e.buffering) {
             stopListenTicker();
@@ -425,6 +381,7 @@ export const usePlayerEngine = (
             }
             return;
           }
+          if (!isActiveEngine()) return;
           store.setEngineLoadError(err?.message ?? "Playback error.");
           store.setEngineBuffering(false);
         });
@@ -476,6 +433,16 @@ export const usePlayerEngine = (
     return shakaInitPromise;
   };
 
+  // Frees the buffered video. Picking the same file again then loads it at its saved spot,
+  // where a file that is still loaded would start over.
+  const releaseVideo = () => {
+    loadedFileId = null;
+    loadedVersionId = null;
+    shakaPlayer?.unload().catch((err: unknown) => {
+      logger.debug("A newer load replaced the video while it was being released", err);
+    });
+  };
+
   // A file of the other kind took over: stop this element, cancel pending
   // loads, and drop its claim on the shared media session.
   const releaseForeign = () => {
@@ -485,8 +452,10 @@ export const usePlayerEngine = (
     pendingResumePosition = null;
     pendingRestored = false;
     loadedInstanceId = null;
+    isStarting.value = false;
     videoRef.value?.pause();
     clearMediaSession();
+    if (options.mediaKind === "video") releaseVideo();
   };
 
   const loadFile = async (
@@ -497,7 +466,7 @@ export const usePlayerEngine = (
   ) => {
     // A deep link's start wins over the resume prompt; a restored session keeps its history.
     const linkedStart = restored ? null : startSeconds;
-    const fileIsAudio = file?.mimeType.startsWith("audio/") ?? false;
+    const fileIsAudio = isAudioFile(file);
     if (file && (options.mediaKind === "audio") !== fileIsAudio) {
       releaseForeign();
       return;
@@ -510,6 +479,7 @@ export const usePlayerEngine = (
     autoResumedAt.value = null;
     pendingResumePosition = null;
     pendingRestored = restored;
+    isStarting.value = false;
     currentManifestUrl = "";
     store.setVariantTracks([]);
     store.setActiveVariantId(null);
@@ -533,13 +503,14 @@ export const usePlayerEngine = (
       return;
     }
 
+    isStarting.value = !restored;
+
     try {
       await initShaka();
       if (!shakaPlayer) return;
       if (loadSequence !== loadSequenceCounter) return;
 
-      // Read after the first await: a surface mounts before the engine it replaces unmounts,
-      // and that engine records the handover as it goes.
+      // Left by the previous dashboard's engine when a page outside it was visited.
       const handover =
         options.mediaKind === "video" && !restored ? store.takeVideoHandover(instanceId) : null;
 
@@ -566,6 +537,7 @@ export const usePlayerEngine = (
         await shakaPlayer.load(manifestUrl, savedPosition > 0 ? savedPosition : null);
       } else if (handover) {
         pendingRestored = !handover.playing;
+        isStarting.value = handover.playing;
         await shakaPlayer.load(manifestUrl, handover.positionSeconds);
         if (loadSequence !== loadSequenceCounter) return;
         if (handover.playing) delayedPlay(videoRef.value, loadSequence);
@@ -573,7 +545,7 @@ export const usePlayerEngine = (
         await shakaPlayer.load(manifestUrl, linkedStart);
         if (loadSequence !== loadSequenceCounter) return;
         delayedPlay(videoRef.value, loadSequence);
-      } else if (resumesWithoutPrompt && linkedStart === null) {
+      } else if (linkedStart === null && !options.asksToResume?.()) {
         // Shaka seeks to its own start time once metadata loads, so a seek made any earlier
         // is undone. Handing it the saved spot as that start time is the only reliable way.
         pendingLoadSequence = loadSequence;
@@ -586,7 +558,7 @@ export const usePlayerEngine = (
         autoResumedAt.value = startAt;
       } else {
         pendingLoadSequence = loadSequence;
-        if (linkedStart === null && savedPosition > RESUME_MIN_POSITION) {
+        if (linkedStart === null && savedPosition > RESUME_MIN_SECONDS) {
           pendingResumePosition = savedPosition;
         }
         await shakaPlayer.load(manifestUrl, linkedStart);
@@ -607,18 +579,61 @@ export const usePlayerEngine = (
     }
   };
 
+  const loadCurrent = () => {
+    const playing = store.nowPlaying;
+
+    requestedInstanceId = playing?.instanceId ?? null;
+    void loadFile(
+      playing?.file ?? null,
+      requestedInstanceId,
+      playing?.restored ?? false,
+      playing?.startSeconds ?? null,
+    );
+  };
+
+  const retryFailedLoad = () => {
+    if (!loadError.value || !isActiveEngine()) return;
+
+    loadedFileId = null;
+    loadCurrent();
+  };
+
   watch(
-    () => store.nowPlaying?.instanceId ?? null,
-    (instanceId) => {
-      const playing = store.nowPlaying;
-      void loadFile(
-        playing?.file ?? null,
-        instanceId,
-        playing?.restored ?? false,
-        playing?.startSeconds ?? null,
-      );
+    [() => store.nowPlaying?.instanceId ?? null, () => options.isWanted?.() ?? true],
+    ([instanceId, isWanted]) => {
+      // Once loaded, a file stays loaded, so a closed video can pick up where it was.
+      if (instanceId !== null && (!isWanted || instanceId === requestedInstanceId)) return;
+
+      loadCurrent();
     },
     { immediate: true },
+  );
+
+  watch(
+    () => store.playerDismissed,
+    (dismissed) => {
+      if (!dismissed || options.mediaKind !== "video") return;
+
+      // Choosing a closed video again resumes it from its saved spot, like any other file.
+      loadedFileId = null;
+      if (!isStarting.value) return;
+
+      // Closed before it got going: it must not start playing once it has loaded.
+      loadSequenceCounter += 1;
+      requestedInstanceId = null;
+      isStarting.value = false;
+    },
+  );
+
+  // The question goes away with the surface that asked it, and the saved spot still counts.
+  watch(
+    () => resumePrompt.value !== null && !options.asksToResume?.(),
+    (isOrphaned) => {
+      if (!isOrphaned || !resumePrompt.value || !videoRef.value) return;
+
+      videoRef.value.currentTime = resumePrompt.value.positionSeconds;
+      resumePrompt.value = null;
+    },
   );
 
   // Both elements share one volume, so switching kinds never jumps loudness.
@@ -654,13 +669,8 @@ export const usePlayerEngine = (
   onUnmounted(async () => {
     clearMediaSession();
     disposeHistoryFlush();
-    disposeVideoSurface?.();
     disposeEngine?.();
     stopRefreshTicker();
-    if (shakaUi) {
-      shakaUi.destroy();
-      shakaUi = null;
-    }
     if (shakaPlayer) {
       await shakaPlayer.destroy();
       shakaPlayer = null;
@@ -672,10 +682,11 @@ export const usePlayerEngine = (
     loadError,
     playerReady,
     resumePrompt,
-    autoResumedAt: computed(() => autoResumedAt.value),
+    autoResumedAt,
+    isStarting: computed(() => isStarting.value && loadError.value === null),
     acceptResumePrompt,
     dismissResumePrompt,
-    toggleShakaFullscreen,
+    retryFailedLoad,
     flushListeningHistory: () => historyTracker.flush(),
     historyFailure: computed(() => historyTracker.failureMessage),
   };

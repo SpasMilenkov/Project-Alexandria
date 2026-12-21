@@ -5,14 +5,17 @@ import { computed } from "vue";
 import type { RepeatMode } from "@/stores/player/types";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
-import { formatBitrate, shortSide, videoQualityOptions } from "@/features/player/quality";
+import {
+  SPEED_OPTIONS,
+  formatBitrate,
+  shortSide,
+  videoQualityOptions,
+} from "@/features/player/quality";
 import { usePlayerStore } from "@/stores/stream-player";
 
 const store = usePlayerStore();
 const { variantTracks, activeVariantId, abrEnabled, playbackRate, repeatMode, context, orderBusy } =
   storeToRefs(store);
-
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 const REPEAT_OPTIONS: { value: RepeatMode; label: string }[] = [
   { value: "off", label: "Off" },

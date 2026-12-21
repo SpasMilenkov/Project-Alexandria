@@ -1,5 +1,7 @@
 import type { VariantTrack } from "@/stores/player/transport";
 
+export const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
 // A portrait 1080p lane is 1080 wide and 1920 tall; qualities are named by the short side.
 export const shortSide = (track: VariantTrack): number => {
   if (track.width === null || track.height === null) return track.height ?? 0;
