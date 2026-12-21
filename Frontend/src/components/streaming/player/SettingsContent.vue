@@ -3,17 +3,19 @@ import { storeToRefs } from "pinia";
 import { computed } from "vue";
 
 import {
+  SPEED_OPTIONS,
   formatBitrate as fmtBitrate,
   shortSide,
   videoQualityOptions,
 } from "@/features/player/quality";
+import { isAudioFile } from "@/features/player/source";
 import { usePlayerStore } from "@/stores/stream-player";
 
 const store = usePlayerStore();
 const { variantTracks, activeVariantId, abrEnabled, playbackRate, activeFile, afterContextEnds } =
   storeToRefs(store);
 
-const isAudioOnly = computed(() => activeFile.value?.mimeType.startsWith("audio/") ?? false);
+const isAudioOnly = computed(() => isAudioFile(activeFile.value));
 
 const qualityOptions = computed(() => {
   if (!variantTracks.value.length) return [];
@@ -48,8 +50,6 @@ const trackLabel = (t: (typeof variantTracks.value)[0]) =>
 
 const trackSublabel = (t: (typeof variantTracks.value)[0]) =>
   isAudioOnly.value ? (t.audioCodec ?? "") : fmtBitrate(t.bandwidth);
-
-const SPEED_OPTIONS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 const END_OPTIONS = [
   { value: "stop", label: "Stop" },

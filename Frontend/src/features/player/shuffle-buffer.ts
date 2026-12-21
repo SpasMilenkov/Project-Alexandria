@@ -1,6 +1,8 @@
 import type { MediaFileDto } from "@/api/streaming";
 
-export const SHUFFLE_RANGE_SIZE = 50;
+import { RANGE_SIZE } from "@/api/shuffle";
+
+export const SHUFFLE_RANGE_SIZE = RANGE_SIZE;
 export const SHUFFLE_MAX_RANGES = 10;
 export const SHUFFLE_PREFETCH_DISTANCE = 5;
 

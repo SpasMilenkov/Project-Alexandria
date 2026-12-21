@@ -3,6 +3,7 @@ import { type CSSProperties, type Ref, computed, nextTick, ref } from "vue";
 
 import { cornerEdges, nearestCorner } from "@/features/player/snap-corner";
 import { usePlayerStore } from "@/stores/stream-player";
+import { clamp } from "@/utils/math";
 
 const DRAG_THRESHOLD_PX = 4;
 const SNAP_DURATION_MS = 260;
@@ -20,8 +21,6 @@ interface DragStart {
   y: number;
   rect: DOMRect;
 }
-
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 /**
  * Keeps a player card in a corner of the screen and lets it be dragged to another one from

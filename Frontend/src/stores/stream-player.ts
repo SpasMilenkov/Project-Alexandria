@@ -10,6 +10,7 @@ import type {
   VideoHandover,
 } from "@/stores/player/types";
 
+import { isAudioFile } from "@/features/player/source";
 import { createAutoplayCountdown } from "@/stores/player/autoplay-countdown";
 import { createCommit } from "@/stores/player/commit";
 import { createEngineBridge } from "@/stores/player/engine-bridge";
@@ -128,11 +129,7 @@ export const usePlayerStore = defineStore(
     migrateLegacyPlayer(state, commit.restamp);
 
     const activeFile = computed(() => state.nowPlaying.value?.file ?? null);
-    const isAudio = computed(() => {
-      const file = activeFile.value;
-      if (!file) return true;
-      return file.mimeType.startsWith("audio/");
-    });
+    const isAudio = computed(() => activeFile.value === null || isAudioFile(activeFile.value));
     const hasActiveFile = computed(() => state.nowPlaying.value !== null);
     const hasPrevious = computed(() => state.nowPlaying.value !== null);
     const isStrip = computed(() => state.playerMode.value === "strip");

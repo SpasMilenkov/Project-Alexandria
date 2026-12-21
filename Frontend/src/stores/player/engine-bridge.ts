@@ -1,4 +1,4 @@
-export type MediaKind = "audio" | "video";
+import type { MediaKind } from "./types";
 
 export interface EngineControls {
   play: () => void;

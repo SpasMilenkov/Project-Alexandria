@@ -2,6 +2,8 @@ import { ref } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
 
+import { isAudioFile } from "@/features/player/source";
+
 import type {
   AfterContextEnds,
   ContextSnapshot,
@@ -59,8 +61,7 @@ export const createPlayerState = () => {
   let noticeTimer: ReturnType<typeof setTimeout> | null = null;
 
   const mediaKind = (file: MediaFileDto | null): MediaKind => {
-    if (!file) return "audio";
-    if (file.mimeType.startsWith("audio/")) return "audio";
+    if (!file || isAudioFile(file)) return "audio";
     return "video";
   };
 

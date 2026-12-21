@@ -4,13 +4,13 @@ import { type Ref, computed, onBeforeUnmount, onUnmounted, ref, watch } from "vu
 import { attemptRefresh } from "@/api/client";
 import { type MediaFileDto, streamingApi } from "@/api/streaming";
 import { ListeningHistoryTracker } from "@/features/player/history-tracker";
+import { isAudioFile } from "@/features/player/source";
+import { RESUME_CUTOFF_FROM_END, RESUME_MIN_SECONDS } from "@/features/player/video-resume";
 import { closeSession, startSession } from "@/mutations/streaming";
 import { usePlayerStore } from "@/stores/stream-player";
 import { logger } from "@/utils/logger";
 
 const REFRESH_INTERVAL_MS = 10 * 30 * 1_000;
-const RESUME_CUTOFF_FROM_END = 10;
-const RESUME_MIN_POSITION = 5;
 
 export interface PlayerEngineOptions {
   getThumbnailUrl?: () => string | null | undefined;
@@ -25,7 +25,7 @@ export interface PlayerEngineOptions {
 
 // A few seconds in counts as not started, the last few as finished.
 const resumableSpot = (position: number, duration: number | null): number | null => {
-  if (position <= RESUME_MIN_POSITION) return null;
+  if (position <= RESUME_MIN_SECONDS) return null;
 
   const nearEnd =
     duration !== null && duration > 0 && position >= duration - RESUME_CUTOFF_FROM_END;
@@ -60,7 +60,7 @@ export const usePlayerEngine = (
   // playing file may report back. Otherwise a paused audio element keeps
   // writing transport state, media session and ended events over the video.
   const isActiveEngine = () =>
-    (store.nowPlaying?.file.mimeType.startsWith("audio/") ?? true) ===
+    (store.nowPlaying === null || isAudioFile(store.nowPlaying.file)) ===
     (options.mediaKind === "audio");
 
   const playerReady = computed(() => store.engineReady);
@@ -295,7 +295,7 @@ export const usePlayerEngine = (
             pos !== null &&
             dur &&
             isFinite(dur) &&
-            pos > RESUME_MIN_POSITION &&
+            pos > RESUME_MIN_SECONDS &&
             pos < dur - RESUME_CUTOFF_FROM_END
           ) {
             isStarting.value = false;
@@ -466,7 +466,7 @@ export const usePlayerEngine = (
   ) => {
     // A deep link's start wins over the resume prompt; a restored session keeps its history.
     const linkedStart = restored ? null : startSeconds;
-    const fileIsAudio = file?.mimeType.startsWith("audio/") ?? false;
+    const fileIsAudio = isAudioFile(file);
     if (file && (options.mediaKind === "audio") !== fileIsAudio) {
       releaseForeign();
       return;
@@ -558,7 +558,7 @@ export const usePlayerEngine = (
         autoResumedAt.value = startAt;
       } else {
         pendingLoadSequence = loadSequence;
-        if (linkedStart === null && savedPosition > RESUME_MIN_POSITION) {
+        if (linkedStart === null && savedPosition > RESUME_MIN_SECONDS) {
           pendingResumePosition = savedPosition;
         }
         await shakaPlayer.load(manifestUrl, linkedStart);
