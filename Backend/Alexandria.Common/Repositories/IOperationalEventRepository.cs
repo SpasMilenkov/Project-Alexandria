@@ -20,10 +20,10 @@ public interface IOperationalEventRepository : IRepository<OperationalEvent>
     Task<PaginatedResult<OperationalEvent>> GetEventsAsync(OperationalEventQuery query, CancellationToken ct = default);
 
     /// <summary>
-    /// Lists the lifetimes of Failure-severity incidents that overlap <c>[from, to)</c>,
-    /// optionally restricted to one service. Overlaps are left for the caller to merge.
+    /// Lists the lifetimes of Failure-severity incidents of every service that overlap
+    /// <c>[from, to)</c>. Overlaps are left for the caller to merge.
     /// </summary>
-    Task<List<DowntimeInterval>> GetDowntimeIntervalsAsync(ServiceType? service, DateTime from, DateTime to,
+    Task<List<DowntimeInterval>> GetDowntimeIntervalsAsync(DateTime from, DateTime to,
         CancellationToken ct = default);
 
     /// <summary>

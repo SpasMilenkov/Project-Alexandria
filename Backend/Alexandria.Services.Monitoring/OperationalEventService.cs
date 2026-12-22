@@ -31,15 +31,9 @@ public class OperationalEventService(
             .ToList();
     }
 
-    public async Task<double> GetUptimeAsync(ServiceType service, DateTime from, DateTime to, CancellationToken ct)
-    {
-        var intervals = await unitOfWork.OperationalEvents.GetDowntimeIntervalsAsync(service, from, to, ct);
-        return UptimeCalculator.Calculate(intervals, from, to, DateTime.UtcNow);
-    }
-
     public async Task<List<ServiceUptime>> GetAllUptimesAsync(DateTime from, DateTime to, CancellationToken ct)
     {
-        var intervals = await unitOfWork.OperationalEvents.GetDowntimeIntervalsAsync(null, from, to, ct);
+        var intervals = await unitOfWork.OperationalEvents.GetDowntimeIntervalsAsync(from, to, ct);
         var now = DateTime.UtcNow;
 
         return Enum.GetValues<ServiceType>()

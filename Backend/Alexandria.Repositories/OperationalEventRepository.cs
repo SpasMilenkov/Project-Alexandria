@@ -50,18 +50,13 @@ public class OperationalEventRepository(AlexandriaDbContext context) : IOperatio
             .ToListAsync(ct);
     }
 
-    public async Task<List<DowntimeInterval>> GetDowntimeIntervalsAsync(ServiceType? service, DateTime from,
-        DateTime to, CancellationToken ct = default)
+    public async Task<List<DowntimeInterval>> GetDowntimeIntervalsAsync(DateTime from, DateTime to,
+        CancellationToken ct = default)
     {
-        var q = context.OperationalEvents
+        return await context.OperationalEvents
             .AsNoTracking()
             .Where(e => e.Severity == OperationalEventSeverity.Failure)
-            .Where(e => e.CreatedAt < to && (e.ResolvedAt == null || e.ResolvedAt > from));
-
-        if (service is not null)
-            q = q.Where(e => e.ServiceType == service);
-
-        return await q
+            .Where(e => e.CreatedAt < to && (e.ResolvedAt == null || e.ResolvedAt > from))
             .Select(e => new DowntimeInterval(e.ServiceType, e.CreatedAt, e.ResolvedAt))
             .ToListAsync(ct);
     }

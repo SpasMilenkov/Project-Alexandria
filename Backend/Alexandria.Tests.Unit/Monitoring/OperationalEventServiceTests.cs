@@ -64,31 +64,12 @@ public class OperationalEventServiceTests
     }
 
     [Fact]
-    public async Task get_uptime_merges_overlapping_downtime_for_the_service()
-    {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var from = DateTime.SpecifyKind(today.AddDays(-2).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
-        var to = from.AddDays(1);
-        _repo.GetDowntimeIntervalsAsync(ServiceType.Transpilation, from, to, Arg.Any<CancellationToken>())
-            .Returns(
-            [
-                new DowntimeInterval(ServiceType.Transpilation, from.AddHours(6), from.AddHours(12)),
-                new DowntimeInterval(ServiceType.Transpilation, from.AddHours(9), from.AddHours(12))
-            ]);
-
-        var result = await _sut.GetUptimeAsync(ServiceType.Transpilation, from, to,
-            TestContext.Current.CancellationToken);
-
-        result.Should().BeApproximately(75.0, 0.0001);
-    }
-
-    [Fact]
     public async Task get_all_uptimes_returns_every_service_from_one_query()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var from = DateTime.SpecifyKind(today.AddDays(-2).ToDateTime(TimeOnly.MinValue), DateTimeKind.Utc);
         var to = from.AddDays(1);
-        _repo.GetDowntimeIntervalsAsync(null, from, to, Arg.Any<CancellationToken>())
+        _repo.GetDowntimeIntervalsAsync(from, to, Arg.Any<CancellationToken>())
             .Returns([new DowntimeInterval(ServiceType.Lyrics, from, from.AddHours(12))]);
 
         var result = await _sut.GetAllUptimesAsync(from, to, TestContext.Current.CancellationToken);
@@ -96,7 +77,7 @@ public class OperationalEventServiceTests
         result.Should().HaveCount(Enum.GetValues<ServiceType>().Length);
         result.Single(r => r.Service == ServiceType.Lyrics).Uptime.Should().BeApproximately(50.0, 0.0001);
         result.Where(r => r.Service != ServiceType.Lyrics).Should().OnlyContain(r => r.Uptime == 100.0);
-        await _repo.Received(1).GetDowntimeIntervalsAsync(null, from, to, Arg.Any<CancellationToken>());
+        await _repo.Received(1).GetDowntimeIntervalsAsync(from, to, Arg.Any<CancellationToken>());
     }
 
     [Fact]
