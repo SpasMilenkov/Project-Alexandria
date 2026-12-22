@@ -1,0 +1,354 @@
+{
+  "uid": "alexandria-work",
+  "title": "Background jobs",
+  "description": "Background work such as previews, video conversion, lyrics and audio tagging. Only kinds of work that had a worker in the last 24 hours are listed.",
+  "id": null,
+  "tags": ["alexandria"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "annotations": { "list": [] },
+  "links": [
+    {
+      "title": "Alexandria pages",
+      "type": "dashboards",
+      "tags": ["alexandria"],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Being worked on",
+      "description": "Work the workers have picked up and not finished yet.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(rabbitmq_detailed_queue_messages_unacked{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"})",
+          "legendFormat": "Being worked on",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Queued",
+      "description": "Work no worker has picked up yet.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(rabbitmq_detailed_queue_messages_ready{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"})",
+          "legendFormat": "Waiting",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Stuck without a worker",
+      "description": "Work in a queue that no worker is connected to. It waits until that worker runs again.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#5794F2", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"} and on (queue) (rabbitmq_detailed_queue_consumers{job=\"rabbitmq-queues\"} == 0)) or 0 * (sum(up{job=\"rabbitmq-queues\"}) == 1)",
+          "legendFormat": "Stuck",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "When it was working",
+      "description": "Blue means there was work of that kind, dark blue means more than 100 items at once. Work that took only a few seconds can be missing here, but counts under Finished work.",
+      "type": "state-timeline",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 11 },
+      "maxDataPoints": 240,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#3D4048", "value": null },
+              { "color": "#5794F2", "value": 1 },
+              { "color": "#1F60C4", "value": 100 }
+            ]
+          },
+          "custom": { "lineWidth": 0, "fillOpacity": 100, "spanNulls": false }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "document-queue" },
+            "properties": [{ "id": "displayName", "value": "Document previews and text" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-queue" },
+            "properties": [{ "id": "displayName", "value": "Image and video previews" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transpilation-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transcode-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "lyrics-queue" },
+            "properties": [{ "id": "displayName", "value": "Lyrics" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-effnet-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, fast" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-maest-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, deep" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-trigger-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-results-queue" },
+            "properties": [{ "id": "displayName", "value": "Saving audio tags" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "playlist-queue" },
+            "properties": [{ "id": "displayName", "value": "Playlists" }]
+          }
+        ]
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "alignValue": "left",
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "max by (queue) (max_over_time(rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__rate_interval])) and on (queue) (max_over_time(rabbitmq_detailed_queue_consumers{job=\"rabbitmq-queues\"}[1d] @ end()) > 0)",
+          "legendFormat": "{{queue}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Queue length",
+      "description": "All waiting and running work together. A line that only climbs means work arrives faster than it gets done.",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 15, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#5794F2" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMax": 5
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(max_over_time(rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__rate_interval]))",
+          "legendFormat": "In line",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Finished work",
+      "description": "The five kinds of work with the most finished items in the selected time. Failed items count too, because the worker is done with them.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 15, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "fixed", "fixedColor": "#5794F2" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "document-queue" },
+            "properties": [{ "id": "displayName", "value": "Document previews and text" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-queue" },
+            "properties": [{ "id": "displayName", "value": "Image and video previews" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transpilation-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transcode-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "lyrics-queue" },
+            "properties": [{ "id": "displayName", "value": "Lyrics" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-effnet-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, fast" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-maest-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, deep" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-trigger-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-results-queue" },
+            "properties": [{ "id": "displayName", "value": "Saving audio tags" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "playlist-queue" },
+            "properties": [{ "id": "displayName", "value": "Playlists" }]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, sum by (queue) (increase(rabbitmq_detailed_queue_messages_acked_total{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__range]) or label_replace(min_over_time(rabbitmq_detailed_queue_messages_acked_total{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__range]) unless rabbitmq_detailed_queue_messages_acked_total offset $__range, \"part\", \"first\", \"\", \"\")) > 0))",
+          "legendFormat": "{{queue}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "0 * (sum(up{job=\"rabbitmq-queues\"}) == 1) unless on () (sum(increase(rabbitmq_detailed_queue_messages_acked_total{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__range]) or label_replace(min_over_time(rabbitmq_detailed_queue_messages_acked_total{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}[$__range]) unless rabbitmq_detailed_queue_messages_acked_total offset $__range, \"part\", \"first\", \"\", \"\")) > 0)",
+          "legendFormat": "All work",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ]
+    }
+  ]
+}

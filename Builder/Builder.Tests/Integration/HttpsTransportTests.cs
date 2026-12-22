@@ -146,7 +146,9 @@ public sealed class HttpsTransportTests
             password = fixture.Context.AdminAccount.Password,
         }, JsonOptions, _ct);
         RequireStatus(response, HttpStatusCode.OK, "admin sign-in");
-        var cookies = response.Headers.GetValues("Set-Cookie").ToArray();
+        // Signing in also removes the refresh cookie of an older path. A removal holds no token to protect.
+        var cookies = response.Headers.GetValues("Set-Cookie")
+            .Where(cookie => !cookie.StartsWith("refresh_token=;", StringComparison.Ordinal)).ToArray();
         CachedHttpsFixture.Require(cookies.Any(cookie => cookie.StartsWith("access_token=", StringComparison.Ordinal)) &&
                 cookies.Any(cookie => cookie.StartsWith("refresh_token=", StringComparison.Ordinal)),
             "Sign-in must create access and refresh cookies through HTTPS.");
@@ -349,7 +351,7 @@ public sealed class HttpsTransportTests
 
     private async Task VerifyMonitoringProvisioning(HttpClient client)
     {
-        foreach (var uid in new[] { "alexandria-overview", "alexandria-api", "alexandria-logs" })
+        foreach (var uid in new[] { "alexandria-overview", "alexandria-work", "alexandria-performance", "alexandria-logs" })
         {
             using var response = await client.GetAsync("/monitoring/api/dashboards/uid/" + uid, _ct);
             RequireStatus(response, HttpStatusCode.OK, "provisioned dashboard over HTTPS");
@@ -379,7 +381,7 @@ public sealed class HttpsTransportTests
                 populated = results.Length > 0;
 
                 if (uid == "alexandria-prometheus")
-                    populated = results.Length == 8 && results.All(result => result.GetProperty("value")[1].GetString() == "1");
+                    populated = results.Length == 9 && results.All(result => result.GetProperty("value")[1].GetString() == "1");
 
                 if (populated) break;
 

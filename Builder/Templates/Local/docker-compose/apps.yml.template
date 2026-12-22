@@ -11,6 +11,7 @@
       Serilog__MinimumLevel__Default: Information
       Serilog__MinimumLevel__Override__Microsoft.AspNetCore: Warning
       Serilog__MinimumLevel__Override__System: Warning
+      Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command: Warning
       Serilog__WriteTo__0__Name: Console
       ConnectionStrings__AlexandriaPostgres: ${DB_CONNECTION_STRING:?DB_CONNECTION_STRING is required}
       S3Storage__Provider: Garage

@@ -8,11 +8,19 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
+  # This job and the rabbitmq, loki and alloy jobs store nothing but `up`. No dashboard reads their
+  # metrics, which were over half of all series, but the down alert still checks that they answer.
   - job_name: prometheus
     static_configs:
       - targets: ['localhost:9090']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: drop
 
   - job_name: cadvisor
+    # Without this, a stopped container still counts as running for 5 minutes.
+    track_timestamps_staleness: true
     static_configs:
       - targets: ['cadvisor:8080']
     metric_relabel_configs:
@@ -27,6 +35,18 @@ scrape_configs:
   - job_name: rabbitmq
     static_configs:
       - targets: ['rabbitmq:15692']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: drop
+
+  # The address above only has totals. Numbers per queue have their own.
+  - job_name: rabbitmq-queues
+    metrics_path: /metrics/detailed
+    params:
+      family: [queue_coarse_metrics, queue_consumer_count, queue_delivery_metrics]
+    static_configs:
+      - targets: ['rabbitmq:15692']
 
   - job_name: "garage"
     static_configs:
@@ -34,6 +54,11 @@ scrape_configs:
     authorization:
       type: Bearer
       credentials_file: /etc/prometheus/secrets/garage-metrics-token
+    # Nothing charts the per-request timing buckets. Sums and counts stay, so averages still work.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+_bucket'
+        action: drop
 
   # Keep OpenTelemetry metric and label names compatible with the bundled dashboards.
   - job_name: alexandria-api
@@ -41,11 +66,24 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ['api:8080']
+    # Nothing charts the outgoing HTTP and DNS timings, which are a large share of the API's series.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '(http_client|dns_lookup)_.+'
+        action: drop
 
   - job_name: loki
     static_configs:
       - targets: ['loki:3100']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: drop
 
   - job_name: alloy
     static_configs:
       - targets: ['alloy:12345']
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: '.+'
+        action: drop

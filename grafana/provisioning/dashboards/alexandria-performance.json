@@ -1,0 +1,549 @@
+{
+  "uid": "alexandria-performance",
+  "title": "Performance",
+  "description": "Which services use the processor and memory, which parts of the app answer slowly, and how the database and the disk are doing.",
+  "id": null,
+  "tags": ["alexandria"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "timepicker": {},
+  "annotations": { "list": [] },
+  "links": [
+    {
+      "title": "Alexandria pages",
+      "type": "dashboards",
+      "tags": ["alexandria"],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
+    }
+  ],
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "id": 1,
+      "title": "CPU usage",
+      "description": "The five busiest services over the last 5 minutes. 1 means one processor core was busy all the time.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "suffix: cores",
+          "decimals": 2,
+          "min": 0,
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "#5794F2" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"}[5m]))))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Closest to their memory limit",
+      "description": "The five services using the largest share of the memory they may use. File cache is left out, because it is freed when needed. The monitoring services have their own panel further down.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#5794F2", "value": null },
+              { "color": "orange", "value": 0.8 },
+              { "color": "red", "value": 0.9 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, max by (container_label_com_docker_compose_service) ((container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"}) / (container_spec_memory_limit_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} > 0))))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "CPU activity",
+      "description": "The eight services that used the processor most in the selected time. Light blue is a quarter of a core or more, blue is one core or more, dark blue is two cores or more.",
+      "type": "state-timeline",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 9 },
+      "maxDataPoints": 240,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: cores",
+          "decimals": 2,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#3D4048", "value": null },
+              { "color": "#8AB8FF", "value": 0.25 },
+              { "color": "#5794F2", "value": 1 },
+              { "color": "#1F60C4", "value": 2 }
+            ]
+          },
+          "custom": { "lineWidth": 0, "fillOpacity": 100, "spanNulls": false }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "rowHeight": 0.8,
+        "alignValue": "left",
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"}[$__rate_interval])) and on (container_label_com_docker_compose_service) topk(8, sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"}[$__range] @ end())))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Slowest requests",
+      "description": "95 out of 100 requests of that kind were answered faster than this in the selected time. Only kinds with at least 10 requests are listed. Health checks and nginx's own sign-in checks are left out.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 17, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "s",
+          "min": 0,
+          "noValue": "Not enough requests yet",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#1FA3B5", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 3 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 54,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, histogram_quantile(0.95, sum by (le, http_request_method, http_route) (increase(http_server_request_duration_seconds_bucket{job=\"alexandria-api\",http_route!~\"|/metrics|/health.*|/api/auth/(stream|preview)-check\"}[$__range]))) and on (http_request_method, http_route) (sum by (http_request_method, http_route) (increase(http_server_request_duration_seconds_count{job=\"alexandria-api\"}[$__range])) >= 10)))",
+          "legendFormat": "{{http_request_method}} {{http_route}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Requests per minute",
+      "description": "How much the app was used. Health checks and nginx's own sign-in checks are left out.",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 17, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#1FA3B5" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMax": 5
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "60 * sum(rate(http_server_request_duration_seconds_count{job=\"alexandria-api\",http_route!~\"|/metrics|/health.*|/api/auth/(stream|preview)-check\"}[$__rate_interval]))",
+          "legendFormat": "Requests",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Database connections in use",
+      "description": "Share of the connections the database allows. At 100% new requests fail.",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 26, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "color": { "mode": "fixed", "fixedColor": "#1FA3B5" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(pg_stat_database_numbackends{job=\"postgres-exporter\"}) / max(pg_settings_max_connections{job=\"postgres-exporter\"})",
+          "legendFormat": "In use",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Free disk space",
+      "description": "Space left on the disk with your files.",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 26, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#B877D9" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "min(garage_local_disk_avail{job=\"garage\"})",
+          "legendFormat": "Free",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Written to disk",
+      "description": "By all services in the selected time range. Monitoring data is kept for 15 days, so a longer range does not count more.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 34, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "decimals": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(increase(container_fs_writes_bytes_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\",device!~\"/dev/zram.*\"}[$__range]))",
+          "legendFormat": "Written to disk",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Sent by nginx",
+      "description": "Downloads, streams and pages in the selected time range. Uploads count here too when nginx passes them on.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 8, "y": 34, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "decimals": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(increase(container_network_transmit_bytes_total{job=\"cadvisor\",container_label_com_docker_compose_service=\"nginx\"}[$__range]))",
+          "legendFormat": "Sent by nginx",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "title": "Received by nginx",
+      "description": "Uploads in the selected time range. Downloads count here too when nginx fetches them from the other services.",
+      "type": "stat",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 16, "y": 34, "w": 8, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "decimals": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "text" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(increase(container_network_receive_bytes_total{job=\"cadvisor\",container_label_com_docker_compose_service=\"nginx\"}[$__range]))",
+          "legendFormat": "Received by nginx",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "title": "Disk writes by service",
+      "description": "The eight services that wrote the most in the selected time range. One far ahead of the rest for no clear reason is worth a look.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 38, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "decbytes",
+          "decimals": 1,
+          "min": 0,
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "#B877D9" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(8, sum by (container_label_com_docker_compose_service) (increase(container_fs_writes_bytes_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\",device!~\"/dev/zram.*\"}[$__range]))))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "title": "Disk writes per day",
+      "description": "All services together, for the last 14 days whatever time range is selected. Today is still counting. Hours when the monitoring was off are missing.",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 38, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#B877D9" },
+          "custom": {
+            "drawStyle": "bars",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "showPoints": "never",
+            "spanNulls": false
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(increase(container_fs_writes_bytes_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\",device!~\"/dev/zram.*\"}[1d] offset -1d))",
+          "legendFormat": "Written",
+          "refId": "A"
+        }
+      ],
+      "interval": "1d",
+      "timeFrom": "14d"
+    },
+    {
+      "id": 8,
+      "title": "Memory used by the monitoring itself",
+      "description": "How much of their memory limit the services behind these pages use, without file cache that is freed when needed. Prometheus fills up to 90% of its limit by design.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 47, "w": 24, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#5794F2", "value": null },
+              { "color": "orange", "value": 0.93 },
+              { "color": "red", "value": 0.97 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc((max by (container_label_com_docker_compose_service) ((container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"}) / (container_spec_memory_limit_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} > 0))))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

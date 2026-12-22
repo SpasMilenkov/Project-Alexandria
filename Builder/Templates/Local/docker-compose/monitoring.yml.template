@@ -6,7 +6,8 @@
       - no-new-privileges:true
     image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     container_name: alexandria-prometheus
-    restart: unless-stopped
+    # With unless-stopped it stayed off after a reboot, and monitoring then showed everything as down.
+    restart: always
 
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
@@ -62,12 +63,16 @@
       - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
       - GF_NEWS_NEWS_FEED_ENABLED=false
       - GF_PLUGINS_PREINSTALL_DISABLED=true
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/alexandria-overview.json
       - GF_SERVER_ROOT_URL=${GRAFANA_ROOT_URL:?GRAFANA_ROOT_URL is required}
       - GF_SERVER_SERVE_FROM_SUB_PATH=true
       - GF_SECURITY_COOKIE_SECURE=true
       - GF_SECURITY_COOKIE_SAMESITE=lax
       - GF_AUTH_LOGIN_COOKIE_NAME=alexandria_grafana_session
       - GF_SECURITY_CONTENT_SECURITY_POLICY=true
+      # Alert state is otherwise written to SQLite after every evaluation. Saving it every 5 minutes
+      # means a crash can leave it that far behind, and a firing alert may notify again on restart.
+      - GF_FEATURE_TOGGLES_ENABLE=alertingSaveStatePeriodic
 
     volumes:
       - grafana_local_data:/var/lib/grafana
@@ -87,12 +92,12 @@
       retries: 3
       start_period: 20s
 
-    memswap_limit: ${LIMIT_GRAFANA_MEMORY:-128M}
+    memswap_limit: ${LIMIT_GRAFANA_MEMORY:-256M}
     deploy:
       resources:
         limits:
           cpus: "${LIMIT_GRAFANA_CPUS:-0.5}"
-          memory: ${LIMIT_GRAFANA_MEMORY:-128M}
+          memory: ${LIMIT_GRAFANA_MEMORY:-256M}
         reservations:
           memory: 64M
 
@@ -196,12 +201,12 @@
     networks:
       - observability-net
 
-    memswap_limit: ${LIMIT_ALLOY_MEMORY:-128M}
+    memswap_limit: ${LIMIT_ALLOY_MEMORY:-192M}
     deploy:
       resources:
         limits:
           cpus: "${LIMIT_ALLOY_CPUS:-0.5}"
-          memory: ${LIMIT_ALLOY_MEMORY:-128M}
+          memory: ${LIMIT_ALLOY_MEMORY:-192M}
         reservations:
           memory: 64M
 

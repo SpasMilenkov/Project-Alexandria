@@ -1,5 +1,10 @@
 apiVersion: 1
 
+# Grafana refuses to start when its volume still has this data source under another uid.
+deleteDatasources:
+  - name: Prometheus
+    orgId: 1
+
 datasources:
   - name: Prometheus
     uid: alexandria-prometheus

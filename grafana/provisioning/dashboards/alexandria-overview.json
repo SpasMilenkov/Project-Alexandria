@@ -1,753 +1,787 @@
 {
   "uid": "alexandria-overview",
-  "title": "Alexandria overview",
-  "description": "Scrape availability, selected installation containers, database activity and broker backlog. Metrics retention is up to 15 days or 2 GB; logs are retained for 14 days. cAdvisor requires host access and reports this Compose project only.",
+  "title": "Overview",
+  "description": "The state of this installation at a glance. Green is fine, orange is close to a limit and red needs attention. Other colors only show an amount.",
   "id": null,
-  "tags": [
-    "alexandria"
-  ],
+  "tags": ["alexandria"],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
-  "time": {
-    "from": "now-1h",
-    "to": "now"
-  },
+  "time": { "from": "now-6h", "to": "now" },
   "timepicker": {},
-  "annotations": {
-    "list": []
-  },
+  "annotations": { "list": [] },
   "links": [
     {
-      "title": "Overview",
-      "url": "/monitoring/d/alexandria-overview",
-      "type": "link"
-    },
-    {
-      "title": "API",
-      "url": "/monitoring/d/alexandria-api",
-      "type": "link"
-    },
-    {
-      "title": "Logs",
-      "url": "/monitoring/d/alexandria-logs",
-      "type": "link"
+      "title": "Alexandria pages",
+      "type": "dashboards",
+      "tags": ["alexandria"],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
     }
   ],
-  "templating": {
-    "list": []
-  },
+  "templating": { "list": [] },
   "panels": [
     {
       "id": 1,
-      "title": "API scrape",
+      "title": "Services running",
+      "description": "Containers of this installation that are running now.",
       "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 6,
-        "h": 4
-      },
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "min": 0,
-          "max": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
-            }
-          ]
+          "unit": "none",
+          "noValue": "Unknown",
+          "color": { "mode": "fixed", "fixedColor": "text" }
         },
         "overrides": []
       },
       "options": {
         "colorMode": "value",
         "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "up{job=\"alexandria-api\"}",
-          "legendFormat": "",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "count(group by (container_label_com_docker_compose_service) (container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"}))",
+          "legendFormat": "Running",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ]
     },
     {
       "id": 2,
-      "title": "Database scrape",
+      "title": "Stopped or not answering",
+      "description": "Services that ran in the last 24 hours and are gone now, or that don't answer the monitoring. A feature you turned off stays listed for up to 24 hours.",
       "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 0,
-        "w": 6,
-        "h": 4
-      },
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "unit": "none",
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
             ]
-          },
-          "min": 0,
-          "max": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
-            }
-          ]
+          }
         },
         "overrides": []
       },
       "options": {
         "colorMode": "value",
         "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "textMode": "name",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "up{job=\"postgres-exporter\"}",
-          "legendFormat": "",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) and on () (up{job=\"cadvisor\"} == 1)) or label_replace(up{job!~\"prometheus|rabbitmq-queues\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\"))",
+          "legendFormat": "{{service}}",
+          "instant": true,
+          "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "0 * (sum(up{job=\"cadvisor\"}) == 1) unless on () (group by (service) ((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or label_replace(up{job!~\"prometheus|rabbitmq-queues\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\")))",
+          "legendFormat": "Nothing",
+          "instant": true,
+          "range": false,
+          "refId": "B"
         }
       ]
     },
     {
       "id": 3,
-      "title": "Broker scrape",
+      "title": "Storage",
+      "description": "How full the disk with your files is, and how much space is left. Other data on the same disk counts too.",
       "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 6,
-        "h": 4
-      },
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 0.8 },
+              { "color": "red", "value": 0.9 }
             ]
-          },
-          "min": 0,
-          "max": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
-            }
-          ]
+          }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "Free" },
+            "properties": [
+              { "id": "unit", "value": "decbytes" },
+              { "id": "max" },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "text" } }
+            ]
+          }
+        ]
       },
       "options": {
         "colorMode": "value",
         "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "textMode": "value_and_name",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "up{job=\"rabbitmq\"}",
-          "legendFormat": "",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "max(1 - garage_local_disk_avail{job=\"garage\"} / garage_local_disk_total{job=\"garage\"})",
+          "legendFormat": "Used",
+          "instant": true,
+          "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "min(garage_local_disk_avail{job=\"garage\"})",
+          "legendFormat": "Free",
+          "instant": true,
+          "range": false,
+          "refId": "B"
         }
       ]
     },
     {
       "id": 4,
-      "title": "Storage scrape",
+      "title": "Failed messages",
+      "description": "Work for lyrics and media details that failed too often and was set aside. Failed jobs of the other workers are on the admin pages in Alexandria.",
       "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 18,
-        "y": 0,
-        "w": 6,
-        "h": 4
-      },
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "unit": "none",
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "#5794F2", "value": null },
+              { "color": "orange", "value": 1 }
             ]
-          },
-          "min": 0,
-          "max": 1,
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "0": {
-                  "text": "Down",
-                  "color": "red"
-                },
-                "1": {
-                  "text": "Up",
-                  "color": "green"
-                }
-              }
-            }
-          ]
+          }
         },
         "overrides": []
       },
       "options": {
         "colorMode": "value",
         "graphMode": "none",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        }
+        "textMode": "value",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "up{job=\"garage\"}",
-          "legendFormat": "",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 5,
-      "title": "Scrape target availability",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 4,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "up",
-          "legendFormat": "{{job}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "title": "Container memory",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 4,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "bytes",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"})",
-          "legendFormat": "{{container_label_com_docker_compose_service}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 7,
-      "title": "Container CPU cores used",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "sum by (container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{job=\"cadvisor\",container_label_com_docker_compose_service!=\"\"}[$__rate_interval]))",
-          "legendFormat": "{{container_label_com_docker_compose_service}}",
-          "refId": "A"
-        }
-      ]
-    },
-    {
-      "id": 8,
-      "title": "Database connections",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 12,
-        "w": 12,
-        "h": 8
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "pg_stat_database_numbackends{job=\"postgres-exporter\",datname!~\"template.*\"}",
-          "legendFormat": "{{datname}}",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue=~\".*-parking-queue\"}) or 0 * (sum(up{job=\"rabbitmq-queues\"}) == 1)",
+          "legendFormat": "Failed",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ]
     },
     {
       "id": 9,
-      "title": "Broker messages awaiting delivery",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 20,
-        "w": 12,
-        "h": 8
-      },
+      "title": "App and data",
+      "description": "The parts Alexandria needs to run, with what each one does. A stopped service stays listed for 24 hours.",
+      "type": "table",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 4, "w": 8, "h": 11 },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
+        "defaults": { "noValue": "-", "custom": { "align": "left", "minWidth": 110, "filterable": false } },
+        "overrides": [
+          {
+            "matcher": { "id": "byType", "options": "string" },
+            "properties": [{ "id": "filterable", "value": false }]
           },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          {
+            "matcher": { "id": "byName", "options": "Logs" },
+            "properties": [
+              { "id": "custom.width", "value": 60 },
+              { "id": "noValue", "value": "" },
               {
-                "color": "green",
-                "value": null
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open its logs",
+                    "url": "/d/alexandria-logs?var-service=${__data.fields.Service}&var-level=.%2A&${__url_time_range}"
+                  }
+                ]
               }
             ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "What it does" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "api": { "text": "Handles every request" },
+                      "frontend": { "text": "Web interface" },
+                      "nginx": { "text": "Entrance for all traffic" },
+                      "postgres": { "text": "Database" },
+                      "rabbitmq": { "text": "Hands out work" },
+                      "garage": { "text": "Stores your files" },
+                      "pgbackrest": { "text": "Database backups" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": { "text": "Stopped", "color": "red" },
+                      "1": { "text": "Running", "color": "green" },
+                      "2": { "text": "Unknown", "color": "#808080" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Memory" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "right" },
+              { "id": "unit", "value": "decbytes" },
+              { "id": "decimals", "value": 0 }
+            ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          { "displayName": "Status", "desc": false },
+          { "displayName": "Service", "desc": false }
+        ]
       },
+      "transformations": [
+        { "id": "joinByField", "options": { "byField": "service", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true },
+            "indexByName": { "service": 0, "what": 1, "Value #A": 2, "logs": 3, "Value #B": 4 },
+            "renameByName": {
+              "service": "Service",
+              "what": "What it does",
+              "Value #A": "Status",
+              "Value #B": "Memory",
+              "logs": "Logs"
+            }
+          }
+        }
+      ],
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "rabbitmq_queue_messages_ready{job=\"rabbitmq\"}",
-          "legendFormat": "Ready",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "label_replace(label_replace((group by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on (service) group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or label_replace(up{job=~\"alexandria-api|rabbitmq|garage\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\")))) or 0 * group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) and on () (up{job=\"cadvisor\"} == 1) or label_replace(up{job=~\"alexandria-api|rabbitmq|garage\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\"))) or 2 * group by (service) (label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on () (up{job=\"cadvisor\"} == 1), \"what\", \"$1\", \"service\", \"(.+)\"), \"logs\", \"Open\", \"service\", \"api|postgres|document-worker|media-worker|transpilation-worker|media-metadata-worker|playlist-worker|lyrics-worker\")",
+          "format": "table",
+          "instant": true,
+          "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "max by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\"api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\"))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
         }
       ]
     },
     {
       "id": 10,
-      "title": "Broker unacknowledged messages",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 20,
-        "w": 12,
-        "h": 8
-      },
+      "title": "Workers",
+      "description": "They do the work in the background, such as previews and video conversion. A stopped service stays listed for 24 hours.",
+      "type": "table",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 8, "y": 4, "w": 8, "h": 11 },
       "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
+        "defaults": { "noValue": "-", "custom": { "align": "left", "minWidth": 110, "filterable": false } },
+        "overrides": [
+          {
+            "matcher": { "id": "byType", "options": "string" },
+            "properties": [{ "id": "filterable", "value": false }]
           },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
+          {
+            "matcher": { "id": "byName", "options": "Logs" },
+            "properties": [
+              { "id": "custom.width", "value": 60 },
+              { "id": "noValue", "value": "" },
               {
-                "color": "green",
-                "value": null
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open its logs",
+                    "url": "/d/alexandria-logs?var-service=${__data.fields.Service}&var-level=.%2A&${__url_time_range}"
+                  }
+                ]
               }
             ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "What it does" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "document-worker": { "text": "Document previews and text" },
+                      "media-worker": { "text": "Image and video previews" },
+                      "transpilation-worker": { "text": "Video conversion" },
+                      "media-metadata-worker": { "text": "Media details" },
+                      "playlist-worker": { "text": "Playlists" },
+                      "lyrics-worker": { "text": "Lyrics" },
+                      "essentia-effnet-worker": { "text": "Audio tagging, fast" },
+                      "essentia-maest-worker": { "text": "Audio tagging, deep" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": { "text": "Stopped", "color": "red" },
+                      "1": { "text": "Running", "color": "green" },
+                      "2": { "text": "Unknown", "color": "#808080" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Memory" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "right" },
+              { "id": "unit", "value": "decbytes" },
+              { "id": "decimals", "value": 0 }
+            ]
           }
-        },
-        "overrides": []
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          { "displayName": "Status", "desc": false },
+          { "displayName": "Service", "desc": false }
+        ]
       },
+      "transformations": [
+        { "id": "joinByField", "options": { "byField": "service", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true },
+            "indexByName": { "service": 0, "what": 1, "Value #A": 2, "logs": 3, "Value #B": 4 },
+            "renameByName": {
+              "service": "Service",
+              "what": "What it does",
+              "Value #A": "Status",
+              "Value #B": "Memory",
+              "logs": "Logs"
+            }
+          }
+        }
+      ],
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "rabbitmq_queue_messages_unacked{job=\"rabbitmq\"}",
-          "legendFormat": "Unacknowledged",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "label_replace(label_replace((group by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on (service) group by (service) ((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")))) or 0 * group by (service) ((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) and on () (up{job=\"cadvisor\"} == 1)) or 2 * group by (service) (label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on () (up{job=\"cadvisor\"} == 1), \"what\", \"$1\", \"service\", \"(.+)\"), \"logs\", \"Open\", \"service\", \"api|postgres|document-worker|media-worker|transpilation-worker|media-metadata-worker|playlist-worker|lyrics-worker\")",
+          "format": "table",
+          "instant": true,
+          "range": false,
           "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "max by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service=~\".+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\"))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
         }
       ]
     },
     {
       "id": 11,
-      "title": "Storage filesystem space available",
-      "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
+      "title": "Monitoring",
+      "description": "They collect the numbers and logs for these pages. A stopped service stays listed for 24 hours.",
+      "type": "table",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 16, "y": 4, "w": 8, "h": 11 },
+      "fieldConfig": {
+        "defaults": { "noValue": "-", "custom": { "align": "left", "minWidth": 110, "filterable": false } },
+        "overrides": [
+          {
+            "matcher": { "id": "byType", "options": "string" },
+            "properties": [{ "id": "filterable", "value": false }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "What it does" },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "prometheus": { "text": "Collects numbers" },
+                      "grafana": { "text": "Shows these pages" },
+                      "cadvisor": { "text": "Measures the services" },
+                      "postgres-exporter": { "text": "Measures the database" },
+                      "loki": { "text": "Stores logs" },
+                      "alloy": { "text": "Collects logs" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Status" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.cellOptions", "value": { "type": "color-text" } },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": { "text": "Stopped", "color": "red" },
+                      "1": { "text": "Running", "color": "green" },
+                      "2": { "text": "Unknown", "color": "#808080" }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "Memory" },
+            "properties": [
+              { "id": "custom.width", "value": 85 },
+              { "id": "custom.align", "value": "right" },
+              { "id": "unit", "value": "decbytes" },
+              { "id": "decimals", "value": 0 }
+            ]
+          }
+        ]
       },
-      "gridPos": {
-        "x": 0,
-        "y": 28,
-        "w": 12,
-        "h": 8
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          { "displayName": "Status", "desc": false },
+          { "displayName": "Service", "desc": false }
+        ]
       },
+      "transformations": [
+        { "id": "joinByField", "options": { "byField": "service", "mode": "outer" } },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": { "Time": true, "Time 1": true, "Time 2": true },
+            "indexByName": { "service": 0, "what": 1, "Value #A": 2, "Value #B": 3 },
+            "renameByName": {
+              "service": "Service",
+              "what": "What it does",
+              "Value #A": "Status",
+              "Value #B": "Memory"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "label_replace((group by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on (service) group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) or label_replace(up{job=~\"postgres-exporter|cadvisor|loki|alloy\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\")))) or 0 * group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\") unless on (service) label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) and on () (up{job=\"cadvisor\"} == 1) or label_replace(up{job=~\"postgres-exporter|cadvisor|loki|alloy\"} == 0, \"service\", \"$1\", \"job\", \"(?:alexandria-)?(.+)\"))) or 2 * group by (service) (label_replace(last_over_time(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}[1d]), \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\")) unless on () (up{job=\"cadvisor\"} == 1), \"what\", \"$1\", \"service\", \"(.+)\")",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "max by (service) (label_replace(container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|garage-init|rabbitmq-config|api|frontend|nginx|postgres|rabbitmq|garage|pgbackrest|.+-worker\"}, \"service\", \"$1\", \"container_label_com_docker_compose_service\", \"(.+)\"))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Closest to their memory limit",
+      "description": "The five services using the largest share of the memory they may use. File cache is left out, because it is freed when needed. The monitoring services are on the Performance page.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 15, "w": 12, "h": 8 },
       "fieldConfig": {
         "defaults": {
-          "unit": "bytes",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "displayName": "${__series.name}",
+          "unit": "percentunit",
+          "decimals": 0,
+          "min": 0,
+          "max": 1,
+          "noValue": "Unknown",
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "#5794F2", "value": null },
+              { "color": "orange", "value": 0.8 },
+              { "color": "red", "value": 0.9 }
             ]
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "text",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "garage_local_disk_avail{job=\"garage\"}",
-          "legendFormat": "{{volume}}",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, max by (container_label_com_docker_compose_service) ((container_memory_working_set_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} - container_memory_total_active_file_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"}) / (container_spec_memory_limit_bytes{job=\"cadvisor\",container_label_com_docker_compose_service!~\"|prometheus|grafana|cadvisor|postgres-exporter|alloy|loki\"} > 0))))",
+          "legendFormat": "{{container_label_com_docker_compose_service}}",
+          "instant": true,
+          "range": false,
           "refId": "A"
         }
       ]
     },
     {
-      "id": 12,
-      "title": "Collector scrape duration",
+      "id": 6,
+      "title": "Waiting work",
+      "description": "The five longest queues, counting work that is waiting or being done. A queue that only grows means its worker is stuck or too slow.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 15, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__series.name}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "fixed", "fixedColor": "#5794F2" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "document-queue" },
+            "properties": [{ "id": "displayName", "value": "Document previews and text" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-queue" },
+            "properties": [{ "id": "displayName", "value": "Image and video previews" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transpilation-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "transcode-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Video conversion, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "lyrics-queue" },
+            "properties": [{ "id": "displayName", "value": "Lyrics" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-effnet-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, fast" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "classify-maest-queue" },
+            "properties": [{ "id": "displayName", "value": "Audio tagging, deep" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-trigger-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-backfill-queue" },
+            "properties": [{ "id": "displayName", "value": "Media details, older files" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "media-metadata-results-queue" },
+            "properties": [{ "id": "displayName", "value": "Saving audio tags" }]
+          },
+          {
+            "matcher": { "id": "byName", "options": "playlist-queue" },
+            "properties": [{ "id": "displayName", "value": "Playlists" }]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, sum by (queue) (rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}) > 0))",
+          "legendFormat": "{{queue}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sum(rabbitmq_detailed_queue_messages{job=\"rabbitmq-queues\",queue!~\".*-parking-queue\"}) == 0",
+          "legendFormat": "All work",
+          "instant": true,
+          "range": false,
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Response time",
+      "description": "95 out of 100 requests were answered faster than this, over the 15 minutes before each point. Health checks and nginx's own sign-in checks are left out. The line stops while nobody uses Alexandria.",
       "type": "timeseries",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "alexandria-prometheus"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 28,
-        "w": 12,
-        "h": 8
-      },
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 0, "y": 23, "w": 12, "h": 7 },
       "fieldConfig": {
         "defaults": {
           "unit": "s",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "#1FA3B5" },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "alexandria-prometheus"
-          },
-          "expr": "scrape_duration_seconds",
-          "legendFormat": "{{job}}",
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=\"alexandria-api\",http_route!~\"|/metrics|/health.*|/api/auth/(stream|preview)-check\"}[15m])))",
+          "legendFormat": "Response time",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Logged errors",
+      "description": "Errors logged by the API, the workers and the database. The audio taggers, RabbitMQ, Garage and nginx are not collected.",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "alexandria-loki" },
+      "gridPos": { "x": 12, "y": 23, "w": 12, "h": 7 },
+      "maxDataPoints": 72,
+      "links": [{ "title": "Open the logs", "url": "/d/alexandria-logs" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "showPoints": "never",
+            "axisSoftMax": 5
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "alexandria-loki" },
+          "expr": "sum(count_over_time({service=~\".+\",level=~\"ERR|FTL|Error|Fatal\"}[$__auto])) or vector(0)",
+          "legendFormat": "Errors",
+          "queryType": "range",
           "refId": "A"
         }
       ]

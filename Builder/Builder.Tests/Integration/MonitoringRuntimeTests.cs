@@ -16,7 +16,7 @@ public sealed class MonitoringRuntimeTests(ITestOutputHelper output)
         fixture.Start();
         await fixture.WaitFor(() => ApiHealthy(fixture), "the current API production Docker healthcheck");
         await fixture.WaitFor(() => fixture.Request("loki", "ready").Succeeded, "actual Loki HTTP readiness");
-        await fixture.WaitFor(() => AllScrapesHealthy(fixture), "all eight configured Prometheus scrapes");
+        await fixture.WaitFor(() => AllScrapesHealthy(fixture), "all nine configured Prometheus scrapes");
         await fixture.WaitFor(() => HasApiRequestRate(fixture), "current API HTTP telemetry across two scrapes");
 
         var token = fixture.Compose(["exec", "--no-TTY", "prometheus", "/bin/sh", "-c",
@@ -58,7 +58,7 @@ public sealed class MonitoringRuntimeTests(ITestOutputHelper output)
         using var document = JsonDocument.Parse(response.StandardOutput);
         var result = document.RootElement.GetProperty("data").GetProperty("result").EnumerateArray().ToArray();
 
-        return result.Length == 8 && result.All(item => item.GetProperty("value")[1].GetString() == "1");
+        return result.Length == 9 && result.All(item => item.GetProperty("value")[1].GetString() == "1");
     }
 
     private static bool HasApiRequestRate(CachedMonitoringFixture fixture)
@@ -113,6 +113,7 @@ public sealed class MonitoringRuntimeTests(ITestOutputHelper output)
                     var expression = target.GetProperty("expr").GetString()!
                         .Replace("$__rate_interval", "1m", StringComparison.Ordinal)
                         .Replace("$__auto", "1m", StringComparison.Ordinal)
+                        .Replace("$__range", "1h", StringComparison.Ordinal)
                         .Replace("${service:regex}", ".+", StringComparison.Ordinal)
                         .Replace("${search:doublequote}", "\"\"", StringComparison.Ordinal);
                     var endpoint = uid == "alexandria-loki" ? "loki/api/v1/query_range" : "api/v1/query";

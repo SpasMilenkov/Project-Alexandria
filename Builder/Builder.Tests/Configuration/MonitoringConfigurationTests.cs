@@ -8,7 +8,7 @@ public sealed class MonitoringConfigurationTests
 {
     internal static readonly string[] DashboardFiles =
     [
-        "alexandria-overview.json", "alexandria-api.json", "alexandria-logs.json",
+        "alexandria-overview.json", "alexandria-work.json", "alexandria-performance.json", "alexandria-logs.json",
     ];
 
     [Fact]
@@ -80,11 +80,9 @@ public sealed class MonitoringConfigurationTests
     public void Provisioning_apiQueries_referenceConfiguredOpenTelemetryMetrics()
     {
         var source = ConfigurationArtifactFixture.FindRepositoryRoot();
-        var dashboard = File.ReadAllText(Path.Combine(source, "grafana", "provisioning", "dashboards", "alexandria-api.json"));
+        var dashboard = File.ReadAllText(Path.Combine(source, "grafana", "provisioning", "dashboards", "alexandria-performance.json"));
 
         dashboard.Should().Contain("http_server_request_duration_seconds_count")
-            .And.Contain("http_server_request_duration_seconds_bucket")
-            .And.Contain("process_memory_usage_bytes")
-            .And.Contain("process_cpu_time_seconds_total");
+            .And.Contain("http_server_request_duration_seconds_bucket");
     }
 }
