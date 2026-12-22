@@ -61,12 +61,14 @@ internal sealed class MiniTemplates : ITemplateService
                 entrypoint: ["docker-entrypoint.sh"]
                 command: ["postgres"]
                 stop_grace_period: 1m
+                init: true
                 depends_on: { pgbackrest: { condition: service_started } }
                 environment:
                   POSTGRES_DB: ${DB_NAME}
                   POSTGRES_USER: ${DB_USERNAME}
                   POSTGRES_PASSWORD: ${DB_PASSWORD}
                   POSTGRES_INITDB_ARGS: --wal-segsize=1
+                  PGBACKREST_IO_TIMEOUT: 5
                 volumes:
                   - postgres_18_local_data:/var/lib/postgresql
                   - pgbackrest_local_client:/etc/pgbackrest:ro

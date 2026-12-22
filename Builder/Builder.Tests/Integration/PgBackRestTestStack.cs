@@ -169,8 +169,9 @@ internal sealed class PgBackRestTestStack
           postgres:
             image: {{Image}}
             stop_grace_period: 1m
+            init: true
             depends_on: { pgbackrest: { condition: service_started } }
-            environment: { POSTGRES_USER: owner, POSTGRES_DB: library, POSTGRES_PASSWORD: fixture }
+            environment: { POSTGRES_USER: owner, POSTGRES_DB: library, POSTGRES_PASSWORD: fixture, PGBACKREST_IO_TIMEOUT: 5 }
             volumes: [data:/var/lib/postgresql, client:/etc/pgbackrest:ro, socket:/var/run/postgresql, ./init:/docker-entrypoint-initdb.d:ro]
           pgbackrest:
             image: {{Image}}
