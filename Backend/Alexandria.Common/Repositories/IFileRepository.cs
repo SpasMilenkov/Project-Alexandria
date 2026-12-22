@@ -147,6 +147,12 @@ public interface IFileRepository : IRepository<File>
     Task<MediaFileDto?> GetStreamingFileAsync(Guid userId, Guid fileId, CancellationToken ct = default);
 
     /// <summary>
+    /// Track count and bytes of the whole music library: the audio files
+    /// <see cref="GetFilesForStreamingAsync"/> lists, each at its current version's size.
+    /// </summary>
+    Task<MusicLibrarySize> GetMusicLibrarySizeAsync(Guid userId, CancellationToken ct = default);
+
+    /// <summary>
     /// Unbounded lightweight shuffle candidates in canonical order, one per eligible
     /// occurrence before shuffle deduplication. No paging or Take.
     /// </summary>

@@ -349,4 +349,45 @@ public class StreamingSourceTests(AlexandriaFixture fixture) : FullStackTestBase
         libraryEntries.Single().Size.Should().Be(currentSize);
         playlistEntries.Single().Size.Should().Be(currentSize);
     }
+
+    [Fact]
+    public async Task Favorite_shows_in_every_listing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var seeds = await SeedAudioAsync(2);
+        var starred = seeds[0];
+        var plain = seeds[1];
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
+        var (playlistId, itemIds) = await StreamingSeedHelper.SeedPlaylistAsync(
+            db, UserId, "mix", [starred.JobId, plain.JobId], ct);
+
+        var saved = await Auth.PatchAsJsonAsync($"/api/files/{starred.FileId}/favorite", new { IsStarred = true }, ct);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var single = await Auth.GetFromJsonAsync<MediaFileDto>($"{Route}/{starred.FileId}", ct);
+        var library = await GetPageAsync("page=1&pageSize=10&isVideo=false");
+        var search = await GetPageAsync("page=1&pageSize=10&isVideo=false&query=track");
+        var playlist = await GetPageAsync($"playlistId={playlistId}&page=1&pageSize=10&isVideo=false");
+
+        var files = scope.ServiceProvider.GetRequiredService<IFileRepository>();
+        var libraryEntries = await files.GetPlaybackEntriesAsync(
+            UserId,
+            new PlaybackSourceDto { IsVideo = false },
+            [.. seeds.Select(s => new PlaybackSourceEntryRef { FileId = s.FileId })],
+            ct);
+        var playlistEntries = await files.GetPlaybackEntriesAsync(
+            UserId,
+            new PlaybackSourceDto { IsVideo = false, PlaylistId = playlistId },
+            [.. seeds.Select((s, i) => new PlaybackSourceEntryRef { FileId = s.FileId, PlaylistItemId = itemIds[i] })],
+            ct);
+
+        single!.IsStarred.Should().BeTrue();
+        foreach (var listing in new IEnumerable<MediaFileDto>[] { library.Items, search.Items, playlist.Items, libraryEntries, playlistEntries })
+        {
+            listing.Should().HaveCount(2);
+            listing.Where(i => i.IsStarred).Select(i => i.FileId).Should().Equal(starred.FileId);
+        }
+    }
 }
