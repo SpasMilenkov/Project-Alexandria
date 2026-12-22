@@ -1054,6 +1054,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileName = pi.TranspilationJob!.FileVersion.File.Name,
                 MimeType = pi.TranspilationJob!.FileVersion.File.MimeType,
                 Size = pi.TranspilationJob!.FileVersion.File.CurrentVersion.Size,
+                IsStarred = pi.TranspilationJob!.FileVersion.File.IsStarred,
                 CurrentVersionId = pi.TranspilationJob!.FileVersion.File.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == pi.TranspilationJob!.FileVersion.File.CurrentVersionId &&
@@ -1180,6 +1181,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             Name = f.Name,
             MimeType = f.MimeType,
             Size = f.CurrentVersion.Size,
+            IsStarred = f.IsStarred,
             CurrentVersionId = f.CurrentVersionId!.Value,
             CoverUpdatedAt = context.Previews
                 .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1225,6 +1227,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileName = row.Name,
             MimeType = row.MimeType,
             Size = row.Size,
+            IsStarred = row.IsStarred,
             CurrentVersionId = row.CurrentVersionId,
             CoverUpdatedAt = row.CoverUpdatedAt,
             PlaybackVersionId = row.Job!.VersionId,
@@ -1251,6 +1254,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileName = row.FileName,
             MimeType = row.MimeType,
             Size = row.Size,
+            IsStarred = row.IsStarred,
             CurrentVersionId = row.CurrentVersionId,
             CoverUpdatedAt = row.CoverUpdatedAt,
             PlaybackVersionId = row.PlaybackVersionId,
@@ -1365,6 +1369,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 Name = f.Name,
                 MimeType = f.MimeType,
                 Size = f.CurrentVersion.Size,
+                IsStarred = f.IsStarred,
                 CurrentVersionId = f.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1435,6 +1440,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileName = row.Name,
                 MimeType = row.MimeType,
                 Size = row.Size,
+                IsStarred = row.IsStarred,
                 CurrentVersionId = row.CurrentVersionId,
                 CoverUpdatedAt = row.CoverUpdatedAt,
                 PlaybackVersionId = chosen.VersionId,
@@ -1502,6 +1508,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 FileName = pi.TranspilationJob!.FileVersion.File.Name,
                 MimeType = pi.TranspilationJob!.FileVersion.File.MimeType,
                 Size = pi.TranspilationJob!.FileVersion.File.CurrentVersion.Size,
+                IsStarred = pi.TranspilationJob!.FileVersion.File.IsStarred,
                 CurrentVersionId = pi.TranspilationJob!.FileVersion.File.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == pi.TranspilationJob!.FileVersion.File.CurrentVersionId &&
@@ -1563,6 +1570,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 f.Name,
                 f.MimeType,
                 f.CurrentVersion.Size,
+                f.IsStarred,
                 CurrentVersionId = f.CurrentVersionId!.Value,
                 CoverUpdatedAt = context.Previews
                     .Where(p => p.VersionId == f.CurrentVersionId && p.Kind == PreviewKind.Thumbnail && p.IsManual)
@@ -1616,6 +1624,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             FileName = file.Name,
             MimeType = file.MimeType,
             Size = file.Size,
+            IsStarred = file.IsStarred,
             CurrentVersionId = file.CurrentVersionId,
             CoverUpdatedAt = file.CoverUpdatedAt,
             PlaybackVersionId = job.VersionId,

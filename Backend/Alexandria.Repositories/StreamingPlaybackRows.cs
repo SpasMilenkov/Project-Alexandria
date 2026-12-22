@@ -6,6 +6,7 @@ internal sealed class StreamingFileRow
     public string Name { get; set; } = string.Empty;
     public string MimeType { get; set; } = string.Empty;
     public long Size { get; set; }
+    public bool IsStarred { get; set; }
     public Guid CurrentVersionId { get; set; }
     public DateTime? CoverUpdatedAt { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -42,6 +43,7 @@ internal sealed class PlaylistStreamingRow
     public string FileName { get; set; } = string.Empty;
     public string MimeType { get; set; } = string.Empty;
     public long Size { get; set; }
+    public bool IsStarred { get; set; }
     public Guid CurrentVersionId { get; set; }
     public DateTime? CoverUpdatedAt { get; set; }
     public Guid PlaybackVersionId { get; set; }
@@ -64,6 +66,7 @@ internal sealed class LibraryPlaybackRow
     public string Name { get; set; } = string.Empty;
     public string MimeType { get; set; } = string.Empty;
     public long Size { get; set; }
+    public bool IsStarred { get; set; }
     public Guid CurrentVersionId { get; set; }
     public DateTime? CoverUpdatedAt { get; set; }
     public DateTime CreatedAt { get; set; }
