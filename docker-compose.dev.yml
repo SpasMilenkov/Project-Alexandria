@@ -143,8 +143,10 @@ services:
       - "15672:15672"
     networks:
       - alexandria-network
+    # rabbitmq-diagnostics boots a whole Erlang VM, about 3 seconds of CPU on every run. The AMQP
+    # port opens only after the users, vhost and permissions are loaded, so a port check is enough.
     healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity" ]
+      test: [ "CMD", "nc", "-z", "-w", "2", "127.0.0.1", "5672" ]
       interval: 10s
       timeout: 5s
       retries: 5
