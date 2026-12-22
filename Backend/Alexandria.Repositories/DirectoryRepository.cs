@@ -328,7 +328,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         if (query.HasFiles == true)
             dbQuery = dbQuery.Where(d => d.Files!.Any());
         else if (query.HasFiles == false)
-            dbQuery = dbQuery.Where(d => d.Files!.Any());
+            dbQuery = dbQuery.Where(d => !d.Files!.Any());
 
         if (query.HasSubdirectories == true)
             dbQuery = dbQuery.Where(d => d.Children!.Any());
