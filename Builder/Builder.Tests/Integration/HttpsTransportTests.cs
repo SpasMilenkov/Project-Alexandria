@@ -351,7 +351,7 @@ public sealed class HttpsTransportTests
 
     private async Task VerifyMonitoringProvisioning(HttpClient client)
     {
-        foreach (var uid in new[] { "alexandria-overview", "alexandria-api", "alexandria-logs" })
+        foreach (var uid in new[] { "alexandria-overview", "alexandria-work", "alexandria-performance", "alexandria-logs" })
         {
             using var response = await client.GetAsync("/monitoring/api/dashboards/uid/" + uid, _ct);
             RequireStatus(response, HttpStatusCode.OK, "provisioned dashboard over HTTPS");

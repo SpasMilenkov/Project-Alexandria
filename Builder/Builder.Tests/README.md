@@ -84,7 +84,7 @@ monitoring enabled and disabled. Its isolated runtime test verifies the current 
 routes, secure authentication cookies and refresh/logout, origin-specific CORS, API-presigned
 image uploads and encrypted file round trips, escaped S3 keys/query signatures, protected
 asset rejection, and Grafana login/assets/live websocket connections through a custom port.
-It starts the complete monitoring stack, checks all three provisioned dashboards and authenticated
+It starts the complete monitoring stack, checks all four provisioned dashboards and authenticated
 datasource queries for nine healthy scrapes and real API logs through the HTTPS proxy.
 The encrypted payload follows the frontend's AES-GCM protocol with Argon2id parameters, using a
 random key in place of the browser's derived one; hashing uses the

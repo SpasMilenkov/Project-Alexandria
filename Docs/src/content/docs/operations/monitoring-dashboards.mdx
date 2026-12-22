@@ -36,9 +36,13 @@ Users can report problems via the sidebar's *Report a problem* link — reports 
 
 When monitoring is enabled:
 
-- **Dashboards**: container resources (cAdvisor), PostgreSQL internals (postgres-exporter), RabbitMQ queue depths, Garage storage metrics, API metrics
-- **Logs**: every container's structured logs are shipped to Loki; query by service and level from Grafana's log explorer
-- Access at your Grafana port with the `GRAFANA_USER`/`GRAFANA_PASSWORD` from `.env`
+- **Overview** opens first: every service by name, anything stopped, storage used and free, failed messages, the services closest to their memory limit, waiting work, response time and errors. Green is fine, orange is close to a limit and red needs attention. Other colors only show an amount
+- **Background jobs** shows background work: what is running, waiting, finished or stuck without a worker
+- **Performance** shows which services use the processor, which are closest to their memory limit (the same figures as on Overview), the slowest requests, database connections, free disk space, how much each service writes to the disk and how much data goes through nginx
+- **Errors and logs** shows errors per service, failed requests and the log lines. The API, the workers and PostgreSQL are collected. For the audio taggers, RabbitMQ, Garage and nginx use `docker compose logs`
+- **Access with a Builder installation**: open `/monitoring/` on your Alexandria address
+- **Access with a manual installation**: Grafana only listens on the server itself. Run `ssh -L 3000:localhost:3000 user@server` and open `http://localhost:3000`
+- Sign in with the `GRAFANA_USER` and `GRAFANA_PASSWORD` from `.env`
 
 <Aside type="tip">
   Queue depth stuck above zero on a worker queue usually means its worker container is down or crashing — cross-check Service Status and <code>docker compose logs &lt;worker&gt;</code>.

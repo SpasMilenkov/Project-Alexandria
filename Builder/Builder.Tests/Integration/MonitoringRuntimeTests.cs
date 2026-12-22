@@ -113,6 +113,7 @@ public sealed class MonitoringRuntimeTests(ITestOutputHelper output)
                     var expression = target.GetProperty("expr").GetString()!
                         .Replace("$__rate_interval", "1m", StringComparison.Ordinal)
                         .Replace("$__auto", "1m", StringComparison.Ordinal)
+                        .Replace("$__range", "1h", StringComparison.Ordinal)
                         .Replace("${service:regex}", ".+", StringComparison.Ordinal)
                         .Replace("${search:doublequote}", "\"\"", StringComparison.Ordinal);
                     var endpoint = uid == "alexandria-loki" ? "loki/api/v1/query_range" : "api/v1/query";

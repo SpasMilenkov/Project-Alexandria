@@ -1,39 +1,25 @@
 {
   "uid": "alexandria-logs",
-  "title": "Alexandria logs",
-  "description": "Opted-in API and worker logs for this Compose project. Supports plain Serilog console levels and structured Serilog JSON. Loki retains logs for 14 days; the time range may extend beyond available data.",
+  "title": "Errors and logs",
+  "description": "Errors from the API, the workers and the database, with the log lines below. Logs are kept for 14 days. The audio taggers, RabbitMQ, Garage and nginx are not collected.",
   "id": null,
-  "tags": [
-    "alexandria"
-  ],
+  "tags": ["alexandria"],
   "timezone": "browser",
   "schemaVersion": 41,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "refresh": "30s",
-  "time": {
-    "from": "now-1h",
-    "to": "now"
-  },
+  "time": { "from": "now-6h", "to": "now" },
   "timepicker": {},
-  "annotations": {
-    "list": []
-  },
+  "annotations": { "list": [] },
   "links": [
     {
-      "title": "Overview",
-      "url": "/monitoring/d/alexandria-overview",
-      "type": "link"
-    },
-    {
-      "title": "API",
-      "url": "/monitoring/d/alexandria-api",
-      "type": "link"
-    },
-    {
-      "title": "Logs",
-      "url": "/monitoring/d/alexandria-logs",
-      "type": "link"
+      "title": "Alexandria pages",
+      "type": "dashboards",
+      "tags": ["alexandria"],
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": true
     }
   ],
   "templating": {
@@ -42,177 +28,228 @@
         "name": "service",
         "label": "Service",
         "type": "query",
-        "datasource": {
-          "type": "loki",
-          "uid": "alexandria-loki"
-        },
+        "datasource": { "type": "loki", "uid": "alexandria-loki" },
         "query": "label_values(service)",
         "definition": "label_values(service)",
         "refresh": 1,
         "multi": true,
         "includeAll": true,
         "allValue": ".+",
-        "current": {
-          "text": "All",
-          "value": "$__all"
-        }
+        "current": { "text": "All", "value": "$__all" }
+      },
+      {
+        "name": "level",
+        "label": "Log lines",
+        "type": "custom",
+        "query": "Errors : ERR|FTL|Error|Fatal, Errors and warnings : ERR|FTL|WRN|Error|Fatal|Warning, Everything : .*",
+        "multi": false,
+        "includeAll": false,
+        "options": [
+          { "selected": true, "text": "Errors", "value": "ERR|FTL|Error|Fatal" },
+          { "selected": false, "text": "Errors and warnings", "value": "ERR|FTL|WRN|Error|Fatal|Warning" },
+          { "selected": false, "text": "Everything", "value": ".*" }
+        ],
+        "current": { "text": "Errors", "value": "ERR|FTL|Error|Fatal" }
       },
       {
         "name": "search",
         "label": "Contains",
         "type": "textbox",
         "query": "",
-        "current": {
-          "text": "",
-          "value": ""
-        }
+        "current": { "text": "", "value": "" }
       }
     ]
   },
   "panels": [
     {
       "id": 1,
-      "title": "Log lines per second",
-      "type": "timeseries",
-      "datasource": {
-        "type": "loki",
-        "uid": "alexandria-loki"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 0,
-        "w": 12,
-        "h": 8
-      },
+      "title": "Errors by service",
+      "description": "The five services that logged the most errors in the selected time.",
+      "type": "bargauge",
+      "datasource": { "type": "loki", "uid": "alexandria-loki" },
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
       "fieldConfig": {
         "defaults": {
-          "unit": "ops",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "displayName": "${__data.fields.service}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "#5794F2", "value": null },
+              { "color": "red", "value": 1 }
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": { "id": "byFrameRefID", "options": "A" },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show only this service",
+                    "url": "/d/alexandria-logs?var-service=${__data.fields.service}&${level:queryparam}&${__url_time_range}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 30,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "left",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": [], "fields": "", "values": true, "limit": 5 }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "loki",
-            "uid": "alexandria-loki"
-          },
-          "expr": "sum by (service) (rate({service=~\"${service:regex}\"}[$__auto]))",
-          "refId": "A",
+          "datasource": { "type": "loki", "uid": "alexandria-loki" },
+          "expr": "sort_desc(topk(5, sum by (service) (count_over_time({service=~\"${service:regex}\",level=~\"ERR|FTL|Error|Fatal\"}[$__range]))))",
           "legendFormat": "{{service}}",
-          "queryType": "range"
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "loki", "uid": "alexandria-loki" },
+          "expr": "label_replace((sum(count_over_time({service=~\"${service:regex}\",level=~\"ERR|FTL|Error|Fatal\"}[$__range])) or vector(0)) == 0, \"service\", \"Selected services\", \"\", \"\")",
+          "legendFormat": "Selected services",
+          "queryType": "instant",
+          "refId": "B"
         }
       ]
     },
     {
       "id": 2,
-      "title": "Errors and fatal events",
-      "type": "timeseries",
-      "datasource": {
-        "type": "loki",
-        "uid": "alexandria-loki"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 0,
-        "w": 12,
-        "h": 8
-      },
+      "title": "Failed requests",
+      "description": "The five kinds of requests that failed most in the selected time because of a fault in Alexandria.",
+      "type": "bargauge",
+      "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "palette-classic"
-          },
+          "displayName": "${__series.name}",
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "Unknown",
+          "mappings": [{ "type": "value", "options": { "0": { "text": "Nothing", "color": "green" } } }],
+          "color": { "mode": "thresholds" },
           "thresholds": {
             "mode": "absolute",
             "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
+              { "color": "#5794F2", "value": null },
+              { "color": "red", "value": 0.5 }
             ]
           }
         },
         "overrides": []
       },
       "options": {
-        "legend": {
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "multi"
-        }
+        "orientation": "horizontal",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 54,
+        "text": { "valueSize": 18 },
+        "displayMode": "basic",
+        "valueMode": "color",
+        "namePlacement": "top",
+        "showUnfilled": true,
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "loki",
-            "uid": "alexandria-loki"
-          },
-          "expr": "sum by (service) (count_over_time({service=~\"${service:regex}\",level=~\"ERR|FTL|Error|Fatal\"}[$__auto]))",
-          "refId": "A",
-          "legendFormat": "{{service}}",
-          "queryType": "range"
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "sort_desc(topk(5, sum by (http_request_method, http_route) (increase(http_server_request_duration_seconds_count{job=\"alexandria-api\",http_response_status_code=~\"5..\"}[$__range]) or label_replace(min_over_time(http_server_request_duration_seconds_count{job=\"alexandria-api\",http_response_status_code=~\"5..\"}[$__range]) unless http_server_request_duration_seconds_count offset $__range, \"part\", \"first\", \"\", \"\")) > 0))",
+          "legendFormat": "{{http_request_method}} {{http_route}}",
+          "instant": true,
+          "range": false,
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "alexandria-prometheus" },
+          "expr": "0 * (sum(up{job=\"alexandria-api\"}) == 1) unless on () (sum(increase(http_server_request_duration_seconds_count{job=\"alexandria-api\",http_response_status_code=~\"5..\"}[$__range]) or label_replace(min_over_time(http_server_request_duration_seconds_count{job=\"alexandria-api\",http_response_status_code=~\"5..\"}[$__range]) unless http_server_request_duration_seconds_count offset $__range, \"part\", \"first\", \"\", \"\")) > 0)",
+          "legendFormat": "All requests",
+          "instant": true,
+          "range": false,
+          "refId": "B"
         }
       ]
     },
     {
       "id": 3,
-      "title": "Application logs",
-      "type": "logs",
-      "datasource": {
-        "type": "loki",
-        "uid": "alexandria-loki"
+      "title": "Errors over time",
+      "type": "timeseries",
+      "datasource": { "type": "loki", "uid": "alexandria-loki" },
+      "gridPos": { "x": 0, "y": 8, "w": 24, "h": 6 },
+      "maxDataPoints": 144,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "min": 0,
+          "color": { "mode": "fixed", "fixedColor": "red" },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "showPoints": "never",
+            "axisSoftMax": 5
+          }
+        },
+        "overrides": []
       },
-      "gridPos": {
-        "x": 0,
-        "y": 8,
-        "w": 24,
-        "h": 15
+      "options": {
+        "legend": { "showLegend": false, "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "single" }
       },
       "targets": [
         {
-          "datasource": {
-            "type": "loki",
-            "uid": "alexandria-loki"
-          },
-          "expr": "{service=~\"${service:regex}\"} |= ${search:doublequote}",
-          "refId": "A",
-          "queryType": "range"
+          "datasource": { "type": "loki", "uid": "alexandria-loki" },
+          "expr": "sum(count_over_time({service=~\"${service:regex}\",level=~\"ERR|FTL|Error|Fatal\"}[$__auto])) or vector(0)",
+          "legendFormat": "Errors",
+          "queryType": "range",
+          "refId": "A"
         }
-      ],
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Log lines",
+      "description": "Shows errors only until you pick something else under Log lines at the top.",
+      "type": "logs",
+      "datasource": { "type": "loki", "uid": "alexandria-loki" },
+      "gridPos": { "x": 0, "y": 14, "w": 24, "h": 16 },
       "options": {
         "showTime": true,
-        "showLabels": true,
+        "showLabels": false,
         "showCommonLabels": false,
         "wrapLogMessage": true,
         "prettifyLogMessage": false,
         "enableLogDetails": true,
         "dedupStrategy": "none",
         "sortOrder": "Descending"
-      }
+      },
+      "targets": [
+        {
+          "datasource": { "type": "loki", "uid": "alexandria-loki" },
+          "expr": "{service=~\"${service:regex}\",level=~\"${level:raw}\"} |= ${search:doublequote} | json rendered=\"RenderedMessage\", template=\"MessageTemplate\", exception=\"Exception\" | drop __error__, __error_details__ | line_format `{{ if .rendered }}{{ .rendered }}{{ else if .template }}{{ .template }}{{ else }}{{ __line__ }}{{ end }}{{ if .exception }}\n{{ .exception }}{{ end }}`",
+          "queryType": "range",
+          "refId": "A"
+        }
+      ]
     }
   ]
 }
