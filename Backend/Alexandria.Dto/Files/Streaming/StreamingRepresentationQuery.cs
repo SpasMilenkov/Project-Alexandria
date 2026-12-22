@@ -8,6 +8,6 @@ public class StreamingRepresentationQuery
     public StreamCodec? Codec { get; init; }
     public RepresentationStatus? Status { get; init; }
     public int? MinHeight { get; init; }
-    public int CurrentPage { get; init; } = 0;
+    public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 25;
 }

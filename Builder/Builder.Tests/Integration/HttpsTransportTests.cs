@@ -239,7 +239,7 @@ public sealed class HttpsTransportTests
         }, JsonOptions, _ct);
         RequireStatus(finalized, HttpStatusCode.OK, "encrypted file finalization");
 
-        using var searched = await client.GetAsync("/api/files/search?currentPage=0&pageSize=20&nameContains=" + Uri.EscapeDataString(fileName), _ct);
+        using var searched = await client.GetAsync("/api/files/search?page=1&pageSize=20&nameContains=" + Uri.EscapeDataString(fileName), _ct);
         RequireStatus(searched, HttpStatusCode.OK, "uploaded file lookup");
         using var files = await ReadJson(searched);
         var items = files.RootElement.GetProperty("items").EnumerateArray().ToArray();

@@ -13,7 +13,7 @@ internal sealed class GetStreamHistoryRequest
     public bool? Qualified { get; init; }
     public DateTime? LastAccessedAfter { get; init; }
     public DateTime? LastAccessedBefore { get; init; }
-    public int CurrentPage { get; init; } = 1;
+    public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 25;
 }
 
@@ -21,7 +21,7 @@ internal sealed class GetStreamHistoryValidator : Validator<GetStreamHistoryRequ
 {
     public GetStreamHistoryValidator()
     {
-        RuleFor(x => x.CurrentPage).GreaterThanOrEqualTo(1);
+        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 100);
         RuleFor(x => x.LastAccessedBefore)
             .GreaterThan(x => x.LastAccessedAfter)
@@ -49,7 +49,7 @@ internal sealed class GetStreamHistoryEndpoint(IStreamHistoryService historyServ
             Qualified = req.Qualified,
             LastAccessedAfter = req.LastAccessedAfter,
             LastAccessedBefore = req.LastAccessedBefore,
-            CurrentPage = req.CurrentPage,
+            Page = req.Page,
             PageSize = req.PageSize,
         }, ct), ct);
     }

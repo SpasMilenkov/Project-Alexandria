@@ -111,7 +111,7 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
         var items = await q
             .AsNoTracking()
             .OrderByDescending(j => j.CreatedAt)
-            .Skip((query.CurrentPage - 1) * query.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(j => new TranspilationJobWithDetailsDto
             {
@@ -149,7 +149,7 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
         {
             Items = items,
             TotalCount = totalCount,
-            CurrentPage = query.CurrentPage,
+            CurrentPage = query.Page,
             PageSize = query.PageSize,
             TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
         };

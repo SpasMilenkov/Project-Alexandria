@@ -57,7 +57,7 @@ describe("directory favorites", () => {
 
   it("keeps favorite pages separate by owner and requests live favorites", async () => {
     const search = vi.spyOn(directoryApi, "searchDirectory").mockResolvedValue({
-      currentPage: 0,
+      currentPage: 1,
       hasNext: false,
       hasPrevious: false,
       items: [],
@@ -77,7 +77,7 @@ describe("directory favorites", () => {
       isDeleted: false,
       isStarred: true,
       ownerId: "owner-1",
-      page: 0,
+      page: 1,
       pageSize: 12,
     });
     app.unmount();

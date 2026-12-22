@@ -18,7 +18,7 @@ internal sealed class GetTranspilationJobsRequest
     public DateTimeOffset? CompletedAfter { get; init; }
     public DateTimeOffset? CompletedBefore { get; init; }
     public int? MinRetryCount { get; init; }
-    public int CurrentPage { get; init; } = 1;
+    public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 25;
 }
 
@@ -26,7 +26,7 @@ internal sealed class GetTranspilationJobsRequestValidator : Validator<GetTransp
 {
     public GetTranspilationJobsRequestValidator()
     {
-        RuleFor(x => x.CurrentPage)
+        RuleFor(x => x.Page)
             .GreaterThanOrEqualTo(1);
 
         RuleFor(x => x.PageSize)
@@ -73,7 +73,7 @@ internal sealed class GetTranspilationJobsEndpoint(ITranspilationJobService jobS
                 CompletedAfter = req.CompletedAfter?.UtcDateTime,
                 CompletedBefore = req.CompletedBefore?.UtcDateTime,
                 MinRetryCount = req.MinRetryCount,
-                CurrentPage = req.CurrentPage,
+                Page = req.Page,
                 PageSize = req.PageSize
             }, ct), ct);
             return;
@@ -93,7 +93,7 @@ internal sealed class GetTranspilationJobsEndpoint(ITranspilationJobService jobS
             CompletedAfter = req.CompletedAfter?.UtcDateTime,
             CompletedBefore = req.CompletedBefore?.UtcDateTime,
             MinRetryCount = req.MinRetryCount,
-            CurrentPage = req.CurrentPage,
+            Page = req.Page,
             PageSize = req.PageSize
         }, ct);
 

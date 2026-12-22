@@ -87,7 +87,7 @@ const advancedParams = computed(() => ({
 }));
 
 const query = computed<TranspilationJobQuery>(() => ({
-  currentPage: currentPage.value,
+  page: currentPage.value,
   pageSize: pageSize.value,
   status: statusFilter.value,
   isVideo: isVideoFilter.value,
@@ -108,7 +108,7 @@ const COUNT_STATUSES = [
 
 const allCountQuery = useQuery(() =>
   getTranspilationJobs({
-    currentPage: 1,
+    page: 1,
     pageSize: 1,
     isVideo: isVideoFilter.value,
     ...advancedParams.value,
@@ -118,7 +118,7 @@ const allCountQuery = useQuery(() =>
 const statusCountQueries = COUNT_STATUSES.map((status) =>
   useQuery(() =>
     getTranspilationJobs({
-      currentPage: 1,
+      page: 1,
       pageSize: 1,
       status,
       isVideo: isVideoFilter.value,

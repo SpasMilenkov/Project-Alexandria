@@ -39,7 +39,7 @@ export interface TranspilationJobQuery {
   completedAfter?: string;
   completedBefore?: string;
   minRetryCount?: number;
-  currentPage: number;
+  page: number;
   pageSize: number;
 }
 
@@ -48,7 +48,7 @@ export interface StreamHistoryQuery {
   qualified?: boolean;
   lastAccessedAfter?: string;
   lastAccessedBefore?: string;
-  currentPage: number;
+  page: number;
   pageSize: number;
 }
 

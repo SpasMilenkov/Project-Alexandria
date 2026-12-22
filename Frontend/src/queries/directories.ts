@@ -90,7 +90,7 @@ export const searchDirectory = defineQueryOptions((req: SearchDirectoryRequest) 
 }));
 
 export const favoriteDirectories = defineQueryOptions(
-  ({ userId, page = 0, pageSize = 20 }: { userId: string; page?: number; pageSize?: number }) => ({
+  ({ userId, page = 1, pageSize = 20 }: { userId: string; page?: number; pageSize?: number }) => ({
     enabled: Boolean(userId),
     key: DIRECTORY_QUERY_KEYS.favorites(userId, page, pageSize),
     query: () =>

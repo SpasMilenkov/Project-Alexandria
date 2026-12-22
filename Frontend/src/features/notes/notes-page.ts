@@ -66,9 +66,9 @@ export const notesListQuery = ({
   page: number;
 }): FileSearchQuery =>
   fileSearchApiSchema.parse({
-    currentPage: page,
     mimeType: MARKDOWN,
     nameContains: search.trim() === "" ? undefined : search.trim(),
+    page,
     pageSize: NOTES_PAGE_SIZE,
     sortBy: SortBy.UpdatedAt,
     sortDirection: SortDirection.Desc,

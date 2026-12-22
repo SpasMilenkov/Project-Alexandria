@@ -209,7 +209,7 @@ public class TagRepository(AlexandriaDbContext context) : ITagRepository
 
         var tags = await tagsQuery
             .OrderByDescending(t => t.CreatedAt)
-            .Skip((query.CurrentPage - 1) * query.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(TagProjections.ToTagDto(SystemConfig.SystemId))
             .ToListAsync(ct);

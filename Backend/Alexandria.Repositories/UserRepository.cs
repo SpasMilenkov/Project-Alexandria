@@ -253,7 +253,7 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
 
         var items = await dbQuery
             .AsNoTracking()
-            .Skip(query.Page * query.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(x => new UserDetailsDto
             {

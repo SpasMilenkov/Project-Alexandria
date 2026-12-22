@@ -4,7 +4,7 @@ namespace Alexandria.Dto.Users;
 
 public class UserQueryDto
 {
-    public int Page { get; set; } = 0;
+    public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public SortBy SortBy { get; set; } = SortBy.CreatedAt;
     public SortDirection SortDirection { get; set; } = SortDirection.Desc;

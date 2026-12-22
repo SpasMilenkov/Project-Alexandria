@@ -211,7 +211,7 @@ public sealed class RecoveryRuntimeTests
             kdfMemoryKiB = memoryKiB,
         }, JsonOptions, _ct);
         RequireStatus(finalized, "encrypted upload finalization");
-        using var searched = await client.GetAsync("/api/files/search?currentPage=0&pageSize=20&nameContains=" + Uri.EscapeDataString(fileName), _ct);
+        using var searched = await client.GetAsync("/api/files/search?page=1&pageSize=20&nameContains=" + Uri.EscapeDataString(fileName), _ct);
         RequireStatus(searched, "uploaded file lookup");
         using var files = await ReadJson(searched);
         var items = files.RootElement.GetProperty("items").EnumerateArray().ToArray();

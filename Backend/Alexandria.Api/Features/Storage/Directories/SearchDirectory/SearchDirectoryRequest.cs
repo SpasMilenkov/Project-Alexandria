@@ -27,7 +27,7 @@ public class SearchDirectoryRequest
     public bool IsStarred { get; set; }
 
     // Paging & sorting
-    public int Page { get; set; } = 0;
+    public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public SortBy SortBy { get; set; } = SortBy.Name;
     public SortDirection SortDirection { get; set; } = SortDirection.Asc;

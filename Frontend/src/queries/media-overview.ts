@@ -71,8 +71,7 @@ export const mediaOverviewHistory = defineQueryOptions((params: MediaOverviewSes
   key: [...mediaOverviewKey(params), "history"],
   enabled: Boolean(params.userId),
   staleTime: 30_000,
-  query: () =>
-    streamingApi.getHistory({ currentPage: 1, pageSize: MEDIA_OVERVIEW_PAGE_SIZES.history }),
+  query: () => streamingApi.getHistory({ page: 1, pageSize: MEDIA_OVERVIEW_PAGE_SIZES.history }),
 }));
 
 export const mediaOverviewOnRepeat = defineQueryOptions(

@@ -250,7 +250,7 @@ public class SearchFilesByContentTests(AlexandriaFixture fixture) : FullStackTes
     private async Task<PaginatedResult<FileResult>> SearchAsync(string text)
     {
         var response = await Auth.GetAsync(
-            $"/api/files/search?nameContains={Uri.EscapeDataString(text)}&currentPage=0&pageSize=20", Ct);
+            $"/api/files/search?nameContains={Uri.EscapeDataString(text)}&page=1&pageSize=20", Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var body = await response.Content.ReadFromJsonAsync<PaginatedResult<FileResult>>(cancellationToken: Ct);

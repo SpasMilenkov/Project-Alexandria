@@ -22,7 +22,7 @@ const qualifiedFilter = ref<boolean | undefined>(undefined);
 
 const query = computed<StreamHistoryQuery>(() => ({
   qualified: qualifiedFilter.value,
-  currentPage: currentPage.value,
+  page: currentPage.value,
   pageSize,
 }));
 

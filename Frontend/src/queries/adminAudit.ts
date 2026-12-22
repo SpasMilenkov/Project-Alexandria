@@ -39,13 +39,12 @@ export const adminAccessOverview = defineQueryOptions((days: number) => ({
   query: () => adminAuditApi.getAccessOverview(days),
 }));
 
-// Local-network scale: one page of accounts covers the actor and owner pickers. The users
-// endpoint counts pages from zero, unlike the audit endpoints.
+// Local-network scale: one page of accounts covers the actor and owner pickers.
 export const auditUserOptions = defineQueryOptions(() => ({
   key: [...ADMIN_AUDIT_QUERY_KEYS.root, "users"],
   query: () =>
     userApi.getUsers({
-      page: 0,
+      page: 1,
       pageSize: 100,
       showDeleted: true,
       showDeletedOnly: false,

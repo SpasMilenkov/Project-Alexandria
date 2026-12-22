@@ -59,9 +59,9 @@ describe("notesTrail", () => {
 describe("notesListQuery", () => {
   it("lists markdown in the folder and below, newest edit first", () => {
     expect(notesListQuery({ folderId: FOLDER, page: 2, search: "" })).toMatchObject({
-      currentPage: 2,
       mimeType: "text/markdown",
       nameContains: undefined,
+      page: 2,
       pageSize: NOTES_PAGE_SIZE,
       sortBy: SortBy.UpdatedAt,
       sortDirection: SortDirection.Desc,
@@ -70,11 +70,11 @@ describe("notesListQuery", () => {
   });
 
   it("searches with the trimmed text, and not at all for blanks", () => {
-    expect(notesListQuery({ folderId: FOLDER, page: 0, search: "  paris  " }).nameContains).toBe(
+    expect(notesListQuery({ folderId: FOLDER, page: 1, search: "  paris  " }).nameContains).toBe(
       "paris",
     );
     expect(
-      notesListQuery({ folderId: FOLDER, page: 0, search: "   " }).nameContains,
+      notesListQuery({ folderId: FOLDER, page: 1, search: "   " }).nameContains,
     ).toBeUndefined();
   });
 });

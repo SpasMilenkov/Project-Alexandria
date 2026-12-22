@@ -448,9 +448,9 @@ const totalPages = computed(() =>
   userData.value ? Math.ceil(userData.value.totalCount / uiState.pageSize) : 1,
 );
 const currentPage = computed({
-  get: () => uiState.page + 1,
+  get: () => uiState.page,
   set: (v: number) => {
-    uiState.page = v - 1;
+    uiState.page = v;
     commitQuery();
   },
 });
@@ -465,7 +465,7 @@ const resultSummary = computed(() => {
     return "0 users";
   }
 
-  const first = uiState.page * uiState.pageSize + 1;
+  const first = (uiState.page - 1) * uiState.pageSize + 1;
   const last = Math.min(first + uiState.pageSize - 1, total);
   return `${first}–${last} of ${formatCount(total, "user")}`;
 });
