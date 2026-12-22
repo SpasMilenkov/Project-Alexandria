@@ -367,7 +367,7 @@ const loadBrowseSubdirs = async (parentId: string | null) => {
 
   try {
     const parsed = directorySearchApiSchema.parse({
-      currentPage: 0,
+      currentPage: 1,
       pageSize: 50,
       parentDirectoryId: parentId ?? undefined,
     });
@@ -429,7 +429,7 @@ const performSearch = useDebounceFn(async (query: string) => {
 
   try {
     const parsed = directorySearchApiSchema.parse({
-      currentPage: 0,
+      currentPage: 1,
       nameContains: trimmed,
       pageSize: 20,
     });

@@ -8,8 +8,8 @@ public class SearchDirectoryRequestValidator : Validator<SearchDirectoryRequest>
     public SearchDirectoryRequestValidator()
     {
         RuleFor(x => x.Page)
-            .GreaterThanOrEqualTo(0)
-            .WithMessage("Page number must be non-negative");
+            .GreaterThanOrEqualTo(1)
+            .WithMessage("Page number must be at least 1");
 
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, 100)

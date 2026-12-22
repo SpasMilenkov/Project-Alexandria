@@ -194,7 +194,7 @@ export const useUserRegistryFilters = () => {
   };
 
   const applyFilters = () => {
-    uiState.page = 0;
+    uiState.page = 1;
     commitQuery();
   };
 

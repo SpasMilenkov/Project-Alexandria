@@ -42,7 +42,7 @@ const document = (width = 6, height = 4) => {
 };
 
 const paginated = (items: unknown[]) => ({
-  currentPage: 0,
+  currentPage: 1,
   pageSize: 20,
   items,
   totalCount: items.length,

@@ -10,7 +10,7 @@ public class GetUsersValidator : Validator<UserQueryDto>
     public GetUsersValidator()
     {
         RuleFor(x => x.Page)
-            .GreaterThanOrEqualTo(0).WithMessage("Page must be non-negative.");
+            .GreaterThanOrEqualTo(1).WithMessage("Page must be at least 1.");
 
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, ValidationConstants.PaginationConstants.MaxPageSize)

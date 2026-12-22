@@ -103,7 +103,7 @@ describe("Home file widget data", () => {
     expect(query.sortBy).toBe(SortBy.CreatedAt);
     expect(query.sortDirection).toBe(SortDirection.Desc);
     expect(query.updatedAfter).toBeNull();
-    expect(query.currentPage).toBe(0);
+    expect(query.currentPage).toBe(1);
     expect(query.pageSize).toBeLessThanOrEqual(100);
     expect(query.isDeleted).toBe(false);
   });

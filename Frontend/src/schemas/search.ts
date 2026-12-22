@@ -36,7 +36,7 @@ export const baseSearchUiSchema = z
     isStarred: z.boolean().default(false),
 
     // Paging & sorting
-    currentPage: z.number().int().min(0).default(0),
+    currentPage: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).default(20),
     sortBy: z.enum(SortBy).default(SortBy.Name),
     sortDirection: z.enum(SortDirection).default(SortDirection.Asc),

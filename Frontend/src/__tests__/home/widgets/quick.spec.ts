@@ -40,7 +40,7 @@ describe("Home quick widget preferences and queries", () => {
 
   it("requests a bounded live favorite page with owner and session isolation", async () => {
     const search = vi.spyOn(directoryApi, "searchDirectory").mockResolvedValue({
-      currentPage: 0,
+      currentPage: 1,
       items: [],
       pageSize: 20,
       totalCount: 0,
@@ -61,7 +61,7 @@ describe("Home quick widget preferences and queries", () => {
       ownerId: "alice",
       isStarred: true,
       isDeleted: false,
-      page: 0,
+      page: 1,
       pageSize: 20,
     });
     expect(entry.state.value.data).toEqual({

@@ -124,7 +124,7 @@ export const fileWidgetFixture = async (
       const file = files.find((entry) => entry.fileId === url.searchParams.get("fileId"));
       body = {
         items: file ? [file.currentVersion] : [],
-        currentPage: 0,
+        currentPage: 1,
         pageSize: 10,
         totalCount: file ? 1 : 0,
         totalPages: file ? 1 : 0,
@@ -134,7 +134,7 @@ export const fileWidgetFixture = async (
     } else if (url.pathname.endsWith("/preview")) {
       body = { previewUrl: null, textPreview: null, archivePreview: null };
     } else if (url.pathname === "/api/tags/search" || url.pathname === "/api/directories/search") {
-      body = { items: [], currentPage: 0, pageSize: 10, totalCount: 0, totalPages: 0 };
+      body = { items: [], currentPage: 1, pageSize: 10, totalCount: 0, totalPages: 0 };
     } else {
       return false;
     }
@@ -167,7 +167,7 @@ export const fileWidgetFixture = async (
         json: {
           items,
           totalCount: items.length,
-          currentPage: 0,
+          currentPage: 1,
           pageSize: 40,
           totalPages: items.length ? 1 : 0,
         },

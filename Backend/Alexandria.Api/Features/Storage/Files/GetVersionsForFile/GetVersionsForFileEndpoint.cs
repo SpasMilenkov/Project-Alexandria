@@ -10,7 +10,7 @@ namespace Alexandria.Api.Features.Storage.Files.GetVersionsForFile;
 sealed internal class GetVersionsForFileRequest
 {
     public Guid FileId { get; set; }
-    public int Page { get; set; }
+    public int Page { get; set; } = 1;
     public int PageSize { get; set; }
 }
 
@@ -25,8 +25,8 @@ sealed internal class GetVersionForFileRequestValidator : Validator<GetVersionsF
             .WithMessage("File ID cannot be empty");
 
         RuleFor(x => x.Page)
-            .GreaterThanOrEqualTo(0)
-            .WithMessage("Page cannot be negative");
+            .GreaterThanOrEqualTo(1)
+            .WithMessage("Page must be at least 1");
 
         RuleFor(x => x.PageSize)
             .GreaterThanOrEqualTo(10)

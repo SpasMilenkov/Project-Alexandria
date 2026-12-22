@@ -105,7 +105,7 @@ public class StreamingRepresentationRepository(AlexandriaDbContext context)
             .AsNoTracking()
             .OrderBy(r => r.Height)
             .ThenBy(r => r.BitrateKbps)
-            .Skip(query.CurrentPage * query.PageSize)
+            .Skip((query.CurrentPage - 1) * query.PageSize)
             .Take(query.PageSize)
             .ToListAsync(ct);
 

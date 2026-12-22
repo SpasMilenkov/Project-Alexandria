@@ -36,7 +36,7 @@ public class FileSearchQuery
     public bool IsStarred { get; set; }
 
     // Paging & sorting; sorting applies only without search text, which ranks by relevance
-    public int CurrentPage { get; set; } = 0;
+    public int CurrentPage { get; set; } = 1;
     public int PageSize { get; set; } = 20;
     public SortBy SortBy { get; set; } = SortBy.Name;
     public SortDirection SortDirection { get; set; } = SortDirection.Asc;

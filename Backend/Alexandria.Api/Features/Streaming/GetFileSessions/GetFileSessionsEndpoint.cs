@@ -19,6 +19,9 @@ internal sealed class GetFileSessionsRequestValidator : Validator<GetFileSession
 {
     public GetFileSessionsRequestValidator()
     {
+        RuleFor(x => x.Page)
+            .GreaterThanOrEqualTo(1);
+
         RuleFor(x => x.PageSize)
             .InclusiveBetween(1, ValidationConstants.PaginationConstants.MaxPageSize);
     }

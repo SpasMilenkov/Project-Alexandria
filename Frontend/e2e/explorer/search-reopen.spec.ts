@@ -5,7 +5,7 @@ const directoryId = "20202020-2020-4020-8020-202020202020";
 const fileId = "30303030-3030-4030-8030-303030303030";
 
 const paginated = (items: unknown[]) => ({
-  currentPage: 0,
+  currentPage: 1,
   hasNext: false,
   hasPrevious: false,
   items,

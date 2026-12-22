@@ -70,11 +70,11 @@ describe("notesListQuery", () => {
   });
 
   it("searches with the trimmed text, and not at all for blanks", () => {
-    expect(notesListQuery({ folderId: FOLDER, page: 0, search: "  paris  " }).nameContains).toBe(
+    expect(notesListQuery({ folderId: FOLDER, page: 1, search: "  paris  " }).nameContains).toBe(
       "paris",
     );
     expect(
-      notesListQuery({ folderId: FOLDER, page: 0, search: "   " }).nameContains,
+      notesListQuery({ folderId: FOLDER, page: 1, search: "   " }).nameContains,
     ).toBeUndefined();
   });
 });

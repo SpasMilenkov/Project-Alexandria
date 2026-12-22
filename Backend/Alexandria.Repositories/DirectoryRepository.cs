@@ -287,7 +287,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
     public async Task<PaginatedResult<DirectorySummaryDto>> FindDirectoryAsync(Guid userId, DirectorySearchQuery query,
         CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(query.CurrentPage);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(query.CurrentPage);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(query.PageSize);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(query.PageSize, 100);
 
@@ -350,7 +350,7 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         var totalCount = await dbQuery.CountAsync(ct);
 
         var items = await ordered
-            .Skip(query.CurrentPage * query.PageSize)
+            .Skip((query.CurrentPage - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(d => new DirectorySummaryDto
             (

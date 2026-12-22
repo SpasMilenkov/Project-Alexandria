@@ -64,7 +64,7 @@ type UserDateField =
 export const userQueryUiSchema = z
   // oxlint-disable-next-line sort-keys
   .object({
-    page: z.number().int().min(0).default(0),
+    page: z.number().int().min(1).default(1),
     pageSize: z.number().int().min(1).max(MAX_PAGE_SIZE).default(20),
     sortBy: z.enum(SortBy).default(SortBy.CreatedAt),
     sortDirection: z.enum(SortDirection).default(SortDirection.Desc),

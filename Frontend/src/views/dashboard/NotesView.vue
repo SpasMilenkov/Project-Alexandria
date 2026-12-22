@@ -77,9 +77,9 @@ watch([selectedId, search], () => {
 });
 
 const onPageLoaded = (page: number, result: NotesPageLoaded) => {
-  pageEndGroups.value[page] = result.lastGroupKey;
+  pageEndGroups.value[page - 1] = result.lastGroupKey;
 
-  if (page === pageCount.value - 1) lastPage.value = result;
+  if (page === pageCount.value) lastPage.value = result;
 };
 
 const total = computed(() => lastPage.value?.total ?? null);
@@ -243,10 +243,10 @@ const emptyState = computed(() => {
             :key="`${selectedId}:${search}:${page}`"
             :folder-id="selectedId"
             :search="search"
-            :page="page - 1"
+            :page="page"
             :now="now"
             :previous-group-key="pageEndGroups[page - 2] ?? null"
-            @loaded="(result) => onPageLoaded(page - 1, result)"
+            @loaded="(result) => onPageLoaded(page, result)"
           />
         </ul>
 

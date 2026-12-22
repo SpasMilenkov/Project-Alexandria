@@ -49,7 +49,7 @@ public partial class OverviewSummaryFinalizeWorker(
         var summaries = scope.ServiceProvider.GetRequiredService<IOverviewSummaryService>();
         var repository = scope.ServiceProvider.GetRequiredService<IOverviewSummaryRepository>();
 
-        var page = 0;
+        var page = 1;
 
         while (true)
         {

@@ -173,7 +173,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     public async Task<PaginatedResult<FileResult>> FindFilesAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(query.CurrentPage);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(query.CurrentPage);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(query.PageSize, 0);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(query.PageSize, 100);
 
@@ -247,7 +247,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         var totalCount = await dbQuery.CountAsync(ct);
 
         var items = await ordered
-            .Skip(query.CurrentPage * query.PageSize)
+            .Skip((query.CurrentPage - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(FileProjections.ToFileResult)
             .ToListAsync(ct);
