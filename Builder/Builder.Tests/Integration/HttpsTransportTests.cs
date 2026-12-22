@@ -146,7 +146,9 @@ public sealed class HttpsTransportTests
             password = fixture.Context.AdminAccount.Password,
         }, JsonOptions, _ct);
         RequireStatus(response, HttpStatusCode.OK, "admin sign-in");
-        var cookies = response.Headers.GetValues("Set-Cookie").ToArray();
+        // Signing in also removes the refresh cookie of an older path. A removal holds no token to protect.
+        var cookies = response.Headers.GetValues("Set-Cookie")
+            .Where(cookie => !cookie.StartsWith("refresh_token=;", StringComparison.Ordinal)).ToArray();
         CachedHttpsFixture.Require(cookies.Any(cookie => cookie.StartsWith("access_token=", StringComparison.Ordinal)) &&
                 cookies.Any(cookie => cookie.StartsWith("refresh_token=", StringComparison.Ordinal)),
             "Sign-in must create access and refresh cookies through HTTPS.");
