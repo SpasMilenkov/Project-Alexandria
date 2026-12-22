@@ -37,6 +37,23 @@ discovery.relabel "dotnet_services" {
     source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
     target_label  = "project"
   }
+}
+
+// Alloy saves its place in each log under the target's full label set and rewrites that file every
+// 10 seconds. Without this, every Docker label is written each time, and a container that gets a
+// new IP address is read again from the start.
+discovery.relabel "log_targets" {
+  targets = discovery.relabel.dotnet_services.output
+
+  rule {
+    regex  = "__meta_docker_container_id|container|service|project"
+    action = "labelkeep"
+  }
+}
+
+// The stream is only known once a line is read, so this rule runs in the log source.
+discovery.relabel "log_stream" {
+  targets = []
 
   rule {
     source_labels = ["__meta_docker_container_log_stream"]
@@ -46,9 +63,9 @@ discovery.relabel "dotnet_services" {
 
 loki.source.docker "default" {
   host          = "unix:///var/run/docker.sock"
-  targets       = discovery.relabel.dotnet_services.output
+  targets       = discovery.relabel.log_targets.output
   labels        = {platform = "docker"}
-  relabel_rules = discovery.relabel.dotnet_services.rules
+  relabel_rules = discovery.relabel.log_stream.rules
   forward_to    = [loki.process.serilog.receiver]
 }
 
@@ -68,6 +85,41 @@ loki.process "serilog" {
 
   stage.regex {
     expression = "^\\[(?:[0-9]{2}:){2}[0-9]{2} (?P<level>VRB|DBG|INF|WRN|ERR|FTL)\\]"
+  }
+
+  // Postgres has its own format. Its levels become the ones Serilog uses. Stopping it on purpose
+  // logs a FATAL line for every open connection, so those lines don't count as errors.
+  stage.match {
+    selector = "{service=\"postgres\"}"
+
+    stage.regex {
+      expression = "^\\S+ \\S+ \\S+ \\[\\d+\\] (?P<level>[A-Z]+):"
+    }
+
+    stage.template {
+      source   = "level"
+      template = "{{ if eq .Value \"ERROR\" }}ERR{{ else if or (eq .Value \"FATAL\") (eq .Value \"PANIC\") }}FTL{{ else if eq .Value \"WARNING\" }}WRN{{ else }}INF{{ end }}"
+    }
+  }
+
+  stage.match {
+    selector = "{service=\"postgres\"} |= \"terminating connection due to administrator command\""
+
+    stage.template {
+      source   = "level"
+      template = "INF"
+    }
+  }
+
+  // A failed backup is an ordinary LOG line to Postgres, and pgBackRest writes the reason in a format
+  // of its own.
+  stage.match {
+    selector = "{service=\"postgres\"} |~ \"archive command failed|^(\\\\S+ \\\\S+ P\\\\d+ +)?ERROR: \\\\[\""
+
+    stage.template {
+      source   = "level"
+      template = "ERR"
+    }
   }
 
   // Low-cardinality fields become real Loki labels (indexed, cheap to query on).

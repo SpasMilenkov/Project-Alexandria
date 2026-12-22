@@ -196,12 +196,12 @@
     networks:
       - observability-net
 
-    memswap_limit: ${LIMIT_ALLOY_MEMORY:-128M}
+    memswap_limit: ${LIMIT_ALLOY_MEMORY:-192M}
     deploy:
       resources:
         limits:
           cpus: "${LIMIT_ALLOY_CPUS:-0.5}"
-          memory: ${LIMIT_ALLOY_MEMORY:-128M}
+          memory: ${LIMIT_ALLOY_MEMORY:-192M}
         reservations:
           memory: 64M
 

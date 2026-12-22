@@ -3,6 +3,8 @@
       context: {{SOURCE_ROOT}}
       dockerfile: scripts/postgres/Dockerfile
     container_name: alexandria-local-postgres
+    labels:
+      - "logs.collect=true"
     restart: unless-stopped
 
     environment:

@@ -4,8 +4,10 @@ x-backend-logging: &backend-logging
   Serilog__MinimumLevel__Default: Information
   Serilog__MinimumLevel__Override__Microsoft.AspNetCore: Warning
   Serilog__MinimumLevel__Override__System: Warning
+  Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command: Warning
   Serilog__WriteTo__0__Name: Console
-  Serilog__WriteTo__0__Args__formatter: "Serilog.Formatting.Json.JsonFormatter, Serilog"
+  Serilog__WriteTo__0__Args__formatter__type: "Serilog.Formatting.Json.JsonFormatter, Serilog"
+  Serilog__WriteTo__0__Args__formatter__renderMessage: "true"
   Serilog__Enrich__0: FromLogContext
 
 x-garage-storage: &garage-storage
@@ -34,6 +36,8 @@ services:
       context: .
       dockerfile: scripts/postgres/Dockerfile
     container_name: alexandria-local-postgres
+    labels:
+      - "logs.collect=true"
     restart: unless-stopped
     environment:
       POSTGRES_DB: alexandria_dev
@@ -347,7 +351,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 128M
+          memory: 192M
         reservations:
           memory: 64M
     logging:

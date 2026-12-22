@@ -189,7 +189,7 @@ public static class ServiceCatalog
         S("postgres-exporter", "Database stats", "Monitoring", 64, MonitoringTemplate,
             "Reports database health and speed.",
             features: [FeatureCatalog.Monitoring.Id], networks: ["data-net", "observability-net"], cpus: 0.5),
-        S("alloy", "Log shipper", "Monitoring", 128, MonitoringTemplate,
+        S("alloy", "Log shipper", "Monitoring", 192, MonitoringTemplate,
             "Collects logs from all services into one searchable place.",
             features: [FeatureCatalog.Monitoring.Id], sourceFiles: ["alloy/config.alloy"],
             volumes: ["alloy_local_data"], networks: ["observability-net"], cpus: 0.5),

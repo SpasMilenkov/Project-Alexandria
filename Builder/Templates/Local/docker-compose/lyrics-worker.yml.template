@@ -14,6 +14,7 @@
       Serilog__MinimumLevel__Default: Information
       Serilog__MinimumLevel__Override__Microsoft.AspNetCore: Warning
       Serilog__MinimumLevel__Override__System: Warning
+      Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command: Warning
       Serilog__WriteTo__0__Name: Console
       DOTNET_ENVIRONMENT: Production
       ConnectionStrings__AlexandriaPostgres: ${DB_CONNECTION_STRING:?DB_CONNECTION_STRING is required}
