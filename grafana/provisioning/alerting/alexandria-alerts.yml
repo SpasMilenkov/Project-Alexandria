@@ -1,0 +1,173 @@
+apiVersion: 1
+
+# Where messages go is set in Grafana under Alerting > Contact points, because it holds a secret.
+groups:
+  - orgId: 1
+    name: alexandria
+    folder: Alerts
+    interval: 1m
+    rules:
+      # Also fires when Prometheus itself can't be reached, since nothing else would notice.
+      - uid: alexandria-service-down
+        title: Service down
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: Alerting
+        dashboardUid: alexandria-overview
+        panelId: 2
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ with $labels.service }}{{ . }} is down{{ else }}The monitoring data can''t be read{{ end }}'
+          description: 'It has not answered for 5 minutes. A service you turned off on purpose stays listed for up to 24 hours.'
+          __dashboardUid__: alexandria-overview
+          __panelId__: '2'
+        data:
+          - refId: A
+            datasourceUid: alexandria-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'group by (service) (((label_replace(last_over_time(container_memory_working_set_bytes{job="cadvisor",container_label_com_docker_compose_service!~"|garage-init|rabbitmq-config"}[1d]), "service", "$1", "container_label_com_docker_compose_service", "(.+)") unless on (service) label_replace(container_memory_working_set_bytes{job="cadvisor"}, "service", "$1", "container_label_com_docker_compose_service", "(.+)")) and on () (up{job="cadvisor"} == 1)) or label_replace(up{job!~"prometheus|rabbitmq-queues"} == 0, "service", "$1", "job", "(?:alexandria-)?(.+)"))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      - uid: alexandria-disk-filling
+        title: Disk filling up
+        condition: C
+        for: 15m
+        noDataState: OK
+        execErrState: KeepLast
+        dashboardUid: alexandria-overview
+        panelId: 3
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The disk with your files is {{ with $values.A }}{{ humanizePercentage .Value }} full{{ else }}filling up{{ end }}'
+          description: 'Uploads and the database stop working when it is full. Other data on the same disk counts too.'
+          __dashboardUid__: alexandria-overview
+          __panelId__: '3'
+        data:
+          - refId: A
+            datasourceUid: alexandria-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'max(1 - garage_local_disk_avail{job="garage"} / garage_local_disk_total{job="garage"})'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0.85] }
+
+      # Postgres tries again about every minute, so a short hiccup stays below this.
+      - uid: alexandria-backup-archiving
+        title: Database backup archiving fails
+        condition: C
+        for: 5m
+        noDataState: OK
+        execErrState: KeepLast
+        labels:
+          severity: critical
+        annotations:
+          summary: 'Database changes are not reaching the backup'
+          description: 'Until this works again, a restore can only go back to the last change that was saved. The logs of postgres and pgbackrest show the reason.'
+        data:
+          - refId: A
+            datasourceUid: alexandria-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'increase(pg_stat_archiver_failed_count{job="postgres-exporter"}[30m])'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [10] }
+
+      - uid: alexandria-queue-without-worker
+        title: Work without a worker
+        condition: C
+        for: 10m
+        noDataState: OK
+        execErrState: KeepLast
+        dashboardUid: alexandria-work
+        panelId: 3
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $values.A.Value }} waiting in {{ $labels.queue }}, but no worker is connected'
+          description: 'The work is kept and continues when its worker runs again.'
+          __dashboardUid__: alexandria-work
+          __panelId__: '3'
+        data:
+          - refId: A
+            datasourceUid: alexandria-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'sum by (queue) (rabbitmq_detailed_queue_messages{job="rabbitmq-queues",queue!~".*-parking-queue"} and on (queue) (rabbitmq_detailed_queue_consumers{job="rabbitmq-queues"} == 0))'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [0] }
+
+      # Uploads and conversions come in bursts. Writing without a pause for 6 hours is what
+      # a runaway service looks like. 25 kB/s is about 2 GB a day.
+      - uid: alexandria-constant-writes
+        title: Constant disk writes
+        condition: C
+        for: 0s
+        noDataState: OK
+        execErrState: KeepLast
+        dashboardUid: alexandria-performance
+        panelId: 12
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $labels.service }} has been writing to disk for 6 hours without a pause'
+          description: '{{ with $values.A }}It never dropped below {{ humanize .Value }}B per second. {{ end }}A very large import can cause this too.'
+          __dashboardUid__: alexandria-performance
+          __panelId__: '12'
+        data:
+          - refId: A
+            datasourceUid: alexandria-prometheus
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              instant: true
+              range: false
+              expr: 'min_over_time(label_replace(sum by (container_label_com_docker_compose_service) (rate(container_fs_writes_bytes_total{job="cadvisor",container_label_com_docker_compose_service!="",device!~"/dev/zram.*"}[10m])), "service", "$1", "container_label_com_docker_compose_service", "(.+)")[6h:5m]) and count_over_time(label_replace(sum by (container_label_com_docker_compose_service) (rate(container_fs_writes_bytes_total{job="cadvisor",container_label_com_docker_compose_service!="",device!~"/dev/zram.*"}[10m])), "service", "$1", "container_label_com_docker_compose_service", "(.+)")[6h:5m]) >= 60'
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: A
+              conditions:
+                - evaluator: { type: gt, params: [25000] }

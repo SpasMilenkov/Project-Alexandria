@@ -44,6 +44,23 @@ When monitoring is enabled:
 - **Access with a manual installation**: Grafana only listens on the server itself. Run `ssh -L 3000:localhost:3000 user@server` and open `http://localhost:3000`
 - Sign in with the `GRAFANA_USER` and `GRAFANA_PASSWORD` from `.env`
 
+### Alerts
+
+Grafana checks five things every minute and lists them under **Alerting → Alert rules**:
+
+- **Service down**: a service has not answered for 5 minutes, or the monitoring itself can't be read. A service you turned off on purpose counts for up to 24 hours
+- **Disk filling up**: the disk with your files is more than 85% full
+- **Database backup archiving fails**: changes in the database keep failing to reach the backup
+- **Work without a worker**: work has waited 10 minutes in a queue that no worker is connected to
+- **Constant disk writes**: a service has written to the disk for 6 hours without a pause
+
+To get a message when one of them fires, add a **contact point** such as Discord, Telegram, ntfy or email under **Alerting → Contact points**, press *Test*, then choose it in the default policy under **Alerting → Notification policies**. It is stored in Grafana's own data, so you have to add it again if you delete that volume. Grafana can't send anything while the whole server is off.
+
+For Discord there is a ready-made message that is easier to read than Grafana's own. Enter these in the contact point's optional settings:
+
+- Title: `{{ template "alexandria.discord.title" . }}`
+- Message: `{{ template "alexandria.discord.message" . }}`
+
 <Aside type="tip">
   Queue depth stuck above zero on a worker queue usually means its worker container is down or crashing — cross-check Service Status and <code>docker compose logs &lt;worker&gt;</code>.
 </Aside>

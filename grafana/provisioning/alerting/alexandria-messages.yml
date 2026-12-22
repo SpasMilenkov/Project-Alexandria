@@ -1,0 +1,34 @@
+apiVersion: 1
+
+# The message for Discord. <t:...:R> is Discord's own way to show "5 minutes ago", and it cuts
+# messages at 2000 characters, so more than three alerts get one line each.
+# To use it, enter these in the contact point's optional settings:
+#   Title:   {{ template "alexandria.discord.title" . }}
+#   Message: {{ template "alexandria.discord.message" . }}
+templates:
+  - orgId: 1
+    name: alexandria-discord
+    template: |
+      {{ define "alexandria.discord.title" }}Alexandria{{ end }}
+
+      {{ define "alexandria.discord.headline" }}{{ if eq .Labels.severity "critical" }}🔴{{ else }}🟠{{ end }} **{{ .Annotations.summary }}**{{ end }}
+
+      {{ define "alexandria.discord.message" -}}
+      {{ if gt (len .Alerts.Firing) 3 }}
+      {{- range .Alerts.Firing }}
+      {{ template "alexandria.discord.headline" . }}
+      {{- end }}
+      {{ else }}
+      {{- range .Alerts.Firing }}
+      {{ template "alexandria.discord.headline" . }}
+      {{ with .Annotations.description }}{{ . }}
+      {{ end }}*Started <t:{{ .StartsAt.Unix }}:R>*
+      {{- with .DashboardURL }} · [Open dashboard](<{{ . }}>){{ end }}
+      {{- with .SilenceURL }} · [Mute](<{{ . }}>){{ end }}
+      {{ end }}
+      {{- end }}
+      {{- range .Alerts.Resolved }}
+      ✅ **Resolved: {{ .Annotations.summary }}**
+      *Lasted {{ printf "%.0f" (.EndsAt.Sub .StartsAt).Minutes }} min*
+      {{ end }}
+      {{- end }}

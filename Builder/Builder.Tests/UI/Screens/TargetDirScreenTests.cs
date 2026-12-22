@@ -245,6 +245,8 @@ public class TargetDirScreenTests : IDisposable
             "grafana/provisioning/dashboards/dashboard.yml",
             "grafana/provisioning/datasources/prometheus.yml",
             "grafana/provisioning/datasources/loki.yml",
+            "grafana/provisioning/alerting/alexandria-alerts.yml",
+            "grafana/provisioning/alerting/alexandria-messages.yml",
             "grafana/provisioning/dashboards/alexandria-overview.json",
             "grafana/provisioning/dashboards/alexandria-performance.json",
             "grafana/provisioning/dashboards/alexandria-work.json",

@@ -70,6 +70,9 @@
       - GF_SECURITY_COOKIE_SAMESITE=lax
       - GF_AUTH_LOGIN_COOKIE_NAME=alexandria_grafana_session
       - GF_SECURITY_CONTENT_SECURITY_POLICY=true
+      # Alert state is otherwise written to SQLite after every evaluation. Saving it every 5 minutes
+      # means a crash can leave it that far behind, and a firing alert may notify again on restart.
+      - GF_FEATURE_TOGGLES_ENABLE=alertingSaveStatePeriodic
 
     volumes:
       - grafana_local_data:/var/lib/grafana

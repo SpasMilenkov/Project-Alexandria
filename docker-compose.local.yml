@@ -205,6 +205,9 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?GRAFANA_PASSWORD is required}
       - GF_USERS_ALLOW_SIGN_UP=false
       - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/alexandria-overview.json
+      # Alert state is otherwise written to SQLite after every evaluation. Saving it every 5 minutes
+      # means a crash can leave it that far behind, and a firing alert may notify again on restart.
+      - GF_FEATURE_TOGGLES_ENABLE=alertingSaveStatePeriodic
     volumes:
       - grafana_local_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
