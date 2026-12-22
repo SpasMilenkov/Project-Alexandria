@@ -196,11 +196,6 @@ export const monitoringApi = {
   getStatusHistory: (): Promise<OperationalEvent[]> =>
     api.get<OperationalEvent[]>("/monitoring/status/history"),
 
-  getUptime: (service: ServiceType, range: EventCalendarRange): Promise<number> =>
-    api.get<number>("/monitoring/uptime", {
-      params: { service, from: range.from.toISOString(), to: range.to.toISOString() },
-    }),
-
   getAllUptimes: (range: EventCalendarRange): Promise<ServiceUptime[]> =>
     api.get<ServiceUptime[]>("/monitoring/uptime/all", {
       params: { from: range.from.toISOString(), to: range.to.toISOString() },

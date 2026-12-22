@@ -12,8 +12,6 @@ public interface IOperationalEventService
 
     Task<List<ErrorAggregate>> GetErrorCountsAsync(DateTime from, DateTime to, CancellationToken ct);
 
-    Task<double> GetUptimeAsync(ServiceType service, DateTime from, DateTime to, CancellationToken ct);
-
     Task<List<ServiceUptime>> GetAllUptimesAsync(DateTime from, DateTime to, CancellationToken ct);
 
     Task<List<OperationalEvent>> GetCurrentStatusAsync(CancellationToken ct);

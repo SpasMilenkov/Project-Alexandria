@@ -13,7 +13,6 @@ export interface MyPreviewsFilters {
 
 export const STATUS_QUERY_KEYS = {
   adminStorageOverview: () => [...STATUS_QUERY_KEYS.root, "admin-storage-overview"],
-  availableStorage: () => [...STATUS_QUERY_KEYS.root, "storage-info"],
   myPreviews: (filters: MyPreviewsFilters) => [...STATUS_QUERY_KEYS.root, "my-previews", filters],
   myStorage: () => [...STATUS_QUERY_KEYS.root, "my-storage"],
   root: ["status"] as const,
@@ -32,12 +31,6 @@ export const serverStatus = defineQueryOptions(() => ({
 export const serverResourceUsage = defineQueryOptions(() => ({
   key: STATUS_QUERY_KEYS.serverResourceUsage(),
   query: () => statusApi.getServerResources(),
-  staleTime: 30000,
-}));
-
-export const storageInfo = defineQueryOptions(() => ({
-  key: STATUS_QUERY_KEYS.availableStorage(),
-  query: () => statusApi.getStorageMetrics(),
   staleTime: 30000,
 }));
 

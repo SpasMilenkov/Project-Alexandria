@@ -358,12 +358,6 @@ export const fileApi = {
     return api.get<FileResult>(`/files/${id}`);
   },
 
-  // Hits the unversioned redirect endpoint, resolves to the file's current version
-  // server-side. Prefer getPreviewByVersion when the caller already has a versionId
-  // (e.g. from a MediaFileDto/FileResult already in hand), it skips the redirect hop.
-  getPreview: (fileId: string): Promise<PreviewResultDto> =>
-    api.get<PreviewResultDto>(`/files/${fileId}/preview`),
-
   getPreviewByVersion: (fileId: string, versionId: string): Promise<PreviewResultDto> =>
     api.get<PreviewResultDto>(`/files/${fileId}/versions/${versionId}/preview`),
 
