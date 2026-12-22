@@ -26,10 +26,12 @@ The monitoring stack runs under the `monitoring` compose profile (also in `defau
 |---|---|---|
 | `alexandria-api` | API `/metrics` | App-level metrics incl. queue depths, enrichment stats |
 | `garage` | Garage admin API (token-authenticated) | Object storage health, bucket usage |
-| `rabbitmq` | Broker Prometheus plugin | Queue depth/delivery rates per worker queue |
+| `rabbitmq-queues` | Broker Prometheus plugin, `/metrics/detailed` | Waiting, running and finished messages and connected workers per queue |
 | `cadvisor` | Docker daemon | Container resource usage across the stack |
 | `postgres-exporter` | DB exporter | Connection counts, cache hit ratios, table bloat |
-| `prometheus` | Self-monitoring | Scraper health |
+| `rabbitmq`, `loki`, `alloy`, `prometheus` | Each service's own `/metrics` | Only whether it answers (`up`), which the service-down alert reads |
+
+Metrics that no dashboard or alert reads are dropped at scrape time to keep Prometheus's disk writes down: everything from the four `up`-only jobs, Garage's timing histogram buckets, and the API's outgoing HTTP and DNS timings. Remove a `metric_relabel_configs` rule to collect one again.
 
 Grafana datasources (Prometheus + Loki) and the dashboard provider are provisioned from `grafana/provisioning/`.
 
@@ -66,4 +68,4 @@ Grafana credentials come from `.env` (`GRAFANA_USER`/`GRAFANA_PASSWORD`). When e
 
 ---
 
-<Aside type="note">**Verified against:** `prometheus/prometheus.yml` (6 jobs), `alloy/config.alloy` (discovery/relabel/process stages), `grafana/provisioning/*`, compose profile wiring + network placement.</Aside>
+<Aside type="note">**Verified against:** `prometheus/prometheus.yml` (9 jobs), `alloy/config.alloy` (discovery/relabel/process stages), `grafana/provisioning/*`, compose profile wiring + network placement.</Aside>

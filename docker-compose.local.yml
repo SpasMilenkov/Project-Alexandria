@@ -229,7 +229,8 @@ services:
   prometheus:
     image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     container_name: alexandria-prometheus
-    restart: unless-stopped
+    # With unless-stopped it stayed off after a reboot, and monitoring then showed everything as down.
+    restart: always
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_local_data:/prometheus
@@ -270,18 +271,24 @@ services:
     container_name: alexandria-cadvisor
     restart: unless-stopped
     privileged: true
+    command:
+      - --docker_only=true
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+      - --housekeeping_interval=30s
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
-      - /dev/disk:/dev/disk:ro
     networks:
       - observability-net
+    memswap_limit: 160M
     deploy:
       resources:
         limits:
-          memory: 150M
+          cpus: "0.5"
+          memory: 160M
         reservations:
           memory: 64M
     logging:

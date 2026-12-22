@@ -6,7 +6,8 @@
       - no-new-privileges:true
     image: prom/prometheus:v3.13.7@sha256:51c6c8c4b7866c76507995b1a16559e32ea8e96a75f77aba60d681ff40a973b9
     container_name: alexandria-prometheus
-    restart: unless-stopped
+    # With unless-stopped it stayed off after a reboot, and monitoring then showed everything as down.
+    restart: always
 
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro

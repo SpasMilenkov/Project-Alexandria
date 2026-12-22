@@ -381,7 +381,7 @@ public sealed class HttpsTransportTests
                 populated = results.Length > 0;
 
                 if (uid == "alexandria-prometheus")
-                    populated = results.Length == 8 && results.All(result => result.GetProperty("value")[1].GetString() == "1");
+                    populated = results.Length == 9 && results.All(result => result.GetProperty("value")[1].GetString() == "1");
 
                 if (populated) break;
 
