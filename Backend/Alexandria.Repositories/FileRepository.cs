@@ -794,6 +794,19 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         };
     }
 
+    public async Task<MusicLibrarySize> GetMusicLibrarySizeAsync(Guid userId, CancellationToken ct = default)
+    {
+        var viableVersionIds = await StreamingSourceQueries.GetViableVersionIdsAsync(context, userId, false, ct);
+
+        var size = await StreamableFiles(userId, viableVersionIds)
+            .Select(f => f.CurrentVersion.Size)
+            .GroupBy(_ => 1)
+            .Select(g => new MusicLibrarySize { TrackCount = g.Count(), TotalBytes = g.Sum() })
+            .FirstOrDefaultAsync(ct);
+
+        return size ?? new MusicLibrarySize { TrackCount = 0, TotalBytes = 0 };
+    }
+
     private async Task<PaginatedResult<MediaFileDto>> SearchStreamingFilesAsync(
         Guid userId, string query, int page, int pageSize, HashSet<Guid> viableVersionIds,
         List<Guid>? playlistFileIds, bool isVideo, CancellationToken ct)

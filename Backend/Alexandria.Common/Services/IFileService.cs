@@ -93,4 +93,6 @@ public interface IFileService
         Guid? anchorFileId = null, Guid? anchorPlaylistItemId = null, CancellationToken ct = default);
 
     Task<MediaFileDto?> GetStreamingFileAsync(Guid userId, Guid fileId, CancellationToken ct = default);
+
+    Task<MusicLibrarySize> GetMusicLibrarySizeAsync(Guid userId, CancellationToken ct = default);
 }

@@ -598,4 +598,7 @@ public class FileService(
     public async Task<MediaFileDto?> GetStreamingFileAsync(Guid userId, Guid fileId,
         CancellationToken ct = default)
         => await unitOfWork.Files.GetStreamingFileAsync(userId, fileId, ct);
+
+    public async Task<MusicLibrarySize> GetMusicLibrarySizeAsync(Guid userId, CancellationToken ct = default)
+        => await unitOfWork.Files.GetMusicLibrarySizeAsync(userId, ct);
 }
