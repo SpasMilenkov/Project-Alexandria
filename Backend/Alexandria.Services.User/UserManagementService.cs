@@ -19,6 +19,9 @@ public class UserManagementService(
 {
     public async Task DeleteUsersAsync(Guid[] userIds, CancellationToken ct = default)
     {
+        if (!await unitOfWork.Users.HasOtherActiveAdminAsync(userIds, ct))
+            throw new LastAdminException();
+
         await unitOfWork.Users.DeleteUsersAsync(userIds, ct);
     }
 
@@ -31,6 +34,9 @@ public class UserManagementService(
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
                    ?? throw new UserNotFoundException(userId);
+
+        if (await IsLastActiveAdminAsync(user, ct))
+            throw new LastAdminException();
 
         user.LockoutStartedAt = DateTime.UtcNow;
         user.UpdatedAt = DateTime.UtcNow;
@@ -49,6 +55,12 @@ public class UserManagementService(
     {
         var user = await userManager.FindByIdAsync(userId.ToString())
                    ?? throw new UserNotFoundException(userId);
+
+        // Checked before anything is saved, so a refused role change doesn't keep the other edits.
+        if (dto.Role.HasValue
+            && dto.Role.Value != UserRole.Admin
+            && await IsLastActiveAdminAsync(user, ct))
+            throw new LastAdminException();
 
         if (!string.IsNullOrWhiteSpace(dto.UserName))
             user.UserName = dto.UserName;
@@ -114,6 +126,12 @@ public class UserManagementService(
         };
     }
 
+
+    private async Task<bool> IsLastActiveAdminAsync(ApplicationUser user, CancellationToken ct)
+    {
+        return await userManager.IsInRoleAsync(user, Roles.Admin)
+               && !await unitOfWork.Users.HasOtherActiveAdminAsync([user.Id], ct);
+    }
 
     private static void ThrowIfFailed(IdentityResult result)
     {
