@@ -99,6 +99,41 @@ public sealed class RegularBackupRuntimeTests : IDisposable
     }
 
     [DockerFact]
+    public void BackupContainerGone_databaseKeepsRunning()
+    {
+        const string crash = "terminating any other active server processes";
+        var (stack, _) = StackWithBackups();
+
+        stack.Compose("stop", "--timeout", "5", "pgbackrest");
+        stack.Mark("unsent");
+        stack.Sql("SELECT pg_switch_wal()");
+        var log = string.Empty;
+        stack.WaitUntil(() =>
+        {
+            log = stack.Compose("logs", "postgres");
+
+            return log.Contains("archive command failed", StringComparison.Ordinal) || log.Contains(crash, StringComparison.Ordinal);
+        });
+
+        log.Should().NotContain(crash);
+        stack.Markers().Should().Be("unsent");
+    }
+
+    // Powering off stops both containers at once, so Postgres can't send its last changes.
+    [DockerFact]
+    public void BothContainersStopped_databaseStopsCleanlyInTime()
+    {
+        var (stack, database) = StackWithBackups();
+        var backups = stack.Compose("ps", "--quiet", "--no-trunc", "pgbackrest").Trim();
+        stack.Mark("unsent");
+
+        stack.Require("stop", backups, database.ContainerId);
+
+        stack.Compose("logs", "postgres").Should().Contain("database system is shut down").And.NotContain("abnormal database system shutdown");
+        stack.Require("inspect", "--format", "{{.State.ExitCode}}", database.ContainerId).Trim().Should().Be("0");
+    }
+
+    [DockerFact]
     public void Restore_dumpFolder_replacesTheDatabaseAndKeepsTheOldOne()
     {
         var stack = NewStack();
@@ -256,6 +291,16 @@ public sealed class RegularBackupRuntimeTests : IDisposable
                                      UnixFileMode.GroupRead | UnixFileMode.GroupExecute | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
 
         foreach (var file in files) File.SetUnixFileMode(file, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead);
+    }
+
+    private (PgBackRestTestStack Stack, AlexandriaDatabase Database) StackWithBackups()
+    {
+        var stack = NewStack();
+        var database = stack.Start();
+        Setup(stack).Run(Pg().ReadStack(database, _token),
+            new BackupSetupRequest { Folder = stack.BackupFolder, EncryptLocal = true, Passphrase = BackupPassphrase.Generate() }, null, _token);
+
+        return (stack, stack.Current(database));
     }
 
     private PgBackRestTestStack NewStack(bool storage = false)
