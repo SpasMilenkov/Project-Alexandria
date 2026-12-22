@@ -28,7 +28,7 @@ export const STREAMING_QUERY_KEYS = {
     query.qualified ?? null,
     query.lastAccessedAfter ?? null,
     query.lastAccessedBefore ?? null,
-    query.currentPage,
+    query.page,
     query.pageSize,
   ],
   historyByFile: (fileId: string) => [...STREAMING_QUERY_KEYS.root, "history", "by-file", fileId],
@@ -48,7 +48,7 @@ export const STREAMING_QUERY_KEYS = {
     query.completedAfter ?? null,
     query.completedBefore ?? null,
     query.minRetryCount ?? null,
-    query.currentPage,
+    query.page,
     query.pageSize,
   ],
 };

@@ -27,7 +27,7 @@ const byLastAccessedDesc = (a: StreamHistoryResponse, b: StreamHistoryResponse):
 
 export const useVideoHistory = (enabled: () => boolean = () => true) => {
   const { data, isLoading, error, refresh } = useQuery(() => ({
-    ...getHistory({ currentPage: 1, pageSize: VIDEO_HISTORY_PAGE_SIZE }),
+    ...getHistory({ page: 1, pageSize: VIDEO_HISTORY_PAGE_SIZE }),
     enabled: enabled(),
   }));
 

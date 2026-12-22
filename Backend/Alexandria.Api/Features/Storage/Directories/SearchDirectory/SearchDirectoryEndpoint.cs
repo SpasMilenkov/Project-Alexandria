@@ -39,7 +39,7 @@ public class SearchDirectoryEndpoint(IDirectoryService directoryService)
             IsDeleted = req.IsDeleted,
             IsStarred = req.IsStarred,
 
-            CurrentPage = req.Page,
+            Page = req.Page,
             PageSize = req.PageSize,
             SortBy = req.SortBy,
             SortDirection = req.SortDirection

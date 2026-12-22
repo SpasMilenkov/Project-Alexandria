@@ -19,7 +19,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     [Fact]
     public async Task EmptyDb_ReturnsEmptyPage()
     {
-        var response = await Auth.GetAsync($"{Route}?pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -34,7 +34,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         await SeedFileWithVersionAsync();
         await SeedFileWithVersionAsync();
 
-        var response = await Auth.GetAsync($"{Route}?pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -49,7 +49,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         var (_, otherId) = await CreateOtherUserAsync();
         await SeedFileWithVersionAsync(fb => fb.WithOwner(otherId));
 
-        var response = await Auth.GetAsync($"{Route}?pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -64,7 +64,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         await SeedFileWithVersionAsync(fb => fb.WithName("report.txt"));
         await SeedFileWithVersionAsync(fb => fb.WithName("photo.jpg"));
 
-        var response = await Auth.GetAsync($"{Route}?nameContains=report&pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?nameContains=report&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -80,14 +80,14 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         await SeedFileWithVersionAsync(fb => fb.WithDeletedAt(DateTime.UtcNow));
         await SeedFileWithVersionAsync(); // active file
 
-        var activeResponse = await Auth.GetAsync($"{Route}?isDeleted=false&pageSize=10&currentPage=1",
+        var activeResponse = await Auth.GetAsync($"{Route}?isDeleted=false&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
         var activeBody =
             await activeResponse.Content.ReadFromJsonAsync<PaginatedResult<FileResult>>(
                 cancellationToken: TestContext.Current.CancellationToken);
         activeBody!.TotalCount.Should().Be(1);
 
-        var deletedResponse = await Auth.GetAsync($"{Route}?isDeleted=true&pageSize=10&currentPage=1",
+        var deletedResponse = await Auth.GetAsync($"{Route}?isDeleted=true&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
         var deletedBody =
             await deletedResponse.Content.ReadFromJsonAsync<PaginatedResult<FileResult>>(
@@ -98,7 +98,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     [Fact]
     public async Task Unauthenticated_Returns401()
     {
-        var response = await Anon.GetAsync($"{Route}?pageSize=10&currentPage=1",
+        var response = await Anon.GetAsync($"{Route}?pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -110,7 +110,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         for (var i = 0; i < 5; i++)
             await SeedFileWithVersionAsync();
 
-        var response = await Auth.GetAsync($"{Route}?pageSize=2&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?pageSize=2&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -137,7 +137,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
             .WithDeletedAt(monthAgo));
 
         var response = await Auth.GetAsync(
-            $"{Route}?isDeleted=true&deletedAfter={today.AddDays(-7):yyyy-MM-dd}&pageSize=10&currentPage=1",
+            $"{Route}?isDeleted=true&deletedAfter={today.AddDays(-7):yyyy-MM-dd}&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -200,7 +200,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
         await SeedFileWithVersionAsync(); // never updated
 
         var response = await Auth.GetAsync(
-            $"{Route}?updatedAfter=0001-01-01&sortBy=2&sortDirection=1&pageSize=10&currentPage=1",
+            $"{Route}?updatedAfter=0001-01-01&sortBy=2&sortDirection=1&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -244,7 +244,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     [Fact]
     public async Task TagIds_EmptyGuid_Returns400()
     {
-        var response = await Auth.GetAsync($"{Route}?tagIds={Guid.Empty}&pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?tagIds={Guid.Empty}&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -253,7 +253,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     private async Task<List<FileResult>> SearchByTagsAsync(params Guid[] tagIds)
     {
         var tagQuery = string.Join("&", tagIds.Select(id => $"tagIds={id}"));
-        var response = await Auth.GetAsync($"{Route}?{tagQuery}&pageSize=10&currentPage=1",
+        var response = await Auth.GetAsync($"{Route}?{tagQuery}&pageSize=10&page=1",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -294,7 +294,7 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
     private async Task<List<string>> SearchNamesAsync(string text, int page, int pageSize)
     {
         var response = await Auth.GetAsync(
-            $"{Route}?nameContains={Uri.EscapeDataString(text)}&pageSize={pageSize}&currentPage={page}",
+            $"{Route}?nameContains={Uri.EscapeDataString(text)}&pageSize={pageSize}&page={page}",
             cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);

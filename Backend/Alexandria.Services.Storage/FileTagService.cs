@@ -283,7 +283,7 @@ public partial class FileTagService(
         TagSearchQuery query,
         CancellationToken ct = default)
     {
-        if (query.CurrentPage < 1)
+        if (query.Page < 1)
             throw new ArgumentException("Page number must be at least 1");
 
         if (query.PageSize is <= 0 or > 100)
@@ -296,7 +296,7 @@ public partial class FileTagService(
             return new PaginatedResult<TagDto>
             {
                 Items = [.. tags],
-                CurrentPage = query.CurrentPage,
+                CurrentPage = query.Page,
                 PageSize = query.PageSize,
                 TotalCount = totalCount,
                 TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)

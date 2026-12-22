@@ -59,9 +59,9 @@ describe("notesTrail", () => {
 describe("notesListQuery", () => {
   it("lists markdown in the folder and below, newest edit first", () => {
     expect(notesListQuery({ folderId: FOLDER, page: 2, search: "" })).toMatchObject({
-      currentPage: 2,
       mimeType: "text/markdown",
       nameContains: undefined,
+      page: 2,
       pageSize: NOTES_PAGE_SIZE,
       sortBy: SortBy.UpdatedAt,
       sortDirection: SortDirection.Desc,

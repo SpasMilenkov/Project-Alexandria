@@ -17,6 +17,6 @@ public class TagSearchQuery
     public OwnerScope OwnerScope { get; set; } = OwnerScope.User;
 
     // Pages start at 1
-    public int CurrentPage { get; set; } = 1;
+    public int Page { get; set; } = 1;
     public int PageSize { get; set; } = 20;
 }

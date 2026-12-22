@@ -7,6 +7,6 @@ public sealed class StreamHistoryQuery
     public bool? Qualified { get; init; }
     public DateTime? LastAccessedAfter { get; init; }
     public DateTime? LastAccessedBefore { get; init; }
-    public int CurrentPage { get; init; } = 1;
+    public int Page { get; init; } = 1;
     public int PageSize { get; init; } = 25;
 }

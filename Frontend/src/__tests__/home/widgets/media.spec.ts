@@ -155,9 +155,7 @@ describe("Home media widgets", () => {
 
     expect(api.jobs).toHaveBeenCalledTimes(3);
     expect(api.jobs.mock.calls.map(([query]) => query.status)).toEqual([1, 0, 4]);
-    api.jobs.mock.calls.forEach(([query]) =>
-      expect(query).toMatchObject({ currentPage: 1, pageSize: 6 }),
-    );
+    api.jobs.mock.calls.forEach(([query]) => expect(query).toMatchObject({ page: 1, pageSize: 6 }));
 
     await wrapper.get('[aria-label="Retry Media 4"]').trigger("click");
     await flushPromises();

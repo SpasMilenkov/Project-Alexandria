@@ -78,7 +78,7 @@ describe("stream history qualified plays", () => {
 
       expect(mocks.history).toHaveBeenLastCalledWith({
         qualified: true,
-        currentPage: 1,
+        page: 1,
         pageSize: 20,
       });
     } finally {

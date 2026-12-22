@@ -46,7 +46,7 @@ public class SearchTagsEndpoint(IFileTagService tagService) : Endpoint<SearchTag
             ExcludeOnFile = req.ExcludeOnFile,
             HasFiles = req.HasFiles,
             OwnerScope = req.OwnerScope,
-            CurrentPage = req.Page,
+            Page = req.Page,
             PageSize = req.PageSize
         };
 

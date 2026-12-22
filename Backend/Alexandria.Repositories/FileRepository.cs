@@ -173,7 +173,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
     public async Task<PaginatedResult<FileResult>> FindFilesAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(query.CurrentPage);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(query.Page);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(query.PageSize, 0);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(query.PageSize, 100);
 
@@ -181,7 +181,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
 
         // Text made only of separators has no words to match, so nothing can rank.
         if (terms is { IsEmpty: true })
-            return EmptyFilePage(query.CurrentPage, query.PageSize);
+            return EmptyFilePage(query.Page, query.PageSize);
 
         var dbQuery = _files.AsNoTracking().Where(f => f.OwnerId == userId);
 
@@ -247,7 +247,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         var totalCount = await dbQuery.CountAsync(ct);
 
         var items = await ordered
-            .Skip((query.CurrentPage - 1) * query.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(FileProjections.ToFileResult)
             .ToListAsync(ct);
@@ -259,7 +259,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         {
             Items = items,
             TotalCount = totalCount,
-            CurrentPage = query.CurrentPage,
+            CurrentPage = query.Page,
             PageSize = query.PageSize,
             TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
         };

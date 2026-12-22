@@ -267,7 +267,6 @@ const filesQuery = useQuery(() => ({
   ...searchFile({
     createdAfter: null,
     createdBefore: null,
-    currentPage: currentPage.value,
     deletedAfter: deletedAfter.value,
     deletedBefore: null,
     isDeleted: true,
@@ -277,6 +276,7 @@ const filesQuery = useQuery(() => ({
     minSize: null,
     nameContains: nameContains.value ?? undefined,
     onlyDeleted: true,
+    page: currentPage.value,
     pageSize: PAGE_SIZE,
     parentDirectoryId: null,
     sortBy: SortBy.UpdatedAt,

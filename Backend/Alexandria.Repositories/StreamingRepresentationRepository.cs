@@ -105,7 +105,7 @@ public class StreamingRepresentationRepository(AlexandriaDbContext context)
             .AsNoTracking()
             .OrderBy(r => r.Height)
             .ThenBy(r => r.BitrateKbps)
-            .Skip((query.CurrentPage - 1) * query.PageSize)
+            .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .ToListAsync(ct);
 
@@ -113,7 +113,7 @@ public class StreamingRepresentationRepository(AlexandriaDbContext context)
         {
             Items = items,
             TotalCount = totalCount,
-            CurrentPage = query.CurrentPage,
+            CurrentPage = query.Page,
             PageSize = query.PageSize,
             TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize)
         };

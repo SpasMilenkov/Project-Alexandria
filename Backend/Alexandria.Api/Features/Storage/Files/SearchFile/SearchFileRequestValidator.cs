@@ -10,7 +10,7 @@ public class SearchFileRequestValidator : Validator<FileSearchQuery>
 
     public SearchFileRequestValidator()
     {
-        RuleFor(x => x.CurrentPage)
+        RuleFor(x => x.Page)
             .GreaterThanOrEqualTo(1)
             .WithMessage("Page number must be at least 1");
 

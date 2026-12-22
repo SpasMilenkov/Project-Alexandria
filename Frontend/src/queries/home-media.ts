@@ -32,7 +32,7 @@ export const homeTranscodingJobs = defineQueryOptions((session: HomeMediaSession
     ...session,
     value: await Promise.all(
       [JobStatus.Processing, JobStatus.Queued, JobStatus.Failed].map((status) =>
-        streamingApi.getTranspilationJobs({ status, currentPage: 1, pageSize: 6 }),
+        streamingApi.getTranspilationJobs({ status, page: 1, pageSize: 6 }),
       ),
     ),
   }),

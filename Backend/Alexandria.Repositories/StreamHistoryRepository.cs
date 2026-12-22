@@ -52,12 +52,12 @@ public class StreamHistoryRepository(AlexandriaDbContext context) : IStreamHisto
 
         var totalCount = await q.CountAsync(ct);
 
-        var items = await HistoryPageQuery(q, query.CurrentPage, query.PageSize).ToListAsync(ct);
+        var items = await HistoryPageQuery(q, query.Page, query.PageSize).ToListAsync(ct);
 
         return new PaginatedResult<StreamHistoryDto>
         {
             Items = items,
-            CurrentPage = query.CurrentPage,
+            CurrentPage = query.Page,
             PageSize = query.PageSize,
             TotalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize),
             TotalCount = totalCount
