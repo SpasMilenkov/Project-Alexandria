@@ -50,6 +50,13 @@ public class UserManagementService(
         var user = await userManager.FindByIdAsync(userId.ToString())
                    ?? throw new UserNotFoundException(userId);
 
+        // Checked before anything is saved, so a refused role change doesn't keep the other edits.
+        if (dto.Role.HasValue
+            && dto.Role.Value != UserRole.Admin
+            && await userManager.IsInRoleAsync(user, Roles.Admin)
+            && !await unitOfWork.Users.HasOtherActiveAdminAsync(userId, ct))
+            throw new LastAdminException(userId);
+
         if (!string.IsNullOrWhiteSpace(dto.UserName))
             user.UserName = dto.UserName;
 

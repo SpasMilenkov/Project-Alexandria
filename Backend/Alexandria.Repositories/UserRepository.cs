@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Alexandria.Common.Config;
 using Alexandria.Common.Repositories;
+using Alexandria.Common.Seeding;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -118,6 +119,23 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
             .OrderBy(u => u.Name)
             .Select(u => new AccountStateRow(u.Id, u.Name, u.Email ?? string.Empty, u.LockoutEnd))
             .ToListAsync(ct);
+    }
+
+    public async Task<bool> HasOtherActiveAdminAsync(Guid userId, CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        var otherAdmins =
+            from user in context.Users
+            join userRole in context.UserRoles on user.Id equals userRole.UserId
+            join role in context.Roles on userRole.RoleId equals role.Id
+            where role.Name == Roles.Admin
+                  && user.Id != userId
+                  && user.DeletedAt == null
+                  && (user.LockoutEnd == null || user.LockoutEnd <= now)
+            select user.Id;
+
+        return await otherAdmins.AnyAsync(ct);
     }
 
     internal sealed class UserListRow

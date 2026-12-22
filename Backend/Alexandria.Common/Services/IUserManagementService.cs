@@ -18,6 +18,7 @@ public interface IUserManagementService
     /// <exception cref="StorageQuotaBelowUsageException">The quota is below what the user already stores.</exception>
     /// <exception cref="UserNameTakenException">Another account already uses the name.</exception>
     /// <exception cref="EmailTakenException">Another account already uses the email address.</exception>
+    /// <exception cref="LastAdminException">The role change would leave no administrator who can sign in.</exception>
     Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default);
 
     Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default);
