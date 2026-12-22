@@ -11,6 +11,8 @@ public interface IUserManagementService
         long? storageQuotaBytes = null, CancellationToken ct = default);
 
     Task<PaginatedResult<UserDetailsDto>> GetUsersAsync(UserQueryDto query, CancellationToken ct = default);
+
+    /// <exception cref="LastAdminException">Deleting them would leave no administrator who can sign in.</exception>
     Task DeleteUsersAsync(Guid[] userIds, CancellationToken ct = default);
 
     /// <exception cref="UserNotFoundException">No account has this id.</exception>
@@ -21,6 +23,8 @@ public interface IUserManagementService
     /// <exception cref="LastAdminException">The role change would leave no administrator who can sign in.</exception>
     Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default);
 
+    /// <exception cref="UserNotFoundException">No account has this id.</exception>
+    /// <exception cref="LastAdminException">The restriction would leave no administrator who can sign in.</exception>
     Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default);
     Task<UserProfileDto> GetUserProfileAsync(Guid userId, CancellationToken ct = default);
 

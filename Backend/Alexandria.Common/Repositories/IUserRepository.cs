@@ -20,8 +20,8 @@ public interface IUserRepository : IRepository<ApplicationUser>
     /// <summary>Every live account except the system account, with its lockout end.</summary>
     Task<IReadOnlyList<AccountStateRow>> GetAccountStatesAsync(CancellationToken ct = default);
 
-    /// <summary>Whether an administrator besides this user could sign in now: not deleted and not locked out.</summary>
-    Task<bool> HasOtherActiveAdminAsync(Guid userId, CancellationToken ct = default);
+    /// <summary>Whether an administrator besides these users could sign in now: not deleted and not locked out.</summary>
+    Task<bool> HasOtherActiveAdminAsync(Guid[] userIds, CancellationToken ct = default);
 
     Task<UserProfileDto?> GetUserProfileAsync(Guid userId, CancellationToken ct = default);
 

@@ -121,7 +121,7 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
             .ToListAsync(ct);
     }
 
-    public async Task<bool> HasOtherActiveAdminAsync(Guid userId, CancellationToken ct = default)
+    public async Task<bool> HasOtherActiveAdminAsync(Guid[] userIds, CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
 
@@ -130,7 +130,7 @@ public class UserRepository(AlexandriaDbContext context, UserManager<Application
             join userRole in context.UserRoles on user.Id equals userRole.UserId
             join role in context.Roles on userRole.RoleId equals role.Id
             where role.Name == Roles.Admin
-                  && user.Id != userId
+                  && !userIds.Contains(user.Id)
                   && user.DeletedAt == null
                   && (user.LockoutEnd == null || user.LockoutEnd <= now)
             select user.Id;
