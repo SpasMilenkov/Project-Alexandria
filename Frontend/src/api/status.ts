@@ -160,6 +160,4 @@ export const statusApi = {
 
   getServerStatus: (): Promise<ServerStatusResponse> =>
     api.get<ServerStatusResponse>("/monitoring"),
-
-  getStorageMetrics: (): Promise<StorageInfo> => api.get<StorageInfo>("/storage/available"),
 };

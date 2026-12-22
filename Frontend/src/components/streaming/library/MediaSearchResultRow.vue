@@ -105,13 +105,11 @@
 </template>
 
 <script setup lang="ts">
-import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
 import { fileApi } from "@/api/file";
 import { type MediaFileDto } from "@/api/streaming";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
-import { getPreview } from "@/queries/files";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
 // Props & emits

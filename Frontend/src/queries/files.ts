@@ -49,9 +49,6 @@ export const FILES_QUERY_KEYS = {
   // Every filter belongs in the key, otherwise changing one (e.g. a deletion window)
   // serves the cached result of the previous query.
   searchFiles: (query: FileSearchQuery) => [...FILES_QUERY_KEYS.root, "search-files", query],
-  // unversioned, resolves to "current version" server-side, so its result
-  // can go stale the moment a new version becomes active
-  preview: (fileId: string) => [...FILES_QUERY_KEYS.root, "preview", fileId],
   // versionId is part of the key, and a version's content never changes,
   // so this key is safe to cache indefinitely once populated
   previewByVersion: (fileId: string, versionId: string) => [
@@ -118,15 +115,6 @@ export const subFiles = defineQueryOptions(
     query: () => fileApi.getSubFiles(id, params),
   }),
 );
-
-// Unversioned convenience query, "whatever's current." Keep the TTL short,
-// this can legitimately go stale the moment someone uploads a new version.
-export const getPreview = defineQueryOptions((id: string) => ({
-  key: FILES_QUERY_KEYS.preview(id),
-  query: () => fileApi.getPreview(id),
-  refetchOnMount: false,
-  staleTime: 30_000,
-}));
 
 const PENDING_PREVIEW_STALE_TIME = 30_000;
 
