@@ -86,6 +86,7 @@
     {
       "files": ["src/__tests__/**", "e2e/**"],
       "rules": {
+        "require-await": "off",
         "typescript/no-extraneous-class": "off"
       }
     }
