@@ -41,6 +41,8 @@ export const calendarMonths = (
   const months: { key: string; label: string; cells: (CalendarCell | null)[] }[] = [];
   const month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
 
+  // The loop advances `month` through a Date setter, which the rule cannot see.
+  // oxlint-disable-next-line no-unmodified-loop-condition
   while (month < end && months.length < 13) {
     const leading = (month.getUTCDay() + 6) % 7;
     const monthEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1));

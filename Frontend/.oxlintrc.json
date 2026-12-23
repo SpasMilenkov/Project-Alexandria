@@ -81,6 +81,12 @@
           }
         ]
       }
+    },
+    {
+      "files": ["src/__tests__/**", "e2e/**"],
+      "rules": {
+        "typescript/no-extraneous-class": "off"
+      }
     }
   ],
 
