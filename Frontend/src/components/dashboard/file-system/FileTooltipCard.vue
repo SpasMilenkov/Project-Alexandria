@@ -65,15 +65,14 @@ import { computed } from "vue";
 import type { FileResult } from "@/api/file";
 import type { TagDto } from "@/api/tag";
 
+import ExplorerTooltipCard from "@/components/dashboard/file-system/tooltip/ExplorerTooltipCard.vue";
+import ExplorerTooltipNote from "@/components/dashboard/file-system/tooltip/ExplorerTooltipNote.vue";
+import ExplorerTooltipStat from "@/components/dashboard/file-system/tooltip/ExplorerTooltipStat.vue";
 import { getTagsForFile } from "@/queries/tags";
 import { formatTimeAgo } from "@/utils/date-formatters";
 import { getFileIcon } from "@/utils/files/icons";
 import { getFileTypeReadable } from "@/utils/files/mimetype";
 import { formatBytes } from "@/utils/size";
-
-import ExplorerTooltipCard from "./tooltip/ExplorerTooltipCard.vue";
-import ExplorerTooltipNote from "./tooltip/ExplorerTooltipNote.vue";
-import ExplorerTooltipStat from "./tooltip/ExplorerTooltipStat.vue";
 
 const MAX_VISIBLE_TAGS = 4;
 

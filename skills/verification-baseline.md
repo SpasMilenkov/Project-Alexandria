@@ -33,8 +33,8 @@ agent misjudge what is new. Record only what you actually ran; leave an entry's 
 in place when you did not re-run that check.
 
 - `pnpm type-check`: clean as of 2026-12-13. Any error is a regression.
-- `pnpm lint` (oxlint), observed 2026-12-23: 14 errors and 212 warnings repo-wide
-  (shadowing, restricted imports, statement counts, sort rules, `preserve-caught-error`). Capture
+- `pnpm lint` (oxlint), observed 2026-12-23: 7 errors and 212 warnings repo-wide
+  (shadowing, statement counts, sort rules, `preserve-caught-error`). Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
 - `pnpm test:unit`, observed 2026-12-13: 1822 tests in 190 tracked files (`vitest run src`), one

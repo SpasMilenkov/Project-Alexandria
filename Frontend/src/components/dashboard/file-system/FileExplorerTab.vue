@@ -704,6 +704,7 @@ import SearchModal from "@/components/dashboard/file-system/Modals/SearchModal.v
 import ShareLinkModal from "@/components/dashboard/file-system/Modals/ShareLinkModal.vue";
 import UpdateDirectoryModal from "@/components/dashboard/file-system/Modals/UpdateDirectoryModal.vue";
 import UpdateFileModal from "@/components/dashboard/file-system/Modals/UpdateFileModal.vue";
+import DirectoryTooltipCard from "@/components/dashboard/file-system/tooltip/DirectoryTooltipCard.vue";
 import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useCreateNote } from "@/composables/useCreateNote";
@@ -762,7 +763,6 @@ import FileDetailsDrawer from "./FileDetailsDrawer.vue";
 import FileItem from "./FileItem.vue";
 import FileTooltipCard from "./FileTooltipCard.vue";
 import FolderDetailsDrawer from "./FolderDetailsDrawer.vue";
-import DirectoryTooltipCard from "./tooltip/DirectoryTooltipCard.vue";
 
 const fileStore = useFileStore();
 const directoryStore = useDirectoryStore();
