@@ -11,9 +11,9 @@ Each [GitHub release](https://github.com/SpasMilenkov/Project-Alexandria/release
 For a new installation, a released Builder builds only from a source checkout of its own version, since its templates have to match the code the images are built from:
 
 ```bash
-git clone --branch v0.1.0 https://github.com/SpasMilenkov/Project-Alexandria.git alexandria
-tar -xzf alexandria-builder-0.1.0-linux-x64.tar.gz
-./alexandria-builder-0.1.0-linux-x64/Builder
+git clone --branch v0.2.0 https://github.com/SpasMilenkov/Project-Alexandria.git alexandria
+tar -xzf alexandria-builder-0.2.0-linux-x64.tar.gz
+./alexandria-builder-0.2.0-linux-x64/Builder
 ```
 
 The summary refuses a source folder whose `VERSION` file names another version, or whose git commit differs from the one the Builder was built from, and prints the `git checkout` that fixes it. It also refuses a git checkout whose commit it cannot read, such as one in git's reftable format, and prints the command that converts it. A source download without git is compared by `VERSION` alone, and uncommitted edits are not detected. `Builder --version` prints the version and that commit. A Builder run from a checkout (`dotnet run`) reports `<version>-dev` and uses whatever the checkout holds.
@@ -21,7 +21,7 @@ The summary refuses a source folder whose `VERSION` file names another version, 
 `sha256sum --check --ignore-missing SHA256SUMS` shows that a download is intact. The checksums sit next to the archive, so they cannot show who built it. For that, the archive, the manifest and `SHA256SUMS` each carry a GitHub build attestation, which a recent, signed-in [GitHub CLI](https://cli.github.com) can check. This is optional; nothing in the installation needs it:
 
 ```bash
-gh attestation verify alexandria-builder-0.1.0-linux-x64.tar.gz \
+gh attestation verify alexandria-builder-0.2.0-linux-x64.tar.gz \
   --repo SpasMilenkov/Project-Alexandria --source-ref refs/heads/main
 ```
 
