@@ -31,7 +31,7 @@ const {
 const isDownloading = ref(false);
 
 const fileIcon = computed(() => getFileIcon(metadata.value?.fileName ?? ""));
-const formattedSize = computed(() => formatBytes(Number(metadata.value?.size ?? 0)));
+const formattedSize = computed(() => formatBytes(metadata.value?.size ?? 0));
 
 const isExpired = computed(() => {
   if (!metadata.value) return false;

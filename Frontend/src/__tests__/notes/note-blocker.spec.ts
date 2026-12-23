@@ -7,12 +7,12 @@ const note = (overrides: {
   deletedAt?: string | null;
   isEncrypted?: boolean;
   mimeType?: string;
-  size?: string;
+  size?: number;
 }) => ({
   currentVersion: {
     isEncrypted: overrides.isEncrypted ?? false,
     mimeType: overrides.mimeType ?? "text/markdown",
-    size: overrides.size ?? "120",
+    size: overrides.size ?? 120,
   },
   deletedAt: overrides.deletedAt ?? null,
 });
@@ -37,9 +37,7 @@ describe("noteBlocker", () => {
   });
 
   it("opens a note right at the size limit and refuses one byte over", () => {
-    expect(noteBlocker(note({ size: String(MAX_NOTE_BYTES) }))).toBeNull();
-    expect(noteBlocker(note({ size: String(MAX_NOTE_BYTES + 1) }))?.title).toBe(
-      "Too large for the editor",
-    );
+    expect(noteBlocker(note({ size: MAX_NOTE_BYTES }))).toBeNull();
+    expect(noteBlocker(note({ size: MAX_NOTE_BYTES + 1 }))?.title).toBe("Too large for the editor");
   });
 });

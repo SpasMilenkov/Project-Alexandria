@@ -41,11 +41,9 @@ export const noteBlocker = (file: BlockerFile): NoteBlocker | null => {
     };
   }
 
-  const size = Number(version.size);
-
-  if (size > MAX_NOTE_BYTES) {
+  if (version.size > MAX_NOTE_BYTES) {
     return {
-      description: `The editor opens notes up to ${formatBytes(MAX_NOTE_BYTES)}, and this one is ${formatBytes(size)}.`,
+      description: `The editor opens notes up to ${formatBytes(MAX_NOTE_BYTES)}, and this one is ${formatBytes(version.size)}.`,
       icon: "i-lucide-file-warning",
       title: "Too large for the editor",
     };

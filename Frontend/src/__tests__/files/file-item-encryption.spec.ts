@@ -18,7 +18,7 @@ const makeFile = (overrides?: Partial<FileResult> & { isEncrypted?: boolean }): 
     isDeleted: false,
     isEncrypted: overrides?.isEncrypted ?? false,
     mimeType: overrides?.mimeType ?? "text/plain",
-    size: "1024",
+    size: 1024,
     versionNumber: 1,
   },
   deletedAt: null,

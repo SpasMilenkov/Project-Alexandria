@@ -100,7 +100,7 @@ const readableType = computed(() =>
   getFileTypeReadable(data.currentVersion.mimeType, data.fileName),
 );
 
-const sizeLabel = computed(() => formatBytes(Number(data.currentVersion.size)));
+const sizeLabel = computed(() => formatBytes(data.currentVersion.size));
 
 const createdLabel = computed(() => formatTimeAgo(data.createdAt));
 </script>

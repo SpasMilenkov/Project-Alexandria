@@ -137,7 +137,7 @@ export interface TextPreviewDto {
 
 export interface FileVersionDto {
   id: string;
-  size: string;
+  size: number;
   mimeType: string;
   versionNumber: number;
   isDeleted: boolean;

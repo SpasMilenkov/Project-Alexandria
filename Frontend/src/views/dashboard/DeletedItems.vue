@@ -180,7 +180,7 @@
                 :key="file.fileId"
                 :name="file.fileName"
                 :icon="getFileIcon(file.fileName)"
-                :detail="formatBytes(Number(file.currentVersion.size))"
+                :detail="formatBytes(file.currentVersion.size)"
                 :deleted-label="deletedLabel(file)"
                 :is-selected="selectedFiles.has(file.fileId)"
                 :disabled="isRestoring"

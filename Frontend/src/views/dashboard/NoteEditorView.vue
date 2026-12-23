@@ -711,7 +711,7 @@ const copyMarkdown = async () => {
             :file-id="file.fileId"
             :directory-id="file.directoryId"
             :version-number="file.currentVersion.versionNumber"
-            :size-bytes="Number(file.currentVersion.size)"
+            :size-bytes="file.currentVersion.size"
             :edited-at="editedAt"
             :word-count="wordCount"
             :markdown="settledDraft"

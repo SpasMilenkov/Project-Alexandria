@@ -42,7 +42,7 @@
     <template v-if="detail" #meta>
       <span class="max-w-full truncate">{{ fileTypeLabel }}</span>
       <span aria-hidden="true">·</span>
-      <span class="tabular-nums">{{ formatBytes(Number(detail.currentVersion.size)) }}</span>
+      <span class="tabular-nums">{{ formatBytes(detail.currentVersion.size) }}</span>
       <span aria-hidden="true">·</span>
       <span class="tabular-nums">v{{ detail.currentVersion.versionNumber }}</span>
 
@@ -157,7 +157,7 @@
       <DetailsSection title="Details">
         <div class="grid grid-cols-2 gap-2">
           <DetailsTile label="Size">
-            <span class="tabular-nums">{{ formatBytes(Number(detail.currentVersion.size)) }}</span>
+            <span class="tabular-nums">{{ formatBytes(detail.currentVersion.size) }}</span>
           </DetailsTile>
 
           <DetailsTile label="Type">

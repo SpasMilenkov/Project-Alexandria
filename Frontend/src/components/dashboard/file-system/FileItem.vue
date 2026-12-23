@@ -90,7 +90,7 @@
         {{ data.fileName }}
       </span>
       <span class="truncate px-0.5 pb-0.5 text-xs tabular-nums text-gray-600 dark:text-gray-400">
-        {{ formatBytes(Number(data.currentVersion.size)) }} · {{ modifiedLabel }}
+        {{ formatBytes(data.currentVersion.size) }} · {{ modifiedLabel }}
       </span>
     </button>
   </div>
@@ -170,7 +170,7 @@
         {{ modifiedLabel }}
       </span>
       <span class="text-right text-xs tabular-nums text-gray-600 dark:text-gray-400">
-        {{ formatBytes(Number(data.currentVersion.size)) }}
+        {{ formatBytes(data.currentVersion.size) }}
       </span>
     </button>
   </div>

@@ -81,7 +81,7 @@
           <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs text-gray-600 dark:text-gray-400">
             <div class="flex items-center gap-1">
               <UIcon name="i-lucide-scale" class="w-3.5 h-3.5 shrink-0" />
-              <span>{{ formatBytes(Number(version.size)) }}</span>
+              <span>{{ formatBytes(version.size) }}</span>
             </div>
             <div class="flex items-center gap-1 truncate">
               <UIcon name="i-lucide-file-text" class="w-3.5 h-3.5 shrink-0" />
