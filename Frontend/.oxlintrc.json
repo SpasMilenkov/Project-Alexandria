@@ -24,6 +24,14 @@
     "prefer-destructuring": "off",
     "one-var": "off",
     "no-underscore-dangle": "off",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
     "eslint/sort-imports": [
       "warn",
       {

@@ -8,7 +8,6 @@ import {
   findPlaylistItemIndex,
   loadPlaylistAnchorPage,
   loadPlaylistFirstPage,
-  playlistPageFetcher,
   sameSource,
 } from "@/features/player/source";
 

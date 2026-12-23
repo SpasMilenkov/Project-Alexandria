@@ -4,7 +4,6 @@ import { WrappedCardType as Type } from "@/enums/wrapped-card-type";
 import { WrappedRhythmEvidence, WrappedTimeScene } from "@/enums/wrapped-story";
 import { formatSongsPlayed } from "@/features/media/play-counts";
 import {
-  bounded,
   buildWrappedRecipe,
   factsFor,
   formatWrappedDuration,

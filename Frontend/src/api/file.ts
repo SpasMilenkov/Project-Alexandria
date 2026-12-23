@@ -464,7 +464,6 @@ export const fileApi = {
 
   searchFiles: (query: FileSearchQuery): Promise<PaginatedResponse<FileResult>> => {
     const cleanQuery = Object.fromEntries(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       Object.entries(query).filter(([_, value]) => value !== null),
     );
     return api.get<PaginatedResponse<FileResult>>("/files/search", {

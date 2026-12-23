@@ -206,7 +206,6 @@ export const directoryApi = {
     query: SearchDirectoryRequest,
   ): Promise<PaginatedResponse<DirectorySummaryDto>> => {
     const cleanParams = Object.fromEntries(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       Object.entries(query).filter(([_, value]) => value !== null),
     );
 
