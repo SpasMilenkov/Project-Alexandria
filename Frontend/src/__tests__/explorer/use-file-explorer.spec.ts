@@ -19,10 +19,6 @@ vi.mock("vue-router", () => ({
   useRouter: () => ({ push: mockRouterPush }),
 }));
 
-vi.mock("@/stores/file", () => ({
-  useFileStore: () => ({ downloadFile: vi.fn() }),
-}));
-
 // useQuery is called 3 times in order: pathQuery → directories → files
 // We capture the mock so we can swap implementations per-test in beforeEach
 const mockUseQuery = vi.fn();

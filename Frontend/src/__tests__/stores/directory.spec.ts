@@ -30,8 +30,6 @@ describe("useDirectoryStore", () => {
     const store = useDirectoryStore();
     expect(store.selectedDirectories).toHaveLength(0);
     expect(store.modificationOriginDirId).toBeNull();
-    expect(store.isLoading).toBe(false);
-    expect(store.isSearching).toBe(false);
     expect(store.error).toBeNull();
   });
 
@@ -45,23 +43,6 @@ describe("useDirectoryStore", () => {
     expect(result.success).toBe(true);
     expect(result.data?.items).toHaveLength(2);
     expect(mockSearchDirectory).toHaveBeenCalledWith({ nameContains: "test" });
-  });
-
-  it("searchDirectory sets isSearching during the call", async () => {
-    mockSearchDirectory.mockImplementationOnce(
-      () =>
-        new Promise((resolve) =>
-          setTimeout(() => {
-            resolve({ items: [] });
-          }, 50),
-        ),
-    );
-
-    const store = useDirectoryStore();
-    const promise = store.searchDirectory({ nameContains: "test" });
-    expect(store.isSearching).toBe(true);
-    await promise;
-    expect(store.isSearching).toBe(false);
   });
 
   it("searchDirectory handles errors and sets error state", async () => {
@@ -87,12 +68,5 @@ describe("useDirectoryStore", () => {
     const result = await store.searchDirectory({ nameContains: "lost" });
 
     expect(result.error).toBe("Directory not found");
-  });
-
-  it("clearError resets the error state", () => {
-    const store = useDirectoryStore();
-    store.error = "Something broke";
-    store.clearError();
-    expect(store.error).toBeNull();
   });
 });

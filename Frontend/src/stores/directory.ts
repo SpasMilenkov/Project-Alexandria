@@ -10,12 +10,9 @@ export const useDirectoryStore = defineStore(
     // State
     const selectedDirectories = ref<string[]>([]);
     const modificationOriginDirId = ref<string | null>(null);
-    const isLoading = ref(false);
-    const isSearching = ref(false);
     const error = ref<string | null>(null);
 
     const searchDirectory = async (req: SearchDirectoryRequest) => {
-      isSearching.value = true;
       error.value = null;
       try {
         const response = await directoryApi.searchDirectory(req);
@@ -24,8 +21,6 @@ export const useDirectoryStore = defineStore(
       } catch (err: unknown) {
         const message = handleError(err, "Failed to find directory");
         return { error: message, success: false };
-      } finally {
-        isSearching.value = false;
       }
     };
 
@@ -42,15 +37,9 @@ export const useDirectoryStore = defineStore(
       return message;
     };
 
-    const clearError = () => {
-      error.value = null;
-    };
-
     const resetSessionState = () => {
       selectedDirectories.value = [];
       modificationOriginDirId.value = null;
-      isLoading.value = false;
-      isSearching.value = false;
       error.value = null;
     };
 
@@ -59,12 +48,9 @@ export const useDirectoryStore = defineStore(
       // State
       selectedDirectories,
       modificationOriginDirId,
-      isLoading,
-      isSearching,
       error,
       // Actions
       searchDirectory,
-      clearError,
       resetSessionState,
     };
   },

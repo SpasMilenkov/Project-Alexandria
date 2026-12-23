@@ -21,13 +21,11 @@ import { useAppToast } from "@/composables/useAppToast";
 import { type FileEntry, useDirectoryUpload } from "@/composables/useDirectoryUpload";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { useReportUploadActivity } from "@/composables/useReportUploadActivity";
-import { useDirectoryStore } from "@/stores/directory";
 import { formatCount } from "@/utils/count";
 
 // configure zip.js to use its own built-in workers for decompression
 configure({ useWebWorkers: true });
 
-const directoryStore = useDirectoryStore();
 const appToast = useAppToast("upload");
 
 const {
