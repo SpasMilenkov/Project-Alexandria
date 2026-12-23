@@ -55,7 +55,7 @@
             v-else
             class="w-8 shrink-0 pt-1 font-mono text-2xl font-light"
             :style="{ color: inks[(record.entry.rank - 1) % 3] }"
-            >{{ padRank(record.entry.rank) }}</span
+            >{{ padTwoDigits(record.entry.rank) }}</span
           >
 
           <div class="min-w-0 flex-1">
@@ -63,7 +63,7 @@
               v-if="!isTrack"
               class="mb-1 text-xs font-medium tracking-wide text-gray-600 dark:text-gray-400"
             >
-              {{ padRank(record.entry.rank)
+              {{ padTwoDigits(record.entry.rank)
               }}<span v-if="record.entry.rank === 1"> · YOUR HEADLINER</span>
             </p>
 
@@ -142,8 +142,8 @@ import type { WrappedCardResponse } from "@/api/stats";
 
 import { WrappedCardType } from "@/enums/wrapped-card-type";
 import { wrappedInks } from "@/features/wrapped/art";
-import { padRank } from "@/features/wrapped/display";
 import { rankedRecords, shareLabel } from "@/features/wrapped/ranking";
+import { padTwoDigits } from "@/utils/count";
 
 const { card } = defineProps<{ card: WrappedCardResponse }>();
 

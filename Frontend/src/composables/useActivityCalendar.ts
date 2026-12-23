@@ -3,6 +3,8 @@ import { type Ref, computed } from "vue";
 import type { ActivityStatisticsOverview } from "@/api/activity";
 
 import { OperationType } from "@/enums/operation-type";
+import { chunkArray } from "@/utils/chunk";
+import { padTwoDigits } from "@/utils/count";
 
 export interface CalendarDay {
   date: Date | null;
@@ -91,11 +93,9 @@ interface NormalizedDay {
   countPerOperation: Partial<Record<OperationType, number>>;
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 // The API keys days as "yyyy-MM-dd" UTC days; calendar cells are built from the same parts.
 export const calendarDayKey = (year: number, month: number, day: number): string =>
-  `${year}-${pad(month + 1)}-${pad(day)}`;
+  `${year}-${padTwoDigits(month + 1)}-${padTwoDigits(day)}`;
 
 const dayCount = (summary: NormalizedDay | undefined, op: OperationType | null): number => {
   if (!summary) return 0;
@@ -188,13 +188,7 @@ export const useActivityCalendar = (
     return slots;
   });
 
-  const weeks = computed<CalendarDay[][]>(() => {
-    const result: CalendarDay[][] = [];
-    for (let i = 0; i < allSlots.value.length; i += 7) {
-      result.push(allSlots.value.slice(i, i + 7));
-    }
-    return result;
-  });
+  const weeks = computed(() => chunkArray(allSlots.value, 7));
 
   // Weeks straddling two months appear in both blocks, with the other month's days blanked out.
   const monthBlocks = computed<CalendarMonthBlock[]>(() =>

@@ -15,7 +15,7 @@
             Preview artifacts
           </h2>
           <UBadge v-if="totalCount > 0" color="neutral" variant="subtle" size="sm">
-            {{ totalCount.toLocaleString() }}
+            {{ formatNumber(totalCount) }}
           </UBadge>
         </div>
         <p class="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
@@ -157,7 +157,7 @@ import { useAppToast } from "@/composables/useAppToast";
 import { PreviewKind } from "@/enums/PreviewKind";
 import { useDeletePreview, useDeletePreviewsByFile } from "@/mutations/storage";
 import { type MyPreviewsFilters, myPreviews } from "@/queries/status";
-import { formatCount } from "@/utils/count";
+import { formatCount, formatNumber } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 import { getFileIcon } from "@/utils/files/icons";
 import { formatBytes } from "@/utils/size";
@@ -254,7 +254,7 @@ const rangeLabel = computed(() => {
   const start = (page.value - 1) * PAGE_SIZE + 1;
   const end = Math.min(page.value * PAGE_SIZE, totalCount.value);
 
-  return `${start}–${end} of ${totalCount.value.toLocaleString()}`;
+  return `${start}–${end} of ${formatNumber(totalCount.value)}`;
 });
 
 const emptyDescription = computed(() => {

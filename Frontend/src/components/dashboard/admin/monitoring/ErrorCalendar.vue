@@ -21,7 +21,7 @@ import {
 } from "@/features/monitoring/display";
 import { errorCalendar } from "@/queries/monitoring";
 import { formatCount } from "@/utils/count";
-import { formatDayMonth, formatFullDate } from "@/utils/date-formatters";
+import { formatDayMonth, formatFullDate, formatMonthYear } from "@/utils/date-formatters";
 
 const emit = defineEmits<{ viewDay: [date: Date] }>();
 
@@ -87,10 +87,7 @@ const nextMonth = () => {
 };
 
 const mobileMonthLabel = computed(() =>
-  new Date(selectedYear.value, selectedMonth.value).toLocaleDateString(undefined, {
-    month: "long",
-    year: "numeric",
-  }),
+  formatMonthYear(new Date(selectedYear.value, selectedMonth.value)),
 );
 
 const FILTERS: { label: string; value: ServiceType | null }[] = [

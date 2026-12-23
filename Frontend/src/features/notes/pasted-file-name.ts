@@ -1,13 +1,13 @@
+import { padTwoDigits } from "@/utils/count";
+
 // Browsers call every image taken from the clipboard "image.png" (or another extension), which
 // says nothing about it. A copied file that really is called that gets a new name too.
 const CLIPBOARD_NAME = /^image\.[a-z0-9]+$/iu;
 
-const pad = (value: number) => String(value).padStart(2, "0");
-
 // Hyphens instead of colons, which some file systems refuse in a name.
 const stamp = (now: Date) => {
-  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-  const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  const date = `${now.getFullYear()}-${padTwoDigits(now.getMonth() + 1)}-${padTwoDigits(now.getDate())}`;
+  const time = `${padTwoDigits(now.getHours())}-${padTwoDigits(now.getMinutes())}-${padTwoDigits(now.getSeconds())}`;
 
   return `${date} ${time}`;
 };

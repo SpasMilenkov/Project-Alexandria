@@ -3,6 +3,7 @@ import { type Ref, computed } from "vue";
 import type { ErrorAggregate } from "@/api/monitoring";
 
 import { OperationalEventSeverity, type ServiceType } from "@/enums";
+import { chunkArray } from "@/utils/chunk";
 import { localDayKey } from "@/utils/date-formatters";
 
 export interface CalendarBreakdownEntry {
@@ -178,13 +179,7 @@ export const useErrorCalendar = (
     return slots;
   });
 
-  const weeks = computed<ErrorCalendarDay[][]>(() => {
-    const result: ErrorCalendarDay[][] = [];
-    for (let i = 0; i < allSlots.value.length; i += 7) {
-      result.push(allSlots.value.slice(i, i + 7));
-    }
-    return result;
-  });
+  const weeks = computed(() => chunkArray(allSlots.value, 7));
 
   // Weeks straddling two months appear in both blocks, with the other month's days blanked out.
   const monthBlocks = computed<ErrorCalendarMonthBlock[]>(() =>

@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 import type { MomentLimit } from "./link-picker";
 
 export type TimestampUnit = "hours" | "minutes" | "seconds";
@@ -20,11 +22,11 @@ export const timestampUnits = (limit: MomentLimit): TimestampUnit[] => {
 export const lastStart = (limit: MomentLimit): number => {
   if (limit === null) return MAX_SECONDS;
 
-  return Math.max(0, Math.min(MAX_SECONDS, limit - 1));
+  return clamp(limit - 1, 0, MAX_SECONDS);
 };
 
 export const clampTimestamp = (seconds: number, limit: MomentLimit): number =>
-  Math.min(Math.max(0, Math.floor(seconds)), lastStart(limit));
+  clamp(Math.floor(seconds), 0, lastStart(limit));
 
 export const splitTimestamp = (total: number, limit: MomentLimit): TimestampParts => {
   const seconds = total % 60;
@@ -43,6 +45,3 @@ export const unitMax = (unit: TimestampUnit, limit: MomentLimit): number => {
 
   return Math.floor(lastStart(limit) / 3600);
 };
-
-/** Two digits per segment, as a clock shows them. */
-export const padUnit = (value: number): string => String(value).padStart(2, "0");

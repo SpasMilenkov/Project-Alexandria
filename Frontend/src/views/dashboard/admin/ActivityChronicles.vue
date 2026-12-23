@@ -28,6 +28,7 @@ import {
 } from "@/features/audit/query";
 import { adminAuditSearch } from "@/queries/adminAudit";
 import { useAuthStore } from "@/stores/auth";
+import { formatNumber } from "@/utils/count";
 
 const LIVE_INTERVAL_MS = 15_000;
 
@@ -106,7 +107,7 @@ const exportAudit = (format: AuditExportFormat, bounds?: AuditExportBounds) =>
           Access & security
         </h1>
         <UBadge v-if="data" color="neutral" variant="subtle" size="sm">
-          {{ data.totalCount.toLocaleString() }}
+          {{ formatNumber(data.totalCount) }}
         </UBadge>
       </div>
 

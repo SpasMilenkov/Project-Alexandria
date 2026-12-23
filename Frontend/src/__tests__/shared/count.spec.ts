@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatCount, formatNumber, pluralize } from "@/utils/count";
+import { formatCount, formatNumber, padTwoDigits, pluralize } from "@/utils/count";
 
 describe("count labels", () => {
   it("uses the singular only for exactly one", () => {
@@ -24,5 +24,11 @@ describe("count labels", () => {
     expect(pluralize(1, "collection")).toBe("collection");
     expect(pluralize(4, "collection")).toBe("collections");
     expect(pluralize(2, "retry", "retries")).toBe("retries");
+  });
+
+  it("pads single digits to two", () => {
+    expect(padTwoDigits(5)).toBe("05");
+    expect(padTwoDigits(42)).toBe("42");
+    expect(padTwoDigits(120)).toBe("120");
   });
 });

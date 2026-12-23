@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import type { AppearanceSettings, BehaviorSettings } from "@/api/settings";
 
 import { releaseBackgroundImageObjectUrl } from "@/features/appearance/background-image";
+import { clamp } from "@/utils/math";
 
 export const AVAILABLE_COLORS = [
   { name: "red", value: "239 68 68" },
@@ -392,13 +393,13 @@ export const useSettingsStore = defineStore(
       backgroundImage.value = v;
     };
     const setBackgroundImageOpacity = (v: number) => {
-      backgroundImageOpacity.value = Math.min(0.65, Math.max(0.1, v));
+      backgroundImageOpacity.value = clamp(v, 0.1, 0.65);
     };
     const setFrostEnabled = (v: boolean) => {
       frostEnabled.value = v;
     };
     const setFrostStrength = (v: number) => {
-      frostStrength.value = Math.min(24, Math.max(0, Math.round(v)));
+      frostStrength.value = clamp(Math.round(v), 0, 24);
     };
     const setFrostDisabledOnMobile = (v: boolean) => {
       frostDisabledOnMobile.value = v;
@@ -407,7 +408,7 @@ export const useSettingsStore = defineStore(
       transparencyEnabled.value = v;
     };
     const setSurfaceOpacity = (v: number) => {
-      surfaceOpacity.value = Math.min(95, Math.max(10, Math.round(v)));
+      surfaceOpacity.value = clamp(Math.round(v), 10, 95);
     };
     const setThumbnailsEnabled = (v: boolean) => {
       thumbnailsEnabled.value = v;
@@ -418,7 +419,7 @@ export const useSettingsStore = defineStore(
       }
     };
     const setCornerRadius = (v: number) => {
-      cornerRadius.value = Math.min(1, Math.max(0, Math.round(v * 100) / 100));
+      cornerRadius.value = clamp(Math.round(v * 100) / 100, 0, 1);
     };
     const clearBackgroundImage = () => {
       releaseBackgroundImageObjectUrl();
@@ -427,10 +428,10 @@ export const useSettingsStore = defineStore(
       backgroundImageUpdatedAt.value = null;
     };
     const setGridIconSize = (v: number) => {
-      gridIconSize.value = Math.max(12, Math.min(64, v));
+      gridIconSize.value = clamp(v, 12, 64);
     };
     const setListIconSize = (v: number) => {
-      listIconSize.value = Math.max(12, Math.min(64, v));
+      listIconSize.value = clamp(v, 12, 64);
     };
     const setSkipDeleteConfirmation = (v: boolean) => {
       skipDeleteConfirmation.value = v;

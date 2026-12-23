@@ -75,7 +75,7 @@
             />
             <span class="text-gray-600 dark:text-gray-400">{{ segment.label }}</span>
             <span class="font-semibold tabular-nums text-gray-900 dark:text-gray-100">{{
-              segment.count.toLocaleString()
+              formatNumber(segment.count)
             }}</span>
           </li>
         </ul>
@@ -177,7 +177,7 @@
               <span
                 class="ml-auto shrink-0 text-sm font-semibold tabular-nums text-gray-900 dark:text-gray-100"
               >
-                {{ reason.count.toLocaleString() }}
+                {{ formatNumber(reason.count) }}
               </span>
             </li>
           </ul>
@@ -209,7 +209,7 @@ import {
 } from "@/features/monitoring/document-text-coverage";
 import { useRetryFailedDocumentText } from "@/mutations/documentTextStats";
 import { documentTextOverview } from "@/queries/documentTextStats";
-import { formatCount } from "@/utils/count";
+import { formatCount, formatNumber } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 
 const { data, error, isPending, refetch } = useQuery(documentTextOverview());

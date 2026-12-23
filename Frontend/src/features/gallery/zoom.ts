@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 export interface Point {
   x: number;
   y: number;
@@ -19,8 +21,6 @@ export const MIN_SCALE = 1;
 export const MAX_SCALE = 8;
 
 export const RESTING: ZoomState = { scale: MIN_SCALE, x: 0, y: 0 };
-
-const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /**
  * Scales to `scale` while keeping the content under `point` where it is on screen. The point

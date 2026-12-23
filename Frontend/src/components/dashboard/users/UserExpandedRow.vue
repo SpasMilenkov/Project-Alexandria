@@ -149,7 +149,7 @@
         </template>
         <template v-else>
           <p class="text-sm font-medium text-default leading-tight tabular-nums">
-            {{ fileCount?.toLocaleString() ?? "—" }}
+            {{ fileCount === undefined ? "—" : formatNumber(fileCount) }}
             <span class="text-xs font-normal text-muted">
               {{ pluralize(fileCount ?? 0, "file") }}
             </span>
@@ -259,7 +259,7 @@ import { computed } from "vue";
 import type { UserDetailsDto } from "@/types/user";
 
 import { getUserCount, getUserStorage } from "@/queries/user";
-import { pluralize } from "@/utils/count";
+import { formatNumber, pluralize } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 import { formatBytes } from "@/utils/size";
 

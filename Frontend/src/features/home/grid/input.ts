@@ -55,8 +55,8 @@ export const homePointerPosition = (
 
   return {
     ...widget,
-    x: Math.max(0, Math.min(columns - widget.width, x)),
-    y: Math.max(0, Math.min(HOME_GRID_MAX_ROWS - widget.height, y)),
+    x: clamp(x, 0, columns - widget.width),
+    y: clamp(y, 0, HOME_GRID_MAX_ROWS - widget.height),
   };
 };
 

@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 // Where the caret sits, relative to the box it is drawn in.
 export interface CaretBox {
   left: number;
@@ -60,5 +62,5 @@ export const caretMove = (from: CaretBox | null, to: CaretBox): CaretMove => {
 export const glideDuration = (sinceLastGlideMs: number | null): number => {
   if (sinceLastGlideMs === null || sinceLastGlideMs > GLIDE_MAX_MS * 2) return GLIDE_DEFAULT_MS;
 
-  return Math.min(GLIDE_MAX_MS, Math.max(GLIDE_MIN_MS, Math.round(sinceLastGlideMs)));
+  return clamp(Math.round(sinceLastGlideMs), GLIDE_MIN_MS, GLIDE_MAX_MS);
 };

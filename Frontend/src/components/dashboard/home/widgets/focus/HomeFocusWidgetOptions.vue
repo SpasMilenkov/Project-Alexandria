@@ -6,6 +6,7 @@ import HomeStylePicker from "@/components/dashboard/home/options/HomeStylePicker
 import HomeGeneralStylePreview from "@/components/dashboard/home/options/style-previews/HomeGeneralStylePreview.vue";
 import { HomeWidgetType } from "@/enums/home-widget";
 import { HOME_FOCUS_STYLES } from "@/features/home/widgets/general";
+import { clamp } from "@/utils/math";
 
 const { options, section = "all" } = defineProps<{
   options: HomeFocusOptions;
@@ -23,7 +24,7 @@ const changeNumber = (key: (typeof fields)[number]["key"], value: string | numbe
   const number = Number(value);
   if (!Number.isFinite(number) || value === "") return;
 
-  emit("change", { [key]: Math.min(max, Math.max(1, Math.round(number))) });
+  emit("change", { [key]: clamp(Math.round(number), 1, max) });
 };
 </script>
 

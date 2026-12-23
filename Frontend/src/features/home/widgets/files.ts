@@ -7,6 +7,7 @@ import { SortBy } from "@/enums/SortBy";
 import { SortDirection } from "@/enums/SortDirection";
 import { getFileIcon } from "@/utils/files/icons";
 import { groupMimeSizeRecord } from "@/utils/files/mimetype";
+import { clamp } from "@/utils/math";
 import { formatBytes } from "@/utils/size";
 
 export const HOME_STORAGE_STYLES = [
@@ -119,7 +120,7 @@ export const homeStorageModel = (data: StorageBreakdown) => {
     });
 
   const percent = unlimited ? null : Math.round((data.usedBytes / data.quotaBytes) * 100);
-  const fill = unlimited ? 0 : Math.min(100, Math.max(0, percent ?? 0));
+  const fill = unlimited ? 0 : clamp(percent ?? 0, 0, 100);
   const remaining = unlimited
     ? "No storage limit"
     : `${formatBytes(Math.max(0, data.quotaBytes - data.usedBytes))} available`;

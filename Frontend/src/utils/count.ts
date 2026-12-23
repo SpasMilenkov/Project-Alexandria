@@ -3,6 +3,9 @@ const NUMBER = new Intl.NumberFormat();
 /** "1,234", grouped the way the viewer's locale writes numbers. */
 export const formatNumber = (value: number): string => NUMBER.format(value);
 
+/** "07", for clock segments, date parts and ranks. */
+export const padTwoDigits = (value: number): string => String(value).padStart(2, "0");
+
 /** The noun alone, for templates that style the number apart from it. */
 export const pluralize = (count: number, singular: string, plural = `${singular}s`): string =>
   count === 1 ? singular : plural;

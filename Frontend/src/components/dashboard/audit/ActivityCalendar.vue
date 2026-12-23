@@ -13,7 +13,7 @@ import { utcDayRange } from "@/features/audit/query";
 import { activitySummary } from "@/queries/activities";
 import { useAuthStore } from "@/stores/auth";
 import { formatCount } from "@/utils/count";
-import { formatDayMonth, formatFullDate } from "@/utils/date-formatters";
+import { formatDayMonth, formatFullDate, formatMonthYear } from "@/utils/date-formatters";
 
 const {
   entityType = undefined,
@@ -91,10 +91,7 @@ const nextMonth = () => {
 };
 
 const mobileMonthLabel = computed(() =>
-  new Date(selectedYear.value, selectedMonth.value).toLocaleDateString(undefined, {
-    month: "long",
-    year: "numeric",
-  }),
+  formatMonthYear(new Date(selectedYear.value, selectedMonth.value)),
 );
 
 const selectedOperation = ref<OperationType | null>(null);

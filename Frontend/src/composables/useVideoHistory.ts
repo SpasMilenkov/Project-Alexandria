@@ -4,6 +4,7 @@ import { computed } from "vue";
 import type { StreamHistoryResponse } from "@/api/streaming";
 
 import { getHistory } from "@/queries/streaming";
+import { clamp } from "@/utils/math";
 
 export const VIDEO_HISTORY_PAGE_SIZE = 100;
 
@@ -19,7 +20,7 @@ export const progressPercentOf = (
   if (isWatchedEntry(entry)) return null;
   const percent = (entry.positionSeconds / durationSeconds) * 100;
   if (!(percent > 0) || percent >= 100) return null;
-  return Math.min(99, Math.max(1, Math.round(percent)));
+  return clamp(Math.round(percent), 1, 99);
 };
 
 const byLastAccessedDesc = (a: StreamHistoryResponse, b: StreamHistoryResponse): number =>

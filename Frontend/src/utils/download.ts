@@ -1,3 +1,5 @@
+import { padTwoDigits } from "@/utils/count";
+
 // Hands a downloaded body to the browser as a file save.
 export const saveBlob = (blob: Blob, fileName: string): void => {
   const url = URL.createObjectURL(blob);
@@ -16,8 +18,7 @@ export const saveBlob = (blob: Blob, fileName: string): void => {
 
 // A local timestamp for file names, such as 20261110-153045.
 export const fileStamp = (date = new Date()): string => {
-  const pad = (value: number) => String(value).padStart(2, "0");
-  const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`;
+  const day = `${date.getFullYear()}${padTwoDigits(date.getMonth() + 1)}${padTwoDigits(date.getDate())}`;
 
-  return `${day}-${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+  return `${day}-${padTwoDigits(date.getHours())}${padTwoDigits(date.getMinutes())}${padTwoDigits(date.getSeconds())}`;
 };

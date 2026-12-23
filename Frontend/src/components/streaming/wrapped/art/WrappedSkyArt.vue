@@ -54,6 +54,7 @@ import { computed, inject, useId } from "vue";
 import { wrappedPaletteKey } from "@/composables/useWrappedPalette";
 import { WrappedTimeScene } from "@/enums/wrapped-story";
 import { getWrappedSkyPreset, skyRidge } from "@/features/wrapped/sky";
+import { clamp } from "@/utils/math";
 import { mulberry32 } from "@/utils/random";
 
 const { scene, compact } = defineProps<{ scene: WrappedTimeScene; compact?: boolean }>();
@@ -68,9 +69,7 @@ const palette = inject(
 const cfg = computed(() => getWrappedSkyPreset(scene, palette.value));
 
 const viewBox = computed(() =>
-  mobile.value || compact
-    ? `${Math.max(0, Math.min(560, cfg.value.sunX - 170))} 0 340 340`
-    : "0 0 900 340",
+  mobile.value || compact ? `${clamp(cfg.value.sunX - 170, 0, 560)} 0 340 340` : "0 0 900 340",
 );
 
 const back = computed(() =>

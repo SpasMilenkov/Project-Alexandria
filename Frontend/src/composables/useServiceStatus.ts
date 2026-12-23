@@ -10,6 +10,7 @@ import { OperationalEventSeverity, type ServiceType } from "@/enums";
 import { serviceHealth } from "@/features/monitoring/display";
 import { UPTIME_WINDOW_DAYS, serviceUptimes, statusHistory } from "@/queries/monitoring";
 import { formatCount } from "@/utils/count";
+import { clamp } from "@/utils/math";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -147,7 +148,7 @@ export const useServiceStatus = ({ poll = true }: { poll?: boolean } = {}) => {
 export const formatUptime = (value: number | undefined): string => {
   if (value === undefined) return "—";
 
-  const clamped = Math.min(Math.max(value, 0), 100);
+  const clamped = clamp(value, 0, 100);
 
   return `${(Math.floor(clamped * 10) / 10).toFixed(1)}%`;
 };

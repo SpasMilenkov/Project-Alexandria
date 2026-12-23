@@ -23,6 +23,7 @@ import { createRecovery } from "@/stores/player/recovery";
 import { createPlayerState } from "@/stores/player/state";
 import { type RunOptions, createTransitions } from "@/stores/player/transitions";
 import { type VariantTrack } from "@/stores/player/transport";
+import { clamp } from "@/utils/math";
 
 const UPCOMING_LIMIT = 30;
 
@@ -193,7 +194,7 @@ export const usePlayerStore = defineStore(
     };
     const seek = (seconds: number) => engine.seek(kindOfNowPlaying(), seconds);
     const setVolume = (value: number) => {
-      state.transport.volume.value = Math.max(0, Math.min(1, value));
+      state.transport.volume.value = clamp(value, 0, 1);
       engine.setVolume(kindOfNowPlaying(), state.transport.volume.value);
     };
     const selectVariant = (id: number | null) => engine.selectVariant(kindOfNowPlaying(), id);

@@ -2,6 +2,7 @@ import type { WrappedCardFacts, WrappedCardResponse, WrappedPeriodPoint } from "
 
 import { WrappedCardType } from "@/enums/wrapped-card-type";
 import { formatDuration, formatMonth } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 type WrappedArtFamily = "orbit" | "ribbons" | "constellation";
 
@@ -34,7 +35,7 @@ interface WrappedRecipe {
 export const bounded = (value: number | undefined, min = 0, max = 1): number => {
   if (value === undefined || !Number.isFinite(value)) return min;
 
-  return Math.min(max, Math.max(min, value));
+  return clamp(value, min, max);
 };
 
 const wrappedHash = (value: string): number => {
