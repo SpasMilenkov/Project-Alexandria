@@ -65,7 +65,7 @@ import type { WrappedCardFacts } from "@/api/stats";
 
 import { formatSongsPlayed } from "@/features/media/play-counts";
 import { formatWrappedDuration } from "@/features/wrapped/art";
-import { calendarMonths, dateLabel, type CalendarCell } from "@/features/wrapped/story";
+import { type CalendarCell, calendarMonths, dateLabel } from "@/features/wrapped/story";
 
 const { facts, from, to } = defineProps<{ facts: WrappedCardFacts; from: string; to: string }>();
 const root = ref<HTMLElement | null>(null);

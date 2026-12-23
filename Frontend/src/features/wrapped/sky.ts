@@ -243,5 +243,5 @@ export const skyRidge = (
     path += ` L ${x} ${y.toFixed(1)}`;
   }
 
-  return path + " L 900 340 Z";
+  return `${path} L 900 340 Z`;
 };

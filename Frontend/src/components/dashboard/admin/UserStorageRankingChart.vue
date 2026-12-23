@@ -15,10 +15,10 @@
 <script setup lang="ts">
 import {
   BarElement,
+  CategoryScale,
   type ChartData,
   Chart as ChartJS,
   type ChartOptions,
-  CategoryScale,
   Legend,
   LinearScale,
   Title,

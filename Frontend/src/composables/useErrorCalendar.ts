@@ -1,8 +1,8 @@
-import { computed, type Ref } from "vue";
+import { type Ref, computed } from "vue";
 
 import type { ErrorAggregate } from "@/api/monitoring";
 
-import { OperationalEventSeverity, ServiceType } from "@/enums";
+import { OperationalEventSeverity, type ServiceType } from "@/enums";
 import { localDayKey } from "@/utils/date-formatters";
 
 export interface CalendarBreakdownEntry {

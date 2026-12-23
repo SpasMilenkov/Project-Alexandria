@@ -112,7 +112,7 @@ export const useDirectoryUpload = () => {
 
     for (const folderPath of folderPaths) {
       const children = fileStatuses.value.filter((s) =>
-        s.relativePath.startsWith(folderPath + "/"),
+        s.relativePath.startsWith(`${folderPath}/`),
       );
       const hasActive = children.some((c) => c.status === "hashing" || c.status === "uploading");
       const hasError = children.some((c) => c.status === "error");
@@ -143,7 +143,7 @@ export const useDirectoryUpload = () => {
 
     for (const folderPath of folderPaths) {
       const children = fileStatuses.value.filter((s) =>
-        s.relativePath.startsWith(folderPath + "/"),
+        s.relativePath.startsWith(`${folderPath}/`),
       );
       map.set(folderPath, {
         done: children.filter((c) => c.status === "success").length,

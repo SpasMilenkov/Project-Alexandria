@@ -2,13 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { AutoGroupKind } from "@/enums/auto-group-kind";
 import {
+  INK_DARK,
+  INK_LIGHT,
   contrastRatio,
   coverLayoutFor,
   coverPalette,
   decadeDigits,
   hslToRgb,
-  INK_DARK,
-  INK_LIGHT,
   monogramFor,
   moodGlyphFor,
   relativeLuminance,

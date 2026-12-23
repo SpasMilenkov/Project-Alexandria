@@ -81,7 +81,7 @@ const ACCEPTED_MIME_TYPES = new Set([
 ]);
 
 const validateArchive = (file: File): string | null => {
-  const ext = "." + (file.name.split(".").pop()?.toLowerCase() ?? "");
+  const ext = `.${file.name.split(".").pop()?.toLowerCase() ?? ""}`;
   if (ACCEPTED_EXTENSIONS.has(ext) || ACCEPTED_MIME_TYPES.has(file.type)) return null;
   return "Only .zip and .jar files are supported.";
 };

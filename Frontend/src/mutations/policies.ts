@@ -1,11 +1,11 @@
 import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
 import {
-  policyApi,
   type AddPolicyRuleRequest,
   type CreateDirectoryPolicyRequest,
   type UpdateDirectoryPolicyRequest,
   type UpdatePolicyRuleRequest,
+  policyApi,
 } from "@/api/policy";
 import { POLICY_QUERY_KEYS } from "@/queries/policies";
 

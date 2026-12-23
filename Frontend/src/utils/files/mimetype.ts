@@ -327,12 +327,12 @@ const labelFromMimeType = (mimeType: string, fileName?: string): string => {
   }
 
   // Format the subtype as a last resort
-  return (
-    subtype
-      .split(/[-._+]/u)
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ") + " File"
-  );
+  const label = subtype
+    .split(/[-._+]/u)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+
+  return `${label} File`;
 };
 
 /**

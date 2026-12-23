@@ -22,9 +22,9 @@ import {
 import {
   EVENT_CODE_ICONS,
   EVENT_CODE_LABELS,
+  SERVICE_LABELS,
   SEVERITY_BADGE_COLORS,
   SEVERITY_LABELS,
-  SERVICE_LABELS,
 } from "@/features/monitoring/display";
 import { buildDeepLink } from "@/features/monitoring/service-routing";
 import { useResolveIncident } from "@/mutations/monitoring";
@@ -176,7 +176,7 @@ watch(
     if (!data.value.items.some((event) => event.id === target)) return;
 
     highlightedId.value = target;
-    void nextTick(() => {
+    void nextTick().then(() => {
       document
         .getElementById(`incident-${target}`)
         ?.scrollIntoView({ behavior: "smooth", block: "center" });

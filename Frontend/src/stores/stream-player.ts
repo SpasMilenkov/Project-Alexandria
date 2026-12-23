@@ -22,7 +22,7 @@ import { createOrderManager } from "@/stores/player/order-manager";
 import { createQueue } from "@/stores/player/queue";
 import { createRecovery } from "@/stores/player/recovery";
 import { createPlayerState } from "@/stores/player/state";
-import { createTransitions, type RunOptions } from "@/stores/player/transitions";
+import { type RunOptions, createTransitions } from "@/stores/player/transitions";
 import { type VariantTrack } from "@/stores/player/transport";
 
 const UPCOMING_LIMIT = 30;

@@ -19,13 +19,13 @@ export const queueTranspilationJob = defineMutation(() => {
   });
 });
 
-export const startSession = defineMutation(() => {
-  return useMutation({
+export const startSession = defineMutation(() =>
+  useMutation({
     mutation: (req: StartSessionRequest) => streamingApi.startSession(req),
     // no cache invalidation here: the session list is not shown during active playback,
     // and the history entry update comes from closeSession
-  });
-});
+  }),
+);
 
 export const closeSession = defineMutation(() => {
   const queryCache = useQueryCache();

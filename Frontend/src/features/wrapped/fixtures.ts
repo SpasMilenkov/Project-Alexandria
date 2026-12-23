@@ -1,18 +1,18 @@
 import type {
   WrappedCardFacts,
   WrappedCardResponse,
+  WrappedComparison,
   WrappedDeckResponse,
   WrappedPeriodPoint,
-  WrappedComparison,
 } from "@/api/stats";
 
 import { WrappedCardType as Type } from "@/enums/wrapped-card-type";
 import {
-  WrappedTimeScene as Scene,
-  WrappedRhythmEvidence as Evidence,
-  WrappedDurationTier as Tier,
   WrappedDurationCategory as Category,
+  WrappedRhythmEvidence as Evidence,
   WrappedDurationRelationship as Relationship,
+  type WrappedTimeScene as Scene,
+  WrappedDurationTier as Tier,
 } from "@/enums/wrapped-story";
 import { formatWrappedDuration } from "@/features/wrapped/art";
 import { utcDayKey } from "@/utils/date-formatters";

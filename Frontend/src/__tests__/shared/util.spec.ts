@@ -19,7 +19,7 @@ import {
   formatPlaybackTime,
   formatTimeAgo,
 } from "@/utils/date-formatters";
-import { getIconByValue, getFileIcon } from "@/utils/files/icons";
+import { getFileIcon, getIconByValue } from "@/utils/files/icons";
 import { getFileTypeReadable, groupMimeSizeRecord } from "@/utils/files/mimetype";
 import { formatBytes } from "@/utils/size";
 

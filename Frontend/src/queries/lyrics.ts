@@ -1,6 +1,6 @@
 import { defineQueryOptions } from "@pinia/colada";
 
-import { lyricsApi, type LyricsDto } from "@/api/lyrics";
+import { type LyricsDto, lyricsApi } from "@/api/lyrics";
 import { LyricsStatus } from "@/enums";
 
 export const LYRICS_QUERY_KEYS = {
