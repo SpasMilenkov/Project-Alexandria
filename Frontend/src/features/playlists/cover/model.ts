@@ -110,14 +110,14 @@ export const moodGlyphFor = (name: string): MoodGlyph | null => {
 };
 
 export const decadeDigits = (name: string): string | null => {
-  const match = name.match(/(\d{4})/);
+  const match = name.match(/(\d{4})/u);
   return match ? match[1] : null;
 };
 
 export const monogramFor = (name: string): string => {
   const letters = name
     .trim()
-    .split(/\s+/)
+    .split(/\s+/u)
     .filter((word) => word.length > 0)
     .slice(0, 2)
     .map((word) => word.charAt(0))

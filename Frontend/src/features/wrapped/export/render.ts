@@ -39,10 +39,10 @@ export const wrapExportText = (
 ): string[] => {
   const lines: string[] = [];
 
-  for (const paragraph of text.split(/\r?\n/)) {
+  for (const paragraph of text.split(/\r?\n/u)) {
     let line = "";
 
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+    for (const word of paragraph.split(/\s+/u).filter(Boolean)) {
       const candidate = line ? `${line} ${word}` : word;
 
       if (measure(candidate) <= width) {

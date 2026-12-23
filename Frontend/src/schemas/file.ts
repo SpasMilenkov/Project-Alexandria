@@ -5,7 +5,7 @@ import { z } from "zod";
 // must accept the same values.
 export const metadataYearSchema = z
   .string()
-  .regex(/^\d{4}$/, "Year must be a 4-digit year (e.g. 1999).")
+  .regex(/^\d{4}$/u, "Year must be a 4-digit year (e.g. 1999).")
   .refine(
     (value) => {
       const year = Number(value);

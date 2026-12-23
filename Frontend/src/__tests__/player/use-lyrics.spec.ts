@@ -21,7 +21,7 @@ describe("detectLyricsFormat", () => {
   });
 
   it("detects LRC with escaped newline sequences as synced", () => {
-    const escaped = VALID_LRC.replace(/\n/g, "\\n");
+    const escaped = VALID_LRC.replace(/\n/gu, "\\n");
     expect(detectLyricsFormat(escaped)).toBe("synced");
   });
 

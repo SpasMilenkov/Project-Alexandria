@@ -295,7 +295,7 @@ const makeDeck = (profile: Profile): WrappedDeckResponse => {
       rank: i + 1,
 
       title: missing
-        ? `session_recording_${year}_${title.replace(/ /g, "_")}_extended_final_master.flac`
+        ? `session_recording_${year}_${title.replace(/ /gu, "_")}_extended_final_master.flac`
         : title,
 
       artist: missing ? undefined : artists[i],

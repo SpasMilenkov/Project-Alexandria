@@ -57,7 +57,7 @@ import { getWrappedSkyPreset, skyRidge } from "@/features/wrapped/sky";
 import { mulberry32 } from "@/utils/random";
 
 const { scene, compact } = defineProps<{ scene: WrappedTimeScene; compact?: boolean }>();
-const id = `sky-${useId().replace(/:/g, "")}`;
+const id = `sky-${useId().replace(/:/gu, "")}`;
 const mobile = useMediaQuery("(max-width: 639px)");
 
 const palette = inject(

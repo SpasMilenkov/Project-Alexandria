@@ -68,7 +68,7 @@ const { card, seed } = defineProps<{
   seed: string;
 }>();
 
-const id = useId().replace(/:/g, "");
+const id = useId().replace(/:/gu, "");
 const textureId = `wrapped-texture-${id}`;
 const clipId = `wrapped-clip-${id}`;
 
