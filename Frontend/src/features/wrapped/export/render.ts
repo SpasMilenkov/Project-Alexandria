@@ -118,7 +118,7 @@ export const renderWrappedExport = async (
     ctx.textAlign = align;
     ctx.fillStyle = color;
 
-    const lines = wrapExportText(value, width, (value) => ctx.measureText(value).width);
+    const lines = wrapExportText(value, width, (candidate) => ctx.measureText(candidate).width);
     let drawX = x;
 
     if (align === "center") {

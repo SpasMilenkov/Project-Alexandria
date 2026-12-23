@@ -212,5 +212,5 @@ export const buildWrappedRecipe = (
 export const formatWrappedDuration = (seconds: number): string =>
   formatDuration(seconds, { largestUnit: "hour", style: "short" });
 
-export const monthLabel = (point: WrappedPeriodPoint): string =>
-  formatMonth(point.date, { style: "short", timeZone: "UTC" });
+export const monthLabel = (month: WrappedPeriodPoint): string =>
+  formatMonth(month.date, { style: "short", timeZone: "UTC" });
