@@ -1822,10 +1822,6 @@ const handleFileUpload = async (type: "File" | "Directory" | "Archive") => {
   if (shouldRefresh) {
     logger.log("refreshing");
     refreshDir();
-    return;
-  }
-  if (!shouldRefresh && directoryStore.error) {
-    appToast.error("Upload failed", directoryStore.error, { source: "upload" });
   }
 };
 
