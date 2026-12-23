@@ -263,7 +263,7 @@ import FileDocumentDetails from "./FileDocumentDetails.vue";
 import FilePreview from "./FilePreview.vue";
 import FileVersionHistory from "./FileVersionHistory.vue";
 
-const props = defineProps<{
+const { file } = defineProps<{
   file: FileResult | null;
   // A preview page a note's link asked for, for PDF previews.
   previewPage?: number | null;
@@ -280,7 +280,7 @@ const emit = defineEmits<{
 // doesn't blank out mid-animation when the parent nulls the active file.
 const displayFile = ref<FileResult | null>(null);
 watch(
-  () => props.file,
+  () => file,
   (f) => {
     if (f) displayFile.value = f;
   },
@@ -288,7 +288,7 @@ watch(
 );
 
 const isOpen = computed({
-  get: () => props.file !== null,
+  get: () => file !== null,
   set: (val: boolean) => {
     if (!val) emit("update:file", null);
   },

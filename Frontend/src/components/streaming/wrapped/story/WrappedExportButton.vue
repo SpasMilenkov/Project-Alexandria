@@ -106,7 +106,7 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useTheme } from "@/composables/useTheme";
 import { glassModalBody, glassModalContentWide } from "@/utils/modal-ui";
 
-const props = defineProps<{
+const { response, year, palette } = defineProps<{
   response: WrappedDeckResponse;
   year: number;
   palette?: WrappedPalette | null;
@@ -142,9 +142,9 @@ const prepare = async () => {
   clearImage();
 
   try {
-    const source = props.response;
+    const source = response;
     const theme = isDark.value;
-    const selectedPalette = props.palette ? ([...props.palette] as WrappedPalette) : null;
+    const selectedPalette = palette ? ([...palette] as WrappedPalette) : null;
     const selectedFormat = format.value;
 
     const { renderWrappedExport, encodeWrappedExport, exportFilename } =
@@ -167,7 +167,7 @@ const prepare = async () => {
 
     if (ticket !== generation) return;
 
-    file.value = new File([blob], exportFilename(props.year, selectedFormat), { type: blob.type });
+    file.value = new File([blob], exportFilename(year, selectedFormat), { type: blob.type });
     preview.value = URL.createObjectURL(blob);
     dimensions.value = `${result.width} × ${result.height} px · ${(blob.size / 1024 / 1024).toFixed(1)} MB`;
   } catch (cause) {
@@ -179,7 +179,7 @@ const prepare = async () => {
   }
 };
 
-watch([open, () => props.response, () => props.palette, isDark], () => {
+watch([open, () => response, () => palette, isDark], () => {
   ++generation;
   canvas = null;
   clearImage();
@@ -237,7 +237,7 @@ const share = async () => {
 
   try {
     // The file is already prepared, preserving the user activation required by Web Share.
-    await navigator.share({ files: [file.value], title: `${props.year} Wrapped` });
+    await navigator.share({ files: [file.value], title: `${year} Wrapped` });
     status.value = "Image shared.";
   } catch (cause) {
     if (!(cause instanceof Error && cause.name === "AbortError"))

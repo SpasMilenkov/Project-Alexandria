@@ -74,25 +74,24 @@ import { formatWrappedDuration, monthLabel } from "@/features/wrapped/art";
 import { monthlyLandscape } from "@/features/wrapped/ranking";
 import { formatMonthYear } from "@/utils/date-formatters";
 
-const props = defineProps<{ series: WrappedPeriodPoint[] }>();
+const { series } = defineProps<{ series: WrappedPeriodPoint[] }>();
 const selected = ref<string | null>(null);
 
 watch(
-  () => props.series,
+  () => series,
   () => {
     selected.value = null;
   },
 );
 
-const peaks = computed(() => monthlyLandscape(props.series));
+const peaks = computed(() => monthlyLandscape(series));
 
 const busiest = computed(
-  () =>
-    [...props.series].filter((month) => month.seconds > 0).sort((a, b) => b.seconds - a.seconds)[0],
+  () => [...series].filter((month) => month.seconds > 0).sort((a, b) => b.seconds - a.seconds)[0],
 );
 
 const current = computed(
-  () => props.series.find((month) => month.date === selected.value) ?? busiest.value,
+  () => series.find((month) => month.date === selected.value) ?? busiest.value,
 );
 
 const monthName = (month: WrappedPeriodPoint) => formatMonthYear(month.date, { timeZone: "UTC" });

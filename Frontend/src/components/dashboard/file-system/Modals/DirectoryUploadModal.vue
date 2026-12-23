@@ -45,7 +45,7 @@ const {
 
 // props & emits
 
-const props = defineProps<{
+const { directoryId, directoryName, droppedFiles } = defineProps<{
   directoryId?: string;
   directoryName?: string;
   droppedFiles?: FileEntry[];
@@ -57,9 +57,9 @@ const emit = defineEmits<{ close: [boolean] }>();
 
 // state
 
-const files = ref<FileEntry[]>(props.droppedFiles ?? []);
-const selectedDirectoryId = ref<string | undefined>(props.directoryId ?? undefined);
-const destinationName = ref(props.directoryName ?? "Home");
+const files = ref<FileEntry[]>(droppedFiles ?? []);
+const selectedDirectoryId = ref<string | undefined>(directoryId ?? undefined);
+const destinationName = ref(directoryName ?? "Home");
 
 const rootFolderName = computed(() => files.value[0]?.relativePath.split("/")[0]);
 

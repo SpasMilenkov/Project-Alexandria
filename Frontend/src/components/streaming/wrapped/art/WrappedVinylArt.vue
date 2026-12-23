@@ -85,14 +85,14 @@ import { formatWrappedDuration } from "@/features/wrapped/art";
 import { dateLabel, vinylGroove } from "@/features/wrapped/story";
 import { formatMonth } from "@/utils/date-formatters";
 
-const props = defineProps<{ facts: WrappedCardFacts; from: string; to: string }>();
+const { facts, from, to } = defineProps<{ facts: WrappedCardFacts; from: string; to: string }>();
 
-const groove = computed(() => vinylGroove(props.facts, props.from, props.to));
+const groove = computed(() => vinylGroove(facts, from, to));
 
 const selected = ref<{ label: string; seconds: number } | null>(null);
 
 watch(
-  () => props.facts,
+  () => facts,
   () => {
     selected.value = null;
   },
@@ -101,7 +101,7 @@ watch(
 const months = computed(() => {
   const totals = new Map<string, number>();
 
-  props.facts.series.forEach((day) => {
+  facts.series.forEach((day) => {
     const key = day.date.slice(0, 7);
 
     totals.set(key, (totals.get(key) ?? 0) + day.seconds);

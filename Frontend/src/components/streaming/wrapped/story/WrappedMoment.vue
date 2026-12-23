@@ -87,23 +87,23 @@ import WrappedStoryNotes from "@/components/streaming/wrapped/story/WrappedStory
 import { WrappedCardType } from "@/enums/wrapped-card-type";
 import { factsFor, wrappedInks } from "@/features/wrapped/art";
 
-const props = defineProps<{
+const { card } = defineProps<{
   card: WrappedCardResponse;
   seedId: string;
   from?: string;
   to?: string;
 }>();
 
-const facts = computed(() => factsFor(props.card));
+const facts = computed(() => factsFor(card));
 
-const inks = computed(() => wrappedInks(props.card));
+const inks = computed(() => wrappedInks(card));
 
 const trackEntries = computed(() =>
   [
     WrappedCardType.MostReplayed,
     WrappedCardType.RetainedDiscovery,
     WrappedCardType.ReturningFavorite,
-  ].includes(props.card.type),
+  ].includes(card.type),
 );
 
 const kicker = computed(() => {
@@ -120,6 +120,6 @@ const kicker = computed(() => {
     [WrappedCardType.Discoveries]: "First encounters",
   };
 
-  return labels[props.card.type as WrappedCardType] ?? "A moment from your listening";
+  return labels[card.type as WrappedCardType] ?? "A moment from your listening";
 });
 </script>

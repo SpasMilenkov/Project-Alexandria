@@ -89,7 +89,7 @@ import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { type RestrictUserSchema, restrictUserSchema } from "@/schemas/user";
 import { glassModalContent } from "@/utils/modal-ui";
 
-const props = defineProps<{
+const { user } = defineProps<{
   open: boolean;
   user: UserDetailsDto | null;
   loading?: boolean;
@@ -111,17 +111,17 @@ const state = reactive<{ lockoutEndDate: CalendarDate | undefined; userId: strin
 });
 
 watch(
-  () => props.user,
-  (user) => {
-    state.userId = user?.id ?? "";
+  () => user,
+  (nextUser) => {
+    state.userId = nextUser?.id ?? "";
     state.lockoutEndDate = undefined;
   },
   { immediate: true },
 );
 
 const handleConfirm = () => {
-  if (props.user?.isLockedOut) {
-    emit("submit", { userId: props.user.id });
+  if (user?.isLockedOut) {
+    emit("submit", { userId: user.id });
   } else {
     form.value?.submit();
   }

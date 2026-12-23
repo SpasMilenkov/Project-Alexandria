@@ -118,11 +118,11 @@ import { getPolicyByDirectory } from "@/queries/policies";
 import PolicyRuleModal from "./PolicyRuleModal.vue";
 import PolicyRuleRow from "./PolicyRuleRow.vue";
 
-const props = defineProps<{
+const { directoryId } = defineProps<{
   directoryId: string;
 }>();
 
-const { data: policy, isPending } = useQuery(getPolicyByDirectory(props.directoryId));
+const { data: policy, isPending } = useQuery(getPolicyByDirectory(directoryId));
 
 const appToast = useAppToast("policy");
 
@@ -146,7 +146,7 @@ const openEditModal = (rule: PolicyRuleDto) => {
 const handleCreatePolicy = async () => {
   try {
     await createPolicyMutation({
-      directoryId: props.directoryId,
+      directoryId,
       inheritedByChildren: false,
     });
     appToast.success("Automation enabled");
@@ -160,7 +160,7 @@ const toggleInheritance = async () => {
   try {
     await updatePolicyMutation({
       policyId: policy.value.id,
-      directoryId: props.directoryId,
+      directoryId,
       inheritedByChildren: !policy.value.inheritedByChildren,
     });
   } catch (err) {
@@ -173,7 +173,7 @@ const handleDeletePolicy = async () => {
   try {
     await deletePolicyMutation({
       policyId: policy.value.id,
-      directoryId: props.directoryId,
+      directoryId,
     });
     appToast.success("Automation removed");
   } catch (err) {

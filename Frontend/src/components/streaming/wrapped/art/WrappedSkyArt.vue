@@ -56,7 +56,7 @@ import { WrappedTimeScene } from "@/enums/wrapped-story";
 import { getWrappedSkyPreset, skyRidge } from "@/features/wrapped/sky";
 import { mulberry32 } from "@/utils/random";
 
-const props = defineProps<{ scene: WrappedTimeScene; compact?: boolean }>();
+const { scene, compact } = defineProps<{ scene: WrappedTimeScene; compact?: boolean }>();
 const id = `sky-${useId().replace(/:/g, "")}`;
 const mobile = useMediaQuery("(max-width: 639px)");
 
@@ -65,10 +65,10 @@ const palette = inject(
   computed(() => null),
 );
 
-const cfg = computed(() => getWrappedSkyPreset(props.scene, palette.value));
+const cfg = computed(() => getWrappedSkyPreset(scene, palette.value));
 
 const viewBox = computed(() =>
-  mobile.value || props.compact
+  mobile.value || compact
     ? `${Math.max(0, Math.min(560, cfg.value.sunX - 170))} 0 340 340`
     : "0 0 900 340",
 );

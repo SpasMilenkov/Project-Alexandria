@@ -51,16 +51,10 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
-  defineProps<{
-    folderCount?: number;
-    fileCount?: number;
-  }>(),
-  {
-    folderCount: 3,
-    fileCount: 6,
-  },
-);
+const { folderCount = 3, fileCount = 6 } = defineProps<{
+  folderCount?: number;
+  fileCount?: number;
+}>();
 
 // Vary row widths so they feel organic, not robotic
 const widths = ["72%", "58%", "83%", "65%", "77%", "50%", "88%", "62%"];

@@ -63,7 +63,7 @@ import type { WrappedCardResponse } from "@/api/stats";
 
 import { buildWrappedRecipe } from "@/features/wrapped/art";
 
-const props = defineProps<{
+const { card, seed } = defineProps<{
   card: WrappedCardResponse;
   seed: string;
 }>();
@@ -72,5 +72,5 @@ const id = useId().replace(/:/g, "");
 const textureId = `wrapped-texture-${id}`;
 const clipId = `wrapped-clip-${id}`;
 
-const recipe = computed(() => buildWrappedRecipe(props.card, props.seed));
+const recipe = computed(() => buildWrappedRecipe(card, seed));
 </script>

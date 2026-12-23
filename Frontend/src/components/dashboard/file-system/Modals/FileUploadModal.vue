@@ -107,7 +107,7 @@ interface FileUploadState {
 
 // props & emits
 
-const props = defineProps<{
+const { directoryId, directoryName, droppedFiles } = defineProps<{
   directoryId?: string;
   directoryName?: string;
   droppedFiles?: File[];
@@ -142,9 +142,9 @@ const createUploadState = (file: File): FileUploadState => ({
   uploadId: null,
 });
 
-const uploads = ref<FileUploadState[]>((props.droppedFiles ?? []).map(createUploadState));
+const uploads = ref<FileUploadState[]>((droppedFiles ?? []).map(createUploadState));
 
-const selectedDirectoryId = ref<string | undefined>(props.directoryId ?? undefined);
+const selectedDirectoryId = ref<string | undefined>(directoryId ?? undefined);
 
 const initialInputRef = ref<HTMLInputElement | null>(null);
 const addMoreInputRef = ref<HTMLInputElement | null>(null);
@@ -467,7 +467,7 @@ const startUpload = async () => {
   }
 };
 
-const destinationName = ref(props.directoryName ?? "Home");
+const destinationName = ref(directoryName ?? "Home");
 
 const totalSize = computed(() => uploads.value.reduce((sum, state) => sum + state.file.size, 0));
 

@@ -76,7 +76,7 @@ import { UserRole } from "@/enums/UserRole";
 import { type UpdateUserSchema, updateUserSchema } from "@/schemas/user";
 import { bytesToGb, parseQuotaGbInput } from "@/utils/size";
 
-const props = defineProps<{
+const { user } = defineProps<{
   open: boolean;
   user: UserDetailsDto | null;
   loading?: boolean;
@@ -102,19 +102,19 @@ const state = reactive<UpdateUserSchema>({
 // Quota intentionally stays empty (keep) — prefilling it would resubmit the old
 // value and trip the shrink guard once usage has grown past it.
 watch(
-  () => props.user,
-  (user) => {
-    state.userName = user?.userName ?? undefined;
-    state.email = user?.email ?? undefined;
-    state.role = user?.role ?? undefined;
+  () => user,
+  (nextUser) => {
+    state.userName = nextUser?.userName ?? undefined;
+    state.email = nextUser?.email ?? undefined;
+    state.role = nextUser?.role ?? undefined;
     state.storageQuotaGb = undefined;
   },
   { immediate: true },
 );
 
 const quotaPlaceholder = computed(() => {
-  if (!props.user || props.user.storageQuota <= 0) return "Unlimited (current)";
-  return `${bytesToGb(props.user.storageQuota)} GB (current)`;
+  if (!user || user.storageQuota <= 0) return "Unlimited (current)";
+  return `${bytesToGb(user.storageQuota)} GB (current)`;
 });
 
 const onQuotaInput = (value: string | number) => {

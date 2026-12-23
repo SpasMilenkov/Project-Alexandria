@@ -41,7 +41,7 @@ import { computed } from "vue";
 
 import { replayMarks } from "@/features/wrapped/story";
 
-const props = defineProps<{ count: number }>();
+const { count } = defineProps<{ count: number }>();
 
-const tally = computed(() => replayMarks(props.count));
+const tally = computed(() => replayMarks(count));
 </script>

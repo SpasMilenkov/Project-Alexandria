@@ -47,16 +47,10 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
-  defineProps<{
-    folderCount?: number;
-    fileCount?: number;
-  }>(),
-  {
-    folderCount: 4,
-    fileCount: 8,
-  },
-);
+const { folderCount = 4, fileCount = 8 } = defineProps<{
+  folderCount?: number;
+  fileCount?: number;
+}>();
 </script>
 
 <style scoped>

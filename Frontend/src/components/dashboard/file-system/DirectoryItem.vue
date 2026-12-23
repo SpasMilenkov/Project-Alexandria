@@ -147,7 +147,7 @@ const settingsStore = useSettingsStore();
 const queryCache = useQueryCache();
 const { isDragging } = useExplorerDragSession();
 
-const props = defineProps<{
+const { data, viewMode } = defineProps<{
   data: DirectorySummaryDto;
   viewMode: "grid" | "list";
   isSelected: boolean;
@@ -162,27 +162,25 @@ const emit = defineEmits<{
 }>();
 
 const iconSize = computed(() =>
-  props.viewMode === "grid" ? settingsStore.gridIconSize : settingsStore.listIconSize,
+  viewMode === "grid" ? settingsStore.gridIconSize : settingsStore.listIconSize,
 );
 
 // The Notes folder looks like a notebook so it reads as the home of notes, whatever it's called.
 const folderIcon = computed(() => {
-  if (props.data.systemKind === DirectorySystemKind.Notes) return "i-lucide-notebook";
+  if (data.systemKind === DirectorySystemKind.Notes) return "i-lucide-notebook";
 
   return "i-lucide-folder";
 });
 
-const modifiedLabel = computed(() => formatTimeAgo(props.data.updatedAt || props.data.createdAt));
+const modifiedLabel = computed(() => formatTimeAgo(data.updatedAt || data.createdAt));
 
-const sizeLabel = computed(() => formatBytes(props.data.size));
+const sizeLabel = computed(() => formatBytes(data.size));
 
 const prefetchPolicy = useDebounceFn(() => {
   if (isDragging.value) return;
 
   // Failed warmups stay silent; opening the drawer can retry the query.
-  void queryCache
-    .refresh(queryCache.ensure(getPolicyByDirectory(props.data.id)))
-    .catch(() => undefined);
+  void queryCache.refresh(queryCache.ensure(getPolicyByDirectory(data.id))).catch(() => undefined);
 }, 150);
 
 const cancelPrefetch = () => {
@@ -198,13 +196,13 @@ onUnmounted(cancelPrefetch);
 const handleClick = (event: MouseEvent) => emit("click", event);
 
 const handleDoubleClick = () => {
-  emit("navigate", props.data.id, props.data.name);
+  emit("navigate", data.id, data.name);
 };
 
 const handlePointerEnter = (event: PointerEvent) => {
   if (event.pointerType === "touch") return;
   if (event.currentTarget instanceof HTMLElement) {
-    emit("tooltip-enter", props.data, event.currentTarget, "pointer");
+    emit("tooltip-enter", data, event.currentTarget, "pointer");
   }
 };
 
@@ -214,7 +212,7 @@ const handlePointerLeave = () => {
 
 const handleFocus = (event: FocusEvent) => {
   if (event.currentTarget instanceof HTMLElement) {
-    emit("tooltip-enter", props.data, event.currentTarget, "focus");
+    emit("tooltip-enter", data, event.currentTarget, "focus");
   }
 };
 

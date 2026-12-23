@@ -57,7 +57,7 @@
           </UFormField>
 
           <!-- Hint section — only rendered when hint exists -->
-          <div v-if="props.hint" class="flex flex-col gap-1.5">
+          <div v-if="hint" class="flex flex-col gap-1.5">
             <UButton
               :icon="showHint ? 'i-lucide-chevron-up' : 'i-lucide-lightbulb'"
               :label="showHint ? 'Hide hint' : 'Show hint'"
@@ -77,7 +77,7 @@
                 v-if="showHint"
                 class="text-sm text-gray-500 dark:text-gray-400 italic px-1 py-1.5 bg-neutral-100 dark:bg-neutral-800 rounded-md"
               >
-                {{ props.hint }}
+                {{ hint }}
               </p>
             </Transition>
           </div>
@@ -110,7 +110,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 
-const props = defineProps<{
+const { onAttempt } = defineProps<{
   hint?: string | null;
   /**
    * Called by the parent composable with the entered password.
@@ -138,7 +138,7 @@ const handleSubmit = async () => {
   error.value = null;
 
   try {
-    await props.onAttempt(password.value);
+    await onAttempt(password.value);
     // onAttempt resolved → download was triggered → close modal.
     emit("close");
   } catch (e: any) {

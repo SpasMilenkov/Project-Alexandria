@@ -16,14 +16,9 @@
 </template>
 
 <script setup lang="ts">
-withDefaults(
-  defineProps<{
-    size?: number | string;
-  }>(),
-  {
-    size: 16,
-  },
-);
+const { size = 16 } = defineProps<{
+  size?: number | string;
+}>();
 </script>
 
 <style scoped>

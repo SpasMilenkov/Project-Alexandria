@@ -299,7 +299,7 @@ interface FileVersionDto {
   isPasswordProtected: boolean;
 }
 
-const props = defineProps<{
+const { fileId, fileName, currentVersionNumber } = defineProps<{
   fileId: string;
   fileName: string;
   currentVersionId: string;
@@ -337,7 +337,7 @@ const VERSION_ICON_CLASSES: Record<VersionStatus, string> = {
 
 const getVersionStatus = (version: FileVersionDto): VersionStatus => {
   if (version.isDeleted) return "deleted";
-  if (version.versionNumber === props.currentVersionNumber) return "current";
+  if (version.versionNumber === currentVersionNumber) return "current";
   return "default";
 };
 
@@ -402,8 +402,8 @@ const shareLinkModal = overlay.create(ShareLinkModal);
 
 const handleOpenShareModal = (version: FileVersionDto) => {
   shareLinkModal.open({
-    fileId: props.fileId,
-    fileName: props.fileName,
+    fileId,
+    fileName,
     fileVersionId: version.id,
     versionNumber: version.versionNumber,
   });
@@ -419,7 +419,7 @@ const versionsPage = ref(1);
 const versionsPageSize = ref(10);
 
 const versionsQueryParams = computed(() => ({
-  id: props.fileId,
+  id: fileId,
   page: versionsPage.value,
   pageSize: versionsPageSize.value,
 }));
@@ -466,7 +466,7 @@ const handleDeleteVersion = async (versionId: string) => {
   try {
     const label = versionLabel(versionId);
 
-    await deleteVersionMutate({ fileId: props.fileId, versionId });
+    await deleteVersionMutate({ fileId, versionId });
     await refreshVersions();
     emit("versions-changed");
     toast.success(`Deleted ${label}`);
@@ -482,7 +482,7 @@ const handleDeleteVersion = async (versionId: string) => {
 const handleChangeActiveVersion = async (versionId: string) => {
   changingActiveVersionId.value = versionId;
   try {
-    await changeActiveVersionMutate({ fileId: props.fileId, versionId });
+    await changeActiveVersionMutate({ fileId, versionId });
     await refreshVersions();
     emit("versions-changed");
     toast.success(`Switched to ${versionLabel(versionId)}`);
@@ -498,7 +498,7 @@ const handleChangeActiveVersion = async (versionId: string) => {
 const handleRestoreVersion = async (versionId: string) => {
   changingActiveVersionId.value = versionId;
   try {
-    await restoreVersionMutate({ fileId: props.fileId, versionId });
+    await restoreVersionMutate({ fileId, versionId });
     await refreshVersions();
     emit("versions-changed");
     toast.success(`Restored ${versionLabel(versionId)}`);

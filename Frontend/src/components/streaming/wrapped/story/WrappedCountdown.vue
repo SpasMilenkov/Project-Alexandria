@@ -145,13 +145,13 @@ import { wrappedInks } from "@/features/wrapped/art";
 import { padRank } from "@/features/wrapped/display";
 import { rankedRecords, shareLabel } from "@/features/wrapped/ranking";
 
-const props = defineProps<{ card: WrappedCardResponse }>();
+const { card } = defineProps<{ card: WrappedCardResponse }>();
 
-const isTrack = computed(() => props.card.type === WrappedCardType.TopSongs);
+const isTrack = computed(() => card.type === WrappedCardType.TopSongs);
 
-const records = computed(() => rankedRecords(props.card.entries));
+const records = computed(() => rankedRecords(card.entries));
 
-const inks = computed(() => wrappedInks(props.card));
+const inks = computed(() => wrappedInks(card));
 
 const introduction = computed(() => {
   const leader = records.value[0]?.entry;

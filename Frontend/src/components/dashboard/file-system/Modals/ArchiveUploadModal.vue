@@ -61,7 +61,7 @@ useModalBackGuard(() => emit("close", false));
 
 // props & emits
 
-const props = defineProps<{
+const { directoryId, directoryName, droppedFiles } = defineProps<{
   directoryId?: string;
   directoryName?: string;
   droppedFiles?: File[];
@@ -306,8 +306,8 @@ const cancelExtraction = () => {
   extractionAbort.value.abort();
 };
 
-const selectedDirectoryId = ref<string | undefined>(props.directoryId ?? undefined);
-const destinationName = ref(props.directoryName ?? "Home");
+const selectedDirectoryId = ref<string | undefined>(directoryId ?? undefined);
+const destinationName = ref(directoryName ?? "Home");
 
 // Names what is being uploaded so the toast still makes sense after the modal has closed.
 const uploadSubject = computed(() => {
@@ -396,7 +396,7 @@ const reset = () => {
 };
 
 onMounted(() => {
-  const dropped = props.droppedFiles?.[0];
+  const dropped = droppedFiles?.[0];
   if (!dropped) return;
 
   const err = validateArchive(dropped);

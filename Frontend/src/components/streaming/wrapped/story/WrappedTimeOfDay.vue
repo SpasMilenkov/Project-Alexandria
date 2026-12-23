@@ -59,9 +59,9 @@ import { WrappedRhythmEvidence, WrappedTimeScene } from "@/enums/wrapped-story";
 import { wrappedCardSubline } from "@/features/wrapped/copy";
 import { skyPresets } from "@/features/wrapped/sky";
 
-const props = defineProps<{ card: WrappedCardResponse }>();
+const { card } = defineProps<{ card: WrappedCardResponse }>();
 
-const subline = computed(() => wrappedCardSubline(props.card));
+const subline = computed(() => wrappedCardSubline(card));
 
 const scenes = [
   WrappedTimeScene.Morning,
@@ -72,7 +72,7 @@ const scenes = [
 ];
 
 const scene = computed(() => {
-  const rhythm = props.card.facts?.rhythm;
+  const rhythm = card.facts?.rhythm;
 
   if (
     rhythm?.evidence !== WrappedRhythmEvidence.Pronounced ||
