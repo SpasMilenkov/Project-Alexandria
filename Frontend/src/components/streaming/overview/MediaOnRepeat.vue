@@ -4,7 +4,7 @@ import { computed } from "vue";
 
 import type { TopSong } from "@/api/listening-rankings";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { coverSeed } from "@/features/media/generated-cover";
 import {
   homeTopSongArtist,

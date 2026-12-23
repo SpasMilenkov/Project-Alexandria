@@ -192,7 +192,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import TimelineHeatmap from "@/components/streaming/wrapped/listening/TimelineHeatmap.vue";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";

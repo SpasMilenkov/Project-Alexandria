@@ -2,6 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, nextTick, ref, watch } from "vue";
 
+import { isAuthError } from "@/api/errors";
 import {
   type EventCalendarRange,
   type OperationalEvent,
@@ -127,15 +128,6 @@ const queryParams = computed<OperationalEventsQuery>(() => ({
 const { data, error, asyncStatus, refetch } = useQuery(() => operationalEvents(queryParams.value));
 
 useLiveRefresh(refetch, 30_000);
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err) return false;
-  const e = err as Record<string, unknown>;
-  const status = (e.status ?? e.statusCode) as number | undefined;
-  if (status === 401 || status === 403) return true;
-  const msg = String(e.message ?? "").toLowerCase();
-  return msg.includes("unauthorized") || msg.includes("401") || msg.includes("forbidden");
-};
 
 const visibleError = computed(() =>
   error.value && !isAuthError(error.value) ? error.value : null,

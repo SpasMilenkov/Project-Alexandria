@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 
 import type { UserSession } from "@/api/auth";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";

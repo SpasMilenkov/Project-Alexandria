@@ -65,7 +65,7 @@
 import { useQuery, useQueryCache } from "@pinia/colada";
 import { computed } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import StorageBreakdownChart from "@/components/dashboard/metrics/StorageBreakdownChart.vue";
 import PreviewArtifactsPanel from "@/components/dashboard/storage/PreviewArtifactsPanel.vue";

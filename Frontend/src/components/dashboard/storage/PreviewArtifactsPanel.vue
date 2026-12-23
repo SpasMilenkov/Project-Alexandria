@@ -151,7 +151,7 @@ import { computed, ref, watch } from "vue";
 
 import type { UserPreview } from "@/api/status";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { PreviewKind } from "@/enums/PreviewKind";

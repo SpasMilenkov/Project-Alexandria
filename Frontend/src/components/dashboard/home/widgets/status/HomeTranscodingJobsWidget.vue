@@ -6,7 +6,7 @@ import { RouterLink } from "vue-router";
 import type { TranspilationJobResponse } from "@/api/streaming";
 import type { HomeWidget } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useAppToast } from "@/composables/useAppToast";

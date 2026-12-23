@@ -1,4 +1,4 @@
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { isSessionGone } from "@/stores/player/order/shuffle";
 
 import type { createAutoplayCountdown } from "./autoplay-countdown";

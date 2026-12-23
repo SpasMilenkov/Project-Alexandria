@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 
 import type { UpNextItem } from "@/stores/player/types";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { type MediaFileDto, type StreamHistoryResponse, streamingApi } from "@/api/streaming";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";

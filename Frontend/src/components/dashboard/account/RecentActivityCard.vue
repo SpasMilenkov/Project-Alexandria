@@ -3,7 +3,7 @@ import { useQuery } from "@pinia/colada";
 import { useElementSize } from "@vueuse/core";
 import { computed, useTemplateRef } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import { getAuditMessage } from "@/composables/useAuditMessage";

@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 import type { OperationalEvent } from "@/api/monitoring";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useRollingNow } from "@/composables/useRollingNow";
 import { OperationalEventSeverity, type ServiceType } from "@/enums";

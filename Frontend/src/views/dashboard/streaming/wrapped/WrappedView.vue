@@ -136,6 +136,7 @@ import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import WrappedPaletteSwitcher from "@/components/streaming/wrapped/palette/WrappedPaletteSwitcher.vue";
 import WrappedBackdrop from "@/components/streaming/wrapped/story/WrappedBackdrop.vue";
@@ -247,14 +248,6 @@ const isFinal = computed(() => {
 const isPending = computed(() => status.value === "pending");
 
 const isFetching = computed(() => asyncStatus.value === "loading");
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err || typeof err !== "object") return false;
-
-  const record = err as Record<string, unknown>;
-
-  return record.status === 401 || record.status === 403;
-};
 
 const authWaiting = computed(() => !userId.value || isAuthError(error.value));
 

@@ -1,7 +1,7 @@
 import type { MediaFileDto } from "@/api/streaming";
 
 // oxlint-disable max-lines-per-function max-statements
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import {
   type SourceAnchor,
   type SourceDescriptor,

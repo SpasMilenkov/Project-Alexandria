@@ -2,7 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { type WeekDay, buildWeekDays } from "@/features/media/overview";
 import { formatSongsPlayed } from "@/features/media/play-counts";
 import { homeTopSongsPeriod } from "@/features/media/top-songs";

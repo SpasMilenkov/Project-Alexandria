@@ -1,11 +1,10 @@
 import type { Order, RangeBufferHooks, RangeResult } from "@/stores/player/types";
 
+import { httpStatus, isAuthError } from "@/api/errors";
 import {
   RANGE_SIZE,
   type ShuffleSessionResponse,
   conflictField,
-  httpStatus,
-  isAuthError,
   shuffleApi,
   sourceUnavailable,
 } from "@/api/shuffle";

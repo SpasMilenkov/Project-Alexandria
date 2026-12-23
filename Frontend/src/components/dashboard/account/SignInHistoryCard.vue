@@ -5,7 +5,7 @@ import { computed, ref, useTemplateRef } from "vue";
 
 import type { AuditLogResult } from "@/api/activity";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";

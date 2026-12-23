@@ -6,7 +6,7 @@ import { RouterLink } from "vue-router";
 
 import type { TopSong } from "@/api/listening-rankings";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import MediaArtwork from "@/components/streaming/overview/MediaArtwork.vue";
 import { useTheme } from "@/composables/useTheme";

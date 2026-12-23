@@ -3,7 +3,7 @@ import { useQuery } from "@pinia/colada";
 import { computed } from "vue";
 import { type RouteLocationRaw, RouterLink } from "vue-router";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { myStorage } from "@/queries/status";
 import { getProfileStats } from "@/queries/user";

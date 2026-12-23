@@ -5,6 +5,7 @@ import { computed, ref, watch } from "vue";
 
 import type { ServiceType } from "@/enums";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import {
   type CalendarBreakdownEntry,
@@ -113,17 +114,6 @@ const range = computed(() => ({
 const { data, isLoading: isFetching, error, refetch } = useQuery(() => errorCalendar(range.value));
 
 useLiveRefresh(refetch, 60_000);
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err) return false;
-
-  const e = err as Record<string, unknown>;
-  const status = (e.status ?? e.statusCode) as number | undefined;
-  if (status === 401 || status === 403) return true;
-
-  const msg = String(e.message ?? "").toLowerCase();
-  return msg.includes("unauthorized") || msg.includes("401") || msg.includes("forbidden");
-};
 
 // Background polls keep the grid on screen; only a range without data shows the spinner.
 // A suppressed auth error also keeps the spinner so it never reads as an empty year.

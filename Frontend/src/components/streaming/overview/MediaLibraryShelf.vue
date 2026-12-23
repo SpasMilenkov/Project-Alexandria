@@ -4,7 +4,7 @@ import { computed } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { addedThisWeekLabel } from "@/features/media/overview";
 import { mediaOverviewLibrary } from "@/queries/media-overview";
 import { formatCount } from "@/utils/count";

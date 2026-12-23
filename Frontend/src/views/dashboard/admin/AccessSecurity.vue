@@ -2,7 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import AccessAccountsPanel from "@/components/dashboard/admin/access/AccessAccountsPanel.vue";

@@ -2,7 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { mediaOverviewJumpBackIn } from "@/queries/media-overview";
 import { formatTimeAgo } from "@/utils/date-formatters";
 

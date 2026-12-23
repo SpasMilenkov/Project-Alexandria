@@ -4,7 +4,7 @@ import { refDebounced, useEventListener } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import ConfirmModal from "@/components/dashboard/ConfirmModal.vue";

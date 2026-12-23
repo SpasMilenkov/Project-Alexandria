@@ -6,7 +6,7 @@ import type { AuditExportBounds } from "@/api/activity";
 import type { AuditExportFormat } from "@/enums/audit-export-format";
 
 import { adminAuditApi } from "@/api/adminAudit";
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import AccessViewTabs from "@/components/dashboard/admin/access/AccessViewTabs.vue";
 import AuditExportMenu from "@/components/dashboard/audit/AuditExportMenu.vue";

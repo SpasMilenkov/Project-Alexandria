@@ -6,7 +6,7 @@ import { onBeforeRouteLeave } from "vue-router";
 import type { HomeWidgetSize, HomeWidgetType } from "@/enums/home-widget";
 import type { HomeEditorTarget, HomeWidget, HomeWidgetOptions } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import HomeWidgetCatalogue from "@/components/dashboard/home/catalogue/HomeWidgetCatalogue.vue";
 import HomeEditorControls from "@/components/dashboard/home/editor/HomeEditorControls.vue";

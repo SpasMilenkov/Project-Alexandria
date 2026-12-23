@@ -2,7 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { WrappedCardType } from "@/enums/wrapped-card-type";
 import { formatSongsPlayed } from "@/features/media/play-counts";

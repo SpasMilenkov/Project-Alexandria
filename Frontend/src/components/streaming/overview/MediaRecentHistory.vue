@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 
 import type { StreamHistoryResponse } from "@/api/streaming";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { coverSeed } from "@/features/media/generated-cover";
 import { groupByDay } from "@/features/media/overview";
 import { mediaOverviewHistory } from "@/queries/media-overview";

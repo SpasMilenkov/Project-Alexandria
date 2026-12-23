@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 
 import type { HomeWidget } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import WrappedArt from "@/components/streaming/wrapped/art/WrappedArt.vue";
 import { useHomeWidgetPreview, useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";

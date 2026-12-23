@@ -48,7 +48,7 @@ This file holds the full detail, including the rules that bite most often.
 - Numeric enums live in `src/enums/*` and re-export from the barrel. Never hand-write string
   unions for backend enums.
 - Transient auth 401/403s during token refresh are suppressed from UI error states via the
-  shared `isAuthError(err: unknown)` helper pattern — copy it, don't reinvent casts.
+  shared `isAuthError` helper. Import it from `@/api/errors`, never write a local copy.
 
 ## Components & UI
 

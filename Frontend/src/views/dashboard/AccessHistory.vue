@@ -5,7 +5,7 @@ import { computed, useTemplateRef } from "vue";
 import type { AuditExportFormat } from "@/enums/audit-export-format";
 
 import { type AuditExportBounds, activityApi } from "@/api/activity";
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import ActivityCalendar from "@/components/dashboard/audit/ActivityCalendar.vue";
 import AuditExportMenu from "@/components/dashboard/audit/AuditExportMenu.vue";

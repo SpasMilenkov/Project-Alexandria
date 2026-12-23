@@ -3,7 +3,7 @@ import { computed } from "vue";
 
 import type { HomeWidget } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { homeStorage } from "@/queries/home-widgets";

@@ -5,7 +5,7 @@ import { computed, defineAsyncComponent, ref, watch } from "vue";
 import type { FileResult } from "@/api/file";
 import type { HomeWidget } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import FileUploadModal from "@/components/dashboard/file-system/Modals/FileUploadModal.vue";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";

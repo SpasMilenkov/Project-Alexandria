@@ -2,7 +2,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import ConfirmModal from "@/components/dashboard/ConfirmModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
