@@ -46,6 +46,16 @@ export const useRestrictUser = defineMutation(() => {
   });
 });
 
+export const useLiftRestriction = defineMutation(() => {
+  const queryCache = useQueryCache();
+  return useMutation({
+    mutation: (userId: string) => userApi.liftRestriction(userId),
+    onSuccess() {
+      queryCache.invalidateQueries({ key: USER_QUERY_KEYS.root });
+    },
+  });
+});
+
 export const useDeleteUsers = defineMutation(() => {
   const queryCache = useQueryCache();
   return useMutation({

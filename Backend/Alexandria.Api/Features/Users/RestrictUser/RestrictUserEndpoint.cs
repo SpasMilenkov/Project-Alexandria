@@ -6,7 +6,7 @@ namespace Alexandria.Api.Features.Users.RestrictUser;
 sealed class RestrictUserRequest
 {
     public Guid UserId { get; set; }
-    public DateTime LockoutEndDate { get; set; }
+    public DateTimeOffset LockoutEndDate { get; set; }
 }
 
 sealed class RestrictUserEndpoint(IUserManagementService userManagementService) : Endpoint<RestrictUserRequest>
@@ -19,7 +19,7 @@ sealed class RestrictUserEndpoint(IUserManagementService userManagementService) 
 
     public override async Task HandleAsync(RestrictUserRequest req, CancellationToken ct)
     {
-        await userManagementService.RestrictUserAsync(req.UserId, req.LockoutEndDate, ct);
+        await userManagementService.RestrictUserAsync(req.UserId, req.LockoutEndDate.UtcDateTime, ct);
 
         await Send.OkAsync(new { Message = "User restricted successfully" }, ct);
     }

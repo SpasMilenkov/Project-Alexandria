@@ -23,9 +23,15 @@ public interface IUserManagementService
     /// <exception cref="LastAdminException">The role change would leave no administrator who can sign in.</exception>
     Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default);
 
+    /// <summary>Keeps the account from signing in until the date and ends its sessions.</summary>
     /// <exception cref="UserNotFoundException">No account has this id.</exception>
     /// <exception cref="LastAdminException">The restriction would leave no administrator who can sign in.</exception>
     Task RestrictUserAsync(Guid userId, DateTime restrictionEndDate, CancellationToken ct = default);
+
+    /// <summary>Lets the account sign in again. Also succeeds when it has no restriction.</summary>
+    /// <exception cref="UserNotFoundException">No account has this id.</exception>
+    Task LiftRestrictionAsync(Guid userId, CancellationToken ct = default);
+
     Task<UserProfileDto> GetUserProfileAsync(Guid userId, CancellationToken ct = default);
 
     Task<UserProfileStatsDto> GetProfileStatsAsync(Guid userId, CancellationToken ct = default);

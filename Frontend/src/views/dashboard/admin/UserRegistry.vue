@@ -296,7 +296,7 @@
       v-if="activeModal.type === 'restrict'"
       :open="true"
       :user="activeModal.user"
-      :loading="isRestricting"
+      :loading="isRestricting || isLiftingRestriction"
       @close="closeModal"
       @submit="submitRestrict"
     />
@@ -335,7 +335,13 @@ import {
   sortByOptions,
   useUserRegistryFilters,
 } from "@/features/users/registry-filters";
-import { useCreateUser, useDeleteUsers, useRestrictUser, useUpdateUser } from "@/mutations/user";
+import {
+  useCreateUser,
+  useDeleteUsers,
+  useLiftRestriction,
+  useRestrictUser,
+  useUpdateUser,
+} from "@/mutations/user";
 import { USER_QUERY_KEYS } from "@/queries/user";
 import { formatCount } from "@/utils/count";
 
@@ -479,6 +485,8 @@ const selectedUserIds = ref<string[]>([]);
 const { mutateAsync: createUserMutation, isLoading: isCreating } = useCreateUser();
 const { mutateAsync: updateUserMutation, isLoading: isUpdating } = useUpdateUser();
 const { mutateAsync: restrictUserMutation, isLoading: isRestricting } = useRestrictUser();
+const { mutateAsync: liftRestrictionMutation, isLoading: isLiftingRestriction } =
+  useLiftRestriction();
 const { mutateAsync: deleteUsersMutation, isLoading: isDeleting } = useDeleteUsers();
 
 // Modal state
@@ -537,12 +545,14 @@ const submitRestrict = async (data: RestrictUserSchema | { userId: string }) => 
   const isLifting = !("lockoutEndDate" in data);
 
   try {
-    const lockoutEndDate =
-      "lockoutEndDate" in data ? data.lockoutEndDate.toString() : new Date(0).toISOString();
-    await restrictUserMutation({ lockoutEndDate, userId: data.userId });
     if (isLifting) {
+      await liftRestrictionMutation(data.userId);
       toast.success(`Lifted the restriction on ${handle}`);
     } else {
+      await restrictUserMutation({
+        lockoutEndDate: data.lockoutEndDate.toString(),
+        userId: data.userId,
+      });
       toast.success(`Restricted ${handle}`, "They can't sign in until the restriction ends.");
     }
     closeModal();

@@ -1,4 +1,6 @@
+using Alexandria.Api.Features.Users.RestrictUser;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Users;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
@@ -65,6 +67,48 @@ public class RestrictUserTests
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         await _refreshTokens.DidNotReceiveWithAnyArgs().RevokeUserTokensAsync(default, default);
+    }
+
+    [Fact]
+    public async Task LiftRestrictionAsync_restrictedUser_clearsTheDatesAndKeepsSessions()
+    {
+        _user.LockoutStartedAt = DateTime.UtcNow.AddDays(-1);
+        _userManager.SetLockoutEnabledAsync(_user, true).Returns(IdentityResult.Success);
+        _userManager.SetLockoutEndDateAsync(_user, null).Returns(IdentityResult.Success);
+
+        await CreateSut().LiftRestrictionAsync(_user.Id, TestContext.Current.CancellationToken);
+
+        await _userManager.Received(1).SetLockoutEndDateAsync(_user, null);
+        await _refreshTokens.DidNotReceiveWithAnyArgs().RevokeUserTokensAsync(default, default);
+        _user.LockoutStartedAt.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task LiftRestrictionAsync_unknownUser_throwsNotFound()
+    {
+        var act = () => CreateSut().LiftRestrictionAsync(Guid.NewGuid(), TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<UserNotFoundException>();
+    }
+
+    [Fact]
+    public void Validate_futureEndDate_isValid()
+    {
+        IsValidEndDate(new RestrictUserRequestValidator(), DateTimeOffset.UtcNow.AddDays(1)).Should().BeTrue();
+    }
+
+    [Fact]
+    public void Validate_dateThatPassedAfterTheValidatorWasCreated_isInvalid()
+    {
+        var validator = new RestrictUserRequestValidator();
+        var justPassed = DateTimeOffset.UtcNow;
+
+        IsValidEndDate(validator, justPassed).Should().BeFalse();
+    }
+
+    private bool IsValidEndDate(RestrictUserRequestValidator validator, DateTimeOffset endsAt)
+    {
+        return validator.Validate(new RestrictUserRequest { UserId = _user.Id, LockoutEndDate = endsAt }).IsValid;
     }
 
     private UserManagementService CreateSut()

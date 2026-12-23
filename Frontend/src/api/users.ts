@@ -77,6 +77,10 @@ export const userApi = {
       params: query,
     }),
 
+  liftRestriction: async (userId: string): Promise<void> => {
+    await api.delete(`/users/${userId}/restriction`);
+  },
+
   restrictUser: async (userId: string, lockoutEndDate: string): Promise<void> => {
     await api.patch("/users/restrict", {
       lockoutEndDate,
