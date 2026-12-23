@@ -1,4 +1,5 @@
 import type { StatsBucket } from "@/enums";
+import type { JobStatusCount } from "@/types/job-status-count";
 
 import { api } from "./client";
 
@@ -15,11 +16,6 @@ export interface PreviewsOverviewResponse {
 // Backend JobType ordinals for the preview workers
 export const PREVIEW_JOB_TYPE = { DocumentPreview: 1, MediaPreview: 2 } as const;
 export type PreviewJobType = (typeof PREVIEW_JOB_TYPE)[keyof typeof PREVIEW_JOB_TYPE];
-
-export interface JobStatusCount {
-  status: number;
-  count: number;
-}
 
 export interface PreviewJobDurationStats {
   avgMinutes: number;

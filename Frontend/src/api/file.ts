@@ -10,7 +10,7 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { logger } from "@/utils/logger";
 
-import type { PaginatedResponse } from "./directory";
+import type { PaginatedResponse, UserDto } from "./directory";
 import type { TagDto } from "./tag";
 
 import { api } from "./client";
@@ -146,12 +146,6 @@ export interface FileVersionDto {
   isPasswordProtected: boolean;
   // Set when this version has a manual cover
   coverUpdatedAt?: string | null;
-}
-
-export interface UserDto {
-  id: string;
-  name: string;
-  email: string;
 }
 
 // New upload flow types

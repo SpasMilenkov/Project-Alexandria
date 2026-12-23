@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { ToastLevel } from "@/enums";
 import { useSettingsStore } from "@/stores/settings";
 
 //oxlint-disable-next-line max-lines-per-function, oxlint-disable-next-line max-statements
@@ -25,7 +26,7 @@ describe("useSettingsStore", () => {
     expect(store.gridIconSize).toBe(48);
     expect(store.listIconSize).toBe(20);
     expect(store.skipDeleteConfirmation).toBe(false);
-    expect(store.toastLevel).toBe("all");
+    expect(store.toastLevel).toBe(ToastLevel.All);
     expect(store.isAppearanceSectionOpen).toBe(true);
     expect(store.isBehaviorSectionOpen).toBe(true);
   });
@@ -306,8 +307,8 @@ describe("useSettingsStore", () => {
   describe("toastLevel", () => {
     it("setToastLevel updates the value", () => {
       const store = useSettingsStore();
-      store.setToastLevel("silent");
-      expect(store.toastLevel).toBe("silent");
+      store.setToastLevel(ToastLevel.Silent);
+      expect(store.toastLevel).toBe(ToastLevel.Silent);
     });
   });
 
@@ -328,7 +329,7 @@ describe("useSettingsStore", () => {
       const store = useSettingsStore();
       store.syncBehaviorFromServer({
         skipDeleteConfirmation: false,
-        toastLevel: "all",
+        toastLevel: ToastLevel.All,
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: true,
         autoPlaylistMinTracks: 10,
@@ -363,7 +364,7 @@ describe("useSettingsStore", () => {
       const store = useSettingsStore();
       store.syncBehaviorFromServer({
         skipDeleteConfirmation: false,
-        toastLevel: "all",
+        toastLevel: ToastLevel.All,
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: false,
         autoPlaylistMinTracks: 3,
@@ -469,7 +470,7 @@ describe("useSettingsStore", () => {
       const store = useSettingsStore();
       store.syncBehaviorFromServer({
         skipDeleteConfirmation: true,
-        toastLevel: "errors-only",
+        toastLevel: ToastLevel.ErrorsOnly,
         allowAutoTagRegression: false,
         allowAutomaticMetadataOverwrite: false,
         autoPlaylistMinTracks: 10,
@@ -477,7 +478,7 @@ describe("useSettingsStore", () => {
         autoPlaylistMinAlbumTracks: 2,
       });
       expect(store.skipDeleteConfirmation).toBe(true);
-      expect(store.toastLevel).toBe("errors-only");
+      expect(store.toastLevel).toBe(ToastLevel.ErrorsOnly);
     });
 
     it("syncFromServer updates both appearance and behavior", () => {
@@ -500,7 +501,7 @@ describe("useSettingsStore", () => {
           thumbnailsEnabled: true,
           transparencyEnabled: true,
         },
-        { skipDeleteConfirmation: true, toastLevel: "silent" },
+        { skipDeleteConfirmation: true, toastLevel: ToastLevel.Silent },
       );
       expect(store.accentColor).toBe("red");
       expect(store.skipDeleteConfirmation).toBe(true);
@@ -510,9 +511,9 @@ describe("useSettingsStore", () => {
   describe("updateSettings", () => {
     it("updates only the provided fields", () => {
       const store = useSettingsStore();
-      store.updateSettings({ accentColor: "purple", toastLevel: "errors-only" });
+      store.updateSettings({ accentColor: "purple", toastLevel: ToastLevel.ErrorsOnly });
       expect(store.accentColor).toBe("purple");
-      expect(store.toastLevel).toBe("errors-only");
+      expect(store.toastLevel).toBe(ToastLevel.ErrorsOnly);
       expect(store.gridIconSize).toBe(48);
     });
 
@@ -604,11 +605,11 @@ describe("useSettingsStore", () => {
     it("resets only behavior fields", () => {
       const store = useSettingsStore();
       store.setSkipDeleteConfirmation(true);
-      store.setToastLevel("silent");
+      store.setToastLevel(ToastLevel.Silent);
       store.setAccentColor("blue");
       store.resetBehaviorSettings();
       expect(store.skipDeleteConfirmation).toBe(false);
-      expect(store.toastLevel).toBe("all");
+      expect(store.toastLevel).toBe(ToastLevel.All);
       expect(store.accentColor).toBe("blue");
     });
   });

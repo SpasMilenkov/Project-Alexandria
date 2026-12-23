@@ -130,12 +130,6 @@ export interface SearchDirectoryRequest {
 }
 
 // Response types
-export interface UserDto {
-  id: string;
-  email: string;
-  name: string;
-}
-
 export interface PaginatedResponse<T> {
   items: T[];
   currentPage: number;

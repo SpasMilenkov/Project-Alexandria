@@ -1,5 +1,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { ToastLevel } from "@/enums";
 import { TAB_ICON_MATCH_ACCENT, useSettingsStore } from "@/stores/settings";
 
 export type SettingsSectionId =
@@ -162,10 +163,10 @@ const buildSearchIndex = (
     section: "behavior",
     title: "Notification chatter",
     value: () => {
-      if (settingsStore.toastLevel === "errors-only") {
+      if (settingsStore.toastLevel === ToastLevel.ErrorsOnly) {
         return "Errors only";
       }
-      if (settingsStore.toastLevel === "silent") {
+      if (settingsStore.toastLevel === ToastLevel.Silent) {
         return "Silent";
       }
       return "All";

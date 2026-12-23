@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 
 import type { AppearanceSettings, BehaviorSettings } from "@/api/settings";
 
+import { ToastLevel } from "@/enums";
 import { releaseBackgroundImageObjectUrl } from "@/features/appearance/background-image";
 import { clamp } from "@/utils/math";
 
@@ -157,27 +158,25 @@ export const AVAILABLE_BACKGROUNDS: BackgroundPreset[] = [
 
 export type BackgroundName = string;
 
-export type ToastLevel = "all" | "errors-only" | "silent";
-
 export const TOAST_LEVELS = [
   {
     description: "Success, errors, info — the full play-by-play",
     icon: "i-lucide-bell-ring",
     label: "Tell me everything",
-    value: "all",
+    value: ToastLevel.All,
   },
   {
     description: "Stay quiet unless something actually goes wrong",
     icon: "i-lucide-bell-dot",
     label: "Only when it hurts",
-    value: "errors-only",
+    value: ToastLevel.ErrorsOnly,
   },
   {
     description:
       "No notifications at all. (Critical operations such as login, uploads and file restoration are always shown.)",
     icon: "i-lucide-bell-off",
     label: "Zen mode",
-    value: "silent",
+    value: ToastLevel.Silent,
   },
 ] as const;
 
@@ -222,7 +221,7 @@ const DEFAULT_CORNER_RADIUS = 0.25;
 const DEFAULT_GRID_ICON_SIZE = 48;
 const DEFAULT_LIST_ICON_SIZE = 20;
 const DEFAULT_SKIP_DELETE_CONFIRMATION = false;
-const DEFAULT_TOAST_LEVEL: ToastLevel = "all";
+const DEFAULT_TOAST_LEVEL = ToastLevel.All;
 const DEFAULT_ALLOW_AUTO_TAG_REGRESSION = false;
 const DEFAULT_ALLOW_AUTOMATIC_METADATA_OVERWRITE = false;
 const DEFAULT_AUTO_PLAYLIST_MIN_TRACKS = 10;

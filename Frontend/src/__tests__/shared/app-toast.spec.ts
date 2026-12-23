@@ -5,6 +5,7 @@ import { type App, createApp, defineComponent, isVNode } from "vue";
 
 import { ApiError } from "@/api/errors";
 import { type AppToast, useAppToast } from "@/composables/useAppToast";
+import { ToastLevel } from "@/enums";
 import { TOAST_SOURCES, type ToastSource } from "@/features/toast/sources";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -175,7 +176,7 @@ describe("useAppToast", () => {
     it("keeps errors and warnings but drops confirmations on errors-only", async () => {
       const mounted = mountToast();
 
-      mounted.settings.toastLevel = "errors-only";
+      mounted.settings.toastLevel = ToastLevel.ErrorsOnly;
 
       mounted.appToast.success("Saved");
       mounted.appToast.info("Copied");
@@ -192,7 +193,7 @@ describe("useAppToast", () => {
     it("shows nothing at all when silent", async () => {
       const mounted = mountToast();
 
-      mounted.settings.toastLevel = "silent";
+      mounted.settings.toastLevel = ToastLevel.Silent;
 
       mounted.appToast.error("Couldn't save");
       mounted.appToast.track("Uploading").fail("Couldn't upload");
@@ -230,7 +231,7 @@ describe("useAppToast", () => {
     it("surfaces a failure even when progress was hidden by errors-only", async () => {
       const mounted = mountToast("metadata");
 
-      mounted.settings.toastLevel = "errors-only";
+      mounted.settings.toastLevel = ToastLevel.ErrorsOnly;
 
       const progress = mounted.appToast.track("Updating 3 tracks…");
       await flushPromises();

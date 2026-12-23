@@ -56,6 +56,7 @@ import { PlaylistSort } from "./playlist-sort";
 import { ServiceType } from "./service-type";
 import { StatsBucket } from "./stats-bucket";
 import { TextPreviewTruncation } from "./text-preview-truncation";
+import { ToastLevel } from "./toast-level";
 import { WrappedCardType } from "./wrapped-card-type";
 
 export type { SortBy, SortDirection, PreviewKind, UserRole };
@@ -111,5 +112,6 @@ export {
   ServiceType,
   StatsBucket,
   TextPreviewTruncation,
+  ToastLevel,
   WrappedCardType,
 };

@@ -276,6 +276,8 @@ import { useQuery } from "@pinia/colada";
 import { computed, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 
+import type { FileVersionDto } from "@/api/file";
+
 import { AudioRung, VideoRung } from "@/api/policy";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import DetailsSection from "@/components/common/details/DetailsSection.vue";
@@ -288,16 +290,6 @@ import { getVersionsForFile } from "@/queries/files";
 import { formatCount } from "@/utils/count";
 import { getFileTypeReadable } from "@/utils/files/mimetype";
 import { formatBytes } from "@/utils/size";
-
-interface FileVersionDto {
-  id: string;
-  versionNumber: number;
-  size: number | string;
-  mimeType: string;
-  isDeleted: boolean;
-  isEncrypted: boolean;
-  isPasswordProtected: boolean;
-}
 
 const { fileId, fileName, currentVersionNumber } = defineProps<{
   fileId: string;

@@ -330,7 +330,10 @@ export const fixture = async (
         skipDeleteConfirmation: false,
         toastLevel: 0,
         allowAutoTagRegression: false,
+        allowAutomaticMetadataOverwrite: false,
         autoPlaylistMinTracks: 10,
+        autoPlaylistMinArtistTracks: 2,
+        autoPlaylistMinAlbumTracks: 2,
       };
     }
 
