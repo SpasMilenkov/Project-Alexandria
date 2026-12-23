@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, reactive, useTemplateRef, watch } from "vue";
 
 import type { UserDetailsDto } from "@/types/user";
 
@@ -87,7 +87,7 @@ const emit = defineEmits<{
   close: [confirmed: boolean];
 }>();
 
-const form = ref();
+const form = useTemplateRef("form");
 
 // Local form state — the parent has no idea this exists
 const state = reactive<UpdateUserSchema>({

@@ -81,7 +81,7 @@
 import type { CalendarDate } from "@internationalized/date";
 import type { FormSubmitEvent } from "@nuxt/ui";
 
-import { reactive, ref, shallowRef, watch } from "vue";
+import { reactive, useTemplateRef, watch } from "vue";
 
 import type { UserDetailsDto } from "@/types/user";
 
@@ -102,8 +102,8 @@ const emit = defineEmits<{
 
 useModalBackGuard(() => emit("close", false));
 
-const form = ref();
-const lockoutEndDateInput = shallowRef();
+const form = useTemplateRef("form");
+const lockoutEndDateInput = useTemplateRef("lockoutEndDateInput");
 
 const state = reactive<{ lockoutEndDate: CalendarDate | undefined; userId: string }>({
   lockoutEndDate: undefined,
