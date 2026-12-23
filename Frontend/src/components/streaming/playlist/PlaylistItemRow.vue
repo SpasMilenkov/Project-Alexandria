@@ -129,29 +129,29 @@ const showThumbnail = computed(
 );
 const thumbUrl = computed(() => fileApi.getThumbnailUrl(item.fileId));
 
-function onDragStart(e: DragEvent) {
+const onDragStart = (e: DragEvent) => {
   e.dataTransfer?.setData("text/plain", item.id);
   emit("dragStart", item.id);
-}
+};
 
-function onDragEnd() {
+const onDragEnd = () => {
   isDragOver.value = false;
   emit("dragEnd");
-}
+};
 
-function onDragOver() {
+const onDragOver = () => {
   if (draggedItemId !== item.id) {
     isDragOver.value = true;
     emit("dragOver", item.id);
   }
-}
+};
 
-function onDragLeave() {
+const onDragLeave = () => {
   isDragOver.value = false;
-}
+};
 
-function onDrop() {
+const onDrop = () => {
   isDragOver.value = false;
   emit("drop", item.id);
-}
+};
 </script>

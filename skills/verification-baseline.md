@@ -33,7 +33,7 @@ agent misjudge what is new. Record only what you actually ran; leave an entry's 
 in place when you did not re-run that check.
 
 - `pnpm type-check`: clean as of 2026-12-23. Any error is a regression.
-- `pnpm lint` (oxlint), observed 2026-12-23: 0 errors and 103 warnings repo-wide
+- `pnpm lint` (oxlint), observed 2026-12-23: 0 errors and 97 warnings repo-wide
   (uninitialized declarations, statement counts, `no-continue`). Any error is a regression. Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
