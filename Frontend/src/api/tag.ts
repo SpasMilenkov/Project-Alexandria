@@ -34,16 +34,6 @@ export const FACET_LABELS: Record<number, string> = {
   [TAG_FACET.Mood]: "Mood",
 };
 
-export interface PaginatedTagsResponse {
-  tags: TagDto[];
-  currentPage: number;
-  pageSize: number;
-  totalCount: number;
-  totalPages: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
-}
-
 export interface CreateTagResponse {
   id: string;
   name: string;
@@ -71,26 +61,6 @@ export interface AddTagsResponse {
   message: string;
 }
 
-export interface FileDto {
-  id: string;
-  name: string;
-  path: string;
-  mimeType: string;
-  size: string;
-  createdAt: string;
-  hasPreview: boolean;
-  tags: TagDto[];
-}
-
-export interface PaginatedFilesResponse {
-  files: FileDto[];
-  currentPage: number;
-  pageSize: number;
-  totalCount: number;
-  totalPages: number;
-  hasPrevious: boolean;
-  hasNext: boolean;
-}
 export const tagApi = {
   // Create a new tag
   createTag: (data: CreateTagSchema): Promise<CreateTagResponse> =>

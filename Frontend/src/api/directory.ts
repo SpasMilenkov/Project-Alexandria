@@ -39,11 +39,6 @@ export interface DirectorySummaryDto {
   systemKind?: DirectorySystemKind | null;
 }
 
-export interface RootContentDto {
-  directories: DirectorySummaryDto;
-  files: FileSummary;
-}
-
 export interface DirectoryDto {
   id: string;
   isStarred: boolean;
@@ -71,14 +66,6 @@ export interface DirectoryFavoriteResponse {
 
 export interface GetDirectoryResponse {
   directory: DirectorySummaryDto;
-}
-
-export interface GetDirectoryWithChildrenResponse {
-  directory: DirectoryDto;
-}
-
-export interface ListRootDirectoriesResponse {
-  directories: string[];
 }
 
 // Export enum DirectorySortBy {
