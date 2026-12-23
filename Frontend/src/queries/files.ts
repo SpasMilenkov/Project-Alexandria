@@ -4,6 +4,7 @@ import type { FileSearchQuery } from "@/schemas/search";
 import type { PaginationParams } from "@/types/pagination-params";
 
 import { type PreviewResultDto, fileApi } from "@/api/file";
+import { QUERY_RETRIES } from "@/queries/retry";
 import { routesToPreviewWorker } from "@/utils/files/mime-catalog";
 
 export const FILES_QUERY_KEYS = {
@@ -149,6 +150,9 @@ export const getPreviewByVersion = defineQueryOptions(
   }) => ({
     key: FILES_QUERY_KEYS.previewByVersion(fileId, versionId),
     query: () => fileApi.getPreviewByVersion(fileId, versionId),
+    // The first request starts the preview worker and answers 404 until it is done, so unlike
+    // other queries this one retries a 404 too.
+    retry: QUERY_RETRIES,
     staleTime: previewStaleTime(mimeType, cached),
     gcTime: 24 * 60 * 60 * 1000, // 24h, keeps scroll-back from refetching within a session
   }),
