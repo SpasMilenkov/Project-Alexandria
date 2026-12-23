@@ -97,6 +97,18 @@ public class MimeCatalogTests
     }
 
     [Fact]
+    public void PdfPreview_categories_matchDocumentWorkerRouting()
+    {
+        foreach (var category in Enum.GetValues<FileCategory>())
+        {
+            var routingKey = PreviewService.WorkerRoutingKey(category, "type/subtype");
+            var routedToDocuments = routingKey?.StartsWith("document.", StringComparison.Ordinal) ?? false;
+
+            routedToDocuments.Should().Be(MimeCategories.HasPdfPreview(category), category.ToString());
+        }
+    }
+
+    [Fact]
     public void PagedPreview_coversPagedCategories_andLeavesSpreadsheetsOut()
     {
         foreach (var (category, matcher) in MimeCategories.AllRules)
@@ -141,6 +153,7 @@ public class MimeCatalogTests
             ["autoTag"] = ToJson(AutoTagSupportedFileTypes.Supported),
             ["documentMetadata"] = ToJson(DocumentMetadataFileTypes.Supported),
             ["books"] = ToJson(DocumentMetadataFileTypes.Books),
+            ["pdfPreview"] = ToJson(MimeCategories.PdfPreview),
             ["pagedPreview"] = PagedPreviewJson(),
             ["groups"] = groups
         };

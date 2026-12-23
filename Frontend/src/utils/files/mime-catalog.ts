@@ -27,6 +27,7 @@ const PREVIEW_WORKER = toMatcher(catalog.previewWorker);
 const AUTO_TAG = toMatcher(catalog.autoTag);
 const DOCUMENT_METADATA = toMatcher(catalog.documentMetadata);
 const BOOKS = toMatcher(catalog.books);
+const PDF_PREVIEW = toMatcher(catalog.pdfPreview);
 const PAGED_PREVIEW = toMatcher(catalog.pagedPreview);
 
 /** Every policy group in backend declaration order. */
@@ -61,6 +62,13 @@ export const routesToPreviewWorker = (mimeType: string | null | undefined): bool
   const canonical = canonicalizeMime(mimeType);
 
   return canonical.length > 0 && matches(PREVIEW_WORKER, canonical);
+};
+
+/** True when this type's preview is a PDF, so it shows in the browser's PDF viewer. */
+export const hasPdfPreview = (mimeType: string | null | undefined): boolean => {
+  const canonical = canonicalizeMime(mimeType);
+
+  return canonical.length > 0 && matches(PDF_PREVIEW, canonical);
 };
 
 /** How many pages a document, presentation or PDF preview keeps; links can't open past it. */

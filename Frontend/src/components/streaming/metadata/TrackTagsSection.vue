@@ -125,13 +125,13 @@ import { useTagSearch } from "@/composables/useTagSearch";
 import { quoted } from "@/features/toast/format";
 import { getTagsForFile } from "@/queries/tags";
 import { formatCount } from "@/utils/count";
-import { isAutoTagSupportedFileType } from "@/utils/files/mimetype";
+import { isAutoTagSupportedMime } from "@/utils/files/mime-catalog";
 
 const { file } = defineProps<{ file: MediaFileDto }>();
 
 const trackLabel = computed(() => quoted(file.title || file.fileName));
 
-const isAudioFile = computed(() => isAutoTagSupportedFileType(file.mimeType));
+const isAudioFile = computed(() => isAutoTagSupportedMime(file.mimeType));
 const isDesktop = useMediaQuery("(min-width: 768px)");
 
 const { autoTag, isAutoTagging, isAutoTaggingEnabled } = useAutoTag({

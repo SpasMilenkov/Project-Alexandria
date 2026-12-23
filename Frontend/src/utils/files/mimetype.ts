@@ -1,13 +1,6 @@
 import { formatBytes } from "@/utils/size";
 
-import {
-  canonicalizeMime,
-  isAutoTagSupportedMime,
-  isBookMime,
-  isDocumentMetadataSupportedMime,
-  policyGroupOf,
-  routesToPreviewWorker,
-} from "./mime-catalog";
+import { canonicalizeMime, policyGroupOf, routesToPreviewWorker } from "./mime-catalog";
 
 export type FileGroup =
   | "Documents"
@@ -345,10 +338,6 @@ export const getFileTypeReadable = (mimeType: string, fileName?: string): string
   return MIME_META[canonical]?.label ?? labelFromMimeType(canonical, fileName);
 };
 
-/** Whether the auto-tag trigger should be offered; the rule comes from the backend catalog. */
-export const isAutoTagSupportedFileType = (mimeType: string | null | undefined): boolean =>
-  isAutoTagSupportedMime(mimeType);
-
 /**
  * Whether a thumbnail can exist. Only types a preview worker renders ever get one, and asking
  * for any other type only yields a 404, so callers gate thumbnail requests on this.
@@ -360,39 +349,9 @@ export const isThumbnailSupportedMimeType = (mimeType: string | null | undefined
 export const isCaptureMetadataSupportedMimeType = (mimeType: string | null | undefined): boolean =>
   policyGroupOf(mimeType) === "Images";
 
-/** Whether the document worker reads properties (author, dates, counts) for this type. */
-export const isDocumentMetadataSupportedMimeType = (mimeType: string | null | undefined): boolean =>
-  isDocumentMetadataSupportedMime(mimeType);
-
 /** Whether the file is markdown, and so opens in the note editor. */
 export const isMarkdownMimeType = (mimeType: string | null | undefined): boolean =>
   canonicalizeMime(mimeType) === "text/markdown";
-
-/** Whether the type is an ebook (EPUB, Mobipocket, Kindle); the list comes from the backend catalog. */
-export const isEbookMimeType = (mimeType: string | null | undefined): boolean =>
-  isBookMime(mimeType);
-
-// The preview worker turns office documents and spreadsheets into PDF, so these all preview in
-// the browser's PDF viewer.
-const PDF_PREVIEW_MIMES = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.oasis.opendocument.text",
-  "application/rtf",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.oasis.opendocument.spreadsheet",
-  "text/csv",
-  "text/tab-separated-values",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/vnd.oasis.opendocument.presentation",
-]);
-
-/** Whether the file's preview is a PDF, so it can open at a page. */
-export const isPdfPreviewMimeType = (mimeType: string | null | undefined): boolean =>
-  PDF_PREVIEW_MIMES.has(canonicalizeMime(mimeType));
 
 export interface GroupedMimeSizeResult {
   categories: FileGroup[];

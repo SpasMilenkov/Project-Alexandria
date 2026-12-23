@@ -135,7 +135,7 @@
 
     <!-- PDF Preview -->
     <div
-      v-else-if="isPdfPreviewMimeType(mimeType) && previewUrl"
+      v-else-if="hasPdfPreview(mimeType) && previewUrl"
       class="relative h-[36rem] w-full overflow-hidden rounded-lg border border-gray-200/70 dark:border-gray-700/70"
     >
       <!-- Keyed by page, since the PDF viewer reads the fragment only when it loads. -->
@@ -166,7 +166,7 @@ import { useFileDownload } from "@/composables/useFileDownload";
 import { atPdfPage } from "@/features/notes/deep-links";
 import { FILES_QUERY_KEYS, getPreviewByVersion } from "@/queries/files";
 import { formatPlaybackTime } from "@/utils/date-formatters";
-import { isPdfPreviewMimeType } from "@/utils/files/mimetype";
+import { hasPdfPreview } from "@/utils/files/mime-catalog";
 
 import TextPreviewPane from "./TextPreviewPane.vue";
 

@@ -199,7 +199,7 @@
         v-if="hasDocumentMetadata"
         :file-id="displayFile.fileId"
         :version-id="detail.currentVersion.id"
-        :is-book="isEbookMimeType(detail.currentVersion.mimeType)"
+        :is-book="isBookMime(detail.currentVersion.mimeType)"
         :enabled="isOpen"
       />
 
@@ -249,11 +249,13 @@ import { getFile } from "@/queries/files";
 import { formatCalendarDate, formatTimeAgo } from "@/utils/date-formatters";
 import { getFileIcon } from "@/utils/files/icons";
 import {
+  isAutoTagSupportedMime,
+  isBookMime,
+  isDocumentMetadataSupportedMime,
+} from "@/utils/files/mime-catalog";
+import {
   getFileTypeReadable,
-  isAutoTagSupportedFileType,
   isCaptureMetadataSupportedMimeType,
-  isDocumentMetadataSupportedMimeType,
-  isEbookMimeType,
   isMarkdownMimeType,
 } from "@/utils/files/mimetype";
 import { formatBytes } from "@/utils/size";
@@ -314,7 +316,7 @@ const fileTypeLabel = computed(() => {
 
 // Supports tag-derivation (narrower than "is music"), so it only gates Auto-tag.
 const isAudioFile = computed(() =>
-  detail.value ? isAutoTagSupportedFileType(detail.value.currentVersion.mimeType) : false,
+  detail.value ? isAutoTagSupportedMime(detail.value.currentVersion.mimeType) : false,
 );
 
 // Encrypted versions are never read by the worker, so asking would only report "not read yet".
@@ -327,7 +329,7 @@ const hasCaptureMetadata = computed(() => {
 const hasDocumentMetadata = computed(() => {
   if (!detail.value || detail.value.currentVersion.isEncrypted) return false;
 
-  return isDocumentMetadataSupportedMimeType(detail.value.currentVersion.mimeType);
+  return isDocumentMetadataSupportedMime(detail.value.currentVersion.mimeType);
 });
 
 // The editor has no password step yet, so encrypted and locked notes stay download-only.
