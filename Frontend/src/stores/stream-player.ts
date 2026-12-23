@@ -16,7 +16,6 @@ import { createCommit } from "@/stores/player/commit";
 import { createEngineBridge } from "@/stores/player/engine-bridge";
 import { createHistory } from "@/stores/player/history";
 import { createIntents } from "@/stores/player/intents";
-import { migrateLegacyPlayer } from "@/stores/player/migrate";
 import { createNavigation } from "@/stores/player/navigation";
 import { createOrderManager } from "@/stores/player/order-manager";
 import { createQueue } from "@/stores/player/queue";
@@ -125,8 +124,6 @@ export const usePlayerStore = defineStore(
     };
     boundaryError = recovery.boundaryError;
     clearBusy = recovery.clearBusy;
-
-    migrateLegacyPlayer(state, commit.restamp);
 
     const activeFile = computed(() => state.nowPlaying.value?.file ?? null);
     const isAudio = computed(() => activeFile.value === null || isAudioFile(activeFile.value));
