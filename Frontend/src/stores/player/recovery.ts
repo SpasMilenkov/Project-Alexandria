@@ -255,5 +255,3 @@ export const createRecovery = (deps: RecoveryDeps) => {
     clearBusy,
   };
 };
-
-export type PlayerRecovery = ReturnType<typeof createRecovery>;

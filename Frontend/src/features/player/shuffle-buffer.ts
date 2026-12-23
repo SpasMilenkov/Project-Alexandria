@@ -14,8 +14,6 @@ export interface ScannedRange {
 export const alignRangeStart = (position: number): number =>
   Math.floor(Math.max(0, position) / SHUFFLE_RANGE_SIZE) * SHUFFLE_RANGE_SIZE;
 
-export const rangeKey = (start: number, sessionId: string): string => `${sessionId}:${start}`;
-
 export const isRangeCovered = (scanned: ScannedRange[], from: number, to: number): boolean =>
   scanned.some((r) => r.from <= from && r.to >= to);
 
@@ -38,27 +36,6 @@ export const markRangeScanned = (
     }
   }
   return merged;
-};
-
-export const nextBufferedPosition = (
-  entries: Map<number, MediaFileDto>,
-  from: number,
-  totalCount: number,
-): number | null => {
-  for (let pos = from; pos < totalCount; pos++) {
-    if (entries.has(pos)) return pos;
-  }
-  return null;
-};
-
-export const previousBufferedPosition = (
-  entries: Map<number, MediaFileDto>,
-  from: number,
-): number | null => {
-  for (let pos = from; pos >= 0; pos--) {
-    if (entries.has(pos)) return pos;
-  }
-  return null;
 };
 
 export const rangesToRetain = (
@@ -88,10 +65,3 @@ export const shouldPrefetchRange = (
   }
   return nextStart;
 };
-
-export const isNearBottom = (
-  scrollTop: number,
-  clientHeight: number,
-  scrollHeight: number,
-  threshold = 200,
-): boolean => scrollTop + clientHeight > scrollHeight - threshold;

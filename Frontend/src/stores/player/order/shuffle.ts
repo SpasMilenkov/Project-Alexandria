@@ -38,8 +38,6 @@ export type OpenShuffleOptions = {
   | { anchor?: never; avoidFirstFileId?: never }
 );
 
-export class ShuffleUnavailable extends Error {}
-
 // A retry replays the original request id. Ids minted after a 409 are kept per
 // original id too, so a lost fallback response is replayed instead of leaked.
 const derivedIds = new Map<string, string>();

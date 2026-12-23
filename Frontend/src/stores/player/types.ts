@@ -73,7 +73,6 @@ export interface ContextSnapshot {
 }
 
 export interface QueueEntry {
-  id: string;
   file: MediaFileDto;
   group: string | null;
 }

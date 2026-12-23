@@ -37,7 +37,7 @@ in place when you did not re-run that check.
   (uninitialized declarations, statement counts, `no-continue`). Any error is a regression. Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
-- `pnpm test:unit`, observed 2026-12-23: 1877 tests in 200 tracked files (`vitest run src`), one
+- `pnpm test:unit`, observed 2026-12-23: 1873 tests in 200 tracked files (`vitest run src`), one
   known failure:
   - `src/__tests__/home/landing.spec.ts` "uses Home for an unusable return URL:
     \"/missing-page\"". The `not-found` catch-all route (added 2026-11-14) matches every

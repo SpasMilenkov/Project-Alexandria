@@ -129,15 +129,6 @@ export const usePlayerStore = defineStore(
     const isAudio = computed(() => activeFile.value === null || isAudioFile(activeFile.value));
     const hasActiveFile = computed(() => state.nowPlaying.value !== null);
     const hasPrevious = computed(() => state.nowPlaying.value !== null);
-    const isStrip = computed(() => state.playerMode.value === "strip");
-    const isPlaylistSource = computed(() => (state.context.value?.ref.playlistId ?? null) !== null);
-    const sourceId = computed(() => {
-      const sourceContext = state.context.value?.ref ?? null;
-      if (!sourceContext) return null;
-      if (sourceContext.playlistId) return `playlist:${sourceContext.playlistId}`;
-      if (sourceContext.isVideo) return "library:video";
-      return "library:audio";
-    });
     const playingFrom = computed(() => {
       if (state.nowPlaying.value?.origin === "queue") return "Queue";
       return state.context.value?.label ?? "Queue";
@@ -314,9 +305,6 @@ export const usePlayerStore = defineStore(
       hasActiveFile,
       hasPrevious,
       hasNext,
-      isStrip,
-      isPlaylistSource,
-      sourceId,
       playingFrom,
       queueStatus,
       upNextItems,
@@ -330,7 +318,6 @@ export const usePlayerStore = defineStore(
       addPlaylistToQueue: intents.addPlaylistToQueue,
       removeFromQueue: intents.removeFromQueue,
       clearQueue: intents.clearQueue,
-      shuffleQueue: intents.shuffleQueue,
       enableShuffle: intents.enableShuffle,
       disableShuffle: intents.disableShuffle,
       toggleShuffle: intents.toggleShuffle,
@@ -358,7 +345,6 @@ export const usePlayerStore = defineStore(
       leaveVideo,
       takeVideoHandover,
       lastContextFile: state.lastContextFile,
-      flushHistory: () => engine.flushHistory(),
       play,
       pause,
       togglePlay,

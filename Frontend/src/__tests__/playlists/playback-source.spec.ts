@@ -4,10 +4,8 @@ import type { MediaFileDto } from "@/api/streaming";
 
 import { streamingApi } from "@/api/streaming";
 import {
-  describeSource,
   findPlaylistItemIndex,
   loadPlaylistAnchorPage,
-  loadPlaylistFirstPage,
   sameSource,
 } from "@/features/player/source";
 
@@ -61,20 +59,6 @@ describe("playlist-playback-source", () => {
     vi.clearAllMocks();
   });
 
-  it("loads the first page without any capped queue population", async () => {
-    filesMock.mockResolvedValueOnce(pageOf([makeFile("a")]));
-
-    await loadPlaylistFirstPage("pl-1");
-
-    expect(filesMock).toHaveBeenCalledWith({
-      page: 1,
-      pageSize: 50,
-      playlistId: "pl-1",
-      isVideo: false,
-      query: null,
-    });
-  });
-
   it("passes the exact file and item anchor for selected-item starts", async () => {
     filesMock.mockResolvedValueOnce(pageOf([]));
 
@@ -105,7 +89,5 @@ describe("playlist-playback-source", () => {
     ).toBe(false);
     expect(sameSource(null, null)).toBe(true);
     expect(sameSource(null, { isVideo: false, playlistId: null })).toBe(false);
-    expect(describeSource({ isVideo: true, playlistId: null })).toBe("library:video");
-    expect(describeSource({ isVideo: false, playlistId: "p" })).toBe("playlist:p");
   });
 });
