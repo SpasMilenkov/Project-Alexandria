@@ -1,6 +1,6 @@
 import type { MediaFileDto } from "@/api/streaming";
 
-import { LIBRARY_PAGE_SIZE } from "@/features/player/source";
+import { LIBRARY_PAGE_SIZE, libraryLabel } from "@/features/player/source";
 import { releaseShuffleSession } from "@/stores/player/order/shuffle";
 
 import type { PlayerState } from "./state";
@@ -128,9 +128,10 @@ export const migrateLegacyPlayer = (state: PlayerState, restamp: () => number) =
     const cursorPage = asNumber(legacy.cursorPage) ?? 1;
     const cursorOffset = asNumber(legacy.cursorOffset) ?? 0;
     const totalPages = asNumber(legacy.totalPages) ?? 0;
+    const ref = { isVideo, playlistId };
     state.context.value = {
-      ref: { isVideo, playlistId },
-      label: playlistId ? "Playlist" : isVideo ? "Video library" : "Music library",
+      ref,
+      label: playlistId ? "Playlist" : libraryLabel(ref),
       shuffled,
       anchor: fileId ? { fileId, playlistItemId: itemId } : null,
       cursor: shuffled ? shufflePosition : (cursorPage - 1) * LIBRARY_PAGE_SIZE + cursorOffset,

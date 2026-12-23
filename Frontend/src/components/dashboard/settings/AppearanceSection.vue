@@ -356,6 +356,13 @@ watch(isDark, (dark) => {
 const swatchFor = (bg: (typeof settingsStore.AVAILABLE_BACKGROUNDS)[number]) =>
   isDark.value ? bg.darkSwatch : bg.lightSwatch;
 
+// The system background has no swatch color of its own, so it gets the plain mode color.
+const swatchClass = (name: string) => {
+  if (name !== "system") return "";
+
+  return isDark.value ? "bg-zinc-900" : "bg-white";
+};
+
 const modeLabel = computed(() => (isDark.value ? "dark" : "light"));
 
 // Image upload, S3 flow
@@ -600,7 +607,7 @@ const backgroundTileClass = (name: string) => {
                 <span
                   class="w-full h-8 rounded border border-gray-200 dark:border-gray-600 relative block"
                   :style="bg.name !== 'system' ? { backgroundColor: swatchFor(bg) } : {}"
-                  :class="bg.name === 'system' ? (isDark ? 'bg-zinc-900' : 'bg-white') : ''"
+                  :class="swatchClass(bg.name)"
                 >
                   <span
                     v-if="!settingsStore.hasBackgroundImage && selectedBackground === bg.name"

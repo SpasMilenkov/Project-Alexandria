@@ -2,11 +2,7 @@
   <UModal
     :open="open"
     :title="user?.isLockedOut ? 'Remove Restriction' : 'Restrict Account'"
-    :description="
-      user
-        ? `@${user.userName} will be ${user.isLockedOut ? 'unlocked immediately' : 'locked until the chosen date'}`
-        : ''
-    "
+    :description="description"
     :close="{ onClick: () => emit('close', false) }"
     :ui="{ content: glassModalContent }"
   >
@@ -81,7 +77,7 @@
 import type { CalendarDate } from "@internationalized/date";
 import type { FormSubmitEvent } from "@nuxt/ui";
 
-import { reactive, useTemplateRef, watch } from "vue";
+import { computed, reactive, useTemplateRef, watch } from "vue";
 
 import type { UserDetailsDto } from "@/types/user";
 
@@ -118,6 +114,14 @@ watch(
   },
   { immediate: true },
 );
+
+const description = computed(() => {
+  if (!user) return "";
+
+  const outcome = user.isLockedOut ? "unlocked immediately" : "locked until the chosen date";
+
+  return `@${user.userName} will be ${outcome}`;
+});
 
 const handleConfirm = () => {
   if (user?.isLockedOut) {

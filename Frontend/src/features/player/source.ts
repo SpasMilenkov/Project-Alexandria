@@ -26,10 +26,11 @@ export const VIDEO_LIBRARY_LABEL = "Video library";
 export const libraryLabel = (ref: SourceDescriptor): string =>
   ref.isVideo ? VIDEO_LIBRARY_LABEL : AUDIO_LIBRARY_LABEL;
 
-export const describeSource = (descriptor: SourceDescriptor): string =>
-  descriptor.playlistId
-    ? `playlist:${descriptor.playlistId}`
-    : `library:${descriptor.isVideo ? "video" : "audio"}`;
+export const describeSource = (descriptor: SourceDescriptor): string => {
+  if (descriptor.playlistId) return `playlist:${descriptor.playlistId}`;
+
+  return descriptor.isVideo ? "library:video" : "library:audio";
+};
 
 export const isAudioFile = (file: MediaFileDto | null): boolean =>
   (file?.mimeType ?? "").startsWith("audio/");
