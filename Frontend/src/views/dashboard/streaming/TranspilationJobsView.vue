@@ -12,6 +12,7 @@ import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import TranspilationJobsGhost from "@/components/streaming/ghosts/TranspilationJobsGhost.vue";
 import MediaPolicyHint from "@/components/streaming/overview/MediaPolicyHint.vue";
 import { useAppToast } from "@/composables/useAppToast";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { JobStatus } from "@/enums/job-status";
 import { quoted } from "@/features/toast/format";
 import { stopTranspilationJob } from "@/mutations/streaming";
@@ -94,7 +95,11 @@ const query = computed<TranspilationJobQuery>(() => ({
   ...advancedParams.value,
 }));
 
-const { data, isLoading, error, refetch } = useQuery(() => getTranspilationJobs(query.value));
+const { data, isPending, error, refetch } = useQuery(() => ({
+  ...getTranspilationJobs(query.value),
+  // An empty page is not kept, or the next filter would look empty too while it loads.
+  placeholderData: (prev) => (prev?.items.length ? prev : undefined),
+}));
 const { mutateAsync: updateJobStatus } = stopTranspilationJob();
 
 const COUNT_STATUSES = [
@@ -138,12 +143,15 @@ const statusCounts = computed(() => {
 });
 const failedCount = computed(() => statusCounts.value.get(JobStatus.Failed) ?? 0);
 
+const refetchCounts = () =>
+  Promise.all([allCountQuery, ...statusCountQueries].map((count) => count.refetch()));
+
 const isRefreshing = ref(false);
 
 const handleRefresh = async () => {
   isRefreshing.value = true;
   try {
-    await refetch();
+    await Promise.all([refetch(), refetchCounts()]);
   } finally {
     isRefreshing.value = false;
   }
@@ -222,7 +230,18 @@ const applyPreset = (days: number) => {
 
 const jobs = computed(() => data.value?.items ?? []);
 
-const hasLive = computed(() => jobs.value.some((job) => job.status === JobStatus.Processing));
+const LIVE = new Set<JobStatus>([
+  JobStatus.Queued,
+  JobStatus.Processing,
+  JobStatus.CancellationRequested,
+]);
+
+const hasLive = computed(() => jobs.value.some((job) => LIVE.has(job.status)));
+
+// The counts take seven requests, so they run less often to stay well under the proxy's rate
+// limit. Idle pages keep a slow refresh to notice newly queued jobs.
+useLiveRefresh(refetch, () => (hasLive.value ? 5_000 : 30_000));
+useLiveRefresh(refetchCounts, () => (hasLive.value ? 15_000 : 30_000));
 
 interface JobGroup {
   versionId: string;
@@ -248,7 +267,7 @@ const groups = computed<JobGroup[]>(() => {
   }));
 });
 
-const isEmpty = computed(() => !isLoading.value && !error.value && groups.value.length === 0);
+const isEmpty = computed(() => data.value?.items.length === 0);
 
 const ATTENTION = new Set<JobStatus>([
   JobStatus.Queued,
@@ -310,8 +329,10 @@ watch(jobs, (next) => {
   for (const id of Object.keys(expandedError)) {
     if (!live.has(id)) delete expandedError[id];
   }
+
+  const versions = new Set(next.map((job) => job.versionId));
   for (const id of Object.keys(openOverrides)) {
-    if (!live.has(id)) delete openOverrides[id];
+    if (!versions.has(id)) delete openOverrides[id];
   }
 });
 
@@ -523,13 +544,6 @@ const mediaFilterOptions = [
             {{ formatCount(data?.totalCount ?? 0, "job") }}
           </p>
         </div>
-        <span
-          v-if="hasLive && !isLoading"
-          class="inline-flex h-6 items-center gap-2 rounded-full border border-gray-200/70 px-3 text-xs text-gray-600 dark:border-gray-700/70 dark:text-gray-400"
-        >
-          <span class="h-2 w-2 animate-pulse rounded-full bg-blue-500" />
-          Updating live
-        </span>
         <span class="flex-1" />
         <UTooltip text="Refresh jobs">
           <UButton
@@ -540,14 +554,14 @@ const mediaFilterOptions = [
             class="justify-center"
             aria-label="Refresh jobs"
             :loading="isRefreshing"
-            :disabled="isLoading"
+            :disabled="isPending"
             @click="handleRefresh"
           />
         </UTooltip>
       </div>
 
       <!-- Filters with live counts -->
-      <div v-if="!error && (isLoading || groups.length > 0 || isFiltered)">
+      <div v-if="isPending || groups.length > 0 || (data && isFiltered)">
         <div class="filter-tabs" role="tablist" aria-label="Status">
           <button
             v-for="opt in statusFilterOptions"
@@ -831,12 +845,15 @@ const mediaFilterOptions = [
       :class="{ 'flex flex-1 flex-col': isEmpty }"
     >
       <!-- Loading state -->
-      <div v-if="isLoading" class="flex items-center justify-center py-20">
+      <div v-if="isPending" class="flex items-center justify-center py-20">
         <BlockSpinner :size="24" class="text-gray-600 dark:text-gray-400" />
       </div>
 
-      <!-- Error state -->
-      <div v-else-if="error" class="flex flex-col items-center gap-3 px-4 py-20 text-center">
+      <!-- Error state. A failed background refresh keeps the rows that are already on screen. -->
+      <div
+        v-else-if="error && !data"
+        class="flex flex-col items-center gap-3 px-4 py-20 text-center"
+      >
         <UIcon name="i-lucide-circle-alert" class="w-12 h-12 text-red-400" />
         <p class="m-0 text-sm font-medium text-gray-900 dark:text-gray-100">Could not load jobs</p>
         <p class="m-0 text-xs text-gray-600 dark:text-gray-400">
@@ -847,6 +864,7 @@ const mediaFilterOptions = [
           color="neutral"
           variant="outline"
           size="sm"
+          :loading="isRefreshing"
           @click="handleRefresh"
         >
           Try again
