@@ -15,7 +15,7 @@
           :title="
             user?.isLockedOut
               ? 'The user will regain access immediately.'
-              : 'The user will be unable to sign in until this date passes.'
+              : 'The user will be unable to sign in until this date.'
           "
         />
 

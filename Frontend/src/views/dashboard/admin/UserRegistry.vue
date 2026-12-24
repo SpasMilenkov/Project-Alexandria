@@ -312,6 +312,7 @@
 </template>
 
 <script setup lang="ts">
+import { getLocalTimeZone } from "@internationalized/date";
 import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
@@ -549,8 +550,10 @@ const submitRestrict = async (data: RestrictUserSchema | { userId: string }) => 
       await liftRestrictionMutation(data.userId);
       toast.success(`Lifted the restriction on ${handle}`);
     } else {
+      // A bare date would be read as midnight on the server's clock, not the admin's.
+      const lockoutEnd = data.lockoutEndDate.toDate(getLocalTimeZone());
       await restrictUserMutation({
-        lockoutEndDate: data.lockoutEndDate.toString(),
+        lockoutEndDate: lockoutEnd.toISOString(),
         userId: data.userId,
       });
       toast.success(`Restricted ${handle}`, "They can't sign in until the restriction ends.");
