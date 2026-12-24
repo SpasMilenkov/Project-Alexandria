@@ -768,7 +768,8 @@ const handleUpdate = async (payload: PlaylistFormPayload) => {
       req: {
         name: payload.name,
         description: payload.description,
-        hasCover: Boolean(payload.coverFile),
+        // Sending false would remove the cover the playlist already has.
+        hasCover: payload.coverFile ? true : undefined,
       },
     });
 
