@@ -651,9 +651,9 @@
       @favorite="handleDirectoryFavorite"
       @navigate="handleNavigate"
       @rename="handleDirectoryRename"
-      @move="openTransferModal('move')"
-      @download="(ids) => handleDownload('dir', ids[0])"
-      @delete="handleDelete"
+      @move="(id) => openTransferModal('move', [], [id])"
+      @download="(ids) => downloadBulk([], ids)"
+      @delete="(ids) => handleDelete([], ids)"
     />
 
     <!-- shared rich tooltip — single controller for every FileItem and DirectoryItem trigger -->
@@ -1489,17 +1489,6 @@ const handleFileRename = async (fileId: string, originalName: string) => {
 
 const handleShare = (fileId: string, fileName: string) => {
   shareLinkModal.open({ fileId, fileName });
-};
-
-const handleDownload = async (type: "dir" | "file", emittedId?: string) => {
-  const isMulti = selectedCount.value > 1;
-  logger.log("emitted ids", emittedId);
-  if (isMulti || type === "dir") {
-    await downloadBulk([...selectedFiles.value], [...selectedDirectories.value]);
-    return;
-  }
-
-  if (emittedId) await downloadFile(emittedId);
 };
 
 const handleCopy = () => {
