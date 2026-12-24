@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 
 import type { StreamHistoryQuery } from "@/api/streaming";
 
+import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import StreamHistoryGhost from "@/components/streaming/ghosts/StreamHistoryGhost.vue";
@@ -26,7 +27,7 @@ const query = computed<StreamHistoryQuery>(() => ({
   pageSize,
 }));
 
-const { data, error, isLoading, refetch } = useQuery(() => getHistory(query.value));
+const { data, error, isLoading, isPending, refetch } = useQuery(() => getHistory(query.value));
 
 type HistoryEntry = NonNullable<NonNullable<typeof data.value>["items"]>[number];
 
@@ -130,25 +131,29 @@ const subtitleOf = (entry: HistoryEntry) => {
       </div>
     </div>
 
-    <div
-      v-if="isLoading"
-      class="rounded-xl border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface overflow-hidden divide-y divide-gray-100/50 dark:divide-gray-800/50"
-    >
-      <div v-for="n in 6" :key="n" class="flex items-center gap-4 px-4 py-3">
-        <USkeleton class="w-8 h-8 rounded-lg shrink-0" />
-        <USkeleton class="h-4 flex-1" />
-        <USkeleton class="h-5 w-24" />
-      </div>
+    <div v-if="isPending" class="flex items-center justify-center py-20">
+      <BlockSpinner
+        :size="24"
+        class="text-gray-600 dark:text-gray-400"
+        aria-label="Loading history"
+      />
     </div>
 
-    <div v-else-if="error" class="flex py-16">
+    <!-- A failed background refresh keeps the rows that are already on screen. -->
+    <div v-else-if="error && !data" class="flex py-16">
       <GlassEmptyState
         icon="i-lucide-circle-alert"
         title="Couldn't load history"
         description="Something went wrong while loading your history. Try again in a moment."
         class="m-auto"
       >
-        <UButton color="neutral" variant="outline" class="rounded-full px-5" @click="refetch()">
+        <UButton
+          color="neutral"
+          variant="outline"
+          class="rounded-full px-5"
+          :loading="isLoading"
+          @click="refetch()"
+        >
           Try again
         </UButton>
       </GlassEmptyState>

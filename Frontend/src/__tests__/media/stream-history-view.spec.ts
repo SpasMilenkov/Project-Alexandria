@@ -36,6 +36,7 @@ vi.mock("@pinia/colada", () => ({
       }),
       error: ref<unknown>(null),
       isLoading: ref(false),
+      isPending: ref(false),
       refetch: vi.fn(),
     };
   },
