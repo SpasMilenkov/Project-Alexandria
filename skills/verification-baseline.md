@@ -32,12 +32,12 @@ the entry in the same task, with the date of the run. A stale baseline makes eve
 agent misjudge what is new. Record only what you actually ran; leave an entry's old date
 in place when you did not re-run that check.
 
-- `pnpm type-check`: clean as of 2026-12-23. Any error is a regression.
-- `pnpm lint` (oxlint), observed 2026-12-23: 0 errors and 91 warnings repo-wide
+- `pnpm type-check`: clean as of 2026-12-24. Any error is a regression.
+- `pnpm lint` (oxlint), observed 2026-12-24: 0 errors and 89 warnings repo-wide
   (uninitialized declarations, statement counts, `no-continue`). Any error is a regression. Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
-- `pnpm test:unit`, observed 2026-12-23: 1863 tests in 201 tracked files (`vitest run src`), one
+- `pnpm test:unit`, observed 2026-12-23: 1870 tests in 202 tracked files (`vitest run src`), one
   known failure:
   - `src/__tests__/home/landing.spec.ts` "uses Home for an unusable return URL:
     \"/missing-page\"". The `not-found` catch-all route (added 2026-11-14) matches every
