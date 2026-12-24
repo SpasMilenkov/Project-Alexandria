@@ -30,6 +30,7 @@ import {
 import { quoted } from "@/features/toast/format";
 import { hashFile } from "@/features/upload/hash-pool";
 import {
+  ENCRYPTION_MAX_FILE_SIZE,
   UploadItemError,
   finalizeUpload,
   runEncryptedUploadWindow,
@@ -45,7 +46,6 @@ const authStore = useAuthStore();
 
 // enums & constants
 
-const ENCRYPTION_MAX_FILE_SIZE = 500 * 1024 * 1024; // 500 MB
 enum UploadStage {
   IDLE = "idle",
   ENCRYPTING = "encrypting",
@@ -366,12 +366,9 @@ const uploadSingle = async (state: FileUploadState) => {
   let contentType = state.file.type || FALLBACK_CONTENT_TYPE;
 
   if (state.isEncrypted) {
-    const result = await encryptFile(
-      state.file,
-      state.password,
-      KDF_PRESETS[state.kdfPreset].parameters,
-    );
-    fileToUpload = new Blob([result.ciphertext], { type: FALLBACK_CONTENT_TYPE });
+    const { parameters } = KDF_PRESETS[state.kdfPreset];
+    const result = await encryptFile(state.file, state.password, parameters, signal);
+    fileToUpload = result.ciphertext;
     contentType = FALLBACK_CONTENT_TYPE;
     state.encryptionIv = result.iv;
     state.encryptionSalt = result.salt;
@@ -453,9 +450,11 @@ const startUpload = async () => {
   };
 
   const sizeOf = (state: FileUploadState) => state.file.size;
+  // Files sent as they are never sit in memory, so they don't count towards the encryption limit.
+  const encryptedSizeOf = (state: FileUploadState) => (state.isEncrypted ? sizeOf(state) : 0);
 
   if (pending.some((state) => state.isEncrypted)) {
-    await runEncryptedUploadWindow(pending, runOne, sizeOf);
+    await runEncryptedUploadWindow(pending, runOne, encryptedSizeOf);
   } else {
     await runUploadWindow(pending, runOne, sizeOf);
   }

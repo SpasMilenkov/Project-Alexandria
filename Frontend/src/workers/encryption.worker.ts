@@ -14,7 +14,7 @@ export interface EncryptionWorkerIn {
 
 export interface EncryptionWorkerOut {
   type: "done";
-  ciphertext: ArrayBuffer;
+  ciphertext: Blob;
   iv: string;
   salt: string;
   authTag: string;
@@ -28,6 +28,8 @@ export interface EncryptionWorkerError {
   message: string;
 }
 
+const AUTH_TAG_BYTES = 16;
+
 const toBase64 = (buf: ArrayBuffer): string => btoa(String.fromCharCode(...new Uint8Array(buf)));
 
 self.onmessage = async ({ data }: MessageEvent<EncryptionWorkerIn>) => {
@@ -39,13 +41,19 @@ self.onmessage = async ({ data }: MessageEvent<EncryptionWorkerIn>) => {
 
     const key = await deriveAesKey(password, salt, kdf, "encrypt");
 
-    const plaintext = await file.arrayBuffer();
-
     // Web Crypto appends the 16-byte auth tag to the ciphertext output.
-    const ciphertextWithTag = await crypto.subtle.encrypt({ iv, name: "AES-GCM" }, key, plaintext);
+    const ciphertextWithTag = await crypto.subtle.encrypt(
+      { iv, name: "AES-GCM" },
+      key,
+      await file.arrayBuffer(),
+    );
 
-    const ciphertext = ciphertextWithTag.slice(0, -16);
-    const authTag = ciphertextWithTag.slice(-16);
+    // Built here so that ending the worker frees its buffers. A buffer handed to the page would
+    // stay in memory beside the Blob until the garbage collector gets to it.
+    const ciphertext = new Blob([
+      new Uint8Array(ciphertextWithTag, 0, ciphertextWithTag.byteLength - AUTH_TAG_BYTES),
+    ]);
+    const authTag = ciphertextWithTag.slice(-AUTH_TAG_BYTES);
 
     const result: EncryptionWorkerOut = {
       authTag: toBase64(authTag),
@@ -58,8 +66,7 @@ self.onmessage = async ({ data }: MessageEvent<EncryptionWorkerIn>) => {
       type: "done",
     };
 
-    // Transfer the ciphertext ArrayBuffer to avoid copying large files.
-    self.postMessage(result, [ciphertext]);
+    self.postMessage(result);
   } catch (err: any) {
     const error: EncryptionWorkerError = { message: err.message, type: "error" };
     self.postMessage(error);
