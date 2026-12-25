@@ -19,7 +19,7 @@ public class CreateDirectoryTreeRequestValidator
             .NotEmpty()
             .MaximumLength(5000)
             .Must(BeRelativePath)
-            .WithMessage("Invalid path format.")
+            .WithMessage((_, path) => $"\"{path}\": Path cannot start with \"/\" or contain a \"..\" folder.")
             .Must(path => FindSegmentProblem(path) is null)
             .WithMessage((_, path) => FindSegmentProblem(path) ?? string.Empty);
 
@@ -28,9 +28,10 @@ public class CreateDirectoryTreeRequestValidator
             .WithMessage("Duplicate paths are not allowed.");
     }
 
+    // Only a whole ".." segment points to a parent folder. Dots inside a name are harmless.
     private static bool BeRelativePath(string path)
     {
-        return !path.StartsWith('/') && !path.Contains("..");
+        return !path.StartsWith('/') && !path.Split('/').Contains("..");
     }
 
     // The last segment is the file itself, which only has the file name length limit.
