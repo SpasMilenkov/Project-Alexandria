@@ -4,6 +4,7 @@ import { type BulkUpdateFileMetadataRequest, type FileResult, fileApi } from "@/
 import { INTEGRATIONS_QUERY_KEYS } from "@/queries/audioAnalysis";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
+import { PLAYLIST_QUERY_KEYS } from "@/queries/playlist";
 import { STATS_QUERY_KEYS } from "@/queries/stats";
 import { STREAMING_QUERY_KEYS } from "@/queries/streaming";
 import { TAGS_QUERY_KEYS } from "@/queries/tags";
@@ -99,6 +100,12 @@ export const setFileFavorite = defineMutation(() => {
   });
 });
 
+// A playlist lists its tracks with their title, artist and album, and which playlists hold
+// a file is not known here.
+const invalidatePlaylistTracks = (queryCache: QueryCache) => {
+  queryCache.invalidateQueries({ key: [...PLAYLIST_QUERY_KEYS.root, "detail"] });
+};
+
 export const updateFileMetadata = defineMutation(() => {
   const queryCache = useQueryCache();
   return useMutation({
@@ -120,6 +127,7 @@ export const updateFileMetadata = defineMutation(() => {
       // If you add originId to this mutation's params you can narrow this down.
       queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
       queryCache.invalidateQueries({ key: STREAMING_QUERY_KEYS.root });
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
@@ -133,6 +141,7 @@ export const bulkUpdateFileMetadata = defineMutation(() => {
       // invalidation happens on the next read via stale queries.
       queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
       queryCache.invalidateQueries({ key: STREAMING_QUERY_KEYS.root });
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });

@@ -23,6 +23,10 @@ export interface PlaylistItemResponse {
   fileId: string;
   fileName: string;
   mimeType: string;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  duration: number | null;
   segmentPrefix?: string;
   representations: PlaylistRepresentationResponse[];
   createdAt: string;

@@ -60,6 +60,10 @@ export const playlistBadgeLabel = (playlist: PlaylistIdentity): string | null =>
   return "Auto";
 };
 
+/** "Artist · Album", or whichever of the two the track has. */
+export const trackByline = (track: { artist: string | null; album: string | null }): string =>
+  [track.artist, track.album].filter(Boolean).join(" · ");
+
 const firstQueryValue = (value: unknown): string | null => {
   if (typeof value === "string") {
     return value;
