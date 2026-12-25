@@ -1,4 +1,5 @@
 using Alexandria.Data.Context;
+using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Repositories;
 using AwesomeAssertions;
@@ -89,5 +90,32 @@ public class PlaylistSortQueryTests
 
         sql.Should().Contain("count(*)::int");
         sql.Should().Contain("\"DeletedAt\" IS NULL) DESC, p.\"Name\"");
+    }
+
+    [Theory]
+    [InlineData(PlaylistSort.Newest, SortDirection.Asc)]
+    [InlineData(PlaylistSort.Newest, SortDirection.Desc)]
+    [InlineData(PlaylistSort.Name, SortDirection.Asc)]
+    [InlineData(PlaylistSort.Name, SortDirection.Desc)]
+    [InlineData(PlaylistSort.TrackCount, SortDirection.Asc)]
+    [InlineData(PlaylistSort.TrackCount, SortDirection.Desc)]
+    public void ApplySort_starred_first_only_prepends_the_starred_group(PlaylistSort sort, SortDirection direction)
+    {
+        using var context = TranslationContext();
+
+        var plainOrder = OrderByClause(PlaylistRepository.ApplySort(context.Playlists, sort, direction));
+        var starredOrder = OrderByClause(
+            PlaylistRepository.ApplySort(context.Playlists, sort, direction, starredFirst: true));
+
+        plainOrder.Should().NotContain("IsStarred");
+        starredOrder.Should().Be($"p.\"IsStarred\" DESC, {plainOrder}");
+    }
+
+    private static string OrderByClause(IQueryable<Playlist> playlists)
+    {
+        const string keyword = "ORDER BY ";
+        var sql = playlists.ToQueryString();
+
+        return sql[(sql.IndexOf(keyword, StringComparison.Ordinal) + keyword.Length)..];
     }
 }

@@ -164,6 +164,7 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
         SortDirection direction = SortDirection.Desc,
         string? query = null,
         bool searchItems = false,
+        bool starredFirst = false,
         CancellationToken ct = default)
     {
         var playlistsQuery = _playlists
@@ -199,7 +200,7 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
 
         var count = await playlistsQuery.CountAsync(ct);
 
-        playlistsQuery = ApplySort(playlistsQuery, sort, direction);
+        playlistsQuery = ApplySort(playlistsQuery, sort, direction, starredFirst);
 
         var items = await playlistsQuery
             .Skip((page - 1) * pageSize)
@@ -255,34 +256,44 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
     // The direction only flips the primary key; tie-breakers keep their fixed
     // ordering so equal rows stay stable in both directions.
     internal static IQueryable<Playlist> ApplySort(
-        IQueryable<Playlist> playlists, PlaylistSort sort, SortDirection direction)
+        IQueryable<Playlist> playlists, PlaylistSort sort, SortDirection direction, bool starredFirst = false)
     {
         var descending = direction == SortDirection.Desc;
 
         return sort switch
         {
             PlaylistSort.Name => descending
-                ? playlists.OrderByDescending(p => p.Name)
+                ? OrderByPrimaryKey(playlists, p => p.Name, descending, starredFirst)
                     .ThenByDescending(p => p.CreatedAt)
                     .ThenByDescending(p => p.Id)
-                : playlists.OrderBy(p => p.Name)
+                : OrderByPrimaryKey(playlists, p => p.Name, descending, starredFirst)
                     .ThenByDescending(p => p.CreatedAt)
                     .ThenBy(p => p.Id),
 
-            PlaylistSort.TrackCount => descending
-                ? playlists
-                    .OrderByDescending(p => p.PlaylistItems!.Count(i => i.DeletedAt == null))
-                    .ThenBy(p => p.Name)
-                    .ThenBy(p => p.Id)
-                : playlists
-                    .OrderBy(p => p.PlaylistItems!.Count(i => i.DeletedAt == null))
+            PlaylistSort.TrackCount =>
+                OrderByPrimaryKey(
+                        playlists, p => p.PlaylistItems!.Count(i => i.DeletedAt == null), descending, starredFirst)
                     .ThenBy(p => p.Name)
                     .ThenBy(p => p.Id),
 
             _ => descending
-                ? playlists.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
-                : playlists.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id),
+                ? OrderByPrimaryKey(playlists, p => p.CreatedAt, descending, starredFirst)
+                    .ThenByDescending(p => p.Id)
+                : OrderByPrimaryKey(playlists, p => p.CreatedAt, descending, starredFirst)
+                    .ThenBy(p => p.Id),
         };
+    }
+
+    // The starred group ignores the direction, so favorites stay on top when it flips.
+    private static IOrderedQueryable<Playlist> OrderByPrimaryKey<TKey>(
+        IQueryable<Playlist> playlists, Expression<Func<Playlist, TKey>> key, bool descending, bool starredFirst)
+    {
+        if (!starredFirst)
+            return descending ? playlists.OrderByDescending(key) : playlists.OrderBy(key);
+
+        var starredOnTop = playlists.OrderByDescending(p => p.IsStarred);
+
+        return descending ? starredOnTop.ThenByDescending(key) : starredOnTop.ThenBy(key);
     }
 
     public async Task SoftDeleteAsync(Guid playlistId, Guid userId, CancellationToken ct = default)

@@ -46,6 +46,7 @@ public interface IPlaylistService
         SortDirection direction = SortDirection.Desc,
         string? query = null,
         bool searchItems = false,
+        bool starredFirst = false,
         CancellationToken ct = default);
 
     Task ReorderItemsAsync(Guid playlistId, Guid[] orderedItemIds, Guid userId, CancellationToken ct = default);

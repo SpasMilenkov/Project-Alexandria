@@ -38,7 +38,8 @@ public interface IPlaylistRepository : IRepository<Playlist>
     /// <summary>Returns a paginated list of playlists owned by the given user.
     /// Optional origin/kind/starred narrow the set before counting; a search term
     /// matches the name and description, optionally widening to item file names and
-    /// track titles; sort and direction order before paging.</summary>
+    /// track titles; sort and direction order before paging, and starredFirst keeps
+    /// favorites on top in either direction.</summary>
     Task<PaginatedResult<PlaylistDto>> GetByUserAsync(
         Guid userId,
         int page,
@@ -50,6 +51,7 @@ public interface IPlaylistRepository : IRepository<Playlist>
         SortDirection direction = SortDirection.Desc,
         string? query = null,
         bool searchItems = false,
+        bool starredFirst = false,
         CancellationToken ct = default);
 
     /// <summary>Soft-deletes the playlist and cascades the deletion to all its items atomically.</summary>
