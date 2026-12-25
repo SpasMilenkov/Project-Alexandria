@@ -50,6 +50,21 @@ public class UserManagementService(
         await unitOfWork.RefreshTokens.RevokeUserTokensAsync(userId, ct);
     }
 
+    public async Task LiftRestrictionAsync(Guid userId, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new UserNotFoundException(userId);
+
+        user.LockoutStartedAt = null;
+        user.UpdatedAt = DateTime.UtcNow;
+
+        // Identity refuses to change the end date of an account that cannot be locked.
+        var enableResult = await userManager.SetLockoutEnabledAsync(user, true);
+        ThrowIfFailed(enableResult);
+
+        var liftResult = await userManager.SetLockoutEndDateAsync(user, null);
+        ThrowIfFailed(liftResult);
+    }
 
     public async Task<UserDetailsDto> UpdateUserAsync(Guid userId, UpdateUserDto dto, CancellationToken ct = default)
     {
