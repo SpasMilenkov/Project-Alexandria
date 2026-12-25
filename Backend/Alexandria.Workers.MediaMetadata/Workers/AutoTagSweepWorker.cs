@@ -19,7 +19,7 @@ namespace Alexandria.Workers.MediaMetadata.Workers;
 /// <item><b>Failed retry</b>: re-enqueues <c>media-metadata.enrich</c> for files whose
 /// newest enrichment attempt is <c>Failed</c>/<c>MissingOutput</c> and older than
 /// <c>Tagging:RetryCooldownHours</c> (default 24h), skipping client-encrypted files.
-/// Throttled by the attempt cooldown, with no per-file failure counters.</item>
+/// Stops once a file has failed <see cref="JobRetryPolicy.MaxAutoRetries"/> times.</item>
 /// </list>
 /// Registered only while <see cref="ProcessingCapabilities.AutoTaggingActive"/> holds.
 /// </summary>
