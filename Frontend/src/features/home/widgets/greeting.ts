@@ -3,6 +3,7 @@ import type { HomeGreetingOptions } from "@/types/home";
 import {
   HomeGreetingColorMode,
   HomeGreetingDecoration,
+  HomeGreetingScene,
   HomeGreetingStyle,
 } from "@/enums/home-widget";
 import { homeClockGreeting, homeClockNumbers } from "@/features/home/widgets/clock/clock";
@@ -17,6 +18,34 @@ export const HOME_GREETING_STYLES = [
     value: HomeGreetingStyle.Welcome,
     label: "Welcome",
     description: "A generous headline and room for a little personality.",
+  },
+  {
+    value: HomeGreetingStyle.Landscape,
+    label: "Landscape",
+    description: "A poster that follows the sun and the moon through your day.",
+  },
+];
+
+export const HOME_GREETING_SCENES = [
+  {
+    value: HomeGreetingScene.Mountains,
+    label: "Mountains",
+    description: "A cabin on a still lake below the snow line.",
+  },
+  {
+    value: HomeGreetingScene.Valley,
+    label: "Valley",
+    description: "A river winding out between green hills.",
+  },
+  {
+    value: HomeGreetingScene.Forest,
+    label: "Forest",
+    description: "A fire lookout above the misty treetops.",
+  },
+  {
+    value: HomeGreetingScene.Desert,
+    label: "Desert",
+    description: "Dunes and red rock under a wide sky.",
   },
 ];
 
@@ -63,17 +92,27 @@ export const HOME_GREETING_EMOJIS: Partial<Record<HomeGreetingDecoration, string
   [HomeGreetingDecoration.VinylEmoji]: "💿",
 };
 
+/** The greeting in two parts, so the name can carry more weight than the words around it. */
+export const homeGreetingParts = (
+  timestamp: number,
+  options: HomeGreetingOptions,
+  accountName: string | null | undefined,
+) => {
+  const custom = options.greetingHeading?.trim();
+  const { hour24 } = homeClockNumbers(timestamp, undefined);
+  const late = !custom && hour24 < 5;
+  const lead = custom || (late ? "Still up" : homeClockGreeting(hour24));
+  const name = options.greetingShowName ? (accountName?.trim() ?? "") : "";
+
+  return { lead, name, ending: late ? "?" : "" };
+};
+
 export const homeGreetingHeading = (
   timestamp: number,
   options: HomeGreetingOptions,
   accountName: string | null | undefined,
 ) => {
-  const heading =
-    options.greetingHeading?.trim() ||
-    homeClockGreeting(homeClockNumbers(timestamp, undefined).hour24);
-  const name = accountName?.trim();
+  const { lead, name, ending } = homeGreetingParts(timestamp, options, accountName);
 
-  if (options.greetingShowName && name) return `${heading}, ${name}`;
-
-  return heading;
+  return `${name ? `${lead}, ${name}` : lead}${ending}`;
 };

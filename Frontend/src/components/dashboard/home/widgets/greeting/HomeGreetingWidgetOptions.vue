@@ -4,10 +4,12 @@ import type { HomeGreetingOptions } from "@/types/home";
 
 import HomeStylePicker from "@/components/dashboard/home/options/HomeStylePicker.vue";
 import HomeGreetingStylePreview from "@/components/dashboard/home/options/style-previews/HomeGreetingStylePreview.vue";
+import { HomeGreetingStyle } from "@/enums/home-widget";
 import { HOME_TEXT_ALIGNMENTS } from "@/features/home/widget-options";
 import {
   HOME_GREETING_COLOR_MODES,
   HOME_GREETING_DECORATIONS,
+  HOME_GREETING_SCENES,
   HOME_GREETING_STYLES,
   isHomeGreetingPixelArt,
 } from "@/features/home/widgets/greeting";
@@ -36,7 +38,25 @@ const emit = defineEmits<{ change: [options: Partial<HomeGreetingOptions>] }>();
       @select="emit('change', { greetingStyle: $event })"
     >
       <template #preview="{ value }">
-        <HomeGreetingStylePreview :greeting-style="value" />
+        <HomeGreetingStylePreview :greeting-style="value" :scene="options.greetingScene" />
+      </template>
+    </HomeStylePicker>
+  </UFormField>
+
+  <UFormField
+    v-if="section !== 'options' && options.greetingStyle === HomeGreetingStyle.Landscape"
+    label="Scene"
+    description="Light, stars and moon follow the clock on your device."
+  >
+    <HomeStylePicker
+      label="Greeting scene"
+      :styles="HOME_GREETING_SCENES"
+      :selected="options.greetingScene"
+      :columns="2"
+      @select="emit('change', { greetingScene: $event })"
+    >
+      <template #preview="{ value }">
+        <HomeGreetingStylePreview :greeting-style="HomeGreetingStyle.Landscape" :scene="value" />
       </template>
     </HomeStylePicker>
   </UFormField>
@@ -67,6 +87,7 @@ const emit = defineEmits<{ change: [options: Partial<HomeGreetingOptions>] }>();
     </UFormField>
 
     <UFormField
+      v-if="options.greetingStyle !== HomeGreetingStyle.Landscape"
       label="Decoration"
       description="Choose animated pixel art, an emoji, or text only. Animations respect reduced motion."
     >
@@ -108,7 +129,10 @@ const emit = defineEmits<{ change: [options: Partial<HomeGreetingOptions>] }>();
     </UFormField>
 
     <UFormField
-      v-if="isHomeGreetingPixelArt(options.greetingDecoration)"
+      v-if="
+        options.greetingStyle !== HomeGreetingStyle.Landscape &&
+        isHomeGreetingPixelArt(options.greetingDecoration)
+      "
       label="Artwork colors"
       description="Keep the artwork monochrome or give it a little color."
     >

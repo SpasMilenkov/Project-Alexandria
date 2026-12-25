@@ -32,14 +32,14 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #967355;
 }
-svg[data-color-mode="1"] .gdc-body path:nth-child(2) {
+svg.greeting-art-colored .gdc-body path:nth-child(2) {
   fill: #d2b38a;
   fill-opacity: 1;
 }
-svg[data-color-mode="1"] .gdc-body path:nth-child(3) {
+svg.greeting-art-colored .gdc-body path:nth-child(3) {
   fill: #e8d6b7;
   fill-opacity: 1;
 }

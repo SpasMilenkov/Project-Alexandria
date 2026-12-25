@@ -205,7 +205,7 @@ const relation = computed(() => {
             <span
               v-for="index in 30"
               :key="index"
-              class="rounded-full bg-gray-200 dark:bg-gray-800"
+              class="rounded-full bg-accented"
               :class="{
                 'countdown-elapsed-dot':
                   index < 30 && index <= Math.min(30, Math.max(0, 30 - countdown.days)),

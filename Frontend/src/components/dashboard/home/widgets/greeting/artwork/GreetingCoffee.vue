@@ -25,14 +25,14 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #658f9b;
 }
-svg[data-color-mode="1"] .gdk-mug path:nth-child(2) {
+svg.greeting-art-colored .gdk-mug path:nth-child(2) {
   fill: #aa8b70;
   fill-opacity: 1;
 }
-svg[data-color-mode="1"] .gdk-st path {
+svg.greeting-art-colored .gdk-st path {
   fill: #adb9bd;
   fill-opacity: 1;
 }

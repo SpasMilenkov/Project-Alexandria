@@ -27,7 +27,7 @@ const showArtwork = computed(
 
 <template>
   <span
-    class="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800"
+    class="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-elevated"
   >
     <UIcon
       v-if="!showArtwork || !thumbnail.thumbnailLoaded.value"

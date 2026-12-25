@@ -12,11 +12,11 @@ defineProps<{ icon: string }>();
       />
 
       <span
-        class="spotlight-sheet spotlight-sheet-back absolute inset-0 border border-gray-200/70 bg-gray-100/70 dark:border-gray-700/70 dark:bg-gray-800/70"
+        class="spotlight-sheet spotlight-sheet-back absolute inset-0 border border-gray-200/70 bg-elevated/70 dark:border-gray-700/70"
       />
 
       <span
-        class="spotlight-sheet spotlight-sheet-middle absolute inset-0 border border-gray-200/70 bg-gray-100/70 dark:border-gray-700/70 dark:bg-gray-800/70"
+        class="spotlight-sheet spotlight-sheet-middle absolute inset-0 border border-gray-200/70 bg-elevated/70 dark:border-gray-700/70"
       />
 
       <span

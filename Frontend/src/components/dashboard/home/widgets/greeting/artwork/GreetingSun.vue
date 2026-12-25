@@ -40,10 +40,10 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #c5a04b;
 }
-svg[data-color-mode="1"] .gds-core {
+svg.greeting-art-colored .gds-core {
   fill: #e2c56b;
 }
 

@@ -26,6 +26,14 @@ export enum HomeWidgetType {
 export enum HomeGreetingStyle {
   Minimal = 0,
   Welcome = 1,
+  Landscape = 2,
+}
+
+export enum HomeGreetingScene {
+  Mountains = 0,
+  Valley = 1,
+  Forest = 2,
+  Desert = 3,
 }
 
 export enum HomeGreetingColorMode {

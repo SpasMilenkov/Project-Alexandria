@@ -55,7 +55,7 @@ const hands = computed(() => {
       cy="100"
       r="98"
       stroke-width="2"
-      class="fill-gray-100 stroke-gray-200 dark:fill-gray-800 dark:stroke-gray-700"
+      class="fill-neutral-100 stroke-neutral-200 dark:fill-neutral-800 dark:stroke-neutral-700"
     />
     <line
       v-for="tick in ticks"
@@ -91,7 +91,7 @@ const hands = computed(() => {
       width="48"
       height="18"
       rx="5"
-      class="fill-gray-50 stroke-gray-200 dark:fill-gray-900 dark:stroke-gray-700"
+      class="fill-neutral-50 stroke-neutral-200 dark:fill-neutral-900 dark:stroke-neutral-700"
     />
     <text
       v-if="!faceOnly"

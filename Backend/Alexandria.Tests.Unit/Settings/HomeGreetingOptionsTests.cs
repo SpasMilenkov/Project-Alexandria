@@ -20,8 +20,9 @@ public class HomeGreetingOptionsTests
     {
         var result = HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Greeting, 1, Json("{}"), "Widget");
 
-        result.EnumerateObject().Should().HaveCount(8);
+        result.EnumerateObject().Should().HaveCount(9);
         result.GetProperty("greetingStyle").GetInt32().Should().Be(0);
+        result.GetProperty("greetingScene").GetInt32().Should().Be(0);
         result.GetProperty("greetingDecoration").GetInt32().Should().Be(1);
         result.GetProperty("greetingColorMode").GetInt32().Should().Be(0);
         result.GetProperty("greetingAlignment").GetInt32().Should().Be(0);
@@ -69,7 +70,7 @@ public class HomeGreetingOptionsTests
 
         edited.GetProperty("greetingDecoration").GetInt32().Should().Be((int)decoration);
         edited.GetProperty("greetingHeading").GetString().Should().Be("Hello");
-        edited.EnumerateObject().Should().HaveCount(8);
+        edited.EnumerateObject().Should().HaveCount(9);
     }
 
     [Theory]
@@ -85,6 +86,21 @@ public class HomeGreetingOptionsTests
 
         updated.GetProperty("greetingColorMode").GetInt32().Should().Be(mode);
         updated.GetProperty("greetingDecoration").GetInt32().Should().Be(7);
+    }
+
+    public static TheoryData<HomeGreetingScene> Scenes => new(Enum.GetValues<HomeGreetingScene>());
+
+    [Theory]
+    [MemberData(nameof(Scenes))]
+    public void Normalize_each_landscape_scene_survives_stored_read_and_partial_edit(HomeGreetingScene scene)
+    {
+        var normalized = HomeWidgetOptionsCodec.Normalize(HomeWidgetType.Greeting, 1,
+            Json($$"""{"greetingStyle":2,"greetingScene":{{(int)scene}}}"""), "Widget");
+        var edited = HomeWidgetOptionsCodec.Merge(HomeWidgetType.Greeting, 1, normalized.GetRawText(),
+            Json("""{"greetingHeading":"Hello"}"""), "Widget");
+
+        edited.GetProperty("greetingStyle").GetInt32().Should().Be((int)HomeGreetingStyle.Landscape);
+        edited.GetProperty("greetingScene").GetInt32().Should().Be((int)scene);
     }
 
     [Fact]
@@ -113,12 +129,14 @@ public class HomeGreetingOptionsTests
     public static TheoryData<string> InvalidOptions => new()
     {
         "null", "[]",
-        """{"greetingStyle":-1}""", """{"greetingStyle":2}""",
+        """{"greetingStyle":-1}""", """{"greetingStyle":3}""",
         """{"greetingStyle":1.5}""", """{"greetingStyle":2147483648}""",
         """{"greetingStyle":"Welcome"}""", """{"greetingStyle":"1"}""",
         """{"greetingStyle":null}""", """{"greetingStyle":true}""",
         """{"greetingStyle":{}}""", """{"greetingStyle":[]}""",
         """{"greetingStyle":0,"greetingStyle":1}""", """{"GreetingStyle":1}""",
+        """{"greetingScene":-1}""", """{"greetingScene":4}""",
+        """{"greetingScene":"Valley"}""", """{"greetingScene":null}""",
         """{"greetingDecoration":-1}""", """{"greetingDecoration":19}""",
         """{"greetingDecoration":"1"}""", """{"greetingDecoration":null}""",
         """{"greetingDecoration":4.5}""", """{"greetingDecoration":2147483648}""",

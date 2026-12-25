@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from "vue";
+import { useDocumentVisibility } from "@vueuse/core";
+import { computed, ref, shallowRef, watch } from "vue";
 
 import type { TopSong } from "@/api/listening-rankings";
 import type { HomeWidget } from "@/types/home";
@@ -8,6 +9,7 @@ import { isAuthError } from "@/api/shuffle";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetPreview, useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { useHomeWidgetRows } from "@/composables/useHomeWidgetRows";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import {
   homeTopSongArtist,
   homeTopSongBar,
@@ -21,6 +23,8 @@ import { useHomeStore } from "@/stores/home";
 import { usePlayerStore } from "@/stores/stream-player";
 
 import HomeTopSongArtwork from "./HomeTopSongArtwork.vue";
+
+const REFRESH_MS = 5 * 60_000;
 
 defineProps<{ widget: HomeWidget }>();
 
@@ -59,7 +63,7 @@ const query = useHomeWidgetQuery(
   }),
 );
 
-const data = computed(() => {
+const currentSongs = computed(() => {
   const response = query.data.value;
 
   if (
@@ -72,6 +76,24 @@ const data = computed(() => {
     return null;
 
   return response.value.items;
+});
+
+// Moving the 7 day window starts a new request, so the last list stays up until the next arrives.
+const lastSongs = shallowRef<{ epoch: number; items: TopSong[] } | null>(null);
+
+watch(
+  currentSongs,
+  (items) => {
+    if (items) lastSongs.value = { epoch: home.ownerEpoch, items };
+  },
+  { immediate: true },
+);
+
+const data = computed(() => {
+  if (currentSongs.value) return currentSongs.value;
+  if (!ownerMatches.value || lastSongs.value?.epoch !== home.ownerEpoch) return null;
+
+  return lastSongs.value.items;
 });
 
 const visibleRows = computed(
@@ -110,6 +132,14 @@ const refresh = () => {
 
   void query.refresh();
 };
+
+useLiveRefresh(refresh, REFRESH_MS);
+
+const visibility = useDocumentVisibility();
+
+watch(visibility, (state) => {
+  if (state === "visible") refresh();
+});
 
 const play = (song: TopSong) => {
   if (playbackDisabled.value || !data.value?.includes(song)) return;
@@ -178,7 +208,7 @@ const play = (song: TopSong) => {
           v-for="row in visibleRows"
           :key="row.song.file.fileId"
           type="button"
-          class="song-row flex h-14 shrink-0 flex-col justify-center gap-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-[-2px] enabled:hover:bg-gray-100/60 dark:enabled:hover:bg-gray-800/60"
+          class="song-row flex h-14 shrink-0 flex-col justify-center gap-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-[-2px] enabled:hover:bg-elevated/60"
           :disabled="playbackDisabled"
           :aria-label="`Play ${row.title} by ${row.artist}, ranked ${row.rank}, ${row.listened} listened`"
           :title="`${row.title} · ${row.artist} · ${row.listened}`"
@@ -201,10 +231,7 @@ const play = (song: TopSong) => {
             <span class="shrink-0 text-xs font-medium tabular-nums">{{ row.listened }}</span>
           </span>
 
-          <span
-            class="h-1 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700"
-            aria-hidden="true"
-          >
+          <span class="h-1 w-full overflow-hidden rounded-full bg-accented" aria-hidden="true">
             <span
               class="block h-full rounded-full bg-gray-500 dark:bg-gray-400"
               :style="{ width: `${row.bar}%` }"

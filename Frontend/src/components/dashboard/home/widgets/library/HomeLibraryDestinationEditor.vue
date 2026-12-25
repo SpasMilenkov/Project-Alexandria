@@ -117,7 +117,7 @@ const feature = (destination: number) => {
           :data-library-destination="row.destination"
           class="library-destination-row relative space-y-2 py-4 first:pt-0"
           :class="{
-            'rounded-lg bg-gray-100/70 dark:bg-gray-800/70': dragging === row.destination,
+            'rounded-lg bg-elevated/70': dragging === row.destination,
           }"
           :data-drop-edge="
             dragging !== null &&

@@ -6,7 +6,7 @@ defineProps<{ libraryStyle: HomeLibraryStyle }>();
 
 <template>
   <span
-    class="flex size-24 shrink-0 overflow-hidden rounded-lg bg-gray-100 p-2 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
+    class="flex size-24 shrink-0 overflow-hidden rounded-lg bg-elevated p-2 text-gray-600 dark:text-gray-400"
     aria-hidden="true"
   >
     <svg viewBox="0 0 80 80" class="h-full w-full" fill="none" stroke="currentColor">

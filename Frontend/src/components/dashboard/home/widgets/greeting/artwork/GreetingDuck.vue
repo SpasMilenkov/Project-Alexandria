@@ -28,15 +28,15 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #d6b14b;
 }
-svg[data-color-mode="1"] .gdu-duck path:nth-child(2) {
+svg.greeting-art-colored .gdu-duck path:nth-child(2) {
   fill: #ead18b;
   fill-opacity: 1;
 }
-svg[data-color-mode="1"] .gdu-ra path,
-svg[data-color-mode="1"] .gdu-rb path {
+svg.greeting-art-colored .gdu-ra path,
+svg.greeting-art-colored .gdu-rb path {
   fill: #6b9eaf;
   fill-opacity: 1;
 }

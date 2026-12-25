@@ -93,7 +93,7 @@ const startDrag = (type: HomeWidgetType, event: PointerEvent) => {
         tabindex="0"
         :aria-label="`Add ${definition.label}`"
         :aria-disabled="disabled"
-        class="flex min-w-0 flex-col gap-2 rounded-lg border border-gray-200/70 bg-gray-100/50 p-3 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-700/70 dark:bg-gray-800/50"
+        class="flex min-w-0 flex-col gap-2 rounded-lg border border-gray-200/70 bg-elevated/50 p-3 text-left hover:border-primary focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-700/70"
         :class="{
           'cursor-grab touch-none select-none active:cursor-grabbing': draggable && !disabled,
         }"

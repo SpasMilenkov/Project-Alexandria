@@ -40,9 +40,11 @@ const editClock = async (page: Page) => {
   const clock = page.locator('[data-widget-id="default-clock"]');
   await clock.focus();
   await clock.press("ArrowRight");
-  const draftStyle = await clock.getAttribute("style");
+  // The grid slot around the card holds its position.
+  const slot = clock.locator("..");
+  const draftStyle = await slot.getAttribute("style");
 
-  return { clock, draftStyle };
+  return { slot, draftStyle };
 };
 
 test.use({ serviceWorkers: "block" });
@@ -53,7 +55,7 @@ test("showcase renders every preset and keeps the draft, history and APIs isolat
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 1000 });
   const state = await fixture(page);
-  const { clock, draftStyle } = await editClock(page);
+  const { slot, draftStyle } = await editClock(page);
   const stored = await page.evaluate(() => ({ ...localStorage }));
   const requests: string[] = [];
   page.on("request", (request) => {
@@ -66,7 +68,7 @@ test("showcase renders every preset and keeps the draft, history and APIs isolat
   await page.getByRole("button", { name: "Back to editing", exact: true }).focus();
   await page.keyboard.press("Control+z");
   await page.getByRole("button", { name: "Back to editing", exact: true }).click();
-  await expect(clock).toHaveAttribute("style", draftStyle!);
+  await expect(slot).toHaveAttribute("style", draftStyle!);
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual(stored);
   expect(requests).toEqual([]);

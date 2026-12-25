@@ -20,10 +20,7 @@ const sample: StorageBreakdown = {
 </script>
 
 <template>
-  <span
-    class="flex size-24 shrink-0 overflow-hidden rounded-lg bg-gray-100 p-2 dark:bg-gray-800"
-    aria-hidden="true"
-  >
+  <span class="flex size-24 shrink-0 overflow-hidden rounded-lg bg-elevated p-2" aria-hidden="true">
     <HomeStorageDisplay
       v-if="storageStyle !== undefined"
       :data="sample"

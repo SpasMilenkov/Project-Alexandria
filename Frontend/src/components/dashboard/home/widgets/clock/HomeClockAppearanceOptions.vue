@@ -48,7 +48,7 @@ const change = (patch: Partial<HomeClockOptions>) => emit("change", patch);
           type="button"
           :aria-label="format.label"
           :aria-pressed="options.hourFormat === format.value"
-          class="rounded-lg border border-gray-200/70 px-2 py-3 text-center text-xs font-medium text-gray-900 hover:bg-gray-100/70 focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-700/70 dark:text-gray-100 dark:hover:bg-gray-800/70"
+          class="rounded-lg border border-gray-200/70 px-2 py-3 text-center text-xs font-medium text-gray-900 hover:bg-elevated/70 focus-visible:outline-2 focus-visible:outline-primary dark:border-gray-700/70 dark:text-gray-100"
           :class="{ 'ring-1 ring-primary border-primary': options.hourFormat === format.value }"
           @click="change({ hourFormat: format.value })"
         >

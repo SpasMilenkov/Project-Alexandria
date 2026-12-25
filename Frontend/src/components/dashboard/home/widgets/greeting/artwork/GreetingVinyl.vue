@@ -22,10 +22,10 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #667096;
 }
-svg[data-color-mode="1"] .gdv-spin path:nth-child(2) {
+svg.greeting-art-colored .gdv-spin path:nth-child(2) {
   fill: #c690a2;
   fill-opacity: 1;
 }

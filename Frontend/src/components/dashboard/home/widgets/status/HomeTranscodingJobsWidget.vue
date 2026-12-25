@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useEventListener, useIntervalFn } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -12,10 +11,13 @@ import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetData
 import { useAppToast } from "@/composables/useAppToast";
 import { useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { useHomeWidgetRows } from "@/composables/useHomeWidgetRows";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { JobStatus } from "@/enums/job-status";
 import { stopTranspilationJob as updateTranspilationJob } from "@/mutations/streaming";
 import { homeTranscodingJobs } from "@/queries/home-media";
 import { useHomeStore } from "@/stores/home";
+import { formatCount } from "@/utils/count";
+import { logger } from "@/utils/logger";
 
 defineProps<{ widget: HomeWidget }>();
 
@@ -66,7 +68,9 @@ const retry = async (job: TranspilationJobResponse) => {
 
   try {
     await mutation.mutateAsync({ jobId: job.id, status: JobStatus.Queued });
-  } catch {
+  } catch (error: unknown) {
+    logger.error("Could not retry a transcoding job:", error);
+
     if (epoch === store.ownerEpoch)
       toast.error("Could not retry this job", "Try again from your transcoding jobs.");
   } finally {
@@ -74,12 +78,9 @@ const retry = async (job: TranspilationJobResponse) => {
   }
 };
 
-const refresh = () => {
-  if (store.ownerId && !store.isEditing && !document.hidden) void query.refresh();
-};
-
-useIntervalFn(refresh, 30_000);
-useEventListener(document, "visibilitychange", refresh);
+useLiveRefresh(() => {
+  if (store.ownerId && !store.isEditing) void query.refresh();
+}, 30_000);
 </script>
 
 <template>
@@ -148,9 +149,9 @@ useEventListener(document, "visibilitychange", refresh);
                   :class="{ 'text-red-700 dark:text-red-400': job.status === JobStatus.Failed }"
                   >{{ statusLabel(job.status) }}</span
                 >
-                <span v-if="job.retryCount" class="job-attempt truncate"
-                  >{{ job.retryCount }} retries</span
-                >
+                <span v-if="job.retryCount" class="job-attempt truncate">{{
+                  formatCount(job.retryCount, "retry", "retries")
+                }}</span>
               </p>
             </div>
 

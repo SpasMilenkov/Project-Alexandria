@@ -6,7 +6,7 @@ defineProps<{
   icon: string;
 }>();
 
-const emit = defineEmits<{ load: []; error: [] }>();
+const emit = defineEmits<{ load: [event: Event]; error: [] }>();
 </script>
 
 <template>
@@ -25,7 +25,7 @@ const emit = defineEmits<{ load: []; error: [] }>();
           decoding="async"
           class="absolute inset-0 h-full w-full object-cover"
           :class="{ invisible: !loaded }"
-          @load="emit('load')"
+          @load="emit('load', $event)"
           @error="emit('error')"
         />
 

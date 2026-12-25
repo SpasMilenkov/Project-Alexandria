@@ -14,6 +14,7 @@ import { cloneHomeWidgetOptions, defaultHomeWidgetOptions } from "@/features/hom
 const optionFields: Record<HomeWidgetType, readonly (keyof HomeWidgetOptions)[]> = {
   [HomeWidgetType.Greeting]: [
     "greetingStyle",
+    "greetingScene",
     "greetingDecoration",
     "greetingColorMode",
     "greetingAlignment",

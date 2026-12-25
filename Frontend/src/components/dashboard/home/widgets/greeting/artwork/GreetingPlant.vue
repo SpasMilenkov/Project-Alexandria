@@ -29,17 +29,17 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #7c9b62;
 }
-svg[data-color-mode="1"] .gdp-pot {
+svg.greeting-art-colored .gdp-pot {
   fill: #aa7864;
 }
-svg[data-color-mode="1"] .gdp-pot path:nth-child(2) {
+svg.greeting-art-colored .gdp-pot path:nth-child(2) {
   fill: #c2977c;
   fill-opacity: 1;
 }
-svg[data-color-mode="1"] .gdp-4 {
+svg.greeting-art-colored .gdp-4 {
   fill: #97af76;
 }
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useEventListener, useIntervalFn, useMediaQuery, useTimestamp } from "@vueuse/core";
+import { useEventListener, useMediaQuery } from "@vueuse/core";
 import { computed, defineAsyncComponent, nextTick, onUnmounted, ref, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 
@@ -18,6 +18,7 @@ import HomeDashboardGrid from "@/components/dashboard/home/grid/HomeDashboardGri
 import { HOME_WIDGET_REGISTRY } from "@/components/dashboard/home/registry";
 import { useHomeEditorHistory } from "@/composables/useHomeEditorHistory";
 import { useHomeSettings } from "@/composables/useHomeSettings";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { homeEditorKeyboardBlocked, homeResizeByCells } from "@/features/home/grid/input";
 import {
   firstFreeHomeCell,
@@ -48,7 +49,7 @@ const store = useHomeStore();
 const { error, isLoading, isSaving, refresh, save } = useHomeSettings();
 
 const isMobile = useMediaQuery("(max-width: 767px)");
-const timestamp = useTimestamp({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 
 const catalogueOpen = ref(false);
 const showcaseOpen = ref(false);
@@ -83,7 +84,7 @@ const { canUndo, canRedo } = history;
 let exitRequest: Promise<boolean> | null = null;
 let resolveExit: ((leave: boolean) => void) | null = null;
 
-const greeting = computed(() => homeClockGreeting(new Date(timestamp.value).getHours()));
+const greeting = computed(() => homeClockGreeting(now.value.getHours()));
 
 const showHeaderGreeting = computed(
   () => (store.draft ?? store.settings)?.showHeaderGreeting ?? true,

@@ -6,6 +6,7 @@ import type { FileResult } from "@/api/file";
 
 import MiddleTruncatedName from "@/components/common/MiddleTruncatedName.vue";
 import { useHomeWidgetRows } from "@/composables/useHomeWidgetRows";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { HomeRecentFilesSource, HomeRecentFilesStyle } from "@/enums/home-widget";
 import { homeFileVisual, homeRecentFileDate } from "@/features/home/widgets/files";
 import { formatDateTime, formatTimeAgo } from "@/utils/date-formatters";
@@ -26,6 +27,8 @@ const {
 }>();
 
 const emit = defineEmits<{ open: [file: FileResult] }>();
+
+const now = useMinuteNow();
 
 const rows = ref<HTMLElement | null>(null);
 
@@ -48,7 +51,7 @@ const age = (file: FileResult) => {
   const date = homeRecentFileDate(file, source);
   if (!date) return "";
 
-  return formatTimeAgo(date, { style: "narrow" });
+  return formatTimeAgo(date, { now: now.value.getTime(), style: "narrow" });
 };
 
 const absoluteDate = (file: FileResult) => {

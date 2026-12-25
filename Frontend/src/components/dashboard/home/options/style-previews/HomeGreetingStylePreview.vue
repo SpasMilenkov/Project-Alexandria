@@ -1,23 +1,51 @@
 <script setup lang="ts">
-import { HomeGreetingStyle } from "@/enums/home-widget";
+import HomeLandscapeArt from "@/components/dashboard/home/widgets/greeting/HomeLandscapeArt.vue";
+import { useMinuteNow } from "@/composables/useMinuteNow";
+import { HomeGreetingScene, HomeGreetingStyle } from "@/enums/home-widget";
 
-defineProps<{ greetingStyle: HomeGreetingStyle }>();
+const { greetingStyle, scene = HomeGreetingScene.Mountains } = defineProps<{
+  greetingStyle: HomeGreetingStyle;
+  scene?: HomeGreetingScene;
+}>();
+
+const now = useMinuteNow();
 </script>
 
 <template>
   <span
-    class="flex size-24 shrink-0 justify-center gap-2 overflow-hidden rounded-lg bg-gray-100 p-2 text-gray-600 dark:bg-gray-800 dark:text-gray-400"
-    :class="greetingStyle === HomeGreetingStyle.Welcome ? 'flex-col items-start' : 'items-center'"
+    v-if="greetingStyle === HomeGreetingStyle.Landscape"
+    class="block h-24 w-32 shrink-0 overflow-hidden rounded-lg"
     aria-hidden="true"
   >
-    <span class="shrink-0 text-2xl leading-none">👋</span>
+    <HomeLandscapeArt :scene="scene" :timestamp="now.getTime()" :aspect="4 / 3" />
+  </span>
 
-    <span class="flex w-full min-w-0 flex-col gap-2">
-      <span
-        class="block w-full rounded bg-current"
-        :class="greetingStyle === HomeGreetingStyle.Welcome ? 'h-2' : 'h-1'"
-      />
-      <span class="block h-0.5 w-3/4 rounded bg-current" />
+  <span
+    v-else
+    class="flex h-24 w-32 shrink-0 gap-2 overflow-hidden rounded-lg bg-elevated p-3 text-gray-900 dark:text-gray-100"
+    :class="
+      greetingStyle === HomeGreetingStyle.Welcome
+        ? 'flex-row-reverse items-center justify-between'
+        : 'items-center'
+    "
+    aria-hidden="true"
+  >
+    <span
+      class="shrink-0 leading-none"
+      :class="greetingStyle === HomeGreetingStyle.Welcome ? 'text-3xl' : 'text-xl'"
+      >👋</span
+    >
+
+    <span
+      v-if="greetingStyle === HomeGreetingStyle.Welcome"
+      class="flex min-w-0 flex-col leading-none"
+    >
+      <span class="text-xs">Good day,</span>
+      <span class="text-2xl font-extrabold tracking-tight">Alex</span>
     </span>
+
+    <span v-else class="min-w-0 text-sm leading-tight"
+      >Good day, <span class="font-bold">Alex</span></span
+    >
   </span>
 </template>

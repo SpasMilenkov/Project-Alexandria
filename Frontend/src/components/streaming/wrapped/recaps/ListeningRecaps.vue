@@ -70,12 +70,12 @@
 
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import AnnualRecapCard from "@/components/streaming/wrapped/recaps/AnnualRecapCard.vue";
 import MonthlyRecapCard from "@/components/streaming/wrapped/recaps/MonthlyRecapCard.vue";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";
 import { HomeRecapPeriod } from "@/enums/home-widget";
 import { annualRecapHeaders } from "@/features/wrapped/listening/recaps";
@@ -90,7 +90,7 @@ const { paletteStyle } = useWrappedPalette();
 
 const userId = computed(() => auth.user?.user.id);
 
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 const currentYear = computed(() => now.value.getUTCFullYear());
 const months = computed(() => [
   wrappedMonth(HomeRecapPeriod.PreviousMonth, now.value),

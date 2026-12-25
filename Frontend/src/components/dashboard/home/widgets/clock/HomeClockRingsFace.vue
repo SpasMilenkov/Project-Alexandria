@@ -68,7 +68,7 @@ const rings = computed(() => [
           cy="100"
           :r="ring.radius"
           fill="none"
-          class="stroke-gray-200 dark:stroke-gray-800"
+          class="stroke-neutral-200 dark:stroke-neutral-800"
           stroke-width="12"
         />
 

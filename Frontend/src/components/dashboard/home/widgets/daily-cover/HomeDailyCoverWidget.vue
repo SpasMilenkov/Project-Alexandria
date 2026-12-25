@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 
 import type { HomeWidget } from "@/types/home";
 
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { HomeDailyCoverStyle } from "@/enums/home-widget";
 import { homeCalendarDate } from "@/features/home/widgets/general";
 import { useHomeStore } from "@/stores/home";
@@ -13,7 +13,7 @@ import HomeDailyCoverArt from "./HomeDailyCoverArt.vue";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 const home = useHomeStore();
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 30_000) });
+const now = useMinuteNow();
 
 const day = computed(() => localDayKey(now.value));
 

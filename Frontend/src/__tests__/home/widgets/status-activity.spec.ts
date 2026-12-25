@@ -32,6 +32,8 @@ import {
   homeCurrentStatusRows,
   homeHistoryRows,
   homeOverallStatus,
+  homeStatusGrid,
+  homeTroubleFirst,
 } from "@/features/home/widgets/status-activity";
 import { homeRecentActivity, homeSystemStatus } from "@/queries/home-status-activity";
 import { useHomeStore } from "@/stores/home";
@@ -402,5 +404,41 @@ describe("Home status and activity component lifecycle", () => {
     expect(activity.emitted("change")).toEqual([[{ activityStyle: HomeActivityStyle.ByDay }]]);
     status.unmount();
     activity.unmount();
+  });
+});
+
+describe("System status layout", () => {
+  it("puts trouble first and keeps the usual order otherwise", () => {
+    const rows = homeCurrentStatusRows([
+      { serviceType: ServiceType.Api, status: "Healthy" },
+      { serviceType: ServiceType.MediaPreviews, status: "Degraded" },
+      { serviceType: ServiceType.DocumentPreviews, status: "Healthy" },
+      { serviceType: ServiceType.Transpilation, status: "Down" },
+      { serviceType: ServiceType.Lyrics, status: "Healthy" },
+      { serviceType: ServiceType.MediaMetadata, status: "Healthy" },
+      { serviceType: ServiceType.Playlist, status: "Healthy" },
+    ]);
+
+    expect(homeTroubleFirst(rows, (row) => row.state).map((row) => row.service)).toEqual([
+      ServiceType.Transpilation,
+      ServiceType.MediaPreviews,
+      ServiceType.Api,
+      ServiceType.DocumentPreviews,
+      ServiceType.Lyrics,
+      ServiceType.MediaMetadata,
+      ServiceType.Playlist,
+    ]);
+  });
+
+  it.each([
+    { width: 260, height: 190, columns: 1, rows: 7 },
+    { width: 690, height: 80, columns: 3, rows: 3 },
+    { width: 160, height: 80, columns: 1, rows: 3 },
+    { width: 160, height: 10, columns: 1, rows: 0 },
+  ])("fits $columns by $rows in $width by $height", ({ width, height, columns, rows }) => {
+    const grid = homeStatusGrid({ width, height }, { count: 7, minWidth: 170, minHeight: 26 });
+
+    expect(grid).toMatchObject({ columns, rows });
+    expect(grid.columnWidth * columns + 24 * (columns - 1)).toBeCloseTo(width);
   });
 });

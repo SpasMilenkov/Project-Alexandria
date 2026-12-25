@@ -11,7 +11,7 @@ test.use({ timezoneId: "UTC" });
 
 const document = () => {
   const value = seed();
-  value.desktop.widgets = [0, 1].map((style) => ({
+  value.desktop.widgets = [0, 1, 2].map((style) => ({
     ...value.desktop.widgets[0]!,
     instanceId: `greeting-${style}`,
     type: 16,
@@ -62,7 +62,7 @@ const verifyGreetingLayout = async (
 ) => {
   const { viewportWidth, width, height, showTitle } = layout;
 
-  for (let index = 0; index < 2; index++) {
+  for (let index = 0; index < 3; index++) {
     const widget = widgets(page).nth(index);
     await fits(widget);
     const dimensions = await widget.locator(".greeting-scroll").evaluate((element) => ({
@@ -112,7 +112,7 @@ const customizeGreeting = async (page: Page) => {
 };
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`both greeting styles fit small, tall, wide and large cards in ${colorScheme} mode`, async ({
+  test(`every greeting style fits small, tall, wide and large cards in ${colorScheme} mode`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
@@ -131,16 +131,25 @@ for (const colorScheme of ["light", "dark"] as const) {
       });
       await page.reload();
 
-      for (let index = 0; index < 2; index++) {
+      for (let index = 0; index < 3; index++) {
         const widget = widgets(page).nth(index);
         await fits(widget);
         await expect(widget.getByRole("heading")).toHaveText("Good morning, Alex");
         await expect(widget.locator(".greeting-date")).not.toBeEmpty();
-        await expect(widget.locator(".greeting-decoration")).toHaveAttribute("aria-hidden", "true");
       }
+
+      for (let index = 0; index < 2; index++) {
+        const decoration = widgets(page).nth(index).locator(".greeting-decoration");
+        await expect(decoration).toHaveAttribute("aria-hidden", "true");
+      }
+
+      // The landscape is the third one's decoration.
+      const landscape = widgets(page).nth(2);
+      await expect(landscape.locator(".landscape svg")).toHaveAttribute("aria-hidden", "true");
+      await expect(landscape.locator(".greeting-decoration")).toHaveCount(0);
     }
 
-    for (let index = 0; index < 2; index++) {
+    for (let index = 0; index < 3; index++) {
       await widgets(page)
         .nth(index)
         .screenshot({ path: `/tmp/alexandria-greeting/style-${index}-${colorScheme}.png` });
@@ -324,7 +333,7 @@ test("catalogue adds the greeting and renders custom text literally with input l
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("button", { name: "Customize", exact: true })).toBeVisible();
   expect(state.batches[0]!.creates[0]!.type).toBe(16);
-  expect(Object.keys(state.batches[0]!.creates[0]!.options)).toHaveLength(8);
+  expect(Object.keys(state.batches[0]!.creates[0]!.options)).toHaveLength(9);
 });
 
 test("maximum-length text remains reachable in the smallest card with a title", async ({

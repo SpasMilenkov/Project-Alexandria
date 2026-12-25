@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useQueryCache } from "@pinia/colada";
 import { computed, defineAsyncComponent, ref, watch } from "vue";
 
 import type { FileResult } from "@/api/file";
@@ -10,10 +9,10 @@ import FileUploadModal from "@/components/dashboard/file-system/Modals/FileUploa
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { useLazyModal } from "@/composables/useLazyOverlay";
+import { useLibraryRefresh } from "@/composables/useLibraryRefresh";
 import { HomeRecentFilesSource, HomeRecentFilesStyle } from "@/enums/home-widget";
 import { homeRecentFileDate } from "@/features/home/widgets/files";
-import { HOME_WIDGET_QUERY_KEYS, homeRecentFiles } from "@/queries/home-widgets";
-import { STATUS_QUERY_KEYS } from "@/queries/status";
+import { homeRecentFiles } from "@/queries/home-widgets";
 import { useHomeStore } from "@/stores/home";
 
 import HomeRecentFilesDisplay from "./HomeRecentFilesDisplay.vue";
@@ -26,7 +25,7 @@ const { widget } = defineProps<{ widget: HomeWidget }>();
 
 const store = useHomeStore();
 
-const cache = useQueryCache();
+const refreshLibrary = useLibraryRefresh();
 
 const temporarySource = ref<HomeRecentFilesSource | null>(null);
 
@@ -97,17 +96,11 @@ const open = (file: FileResult) => {
   activeFile.value = file;
 };
 
-const refreshHomeData = () =>
-  Promise.allSettled([
-    cache.invalidateQueries({ key: HOME_WIDGET_QUERY_KEYS.filesOwner(store.ownerId ?? "") }),
-    cache.invalidateQueries({ key: STATUS_QUERY_KEYS.myStorage() }),
-  ]);
-
 const uploadFiles = async () => {
   const epoch = store.ownerEpoch;
   const instance = upload.open();
   const saved = await instance.result;
-  if (saved && epoch === store.ownerEpoch && !upload.isScopeDisposed()) await refreshHomeData();
+  if (saved && epoch === store.ownerEpoch && !upload.isScopeDisposed()) await refreshLibrary();
 };
 </script>
 
@@ -184,8 +177,8 @@ const uploadFiles = async () => {
   <FileDetailsDrawer
     v-if="detailsMounted"
     v-model:file="activeFile"
-    @file-trashed="refreshHomeData"
-    @file-restored="refreshHomeData"
+    @file-trashed="refreshLibrary"
+    @file-restored="refreshLibrary"
   />
 </template>
 

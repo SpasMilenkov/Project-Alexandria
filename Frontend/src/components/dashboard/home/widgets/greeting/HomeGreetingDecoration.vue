@@ -57,6 +57,7 @@ const emoji = computed(() => HOME_GREETING_EMOJIS[decoration]);
         :is="illustration"
         v-if="illustration"
         class="greeting-pixel-art"
+        :class="{ 'greeting-art-colored': colorMode === HomeGreetingColorMode.Colored }"
         :data-color-mode="colorMode"
       />
 
@@ -91,7 +92,7 @@ const emoji = computed(() => HOME_GREETING_EMOJIS[decoration]);
   width: 100%;
   height: 100%;
   font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-  font-size: 70cqi;
+  font-size: 84cqi;
   line-height: 1;
 }
 </style>

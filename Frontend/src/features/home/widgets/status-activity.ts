@@ -143,6 +143,34 @@ export const homeHistoryRows = (history: DailyServiceStatus[], now = new Date())
   });
 };
 
+const TROUBLE_ORDER: HomeServiceState[] = ["Down", "Degraded", "Unknown", "Healthy"];
+
+/** Small cards cut the list short, so whatever needs attention comes first. */
+export const homeTroubleFirst = <Row>(rows: Row[], stateOf: (row: Row) => HomeServiceState) =>
+  [...rows].sort((a, b) => TROUBLE_ORDER.indexOf(stateOf(a)) - TROUBLE_ORDER.indexOf(stateOf(b)));
+
+export const HOME_STATUS_COLUMN_GAP = 24;
+
+/** The fewest columns that show every service, or as many services as the space allows. */
+export const homeStatusGrid = (
+  space: { width: number; height: number },
+  { count, minWidth, minHeight }: { count: number; minWidth: number; minHeight: number },
+) => {
+  const fitting = Math.floor(space.height / minHeight);
+  if (fitting < 1 || !count) return { columns: 1, rows: 0, columnWidth: space.width };
+
+  const widest = Math.floor(
+    (space.width + HOME_STATUS_COLUMN_GAP) / (minWidth + HOME_STATUS_COLUMN_GAP),
+  );
+  const columns = Math.min(Math.max(1, widest), Math.ceil(count / fitting));
+
+  return {
+    columns,
+    rows: Math.min(fitting, Math.ceil(count / columns)),
+    columnWidth: (space.width - HOME_STATUS_COLUMN_GAP * (columns - 1)) / columns,
+  };
+};
+
 // Account events stay unnamed: their names are usernames and email addresses.
 const NAMED_EVENTS = new Set([
   AuditEventCode.FileCreated,

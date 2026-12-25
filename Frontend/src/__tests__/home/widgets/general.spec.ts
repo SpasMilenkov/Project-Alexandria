@@ -9,11 +9,15 @@ import { homeWidgetToRow } from "@/features/home/persistence";
 import { defaultHomeWidgetOptions } from "@/features/home/widget-options";
 import { homeDailyCover } from "@/features/home/widgets/daily-cover";
 import {
+  homeFocusBlocks,
   homeFocusIdle,
   homeFocusNext,
   homeFocusRemaining,
+  homeFocusStorageKey,
   homeFocusToggle,
   parseHomeFocusState,
+  removeAllFocusTimers,
+  removeStaleFocusTimers,
 } from "@/features/home/widgets/focus";
 import { homeCalendarDate, homeCountdown } from "@/features/home/widgets/general";
 import { useHomeStore } from "@/stores/home";
@@ -50,6 +54,38 @@ describe("General Home widgets", () => {
       wrapper.unmount();
       localStorage.removeItem("alexandria:home-focus:timer-owner:local-timer");
     }
+  });
+
+  it("forgets saved timers of removed widgets, and all of them on sign-out", () => {
+    const kept = homeFocusStorageKey("alice", "kept");
+    const removed = homeFocusStorageKey("alice", "removed");
+    const other = homeFocusStorageKey("bob", "removed");
+    for (const key of [kept, removed, other, "unrelated"]) localStorage.setItem(key, "{}");
+
+    removeStaleFocusTimers("alice", ["kept"]);
+    expect([kept, removed, other].map((key) => localStorage.getItem(key))).toEqual([
+      "{}",
+      null,
+      "{}",
+    ]);
+
+    removeAllFocusTimers();
+    expect([kept, other].map((key) => localStorage.getItem(key))).toEqual([null, null]);
+    expect(localStorage.getItem("unrelated")).toBe("{}");
+    localStorage.removeItem("unrelated");
+  });
+
+  it("lays out the whole focus plan and marks where it is", () => {
+    const state = homeFocusNext(homeFocusIdle({ ...plan, focusSessions: 2 }));
+
+    expect(
+      homeFocusBlocks(state).map(({ phase, done, current }) => [phase, done, current]),
+    ).toEqual([
+      ["focus", true, false],
+      ["shortBreak", false, true],
+      ["focus", false, false],
+      ["longBreak", false, false],
+    ]);
   });
 
   it("counts local calendar days across seasonal clock changes and keeps Today all day", () => {

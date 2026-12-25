@@ -27,10 +27,10 @@
 </template>
 
 <style scoped>
-svg[data-color-mode="1"] {
+svg.greeting-art-colored {
   fill: #9a91c4;
 }
-svg[data-color-mode="1"] .gdm-s {
+svg.greeting-art-colored .gdm-s {
   fill: #cdbb83;
 }
 

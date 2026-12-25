@@ -6,6 +6,7 @@ import type { HomeBoard } from "@/api/home";
 import {
   HomeGreetingColorMode,
   HomeGreetingDecoration,
+  HomeGreetingScene,
   HomeGreetingStyle,
   HomeWidgetType,
 } from "@/enums/home-widget";
@@ -37,20 +38,27 @@ const board = (): HomeBoard => ({
 
 describe("Greeting widget", () => {
   it.each([
-    [0, "Good night"],
-    [4, "Good night"],
-    [5, "Good morning"],
-    [11, "Good morning"],
-    [12, "Good afternoon"],
-    [17, "Good afternoon"],
-    [18, "Good evening"],
-    [23, "Good evening"],
+    [0, "Still up, Alex?"],
+    [4, "Still up, Alex?"],
+    [5, "Good morning, Alex"],
+    [11, "Good morning, Alex"],
+    [12, "Good afternoon, Alex"],
+    [17, "Good afternoon, Alex"],
+    [18, "Good evening, Alex"],
+    [23, "Good evening, Alex"],
   ])("follows device-local time at hour %i", (hour, expected) => {
     const timestamp = new Date(2026, 9, 10, hour).getTime();
 
-    expect(homeGreetingHeading(timestamp, defaultHomeWidgetOptions(), " Alex ")).toBe(
-      `${expected}, Alex`,
-    );
+    expect(homeGreetingHeading(timestamp, defaultHomeWidgetOptions(), " Alex ")).toBe(expected);
+  });
+
+  it("asks only its own late question and leaves a custom heading as written", () => {
+    const timestamp = new Date(2026, 9, 10, 2).getTime();
+    const options = defaultHomeWidgetOptions();
+
+    expect(homeGreetingHeading(timestamp, options, undefined)).toBe("Still up?");
+    options.greetingHeading = "Welcome back";
+    expect(homeGreetingHeading(timestamp, options, "Alex")).toBe("Welcome back, Alex");
   });
 
   it("handles a custom heading, optional name, missing user and blank override", () => {
@@ -79,12 +87,13 @@ describe("Greeting widget", () => {
     expect(buildHomeChanges(settings, cloneHomeSettings(settings)).preferences).toBeUndefined();
   });
 
-  it("sends only greeting options on create and keeps its two styles discoverable", () => {
+  it("sends only greeting options on create and keeps its styles discoverable", () => {
     const widget = createHomeWidget(HomeWidgetType.Greeting, crypto.randomUUID());
     const row = homeWidgetToRow(widget, 0);
 
     expect(row.options).toEqual({
       greetingStyle: HomeGreetingStyle.Minimal,
+      greetingScene: HomeGreetingScene.Mountains,
       greetingDecoration: HomeGreetingDecoration.WaveEmoji,
       greetingColorMode: HomeGreetingColorMode.Monochrome,
       greetingAlignment: 0,
@@ -97,6 +106,8 @@ describe("Greeting widget", () => {
     expect(homeWidgetStyleLabel(widget)).toBe("Minimal");
     widget.options.greetingStyle = HomeGreetingStyle.Welcome;
     expect(homeWidgetStyleLabel(widget)).toBe("Welcome");
+    widget.options.greetingStyle = HomeGreetingStyle.Landscape;
+    expect(homeWidgetStyleLabel(widget)).toBe("Landscape");
   });
 
   it("retains existing numeric values and offers each decoration exactly once", () => {

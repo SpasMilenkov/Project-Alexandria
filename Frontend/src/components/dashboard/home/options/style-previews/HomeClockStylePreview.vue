@@ -28,7 +28,7 @@ const rings = [
 
     <span
       v-else-if="clockStyle === HomeClockStyle.Material"
-      class="flex flex-col items-center gap-2 rounded-2xl bg-gray-100 p-4 text-2xl leading-none font-semibold tracking-tight tabular-nums dark:bg-gray-800"
+      class="flex flex-col items-center gap-2 rounded-2xl bg-elevated p-4 text-2xl leading-none font-semibold tracking-tight tabular-nums"
     >
       <span>10</span>
       <span class="size-1 rounded-full bg-gray-500 dark:bg-gray-400" />
@@ -40,7 +40,7 @@ const rings = [
         <span
           v-for="(digit, column) in digits"
           :key="column"
-          class="relative flex h-10 w-8 items-center justify-center rounded-lg border border-gray-200/70 bg-gray-100 text-2xl leading-none font-bold tabular-nums dark:border-gray-700/70 dark:bg-gray-800"
+          class="relative flex h-10 w-8 items-center justify-center rounded-lg border border-gray-200/70 bg-elevated text-2xl leading-none font-bold tabular-nums dark:border-gray-700/70"
         >
           {{ digit }}
           <span class="absolute inset-x-0 top-1/2 border-t border-gray-300 dark:border-gray-700" />
@@ -50,7 +50,12 @@ const rings = [
 
     <svg v-else-if="clockStyle === HomeClockStyle.Rings" viewBox="0 0 96 96" class="size-24">
       <g v-for="ring in rings" :key="ring.radius" fill="none" stroke-width="6">
-        <circle cx="48" cy="48" :r="ring.radius" class="stroke-gray-200 dark:stroke-gray-800" />
+        <circle
+          cx="48"
+          cy="48"
+          :r="ring.radius"
+          class="stroke-neutral-200 dark:stroke-neutral-800"
+        />
         <circle
           cx="48"
           cy="48"

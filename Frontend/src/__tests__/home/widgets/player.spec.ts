@@ -13,6 +13,12 @@ import { useHomeStore } from "@/stores/home";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlayerStore } from "@/stores/stream-player";
 
+const { sampleCoverColor } = vi.hoisted(() => ({
+  sampleCoverColor: vi.fn<() => string | null>(() => null),
+}));
+
+vi.mock("@/features/media/cover-color", () => ({ sampleCoverColor }));
+
 const media = (isVideo = false): MediaFileDto => ({
   fileId: "media-a",
   fileName: "track.mp3",
@@ -192,14 +198,15 @@ describe("Home Player uses the shared engine", () => {
     const { wrapper, home, settings, dispose } = mountPlayer();
 
     expect(wrapper.get("img").attributes("src")).toContain("/versions/playing-version/thumbnail");
+    sampleCoverColor.mockReturnValue("#204060");
     await wrapper.get("img").trigger("load");
-    expect(wrapper.get(".player-tint").attributes("style")).toContain("playing-version");
+    expect(wrapper.get(".player-face").attributes("style")).toContain("--player-surface: #204060");
     settings.thumbnailsEnabled = false;
 
     await wrapper.vm.$nextTick();
 
     expect(wrapper.find("img").exists()).toBe(false);
-    expect(wrapper.get(".player-tint").attributes("style")).toBeUndefined();
+    expect(wrapper.get(".player-face").attributes("style")).not.toContain("#204060");
     home.setOwner("bob");
 
     await wrapper.vm.$nextTick();

@@ -29,17 +29,17 @@ export const HOME_FOCUS_STYLES = [
   {
     value: HomeFocusStyle.Ring,
     label: "Ring",
-    description: "A ring drains as your focus time passes.",
+    description: "A kitchen timer dial that winds down to zero.",
   },
   {
     value: HomeFocusStyle.Digital,
     label: "Digital",
-    description: "A clear clock, progress bar and session dots.",
+    description: "Big digits on a card that drains as time passes.",
   },
   {
     value: HomeFocusStyle.Cycle,
     label: "Cycle",
-    description: "Your focus sessions and breaks as a proportional timeline.",
+    description: "Every focus session and break in one timeline.",
   },
 ];
 

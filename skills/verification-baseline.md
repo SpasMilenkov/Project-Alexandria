@@ -79,5 +79,15 @@ in place when you did not re-run that check.
   - `home/clock/text-position` clock style 3: the clock face overflows its widget area by
     about 6px for one regular shape. Fails consistently, including before the 2026-11-01
     dashboard frame redesign.
+- `e2e/home` alone, observed 2026-12-22 with `CI=1`: 242 tests, the three above plus five more
+  that fail the same way on an unmodified `main`:
+  - `home/widgets/files` "loading and failed storage stay isolated": the spinner now has its own
+    `role="status"` inside the widget's, so the strict locator finds two. Test side.
+  - `home/widgets/status-batch` "mobile cards fit and queries stay bounded": expects a `userId`
+    parameter that the activity request no longer sends. Test side.
+  - `home/widgets/library` "listening destinations open and focus": `/stats#recaps` opens, but no
+    `#recaps` element appears. Cause not looked into.
+  - `home/widgets/media-batch` "real recap presets fit", titles hidden and shown: "9 hr 12 min"
+    does not fit its area. Cause not looked into.
 - After large renames/removals, stale strings can persist in `bin/`/`obj/` DLLs — a clean
   rebuild flushes them; don't grep binaries as evidence of source state.

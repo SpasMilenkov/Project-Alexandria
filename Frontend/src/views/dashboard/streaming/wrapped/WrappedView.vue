@@ -132,7 +132,6 @@
 
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -141,6 +140,7 @@ import WrappedPaletteSwitcher from "@/components/streaming/wrapped/palette/Wrapp
 import WrappedBackdrop from "@/components/streaming/wrapped/story/WrappedBackdrop.vue";
 import WrappedExperience from "@/components/streaming/wrapped/story/WrappedExperience.vue";
 import WrappedExportButton from "@/components/streaming/wrapped/story/WrappedExportButton.vue";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";
 import { HomeRecapPeriod } from "@/enums/home-widget";
 import {
@@ -168,7 +168,7 @@ const { palette, paletteStyle } = useWrappedPalette();
 
 const userId = computed(() => auth.user?.user.id);
 
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 const currentYear = new Date().getUTCFullYear();
 const month = computed(() => parseWrappedMonth(route.query.month, now.value));
 const monthLabel = computed(() => (month.value ? wrappedMonthLabel(month.value) : ""));

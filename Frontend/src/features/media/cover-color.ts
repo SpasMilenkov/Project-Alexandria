@@ -3,7 +3,10 @@ import { dominantColorOf, parseHex, toHex } from "@/utils/color";
 const SAMPLE_SIZE = 32;
 
 // Most common coarse color of a loaded image. Null when the canvas is unavailable or tainted.
-export const sampleCoverColor = (image: HTMLImageElement): string | null => {
+export const sampleCoverColor = (
+  image: HTMLImageElement,
+  options?: { exact?: boolean },
+): string | null => {
   try {
     const canvas = document.createElement("canvas");
     canvas.width = SAMPLE_SIZE;
@@ -14,7 +17,7 @@ export const sampleCoverColor = (image: HTMLImageElement): string | null => {
 
     context.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
 
-    return dominantColorOf(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data);
+    return dominantColorOf(context.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data, options);
   } catch {
     return null;
   }

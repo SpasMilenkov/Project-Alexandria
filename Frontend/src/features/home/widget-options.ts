@@ -9,6 +9,7 @@ import {
   HomeFocusStyle,
   HomeGreetingColorMode,
   HomeGreetingDecoration,
+  HomeGreetingScene,
   HomeGreetingStyle,
   HomeHorizontalAlignment,
   HomeLibraryStyle,
@@ -29,6 +30,19 @@ import {
 export const isHomeClockFaceOnly = (widget: HomeWidget) =>
   widget.type === HomeWidgetType.Clock && widget.width <= 2 && widget.height <= 2;
 
+/** Widgets that paint their whole card and take care of their own padding. */
+export const homeWidgetFillsCard = ({ type, options }: HomeWidget) => {
+  if (type === HomeWidgetType.Greeting)
+    return options.greetingStyle === HomeGreetingStyle.Landscape;
+  if (type === HomeWidgetType.FocusTimer) return options.focusStyle === HomeFocusStyle.Digital;
+
+  return (
+    type === HomeWidgetType.DailyCover ||
+    type === HomeWidgetType.LatestRecap ||
+    type === HomeWidgetType.Player
+  );
+};
+
 export const cloneHomeWidgetOptions = (options: HomeWidgetOptions): HomeWidgetOptions => ({
   ...options,
   shortcuts: options.shortcuts.map((shortcut) => ({ ...shortcut })),
@@ -37,6 +51,7 @@ export const cloneHomeWidgetOptions = (options: HomeWidgetOptions): HomeWidgetOp
 
 export const defaultHomeWidgetOptions = (): HomeWidgetOptions => ({
   greetingStyle: HomeGreetingStyle.Minimal,
+  greetingScene: HomeGreetingScene.Mountains,
   greetingDecoration: HomeGreetingDecoration.WaveEmoji,
   greetingColorMode: HomeGreetingColorMode.Monochrome,
   greetingAlignment: HomeHorizontalAlignment.Left,

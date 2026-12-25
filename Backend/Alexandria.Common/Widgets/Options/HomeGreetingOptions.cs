@@ -13,6 +13,9 @@ public sealed class HomeGreetingOptions : IValidatableObject
     [EnumDataType(typeof(HomeGreetingStyle))]
     public HomeGreetingStyle GreetingStyle { get; set; } = HomeGreetingStyle.Minimal;
 
+    [EnumDataType(typeof(HomeGreetingScene))]
+    public HomeGreetingScene GreetingScene { get; set; } = HomeGreetingScene.Mountains;
+
     [EnumDataType(typeof(HomeGreetingDecoration))]
     public HomeGreetingDecoration GreetingDecoration { get; set; } = HomeGreetingDecoration.WaveEmoji;
 

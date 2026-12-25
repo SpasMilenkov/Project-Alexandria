@@ -25,7 +25,7 @@ const description = computed(() => styles.find((style) => style.value === select
         type="button"
         :aria-label="style.label"
         :aria-pressed="selected === style.value"
-        class="flex min-w-0 flex-col items-center rounded-lg border border-gray-200/70 px-1 pb-2 text-gray-900 transition-colors hover:bg-gray-100/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-gray-700/70 dark:text-gray-100 dark:hover:bg-gray-800/70"
+        class="flex min-w-0 flex-col items-center rounded-lg border border-gray-200/70 px-1 pb-2 text-gray-900 transition-colors hover:bg-elevated/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-gray-700/70 dark:text-gray-100"
         :class="{ 'ring-1 ring-primary border-primary': selected === style.value }"
         @click="emit('select', style.value)"
       >

@@ -34,7 +34,7 @@ defineProps<{ type: HomeWidgetType; variant: number }>();
         <b
           v-for="digit in ['1', '2']"
           :key="digit"
-          class="relative rounded bg-gray-200 px-1 text-2xl dark:bg-gray-800"
+          class="relative rounded bg-accented px-1 text-2xl"
           >{{ digit
           }}<span class="absolute inset-x-0 top-1/2 border-t border-gray-400 dark:border-gray-500"
         /></b>
@@ -46,29 +46,49 @@ defineProps<{ type: HomeWidgetType; variant: number }>();
             v-for="dot in 30"
             :key="dot"
             class="size-1 rounded-full"
-            :class="dot < 19 ? 'bg-gray-500 dark:bg-gray-400' : 'bg-gray-200 dark:bg-gray-800'"
+            :class="dot < 19 ? 'bg-gray-500 dark:bg-gray-400' : 'bg-accented'"
           />
         </span>
       </template>
     </template>
 
     <template v-else>
-      <span
+      <svg
         v-if="variant === HomeFocusStyle.Ring"
-        class="flex size-12 items-center justify-center rounded-full border-4 border-gray-400 text-xs font-bold dark:border-gray-500"
-        >25:00</span
+        viewBox="0 0 48 48"
+        class="size-14"
+        aria-hidden="true"
       >
+        <g class="stroke-gray-500 dark:stroke-gray-400" stroke-width="1.5">
+          <path
+            v-for="tick in 12"
+            :key="tick"
+            d="M24 1V4"
+            :transform="`rotate(${tick * 30} 24 24)`"
+          />
+        </g>
+        <circle cx="24" cy="24" r="17" class="fill-primary/25" />
+        <path d="M24 24V7A17 17 0 1 1 7 24Z" class="fill-primary" />
+        <circle cx="24" cy="24" r="7" class="fill-white dark:fill-neutral-900" />
+      </svg>
+      <span
+        v-else-if="variant === HomeFocusStyle.Digital"
+        class="absolute inset-0 flex items-center justify-center"
+      >
+        <span class="absolute inset-x-0 bottom-0 h-3/5 bg-primary/30" />
+        <b class="relative text-2xl">25</b>
+      </span>
       <template v-else>
-        <b class="text-xl">25:00</b>
-        <span v-if="variant === HomeFocusStyle.Cycle" class="flex w-16 gap-0.5">
+        <b class="text-sm">25:00</b>
+        <span class="flex h-6 w-16 items-end gap-0.5">
           <span
-            v-for="block in 8"
+            v-for="block in 6"
             :key="block"
-            class="h-2 rounded-sm bg-gray-400 dark:bg-gray-500"
-            :style="{ flex: block % 2 ? 5 : 1 }"
+            class="rounded-sm"
+            :class="block % 2 ? 'h-full bg-primary' : 'h-1/2 bg-gray-500 dark:bg-gray-400'"
+            :style="{ flex: block % 2 ? 4 : 1 }"
           />
         </span>
-        <span v-else class="h-1 w-14 rounded bg-gray-400 dark:bg-gray-500" />
       </template>
     </template>
   </span>

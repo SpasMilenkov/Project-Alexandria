@@ -142,7 +142,7 @@ const navigate = (event: MouseEvent) => {
       :aria-expanded="expanded"
       :aria-controls="listId"
       :disabled="disabled"
-      class="min-h-9 shrink-0 rounded-lg border border-gray-200/70 px-2 text-left text-xs font-medium text-gray-600 hover:bg-gray-100/50 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default dark:border-gray-700/70 dark:text-gray-400 dark:hover:bg-gray-800/50"
+      class="min-h-9 shrink-0 rounded-lg border border-gray-200/70 px-2 text-left text-xs font-medium text-gray-600 hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-default dark:border-gray-700/70 dark:text-gray-400"
       @click="expanded = !expanded"
     >
       {{ moreLabel }}

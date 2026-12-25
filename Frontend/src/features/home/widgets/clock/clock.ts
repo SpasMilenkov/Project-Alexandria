@@ -184,9 +184,11 @@ export const homeClockWords = (hour: number, minute: number) => {
   let spokenHour = hour % 12;
 
   if (segment > 6) spokenHour = (spokenHour + 1) % 12;
-  if (segment === 12) segment = 0;
 
-  const period = clockDayPeriod(hour);
+  // 11:58 reads as twelve o'clock, so it belongs to the hour it is rounded to.
+  const period = clockDayPeriod(segment === 12 ? (hour + 1) % 24 : hour);
+
+  if (segment === 12) segment = 0;
 
   if (segment === 0) return { lead: hourWords[spokenHour]!, ending: "o’clock", period };
 

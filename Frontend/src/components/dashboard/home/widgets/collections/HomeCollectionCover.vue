@@ -18,7 +18,7 @@ watch(coverUrl, () => {
 
 <template>
   <div
-    class="flex size-full items-center justify-center overflow-hidden rounded-lg border border-gray-200/70 bg-gray-100 shadow-md dark:border-gray-700/70 dark:bg-gray-800"
+    class="flex size-full items-center justify-center overflow-hidden rounded-lg border border-gray-200/70 bg-elevated shadow-md dark:border-gray-700/70"
   >
     <UIcon
       v-if="!settings.thumbnailsEnabled"

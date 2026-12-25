@@ -107,16 +107,14 @@ const reset = () => {
           type="button"
           :aria-label="`Edit ${HOME_WIDGET_REGISTRY[widget.type].label}`"
           :disabled="disabled || (target === 'mobile' && !separateMobile)"
-          class="flex min-w-0 items-center gap-3 rounded-lg p-2 text-left text-gray-900 hover:bg-gray-100/70 focus-visible:outline-2 focus-visible:outline-primary dark:text-gray-100 dark:hover:bg-gray-800/70"
+          class="flex min-w-0 items-center gap-3 rounded-lg p-2 text-left text-gray-900 hover:bg-elevated/70 focus-visible:outline-2 focus-visible:outline-primary dark:text-gray-100"
           @click="emit('select', widget.instanceId)"
           @mouseenter="emit('hover', widget.instanceId)"
           @mouseleave="emit('hover', null)"
           @focus="emit('hover', widget.instanceId)"
           @blur="emit('hover', null)"
         >
-          <span
-            class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gray-100/70 dark:bg-gray-800/70"
-          >
+          <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-elevated/70">
             <UIcon :name="HOME_WIDGET_REGISTRY[widget.type].icon" class="size-4" />
           </span>
           <span class="min-w-0 flex-1">

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed, ref } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -9,6 +8,7 @@ import type { TopSong } from "@/api/listening-rankings";
 import { isAuthError } from "@/api/shuffle";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import MediaArtwork from "@/components/streaming/overview/MediaArtwork.vue";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { useTheme } from "@/composables/useTheme";
 import { coverInk, heroTint } from "@/features/media/cover-color";
 import { coverSeed, generatedCover } from "@/features/media/generated-cover";
@@ -31,7 +31,7 @@ const player = usePlayerStore();
 const { isDark } = useTheme();
 
 const userId = computed(() => auth.user?.user.id);
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 const year = new Date().getUTCFullYear();
 const from = yearBounds(year).from;
 const coverColor = ref<string | null>(null);

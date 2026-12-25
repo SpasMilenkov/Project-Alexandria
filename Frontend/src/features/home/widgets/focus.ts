@@ -1,5 +1,7 @@
 import type { HomeFocusOptions } from "@/types/home";
 
+import { logger } from "@/utils/logger";
+
 export type HomeFocusPlan = Pick<
   HomeFocusOptions,
   "focusMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "focusSessions"
@@ -27,6 +29,25 @@ export const homeFocusDuration = (phase: HomeFocusPhase, plan: HomeFocusPlan) =>
   if (phase === "longBreak") return plan.longBreakMinutes * 60;
 
   return plan.focusMinutes * 60;
+};
+
+/** The whole plan in order: focus and breaks in turn, closing with the long break. */
+export const homeFocusBlocks = (state: HomeFocusState) => {
+  const count = state.plan.focusSessions * 2;
+  const current = (state.session - 1) * 2 + Number(state.phase !== "focus");
+
+  return Array.from({ length: count }, (_, index) => {
+    let phase: HomeFocusPhase = "focus";
+    if (index % 2) phase = index === count - 1 ? "longBreak" : "shortBreak";
+
+    return {
+      index,
+      phase,
+      minutes: homeFocusDuration(phase, state.plan) / 60,
+      done: index < current,
+      current: index === current,
+    };
+  });
 };
 
 export const homeFocusIdle = (plan: HomeFocusPlan): HomeFocusState => ({
@@ -95,6 +116,32 @@ export const homeFocusAction = (state: HomeFocusState) => {
 
   return "Start";
 };
+
+const STORAGE_PREFIX = "alexandria:home-focus";
+
+export const homeFocusStorageKey = (ownerId: string | null, instanceId: string) =>
+  `${STORAGE_PREFIX}:${ownerId ?? ""}:${instanceId}`;
+
+const removeSavedTimers = (prefix: string, kept = new Set<string>()) => {
+  try {
+    const stale = Object.keys(localStorage).filter(
+      (key) => key.startsWith(prefix) && !kept.has(key),
+    );
+
+    for (const key of stale) localStorage.removeItem(key);
+  } catch (error: unknown) {
+    logger.warn("Could not clean up saved focus timers:", error);
+  }
+};
+
+/** Drops the saved timers of widgets that are no longer on this account's home page. */
+export const removeStaleFocusTimers = (ownerId: string, instanceIds: string[]) =>
+  removeSavedTimers(
+    homeFocusStorageKey(ownerId, ""),
+    new Set(instanceIds.map((id) => homeFocusStorageKey(ownerId, id))),
+  );
+
+export const removeAllFocusTimers = () => removeSavedTimers(`${STORAGE_PREFIX}:`);
 
 export const parseHomeFocusState = (value: unknown): HomeFocusState | null => {
   if (!value || typeof value !== "object") return null;

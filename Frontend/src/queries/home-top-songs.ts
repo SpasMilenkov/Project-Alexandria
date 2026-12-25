@@ -22,6 +22,8 @@ export const homeTopSongs = defineQueryOptions((params: HomeTopSongsParams) => (
   ],
   enabled: Boolean(params.userId) && params.enabled !== false,
   staleTime: 30_000,
+  // The widget moves its window forward on focus; refetching the old one too would be wasted.
+  refetchOnWindowFocus: false,
   query: async () => ({
     ...params,
     value: await listeningRankingsApi.getTopSongs({

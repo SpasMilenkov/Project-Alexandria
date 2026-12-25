@@ -273,6 +273,26 @@ describe("Home Top songs shared playback", () => {
     expect(wrapper.text()).toContain("Midnight City");
   });
 
+  it("moves the window on returning to the tab and keeps the list until the next arrives", async () => {
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const show = async (state: DocumentVisibilityState) => {
+      visibility.mockReturnValue(state);
+      document.dispatchEvent(new Event("visibilitychange"));
+      await flushPromises();
+    };
+    const { wrapper } = mountWidget();
+    cleanups.push(() => wrapper.unmount());
+    await flushPromises();
+    await show("hidden");
+    vi.setSystemTime(new Date("2026-10-09T03:14:01Z"));
+    api.getTopSongs.mockImplementationOnce(() => new Promise(() => {}));
+    await show("visible");
+
+    expect(api.getTopSongs).toHaveBeenCalledTimes(2);
+    expect(api.getTopSongs.mock.calls[1]?.[0].to).toBe("2026-10-09T03:14:00.000Z");
+    expect(wrapper.text()).toContain("Midnight City");
+  });
+
   it("does not fetch or offer playback when streaming is disabled", async () => {
     vi.stubEnv("VITE_STREAMING_ENABLED", "false");
     const { wrapper } = mountWidget();

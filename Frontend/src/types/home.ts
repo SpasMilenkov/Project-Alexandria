@@ -7,6 +7,7 @@ import type {
   HomeFocusStyle,
   HomeGreetingColorMode,
   HomeGreetingDecoration,
+  HomeGreetingScene,
   HomeGreetingStyle,
   HomeHorizontalAlignment,
   HomeLibraryDestination,
@@ -44,6 +45,7 @@ export interface HomeStorageOptions {
 
 export interface HomeGreetingOptions {
   greetingStyle: HomeGreetingStyle;
+  greetingScene: HomeGreetingScene;
   greetingDecoration: HomeGreetingDecoration;
   greetingColorMode: HomeGreetingColorMode;
   greetingAlignment: HomeHorizontalAlignment;

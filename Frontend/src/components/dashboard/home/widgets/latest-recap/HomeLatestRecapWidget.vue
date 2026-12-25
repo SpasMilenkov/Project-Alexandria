@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 
@@ -9,6 +8,7 @@ import { isAuthError } from "@/api/shuffle";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import WrappedArt from "@/components/streaming/wrapped/art/WrappedArt.vue";
 import { useHomeWidgetPreview, useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";
 import { HomeRecapStyle } from "@/enums/home-widget";
 import { homeRecapFacts } from "@/features/home/widgets/media";
@@ -25,7 +25,7 @@ import { useHomeStore } from "@/stores/home";
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
 const store = useHomeStore();
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 const { palette: wrappedPalette } = useHomeWidgetPreview()
   ? { palette: ref<WrappedPalette | null>(null) }
   : useWrappedPalette();

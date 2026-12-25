@@ -5,9 +5,9 @@ import type { HomeWidget } from "@/types/home";
 
 import HomeWidgetContent from "@/components/dashboard/home/grid/HomeWidgetContent.vue";
 import { HOME_WIDGET_REGISTRY } from "@/components/dashboard/home/registry";
-import { HomeWidgetType } from "@/enums/home-widget";
+import { HomeQuickUploadStyle, HomeWidgetType } from "@/enums/home-widget";
 import { homeDragFromControl } from "@/features/home/grid/input";
-import { isHomeClockFaceOnly } from "@/features/home/widget-options";
+import { homeWidgetFillsCard, isHomeClockFaceOnly } from "@/features/home/widget-options";
 import { useHomeStore } from "@/stores/home";
 
 const { widget, editing, disabled, selected } = defineProps<{
@@ -26,10 +26,7 @@ const emit = defineEmits<{
 const definition = computed(() => HOME_WIDGET_REGISTRY[widget.type]);
 const home = useHomeStore();
 const showTitle = computed(() => widget.showTitle ?? home.showWidgetTitles);
-const playerCard = computed(() => widget.type === HomeWidgetType.Player);
-const coverCard = computed(
-  () => widget.type === HomeWidgetType.DailyCover || widget.type === HomeWidgetType.LatestRecap,
-);
+const coverCard = computed(() => homeWidgetFillsCard(widget));
 
 const compact = computed(() => {
   if (isHomeClockFaceOnly(widget)) return true;
@@ -55,6 +52,16 @@ const compact = computed(() => {
   );
 });
 
+// Its text starts right in the corners, where 8px runs into the card's rounding.
+const isStatus = computed(() => widget.type === HomeWidgetType.SystemStatus);
+
+// The card itself is the drop target, so its own edge is dashed instead of a second frame inside.
+const isDropZone = computed(
+  () =>
+    widget.type === HomeWidgetType.QuickUpload &&
+    widget.options.quickUploadStyle === HomeQuickUploadStyle.DropZone,
+);
+
 const pointerDown = (event: PointerEvent) => {
   if (event.pointerType === "touch" && !selected) return;
 
@@ -75,14 +82,16 @@ const click = (event: MouseEvent) => {
     :data-widget-id="widget.instanceId"
     :data-selected="selected"
     :data-title-visible="showTitle"
-    :style="{ '--player-header-space': showTitle ? '28px' : '0px' }"
     :tabindex="editing ? 0 : undefined"
     :aria-describedby="editing ? 'home-placement-help' : undefined"
-    class="home-widget frosted-glass glass-surface flex min-h-0 min-w-0 flex-col overflow-y-auto rounded-2xl border border-gray-200/70 dark:border-gray-700/70"
+    class="home-widget frosted-glass glass-surface flex min-h-0 min-w-0 flex-col overflow-y-auto rounded-2xl border"
     :class="{
+      'border-gray-200/70 dark:border-gray-700/70': !isDropZone,
+      'border-dashed border-gray-400 dark:border-gray-600': isDropZone,
       'p-0': coverCard,
-      'p-2': !coverCard && (compact || playerCard),
-      'p-4': !coverCard && !compact && !playerCard,
+      'p-2': !coverCard && compact && !isStatus,
+      'p-3': !coverCard && compact && isStatus,
+      'p-4': !coverCard && !compact,
       'outline-1 outline-dashed outline-offset-2 outline-gray-400 dark:outline-gray-600': editing,
       'cursor-grab select-none active:cursor-grabbing': editing && !disabled,
       'touch-none': editing && selected && !disabled,
@@ -101,8 +110,8 @@ const click = (event: MouseEvent) => {
       :class="{
         'p-2': coverCard && compact,
         'p-4': coverCard && !compact,
-        'mb-2': !coverCard && (compact || playerCard),
-        'mb-4': !coverCard && !compact && !playerCard,
+        'mb-2': !coverCard && compact,
+        'mb-4': !coverCard && !compact,
       }"
     >
       <UIcon :name="definition.icon" class="size-5 shrink-0 text-gray-600 dark:text-gray-400" />

@@ -32,7 +32,7 @@ const showThumbnail = computed(
 
 <template>
   <div
-    class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800"
+    class="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-lg bg-elevated"
   >
     <img
       v-if="showThumbnail"

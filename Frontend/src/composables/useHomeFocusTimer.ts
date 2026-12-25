@@ -8,6 +8,7 @@ import {
   homeFocusIdle,
   homeFocusNext,
   homeFocusRemaining,
+  homeFocusStorageKey,
   homeFocusToggle,
   parseHomeFocusState,
 } from "@/features/home/widgets/focus";
@@ -36,7 +37,7 @@ export const useHomeFocusTimer = (widget: () => HomeWidget) => {
     scheduler: (cb) => useIntervalFn(cb, 250, { immediate: false }),
     controls: true,
   });
-  const key = computed(() => `alexandria:home-focus:${home.ownerId ?? ""}:${widget().instanceId}`);
+  const key = computed(() => homeFocusStorageKey(home.ownerId, widget().instanceId));
   const stored = useLocalStorage<ReturnType<typeof homeFocusIdle> | null>(key, null, {
     writeDefaults: false,
     flush: "sync",

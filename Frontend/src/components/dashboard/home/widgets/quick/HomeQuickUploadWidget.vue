@@ -1,23 +1,21 @@
 <script setup lang="ts">
-import { useQueryCache } from "@pinia/colada";
 import { computed, ref } from "vue";
 
 import type { HomeWidget } from "@/types/home";
 
 import { useAppToast } from "@/composables/useAppToast";
 import { useDropZone } from "@/composables/useDropZone";
+import { useLibraryRefresh } from "@/composables/useLibraryRefresh";
 import { type UploadKind, useUploadLauncher } from "@/composables/useUploadLauncher";
-import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
-import { FILES_QUERY_KEYS } from "@/queries/files";
-import { STATUS_QUERY_KEYS } from "@/queries/status";
 import { useHomeStore } from "@/stores/home";
+import { logger } from "@/utils/logger";
 
 import HomeQuickUploadDisplay from "./HomeQuickUploadDisplay.vue";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
 const store = useHomeStore();
-const cache = useQueryCache();
+const refreshLibrary = useLibraryRefresh();
 const toast = useAppToast("upload");
 const launcher = useUploadLauncher();
 const drop = useDropZone();
@@ -37,13 +35,11 @@ const runUpload = async (operation: () => Promise<boolean>) => {
     const completed = await operation();
 
     if (completed && owner === store.ownerId && epoch === store.ownerEpoch) {
-      await Promise.allSettled([
-        cache.invalidateQueries({ key: FILES_QUERY_KEYS.root }),
-        cache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root }),
-        cache.invalidateQueries({ key: STATUS_QUERY_KEYS.myStorage() }),
-      ]);
+      await refreshLibrary();
     }
-  } catch {
+  } catch (error: unknown) {
+    logger.error("Could not open upload from the home page:", error);
+
     if (owner === store.ownerId && epoch === store.ownerEpoch) {
       toast.error("Could not open upload", "Please try again.");
     }

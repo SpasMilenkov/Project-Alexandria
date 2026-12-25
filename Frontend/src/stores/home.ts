@@ -4,6 +4,7 @@ import { computed, ref } from "vue";
 import type { HomeEditorTarget, HomeSettings } from "@/types/home";
 
 import { cloneHomeSettings, selectedHomeLayout } from "@/features/home/layout";
+import { removeStaleFocusTimers } from "@/features/home/widgets/focus";
 
 export const useHomeStore = defineStore("home", () => {
   const ownerId = ref<string | null>(null);
@@ -40,7 +41,17 @@ export const useHomeStore = defineStore("home", () => {
   const hydrate = (requestOwner: string, value: HomeSettings) => {
     if (ownerId.value !== requestOwner) return;
 
-    settings.value = cloneHomeSettings(value);
+    // Every refetch builds new objects. Swapping in equal ones would re-render all widgets and
+    // reset what is open inside them.
+    if (JSON.stringify(settings.value) !== JSON.stringify(value))
+      settings.value = cloneHomeSettings(value);
+
+    removeStaleFocusTimers(
+      requestOwner,
+      [value.desktop, value.mobile].flatMap(
+        (layout) => layout?.widgets.map((widget) => widget.instanceId) ?? [],
+      ),
+    );
   };
 
   const resetSessionState = () => {

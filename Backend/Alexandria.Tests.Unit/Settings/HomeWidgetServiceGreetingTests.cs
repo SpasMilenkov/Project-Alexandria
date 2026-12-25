@@ -140,7 +140,7 @@ public partial class HomeWidgetServiceTests
     }
 
     [Theory]
-    [InlineData(true, "{\"greetingStyle\":2}")]
+    [InlineData(true, "{\"greetingStyle\":3}")]
     [InlineData(false, "{\"greetingDecoration\":19}")]
     [InlineData(false, "{\"greetingColorMode\":2}")]
     [InlineData(true, "{\"greetingColorMode\":-1}")]

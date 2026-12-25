@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useEventListener, useIntervalFn, useNow } from "@vueuse/core";
 import { computed, ref } from "vue";
 
 import type { HomeWidget } from "@/types/home";
@@ -8,6 +7,8 @@ import { isAuthError } from "@/api/shuffle";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { useHomeWidgetRows } from "@/composables/useHomeWidgetRows";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
+import { useMinuteNow } from "@/composables/useMinuteNow";
 import { HomeActivityStyle } from "@/enums/home-widget";
 import {
   homeActivityDescription,
@@ -22,7 +23,7 @@ import { useHomeStore } from "@/stores/home";
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
 const store = useHomeStore();
-const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
+const now = useMinuteNow();
 const list = ref<HTMLElement | null>(null);
 const isByDay = computed(() => widget.options.activityStyle === HomeActivityStyle.ByDay);
 
@@ -57,19 +58,15 @@ const displayRows = computed(() => {
     .map((event, index) => ({ kind: "event" as const, event, key: String(index) }));
 });
 
-const refresh = () => {
-  if (store.ownerId && !store.isEditing && !document.hidden) void query.refresh();
-};
-
-useIntervalFn(refresh, 60_000);
-useEventListener(document, "visibilitychange", refresh);
+useLiveRefresh(() => {
+  if (store.ownerId && !store.isEditing) void query.refresh();
+}, 60_000);
 </script>
 
 <template>
   <div
     class="activity-widget flex min-h-0 flex-1 flex-col gap-2"
-    :class="{ 'pointer-events-none': store.isEditing }"
-    :data-activity-style="widget.options.activityStyle"
+    :class="{ 'pointer-events-none': store.isEditing, 'activity-by-day': isByDay }"
   >
     <HomeWidgetDataState
       :loading="authPending || (!events && !query.error.value)"
@@ -156,7 +153,7 @@ useEventListener(document, "visibilitychange", refresh);
   height: 3rem;
 }
 
-.activity-widget[data-activity-style="1"] .activity-row {
+.activity-by-day .activity-row {
   height: 2.5rem;
 }
 

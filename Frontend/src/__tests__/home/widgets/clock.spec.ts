@@ -222,6 +222,15 @@ describe("Home clock lab presentation", () => {
     });
   });
 
+  it.each([
+    [11, 58, "twelve", "in the afternoon"],
+    [11, 35, "twenty-five to", "in the morning"],
+    [4, 58, "five", "in the morning"],
+    [23, 59, "twelve", "at night"],
+  ])("names the part of the day of the hour it reads at %i:%i", (hour, minute, lead, period) => {
+    expect(homeClockWords(hour, minute)).toMatchObject({ lead, period });
+  });
+
   it("keeps ring progress correct at noon, midnight and fractional seconds", () => {
     expect(homeClockRingProgress(12, 0, 0)).toEqual({ hour: 0, minute: 0, second: 0 });
     expect(homeClockRingProgress(0, 0, 0)).toEqual({ hour: 0, minute: 0, second: 0 });

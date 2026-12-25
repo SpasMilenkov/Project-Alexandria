@@ -11,9 +11,7 @@ watch([() => digit, () => motionActive], ([next, active], [old, wasActive]) => {
 </script>
 
 <template>
-  <b
-    class="clock-flip-card border border-gray-200/70 bg-gray-100 dark:border-gray-700/70 dark:bg-gray-800"
-  >
+  <b class="clock-flip-card border border-gray-200/70 bg-elevated dark:border-gray-700/70">
     <span
       :key="digit"
       class="clock-flip-digit"

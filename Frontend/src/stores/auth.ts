@@ -9,6 +9,7 @@ import { resetRefreshState } from "@/api/client";
 import { isApiError } from "@/api/errors";
 import { cancelBackgroundImageLoad } from "@/features/appearance/background-image";
 import { rotateSessionEpoch } from "@/features/auth/session-boundary";
+import { removeAllFocusTimers } from "@/features/home/widgets/focus";
 import { useDirectoryStore } from "@/stores/directory";
 import { useFileStore } from "@/stores/file";
 import { useHomeStore } from "@/stores/home";
@@ -66,6 +67,7 @@ const resetPrivateState = (): void => {
   clearSessionCaches(pinia);
   resetOwnerStores(pinia);
   removeLegacyOwnerStorage();
+  removeAllFocusTimers();
 };
 
 const publishSessionBoundary = async (): Promise<void> => {

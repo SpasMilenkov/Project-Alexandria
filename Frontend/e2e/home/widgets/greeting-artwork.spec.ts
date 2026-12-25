@@ -78,7 +78,9 @@ const artworkFits = async (widget: Locator, colored = false) => {
         Math.abs(bounds.width - bounds.height) < 1 &&
         Math.abs(bounds.width - art.width) < 1 &&
         Math.abs(bounds.height - art.height) < 1 &&
-        (bounds.bottom <= text.top + 1 || bounds.right <= text.left + 1) &&
+        (bounds.bottom <= text.top + 1 ||
+          bounds.right <= text.left + 1 ||
+          bounds.left >= text.right - 1) &&
         (getComputedStyle(element).fill !== getComputedStyle(artElement).color) === colorMode &&
         getComputedStyle(element).shapeRendering.toLowerCase() === "crispedges" &&
         element.querySelectorAll("path").length > 0 &&

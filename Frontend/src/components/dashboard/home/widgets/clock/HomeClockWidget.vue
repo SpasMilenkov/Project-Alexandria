@@ -169,7 +169,7 @@ const alignment = computed(() => ({
 
           <div
             v-else-if="widget.options.clockStyle === HomeClockStyle.Material"
-            class="clock-material-time flex shrink-0 flex-col items-center rounded-3xl bg-gray-100 p-4 font-bold tracking-tight text-gray-900 tabular-nums dark:bg-gray-800 dark:text-gray-100"
+            class="clock-material-time flex shrink-0 flex-col items-center rounded-3xl bg-elevated p-4 font-bold tracking-tight text-gray-900 tabular-nums dark:text-gray-100"
             aria-hidden="true"
           >
             <span>{{ clock.hour }}</span>

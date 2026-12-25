@@ -88,17 +88,24 @@ const verifyFits = async (card: Locator) => {
     await card.evaluate((element) => {
       const controls = element.querySelector(".focus-controls");
       if (!controls) return true;
-      const top = controls.getBoundingClientRect().top;
+      const box = controls.getBoundingClientRect();
 
-      return [...element.querySelectorAll(".focus-readout, .focus-dial")].every(
-        (content) => content.getBoundingClientRect().bottom <= top + 1,
-      );
+      // The buttons sit below the time or beside it, but never on top of it.
+      return [...element.querySelectorAll(".focus-readout, .focus-dial, .focus-cycle")]
+        .map((content) => content.getBoundingClientRect())
+        .filter((content) => content.width > 1)
+        .every(
+          (content) =>
+            content.bottom <= box.top + 1 ||
+            content.top >= box.bottom - 1 ||
+            content.right <= box.left + 1,
+        );
     }),
   ).toBe(true);
 
   const bounds = (await card.boundingBox())!;
   const sections = card.locator(
-    ".countdown-value, .countdown-label, .countdown-dots, .countdown-dial, .countdown-flip, .focus-main, .focus-controls, .focus-dial, .focus-readout, .focus-cycle, .daily-band",
+    ".countdown-value, .countdown-label, .countdown-dots, .countdown-dial, .countdown-flip,.focus-controls, .focus-dial, .focus-readout, .focus-cycle, .daily-band",
   );
 
   for (const section of await sections.all()) {
