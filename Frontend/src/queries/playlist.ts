@@ -20,6 +20,7 @@ export const PLAYLIST_QUERY_KEYS = {
     sortDirection?: SortDirection,
     query?: string | null,
     searchItems?: boolean,
+    starredFirst?: boolean,
   ) => [
     ...PLAYLIST_QUERY_KEYS.root,
     "list",
@@ -32,6 +33,7 @@ export const PLAYLIST_QUERY_KEYS = {
     sortDirection ?? null,
     query ?? null,
     searchItems ?? false,
+    starredFirst ?? false,
   ],
   detail: (id: string) => [...PLAYLIST_QUERY_KEYS.root, "detail", id],
   // Nested under the detail so changes to the playlist refresh an open search too.
@@ -61,6 +63,7 @@ export interface GetPlaylistsQuery {
   sortDirection?: SortDirection;
   query?: string | null;
   searchItems?: boolean;
+  starredFirst?: boolean;
 }
 
 export const getPlaylists = defineQueryOptions((query: GetPlaylistsQuery) => ({
@@ -74,6 +77,7 @@ export const getPlaylists = defineQueryOptions((query: GetPlaylistsQuery) => ({
     query.sortDirection,
     query.query,
     query.searchItems,
+    query.starredFirst,
   ),
   placeholderData: (prev) => prev,
   query: () =>
@@ -85,6 +89,7 @@ export const getPlaylists = defineQueryOptions((query: GetPlaylistsQuery) => ({
       sortDirection: query.sortDirection,
       query: query.query,
       searchItems: query.searchItems,
+      starredFirst: query.starredFirst,
     }),
 }));
 

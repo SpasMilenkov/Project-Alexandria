@@ -41,8 +41,8 @@
       <div
         class="mt-4 flex flex-col gap-4 max-md:rounded-xl max-md:border max-md:border-gray-200/70 max-md:bg-black/5 max-md:p-4 max-md:dark:border-gray-700/70 max-md:dark:bg-white/5"
       >
-        <div class="flex flex-col gap-4 md:flex-row md:items-center">
-          <div class="relative flex w-full flex-col gap-2 md:max-w-xl md:flex-1">
+        <div class="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
+          <div class="relative flex w-full flex-col gap-2 md:min-w-80 md:max-w-xl md:flex-1">
             <UInput
               v-model="searchTerm"
               icon="i-lucide-search"
@@ -101,6 +101,20 @@
               "
               class="h-10 w-10 shrink-0 justify-center rounded-xl"
               @click="toggleSortDirection"
+            />
+            <!-- The Favorites collection holds nothing else, so the order
+                 would not change there. -->
+            <UButton
+              v-if="originFilter !== 'favorites'"
+              icon="i-lucide-heart"
+              title="Favorites first"
+              aria-label="Favorites first"
+              :aria-pressed="favoritesFirst"
+              :color="favoritesFirst ? 'primary' : 'neutral'"
+              :variant="favoritesFirst ? 'soft' : 'outline'"
+              :ui="{ leadingIcon: favoritesFirst ? 'icon-solid' : '' }"
+              class="h-10 w-10 shrink-0 justify-center rounded-xl"
+              @click="favoritesFirst = !favoritesFirst"
             />
           </div>
         </div>
@@ -423,6 +437,7 @@ const originFilter = ref<PlaylistOriginFilter>(initialBrowse.origin);
 const kindFilter = ref<PlaylistKindFilter>(initialBrowse.kind);
 const sort = ref<PlaylistSort>(initialBrowse.sort);
 const sortDirection = ref<SortDirection>(initialBrowse.direction);
+const favoritesFirst = ref(initialBrowse.favoritesFirst);
 
 // The raw input drives the URL and the query only through the debounce, so
 // typing does not fire a request per keystroke.
@@ -480,6 +495,7 @@ const playlistsQuery = useQuery({
       sortDirection.value,
       debouncedQ.value || null,
       searchItems.value,
+      favoritesFirst.value,
     ),
   placeholderData: (prev) => prev,
   query: () =>
@@ -491,6 +507,7 @@ const playlistsQuery = useQuery({
       sortDirection: sortDirection.value,
       query: debouncedQ.value || null,
       searchItems: searchItems.value,
+      starredFirst: favoritesFirst.value,
     }),
 });
 
@@ -534,6 +551,7 @@ const clearFilters = () => {
   kindFilter.value = "all";
   sort.value = PlaylistSort.Newest;
   sortDirection.value = naturalSortDirection(PlaylistSort.Newest);
+  favoritesFirst.value = false;
   clearSearch();
   searchItems.value = false;
 };
@@ -582,26 +600,33 @@ const activeFilterPills = computed(() => {
 // A new filter set starts on page one: staying on a later page would show an
 // empty grid when the filtered set is shorter. Pagination math itself is out
 // of scope here.
-watch([originFilter, kindFilter, sort, sortDirection, debouncedQ, searchItems], () => {
-  page.value = 1;
-});
+watch(
+  [originFilter, kindFilter, sort, sortDirection, favoritesFirst, debouncedQ, searchItems],
+  () => {
+    page.value = 1;
+  },
+);
 
 // Outbound: reflect browse state in the URL (defaults omitted). Replace, not
 // push, so paging does not spam history. Registered after the reset watcher
 // so the reset page is what lands in the URL.
-watch([page, originFilter, kindFilter, sort, sortDirection, debouncedQ, searchItems], () => {
-  void router.replace({
-    query: playlistBrowseQuery({
-      page: page.value,
-      origin: originFilter.value,
-      kind: kindFilter.value,
-      sort: sort.value,
-      direction: sortDirection.value,
-      q: debouncedQ.value,
-      searchItems: searchItems.value,
-    }),
-  });
-});
+watch(
+  [page, originFilter, kindFilter, sort, sortDirection, favoritesFirst, debouncedQ, searchItems],
+  () => {
+    void router.replace({
+      query: playlistBrowseQuery({
+        page: page.value,
+        origin: originFilter.value,
+        kind: kindFilter.value,
+        sort: sort.value,
+        direction: sortDirection.value,
+        favoritesFirst: favoritesFirst.value,
+        q: debouncedQ.value,
+        searchItems: searchItems.value,
+      }),
+    });
+  },
+);
 
 // Inbound: pick up query changes without a remount. Guarded to this route so
 // leaving for a detail page never resets the restored state. Search fields are
@@ -619,6 +644,7 @@ watch(
     kindFilter.value = next.kind;
     sort.value = next.sort;
     sortDirection.value = next.direction;
+    favoritesFirst.value = next.favoritesFirst;
 
     if (next.q !== debouncedQ.value) {
       searchTerm.value = next.q;

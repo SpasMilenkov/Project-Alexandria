@@ -17,6 +17,7 @@ export interface PlaylistBrowseState {
   kind: PlaylistKindFilter;
   sort: PlaylistSort;
   direction: SortDirection;
+  favoritesFirst: boolean;
   q: string;
   searchItems: boolean;
 }
@@ -27,6 +28,7 @@ export const DEFAULT_BROWSE_STATE: PlaylistBrowseState = {
   kind: "all",
   sort: PlaylistSort.Newest,
   direction: SortDirection.Desc,
+  favoritesFirst: false,
   q: "",
   searchItems: false,
 };
@@ -157,7 +159,7 @@ const parseSearchQuery = (value: unknown): string => {
   return raw.trim().slice(0, PLAYLIST_SEARCH_MAX_LENGTH);
 };
 
-const parseSearchItems = (value: unknown): boolean => firstQueryValue(value) === "1";
+const parseFlag = (value: unknown): boolean => firstQueryValue(value) === "1";
 
 export const parsePlaylistBrowseQuery = (query: Record<string, unknown>): PlaylistBrowseState => {
   const sort = parseSort(query.sort);
@@ -168,8 +170,9 @@ export const parsePlaylistBrowseQuery = (query: Record<string, unknown>): Playli
     kind: parseKind(query.kind),
     sort,
     direction: parseDirection(query.direction, sort),
+    favoritesFirst: parseFlag(query.favoritesFirst),
     q: parseSearchQuery(query.q),
-    searchItems: parseSearchItems(query.searchItems),
+    searchItems: parseFlag(query.searchItems),
   };
 };
 
@@ -189,6 +192,9 @@ export const playlistBrowseQuery = (state: PlaylistBrowseState): Record<string, 
   }
   if (state.direction !== naturalSortDirection(state.sort)) {
     query.direction = state.direction === SortDirection.Asc ? "asc" : "desc";
+  }
+  if (state.favoritesFirst) {
+    query.favoritesFirst = "1";
   }
   if (state.q) {
     query.q = state.q;

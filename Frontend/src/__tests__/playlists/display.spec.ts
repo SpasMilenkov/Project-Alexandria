@@ -68,6 +68,7 @@ describe("parsePlaylistBrowseQuery", () => {
         kind: "5",
         sort: "1",
         direction: "desc",
+        favoritesFirst: "1",
         q: "miles",
         searchItems: "1",
       }),
@@ -77,6 +78,7 @@ describe("parsePlaylistBrowseQuery", () => {
       kind: AutoGroupKind.Decade,
       sort: PlaylistSort.Name,
       direction: SortDirection.Desc,
+      favoritesFirst: true,
       q: "miles",
       searchItems: true,
     });
