@@ -2,7 +2,8 @@
   <div class="space-y-3">
     <UInput
       v-model="searchTerm"
-      placeholder="Search tracks..."
+      placeholder="Search your library"
+      aria-label="Search your library"
       icon="i-lucide-search"
       class="w-full"
       autofocus
