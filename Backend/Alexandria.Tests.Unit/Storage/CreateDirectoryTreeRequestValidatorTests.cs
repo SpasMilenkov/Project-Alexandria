@@ -44,10 +44,26 @@ public class CreateDirectoryTreeRequestValidatorTests
     }
 
     [Theory]
-    [InlineData("/Album/a.mp3")]
-    [InlineData("Album/../a.mp3")]
-    public void Validate_nonRelativePath_isRejected(string path)
+    [InlineData("Album/Wait... What.mp3")]
+    [InlineData("Album/01..Intro.mp3")]
+    [InlineData("To Be Continued.../01 Intro.mp3")]
+    [InlineData("..Album/01 Intro.mp3")]
+    public void Validate_consecutiveDotsInsideName_isValid(string path)
     {
-        Validate(path).IsValid.Should().BeFalse();
+        Validate(path).IsValid.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("/Album/a.mp3")]
+    [InlineData("../a.mp3")]
+    [InlineData("Album/../a.mp3")]
+    [InlineData("Album/..")]
+    public void Validate_nonRelativePath_namesThePath(string path)
+    {
+        var result = Validate(path);
+
+        result.IsValid.Should().BeFalse();
+        result.Errors.Should().ContainSingle()
+            .Which.ErrorMessage.Should().Contain($"\"{path}\"");
     }
 }
