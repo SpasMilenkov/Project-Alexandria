@@ -344,6 +344,16 @@ watch(
   },
 );
 
+// Finished jobs leave a filtered list, so the open page can stop existing between two refreshes.
+watch(
+  () => data.value?.totalPages,
+  (totalPages) => {
+    if (totalPages === undefined || currentPage.value <= totalPages) return;
+
+    currentPage.value = Math.max(totalPages, 1);
+  },
+);
+
 const toggleAudioRung = (jobId: string, rung: AudioRung) => {
   const arr = pendingAudioRungs[jobId] ?? [];
   const idx = arr.indexOf(rung);
