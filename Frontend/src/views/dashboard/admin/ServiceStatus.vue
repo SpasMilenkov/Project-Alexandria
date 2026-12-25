@@ -356,7 +356,7 @@ const formatMb = (mb: number) =>
 
     <!-- Error -->
     <UAlert
-      v-else-if="isError"
+      v-else-if="isError && !data"
       color="error"
       variant="soft"
       title="Could not reach server"
@@ -366,6 +366,15 @@ const formatMb = (mb: number) =>
 
     <template v-else-if="data">
       <div class="space-y-3 lg:space-y-4">
+        <UAlert
+          v-if="isError"
+          color="warning"
+          variant="subtle"
+          title="These results are out of date"
+          :description="`The last refresh failed, so this is from ${lastChecked}. The server may be offline.`"
+          icon="i-lucide-plug"
+        />
+
         <!-- Row 1: Health overview -->
         <div
           class="grid grid-cols-1 lg:grid-cols-[300px_1fr] xl:grid-cols-[340px_1fr] gap-3 lg:gap-4 items-start"
