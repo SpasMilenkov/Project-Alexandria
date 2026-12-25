@@ -27,7 +27,7 @@
     </div>
 
     <p
-      v-else-if="searchTerm.length > 0 && !query.isLoading"
+      v-else-if="searchTerm.length > 0 && !query.isLoading.value"
       class="text-sm text-muted text-center py-4"
     >
       No tracks found.
