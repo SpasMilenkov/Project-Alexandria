@@ -103,6 +103,39 @@ public class PlaylistSongsTests(AlexandriaFixture fixture) : FullStackTestBase(f
     }
 
     [Fact]
+    public async Task Playlist_listsItsTracksWithTheirMetadata()
+    {
+        var tagged = await SeedSongAsync("01 - tagged.mp3");
+        var withoutMetadata = await SeedSongAsync("02 - plain.mp3");
+        await WithDbAsync(async db =>
+        {
+            await db.MediaMetadata.Where(m => m.FileId == tagged.FileId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(m => m.Title, "Tagged")
+                    .SetProperty(m => m.Artist, "Artist")
+                    .SetProperty(m => m.Album, "Album"), Ct);
+            await db.MediaMetadata.Where(m => m.FileId == withoutMetadata.FileId).ExecuteDeleteAsync(Ct);
+        });
+        var (playlistId, _) = await SeedPlaylistAsync(withoutMetadata.JobId);
+
+        var added = await PostAsync<PlaylistItemDto>($"/api/playlists/{playlistId}/items",
+            new { transpilationJobId = tagged.JobId }, HttpStatusCode.Created);
+        var playlist = await Auth.GetFromJsonAsync<PlaylistDetailDto>($"/api/playlists/{playlistId}", Ct);
+
+        var expectedTagged = new { Title = "Tagged", Artist = "Artist", Album = "Album", Duration = 120.0 };
+        added.Should().BeEquivalentTo(expectedTagged);
+        playlist!.Items.Single(i => i.FileId == tagged.FileId).Should().BeEquivalentTo(expectedTagged);
+        playlist.Items.Single(i => i.FileId == withoutMetadata.FileId).Should().BeEquivalentTo(new
+        {
+            FileName = "02 - plain.mp3",
+            Title = (string?)null,
+            Artist = (string?)null,
+            Album = (string?)null,
+            Duration = (double?)null,
+        });
+    }
+
+    [Fact]
     public async Task AddSongs_acrossUsers_exposesNothing()
     {
         var folder = await SeedDirectoryAsync();

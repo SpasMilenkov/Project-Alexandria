@@ -297,6 +297,50 @@ public class StreamingSourceTests(AlexandriaFixture fixture) : FullStackTestBase
     }
 
     [Fact]
+    public async Task Search_in_playlist_returns_only_its_playable_items()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var seeds = await SeedAudioAsync(5);
+        var repeated = seeds[0];
+        var single = seeds[1];
+        var unplayable = seeds[2];
+        var lostVersion = seeds[3];
+        var notInPlaylist = seeds[4];
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
+
+        // The playlist points at a version whose transcode is gone. The file itself still
+        // plays from the library through its other version.
+        var version = await db.FileVersions.SingleAsync(v => v.Id == lostVersion.VersionId, ct);
+        version.FileId = unplayable.FileId;
+        version.VersionNumber = 2;
+        var lostJob = await db.TranspilationJobs.SingleAsync(j => j.Id == lostVersion.JobId, ct);
+        lostJob.DeletedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+
+        var (playlistId, itemIds) = await StreamingSeedHelper.SeedPlaylistAsync(db, UserId, "mix",
+            [lostVersion.JobId, repeated.JobId, single.JobId, repeated.JobId], ct);
+
+        var inPlaylist = await GetPageAsync(
+            $"playlistId={playlistId}&page=1&pageSize=10&isVideo=false&query=track");
+
+        inPlaylist.TotalCount.Should().Be(2);
+        inPlaylist.Items.ToDictionary(i => i.FileId, i => i.PlaylistItemId).Should()
+            .BeEquivalentTo(new Dictionary<Guid, Guid?>
+            {
+                [repeated.FileId] = itemIds[1],
+                [single.FileId] = itemIds[2],
+            });
+
+        var library = await GetPageAsync("page=1&pageSize=10&isVideo=false&query=track");
+
+        library.Items.Select(i => i.FileId).Should().BeEquivalentTo(
+            [repeated.FileId, single.FileId, unplayable.FileId, notInPlaylist.FileId]);
+        library.Items.Should().OnlyContain(i => i.PlaylistItemId == null);
+    }
+
+    [Fact]
     public async Task Size_is_the_current_versions_in_every_listing()
     {
         const long currentSize = 5_000;

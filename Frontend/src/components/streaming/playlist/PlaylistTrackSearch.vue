@@ -2,7 +2,8 @@
   <div class="space-y-3">
     <UInput
       v-model="searchTerm"
-      placeholder="Search tracks..."
+      placeholder="Search your library"
+      aria-label="Search your library"
       icon="i-lucide-search"
       class="w-full"
       autofocus
@@ -11,6 +12,15 @@
     <div v-if="query.status.value === 'pending'" class="flex justify-center py-6">
       <BlockSpinner :size="20" class="text-muted" />
     </div>
+
+    <UAlert
+      v-else-if="query.status.value === 'error'"
+      icon="i-lucide-circle-alert"
+      color="error"
+      variant="subtle"
+      title="Couldn't search your library"
+      :actions="[{ color: 'neutral', label: 'Try again', onClick: () => query.refetch() }]"
+    />
 
     <div
       v-else-if="results.length"
@@ -27,7 +37,7 @@
     </div>
 
     <p
-      v-else-if="searchTerm.length > 0 && !query.isLoading"
+      v-else-if="searchTerm.length > 0 && !query.isLoading.value"
       class="text-sm text-muted text-center py-4"
     >
       No tracks found.

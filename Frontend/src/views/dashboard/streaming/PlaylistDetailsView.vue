@@ -156,35 +156,9 @@
         </div>
       </div>
 
-      <!-- List toolbar -->
-      <div v-if="localItems.length" class="flex items-center justify-between mb-2">
-        <h2 class="text-sm font-semibold text-gray-600 dark:text-gray-400">Items</h2>
-        <UButton
-          :icon="addTracksIcon"
-          :label="addTracksLabel"
-          color="neutral"
-          variant="outline"
-          size="sm"
-          @click="showSearch = !showSearch"
-        />
-      </div>
-
-      <!-- Track search panel -->
-      <div
-        v-if="showSearch"
-        class="mb-6 p-4 rounded-xl border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface"
-      >
-        <p class="text-sm font-medium text-gray-900 dark:text-gray-100 mb-3">Add tracks</p>
-        <PlaylistTrackSearch
-          :adding-ids="addingIds"
-          :added-ids="addedItemJobIds"
-          @add="handleAddItem"
-        />
-      </div>
-
       <!-- Empty state -->
       <div
-        v-if="!localItems.length"
+        v-if="!localItems.length && !showAddTracks"
         class="flex flex-col items-center justify-center py-16 text-center border border-dashed border-gray-200/70 dark:border-gray-700/70 rounded-xl"
       >
         <UIcon
@@ -196,18 +170,19 @@
           Add tracks from your library to start listening.
         </p>
         <UButton
-          :icon="addTracksIcon"
-          :label="addTracksLabel"
+          icon="i-lucide-plus"
+          label="Add tracks"
           color="primary"
           variant="solid"
           size="sm"
-          @click="showSearch = !showSearch"
+          @click="toggleAddTracks"
         />
       </div>
 
       <!-- Item list with ambient color tint -->
-      <div
+      <section
         v-else
+        aria-label="Items"
         class="relative rounded-xl overflow-hidden border border-gray-200/70 dark:border-gray-700/70"
       >
         <!-- Ambient color background overlay -->
@@ -223,22 +198,106 @@
           :style="{ backgroundColor: playlist.ambientTheme, opacity: 0.4 }"
         />
 
-        <div class="relative flex flex-col divide-y divide-gray-100/50 dark:divide-gray-800/50">
-          <PlaylistItemRow
-            v-for="item in localItems"
-            :key="item.id"
-            :item="item"
-            :dragged-item-id="draggedItemId"
-            :is-playing="isItemPlaying(item)"
-            @remove="confirmRemoveItem(item.id)"
-            @drag-start="onDragStart"
-            @drag-end="onDragEnd"
-            @drag-over="onDragOver"
-            @drop="onDrop"
-            @play="playFromItem(item.id, item.fileId)"
+        <div class="relative divide-y divide-gray-200/70 dark:divide-gray-700/70">
+          <!-- The search field has no box of its own: this row is the field, and its
+               bottom border carries the focus state. -->
+          <div
+            class="flex h-12 items-center gap-1 pr-2 transition-colors frosted-glass glass-surface-strong has-[input:focus]:border-primary"
+          >
+            <h2
+              v-if="showAddTracks"
+              class="min-w-0 flex-1 truncate px-4 text-sm font-semibold text-gray-900 dark:text-gray-100"
+            >
+              Add tracks
+            </h2>
+
+            <template v-else>
+              <UInput
+                ref="itemSearchInput"
+                v-model="itemSearchTerm"
+                icon="i-lucide-search"
+                placeholder="Search in this playlist"
+                aria-label="Search in this playlist"
+                :maxlength="PLAYLIST_SEARCH_MAX_LENGTH"
+                variant="none"
+                class="min-w-0 flex-1"
+                :ui="itemSearchUi"
+                @keydown.esc="onItemSearchEscape"
+              />
+              <span
+                role="status"
+                class="shrink-0 text-xs tabular-nums text-gray-600 dark:text-gray-400"
+              >
+                {{ matchCountLabel }}
+              </span>
+              <UButton
+                v-if="itemSearchTerm"
+                icon="i-lucide-x"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                square
+                class="shrink-0 justify-center"
+                aria-label="Clear search"
+                @click="clearAndFocusItemSearch"
+              />
+            </template>
+
+            <span
+              aria-hidden="true"
+              class="mx-1 h-6 w-px shrink-0 bg-gray-200/70 dark:bg-gray-700/70"
+            />
+            <UButton
+              :icon="addTracksIcon"
+              :label="addTracksLabel"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :ui="{ label: 'max-sm:sr-only' }"
+              class="shrink-0 max-sm:w-9 max-sm:justify-center max-sm:px-0"
+              @click="toggleAddTracks"
+            />
+          </div>
+
+          <div v-if="showAddTracks" class="p-4 glass-surface">
+            <PlaylistTrackSearch
+              :adding-ids="addingIds"
+              :added-ids="addedItemJobIds"
+              @add="handleAddItem"
+            />
+          </div>
+
+          <PlaylistSearchResults
+            v-if="itemSearchQuery"
+            :playlist-id="playlistId"
+            :query="itemSearchQuery"
+            :playing-identity="playingIdentity"
+            :positions="itemPositions"
+            @play="playSearchResult"
+            @remove="confirmRemoveSearchResult"
+            @count="matchCount = $event"
           />
+
+          <div
+            v-else-if="localItems.length"
+            class="flex flex-col divide-y divide-gray-100/50 dark:divide-gray-800/50"
+          >
+            <PlaylistItemRow
+              v-for="item in localItems"
+              :key="item.id"
+              :item="item"
+              :dragged-item-id="draggedItemId"
+              :is-playing="isItemPlaying(item)"
+              @remove="confirmRemoveItem(item.id, item.title ?? item.fileName)"
+              @drag-start="onDragStart"
+              @drag-end="onDragEnd"
+              @drag-over="onDragOver"
+              @drop="onDrop"
+              @play="playFromItem(item.id, item.fileId)"
+            />
+          </div>
         </div>
-      </div>
+      </section>
 
       <!-- Reorder saving indicator -->
       <p
@@ -379,10 +438,11 @@
 import type { DropdownMenuItem } from "@nuxt/ui";
 
 import { useQuery } from "@pinia/colada";
-import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
+import { breakpointsTailwind, useBreakpoints, useDebounceFn } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
+import type { MediaFileDto } from "@/api/streaming";
 import type { UpdatePlaylistSchema } from "@/schemas/playlist";
 
 import { type PlaylistItemResponse, playlistApi } from "@/api/playlist";
@@ -391,10 +451,12 @@ import PlaylistCover from "@/components/streaming/playlist/PlaylistCover.vue";
 import PlaylistFavoriteButton from "@/components/streaming/playlist/PlaylistFavoriteButton.vue";
 import PlaylistForm from "@/components/streaming/playlist/PlaylistForm.vue";
 import PlaylistItemRow from "@/components/streaming/playlist/PlaylistItemRow.vue";
+import PlaylistSearchResults from "@/components/streaming/playlist/PlaylistSearchResults.vue";
 import PlaylistTrackSearch from "@/components/streaming/playlist/PlaylistTrackSearch.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useTheme } from "@/composables/useTheme";
 import { findPlaylistItemIndex, loadPlaylistAnchorPage } from "@/features/player/source";
+import { PLAYLIST_SEARCH_MAX_LENGTH } from "@/features/playlists/display";
 import { quoted } from "@/features/toast/format";
 import {
   addPlaylistItem,
@@ -597,22 +659,77 @@ watch(
   { immediate: true },
 );
 
+// The search runs on the server, so it keeps finding every track even if this
+// page stops loading the whole playlist at once.
+const itemSearchTerm = ref("");
+const itemSearchQuery = ref("");
+
+const setItemSearchQuery = useDebounceFn((term: string) => {
+  itemSearchQuery.value = term.trim();
+}, 250);
+
+watch(itemSearchTerm, (term) => setItemSearchQuery(term));
+
+const clearItemSearch = () => {
+  itemSearchTerm.value = "";
+  itemSearchQuery.value = "";
+};
+
+watch(playlistId, clearItemSearch);
+
+const itemSearchInput = ref<{ inputRef: HTMLInputElement | null } | null>(null);
+
+// Lines the icon and the text up with the grip and number columns of the rows below.
+const itemSearchUi = { base: "h-12 ps-11 pe-2", leading: "ps-4", leadingIcon: "size-4" };
+
+const clearAndFocusItemSearch = () => {
+  clearItemSearch();
+  itemSearchInput.value?.inputRef?.focus();
+};
+
+// Only an Escape that has something to clear is ours; otherwise the player and
+// other page-wide handlers get it.
+const onItemSearchEscape = (event: KeyboardEvent) => {
+  if (!itemSearchTerm.value) return;
+  event.stopPropagation();
+  clearItemSearch();
+};
+
+// Null until the current search has an answer.
+const matchCount = ref<number | null>(null);
+
+const matchCountLabel = computed(() => {
+  if (!itemSearchQuery.value || matchCount.value === null) return "";
+  return formatCount(matchCount.value, "match", "matches");
+});
+
+const itemPositions = computed(
+  () => new Map(localItems.value.map((item) => [item.id, item.position + 1])),
+);
+
 const addedItemJobIds = computed(() => new Set(localItems.value.map((i) => i.transpilationJobId)));
 
 const addingIds = ref<Set<string>>(new Set());
 
 // Modal state
-const showSearch = ref(false);
+const showAddTracks = ref(false);
 const showEditModal = ref(false);
 const showDeleteModal = ref(false);
 const showRemoveItemModal = ref(false);
-const removeItemTarget = ref<string | null>(null);
+const removeItemTarget = ref<{ itemId: string; name: string } | null>(null);
 
 // Header display helpers
 const itemCountLabel = computed(() => formatCount(localItems.value.length, "item"));
 
-const addTracksIcon = computed(() => (showSearch.value ? "i-lucide-x" : "i-lucide-plus"));
-const addTracksLabel = computed(() => (showSearch.value ? "Cancel" : "Add tracks"));
+const addTracksIcon = computed(() => (showAddTracks.value ? "i-lucide-check" : "i-lucide-plus"));
+const addTracksLabel = computed(() => (showAddTracks.value ? "Done" : "Add tracks"));
+
+// Adding replaces the playlist search, so the list below shows every track,
+// including the ones just added.
+const toggleAddTracks = () => {
+  showAddTracks.value = !showAddTracks.value;
+  clearItemSearch();
+};
 
 const favoriteActionLabel = computed(() =>
   playlist.value?.isStarred ? "Remove from favorites" : "Add to favorites",
@@ -703,6 +820,10 @@ const playFromItem = async (itemId: string, fileId: string) => {
   }
 };
 
+const playSearchResult = (file: MediaFileDto) => {
+  if (file.playlistItemId) void playFromItem(file.playlistItemId, file.fileId);
+};
+
 const onDragStart = (id: string) => {
   draggedItemId.value = id;
 };
@@ -752,9 +873,13 @@ const handleAddItem = async (transpilationJobId: string) => {
   }
 };
 
-const confirmRemoveItem = (itemId: string) => {
-  removeItemTarget.value = itemId;
+const confirmRemoveItem = (itemId: string, name: string) => {
+  removeItemTarget.value = { itemId, name };
   showRemoveItemModal.value = true;
+};
+
+const confirmRemoveSearchResult = (file: MediaFileDto) => {
+  if (file.playlistItemId) confirmRemoveItem(file.playlistItemId, file.title ?? file.fileName);
 };
 
 const handleUpdate = async (payload: UpdatePlaylistSchema) => {
@@ -802,9 +927,8 @@ const handleDelete = async () => {
 const handleRemoveItem = async () => {
   if (!removeItemTarget.value) return;
 
-  const itemId = removeItemTarget.value;
-  const fileName = localItems.value.find((item) => item.id === itemId)?.fileName;
-  const trackLabel = fileName ? quoted(fileName) : "the track";
+  const { itemId, name } = removeItemTarget.value;
+  const trackLabel = quoted(name);
 
   try {
     await removeItem({ playlistId: playlistId.value, itemId });

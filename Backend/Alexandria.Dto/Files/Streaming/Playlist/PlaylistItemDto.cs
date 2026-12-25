@@ -8,6 +8,10 @@ public record PlaylistItemDto
     public Guid FileId { get; init; }
     public string FileName { get; init; } = null!;
     public string MimeType { get; init; } = null!;
+    public string? Title { get; init; }
+    public string? Artist { get; init; }
+    public string? Album { get; init; }
+    public double? Duration { get; init; }
     public string? SegmentPrefix { get; init; }
     public IReadOnlyList<StreamingRepresentationDto> Representations { get; init; } = [];
     public DateTime CreatedAt { get; init; }

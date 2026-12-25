@@ -129,6 +129,10 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
                         FileId = i.TranspilationJob!.FileVersion.FileId,
                         FileName = i.TranspilationJob!.FileVersion.File.Name,
                         MimeType = i.TranspilationJob!.FileVersion.File.MimeType,
+                        Title = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Title,
+                        Artist = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Artist,
+                        Album = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Album,
+                        Duration = (double?)i.TranspilationJob!.FileVersion.File.MediaMetadata!.Duration,
                         SegmentPrefix = i.TranspilationJob!.SegmentPrefix,
                         CreatedAt = i.CreatedAt,
                         Representations = i.TranspilationJob!.Representations
@@ -454,6 +458,10 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
                 FileId = i.TranspilationJob!.FileVersion.FileId,
                 FileName = i.TranspilationJob!.FileVersion.File.Name,
                 MimeType = i.TranspilationJob!.FileVersion.File.MimeType,
+                Title = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Title,
+                Artist = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Artist,
+                Album = i.TranspilationJob!.FileVersion.File.MediaMetadata!.Album,
+                Duration = (double?)i.TranspilationJob!.FileVersion.File.MediaMetadata!.Duration,
                 SegmentPrefix = i.TranspilationJob!.SegmentPrefix,
                 CreatedAt = i.CreatedAt,
                 Representations = i.TranspilationJob!.Representations

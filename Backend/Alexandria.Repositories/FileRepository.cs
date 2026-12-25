@@ -737,25 +737,15 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             };
         }
 
-        List<Guid>? playlistFileIds = null;
-        if (playlistId.HasValue)
-            playlistFileIds = await context.PlaylistItems
-                .Where(pi => pi.PlaylistId == playlistId.Value && pi.DeletedAt == null)
-                .OrderBy(pi => pi.Position)
-                .ThenBy(pi => pi.Id)
-                .Join(context.TranspilationJobs,
-                    pi => pi.TranspilationJobId,
-                    tj => tj.Id,
-                    (pi, tj) => tj.VersionId)
-                .Join(context.FileVersions,
-                    vId => vId,
-                    fv => fv.Id,
-                    (_, fv) => fv.FileId)
-                .ToListAsync(ct);
-
         if (!string.IsNullOrWhiteSpace(query))
+        {
+            Dictionary<Guid, Guid>? playlistItemIds = null;
+            if (playlistId.HasValue)
+                playlistItemIds = await GetPlaylistItemIdsByFileAsync(userId, playlistId.Value, isVideo, ct);
+
             return await SearchStreamingFilesAsync(
-                userId, query, page, pageSize, viableVersionIds, playlistFileIds, isVideo, ct);
+                userId, query, page, pageSize, viableVersionIds, playlistItemIds, isVideo, ct);
+        }
 
         if (playlistId.HasValue)
             return await GetPlaylistPageAsync(
@@ -807,9 +797,27 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         return size ?? new MusicLibrarySize { TrackCount = 0, TotalBytes = 0 };
     }
 
+    // Search returns each file once, so a file that is on the playlist several times
+    // stands for its first playable item.
+    private async Task<Dictionary<Guid, Guid>> GetPlaylistItemIdsByFileAsync(
+        Guid userId, Guid playlistId, bool isVideo, CancellationToken ct)
+    {
+        var items = await StreamingSourceQueries.EligiblePlaylistItems(context, userId, playlistId, isVideo)
+            .OrderBy(pi => pi.Position)
+            .ThenBy(pi => pi.Id)
+            .Select(pi => new { pi.Id, pi.TranspilationJob!.FileVersion.FileId })
+            .ToListAsync(ct);
+
+        var itemIds = new Dictionary<Guid, Guid>(items.Count);
+        foreach (var item in items)
+            itemIds.TryAdd(item.FileId, item.Id);
+
+        return itemIds;
+    }
+
     private async Task<PaginatedResult<MediaFileDto>> SearchStreamingFilesAsync(
         Guid userId, string query, int page, int pageSize, HashSet<Guid> viableVersionIds,
-        List<Guid>? playlistFileIds, bool isVideo, CancellationToken ct)
+        Dictionary<Guid, Guid>? playlistItemIds, bool isVideo, CancellationToken ct)
     {
         var terms = SearchTerms.Parse(query);
 
@@ -817,7 +825,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             return EmptyStreamingPage(page, pageSize, 0);
 
         var hits = await FindStreamingSearchHitsAsync(
-            userId, terms, page, pageSize, viableVersionIds, playlistFileIds, ct);
+            userId, terms, page, pageSize, viableVersionIds, playlistItemIds?.Keys.ToList(), ct);
 
         var totalCount = (int)hits[0].TotalCount;
         var pageHits = hits.Where(h => h.FileId.HasValue).ToList();
@@ -848,6 +856,7 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             {
                 var dto = ToMediaFileDto(r);
                 dto.LyricsSnippet = snippets.GetValueOrDefault(r.Id);
+                dto.PlaylistItemId = playlistItemIds?[r.Id];
                 return dto;
             })
             .ToList();

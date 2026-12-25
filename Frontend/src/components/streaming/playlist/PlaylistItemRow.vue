@@ -45,7 +45,7 @@
       <img
         v-if="showThumbnail"
         :src="thumbUrl"
-        :alt="item.fileName"
+        :alt="title"
         loading="lazy"
         decoding="async"
         class="h-full w-full object-cover"
@@ -64,18 +64,14 @@
         class="text-sm font-medium truncate"
         :class="isPlaying ? 'text-primary' : 'text-highlighted'"
       >
-        {{ item.fileName }}
+        {{ title }}
       </p>
-      <p class="text-xs text-muted truncate">{{ item.mimeType }}</p>
+      <p v-if="byline" class="text-xs text-muted truncate">{{ byline }}</p>
     </div>
 
-    <UBadge
-      :label="formatCount(item.representations.length, 'rep')"
-      color="neutral"
-      variant="subtle"
-      size="sm"
-      class="shrink-0"
-    />
+    <span v-if="item.duration" class="shrink-0 text-xs tabular-nums text-muted">
+      {{ formatPlaybackTime(item.duration) }}
+    </span>
 
     <UButton
       icon="i-lucide-x"
@@ -95,9 +91,10 @@ import type { PlaylistItemResponse } from "@/api/playlist";
 
 import { fileApi } from "@/api/file";
 import MediaEqualizer from "@/components/streaming/overview/MediaEqualizer.vue";
+import { trackByline } from "@/features/playlists/display";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlayerStore } from "@/stores/stream-player";
-import { formatCount } from "@/utils/count";
+import { formatPlaybackTime } from "@/utils/date-formatters";
 import { isThumbnailSupportedMimeType } from "@/utils/files/mimetype";
 
 const { item, draggedItemId, isPlaying } = defineProps<{
@@ -116,6 +113,9 @@ const emit = defineEmits<{
 }>();
 
 const player = usePlayerStore();
+
+const title = computed(() => item.title ?? item.fileName);
+const byline = computed(() => trackByline(item));
 
 const isVideo = computed(() => item.mimeType.startsWith("video/"));
 const isDragging = computed(() => draggedItemId === item.id);
