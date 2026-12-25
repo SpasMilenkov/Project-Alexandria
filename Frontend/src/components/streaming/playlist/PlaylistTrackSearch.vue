@@ -13,6 +13,15 @@
       <BlockSpinner :size="20" class="text-muted" />
     </div>
 
+    <UAlert
+      v-else-if="query.status.value === 'error'"
+      icon="i-lucide-circle-alert"
+      color="error"
+      variant="subtle"
+      title="Couldn't search your library"
+      :actions="[{ color: 'neutral', label: 'Try again', onClick: () => query.refetch() }]"
+    />
+
     <div
       v-else-if="results.length"
       class="flex flex-col divide-y divide-gray-100/50 dark:divide-gray-800/50 border border-gray-200/70 dark:border-gray-700/70 rounded-xl overflow-hidden max-h-80 overflow-y-auto"
