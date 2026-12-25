@@ -60,15 +60,15 @@ import WrappedStoryNotes from "@/components/streaming/wrapped/story/WrappedStory
 import { factsFor } from "@/features/wrapped/art";
 import { formatCount } from "@/utils/count";
 
-const props = defineProps<{
+const { card } = defineProps<{
   card: WrappedCardResponse;
   from: string;
   to: string;
 }>();
 
 const span = computed(() => {
-  const first = props.card.entries[0]?.date;
-  const last = props.card.entries[props.card.entries.length - 1]?.date;
+  const first = card.entries[0]?.date;
+  const last = card.entries[card.entries.length - 1]?.date;
 
   if (!first || !last) return null;
 

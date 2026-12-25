@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 export interface JustifiedTile<T> {
   item: T;
   width: number;
@@ -22,7 +24,7 @@ const MAX_ASPECT = 3;
 export const aspectOf = (width: number | null, height: number | null) => {
   if (!width || !height) return 1;
 
-  return Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, width / height));
+  return clamp(width / height, MIN_ASPECT, MAX_ASPECT);
 };
 
 const toRow = <T>(items: T[], aspects: number[], height: number): JustifiedRow<T> => ({

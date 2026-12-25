@@ -9,6 +9,7 @@ import {
   useSettingsStore,
 } from "@/stores/settings";
 import { parseHex } from "@/utils/color";
+import { clamp } from "@/utils/math";
 
 /** Convert a 6-digit hex color string to "r,g,b" */
 const hexToRgbChannels = (hex: string): string => parseHex(hex).join(",");
@@ -40,7 +41,7 @@ const applyImageBackground = (
     isDark: boolean;
   },
 ) => {
-  const alpha = Math.min(0.65, Math.max(0.1, opts.opacity));
+  const alpha = clamp(opts.opacity, 0.1, 0.65);
   const overlayAlpha = parseFloat((1 - alpha).toFixed(2));
   const overlayHex = opts.isDark ? preset.darkValue || "#09090b" : preset.lightValue || "#ffffff";
   const overlay = `rgba(${hexToRgbChannels(overlayHex)},${overlayAlpha})`;

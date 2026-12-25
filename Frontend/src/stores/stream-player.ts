@@ -16,14 +16,14 @@ import { createCommit } from "@/stores/player/commit";
 import { createEngineBridge } from "@/stores/player/engine-bridge";
 import { createHistory } from "@/stores/player/history";
 import { createIntents } from "@/stores/player/intents";
-import { migrateLegacyPlayer } from "@/stores/player/migrate";
 import { createNavigation } from "@/stores/player/navigation";
 import { createOrderManager } from "@/stores/player/order-manager";
 import { createQueue } from "@/stores/player/queue";
 import { createRecovery } from "@/stores/player/recovery";
 import { createPlayerState } from "@/stores/player/state";
-import { createTransitions, type RunOptions } from "@/stores/player/transitions";
+import { type RunOptions, createTransitions } from "@/stores/player/transitions";
 import { type VariantTrack } from "@/stores/player/transport";
+import { clamp } from "@/utils/math";
 
 const UPCOMING_LIMIT = 30;
 
@@ -126,21 +126,10 @@ export const usePlayerStore = defineStore(
     boundaryError = recovery.boundaryError;
     clearBusy = recovery.clearBusy;
 
-    migrateLegacyPlayer(state, commit.restamp);
-
     const activeFile = computed(() => state.nowPlaying.value?.file ?? null);
     const isAudio = computed(() => activeFile.value === null || isAudioFile(activeFile.value));
     const hasActiveFile = computed(() => state.nowPlaying.value !== null);
     const hasPrevious = computed(() => state.nowPlaying.value !== null);
-    const isStrip = computed(() => state.playerMode.value === "strip");
-    const isPlaylistSource = computed(() => (state.context.value?.ref.playlistId ?? null) !== null);
-    const sourceId = computed(() => {
-      const sourceContext = state.context.value?.ref ?? null;
-      if (!sourceContext) return null;
-      if (sourceContext.playlistId) return `playlist:${sourceContext.playlistId}`;
-      if (sourceContext.isVideo) return "library:video";
-      return "library:audio";
-    });
     const playingFrom = computed(() => {
       if (state.nowPlaying.value?.origin === "queue") return "Queue";
       return state.context.value?.label ?? "Queue";
@@ -205,7 +194,7 @@ export const usePlayerStore = defineStore(
     };
     const seek = (seconds: number) => engine.seek(kindOfNowPlaying(), seconds);
     const setVolume = (value: number) => {
-      state.transport.volume.value = Math.max(0, Math.min(1, value));
+      state.transport.volume.value = clamp(value, 0, 1);
       engine.setVolume(kindOfNowPlaying(), state.transport.volume.value);
     };
     const selectVariant = (id: number | null) => engine.selectVariant(kindOfNowPlaying(), id);
@@ -317,9 +306,6 @@ export const usePlayerStore = defineStore(
       hasActiveFile,
       hasPrevious,
       hasNext,
-      isStrip,
-      isPlaylistSource,
-      sourceId,
       playingFrom,
       queueStatus,
       upNextItems,
@@ -333,7 +319,6 @@ export const usePlayerStore = defineStore(
       addPlaylistToQueue: intents.addPlaylistToQueue,
       removeFromQueue: intents.removeFromQueue,
       clearQueue: intents.clearQueue,
-      shuffleQueue: intents.shuffleQueue,
       enableShuffle: intents.enableShuffle,
       disableShuffle: intents.disableShuffle,
       toggleShuffle: intents.toggleShuffle,
@@ -361,7 +346,6 @@ export const usePlayerStore = defineStore(
       leaveVideo,
       takeVideoHandover,
       lastContextFile: state.lastContextFile,
-      flushHistory: () => engine.flushHistory(),
       play,
       pause,
       togglePlay,

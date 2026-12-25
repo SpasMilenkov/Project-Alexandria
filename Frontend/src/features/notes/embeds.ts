@@ -2,7 +2,7 @@ import type { LinkTargetDto } from "@/api/links";
 
 import { LinkTargetKind } from "@/enums/link-target-kind";
 import { LinkTargetState } from "@/enums/link-target-state";
-import { isPdfPreviewMimeType } from "@/utils/files/mimetype";
+import { hasPdfPreview } from "@/utils/files/mime-catalog";
 
 import { isMediaTarget } from "./link-targets";
 
@@ -20,7 +20,7 @@ export const embedView = (target: LinkTargetDto | undefined, isPending: boolean)
   if (target.state === LinkTargetState.Trashed) return "trashed";
   if (target.kind !== LinkTargetKind.File || target.isEncrypted || !target.versionId) return "card";
   if (target.mimeType?.startsWith("image/")) return "image";
-  if (isPdfPreviewMimeType(target.mimeType)) return "pdf";
+  if (hasPdfPreview(target.mimeType)) return "pdf";
   if (isMediaTarget(target)) return "media";
 
   return "card";

@@ -2,11 +2,7 @@
   <UModal
     :open="open"
     :title="user?.isLockedOut ? 'Remove Restriction' : 'Restrict Account'"
-    :description="
-      user
-        ? `@${user.userName} will be ${user.isLockedOut ? 'unlocked immediately' : 'locked until the chosen date'}`
-        : ''
-    "
+    :description="description"
     :close="{ onClick: () => emit('close', false) }"
     :ui="{ content: glassModalContent }"
   >
@@ -19,7 +15,7 @@
           :title="
             user?.isLockedOut
               ? 'The user will regain access immediately.'
-              : 'The user will be unable to sign in until this date passes.'
+              : 'The user will be unable to sign in until this date.'
           "
         />
 
@@ -81,7 +77,7 @@
 import type { CalendarDate } from "@internationalized/date";
 import type { FormSubmitEvent } from "@nuxt/ui";
 
-import { reactive, ref, shallowRef, watch } from "vue";
+import { computed, reactive, useTemplateRef, watch } from "vue";
 
 import type { UserDetailsDto } from "@/types/user";
 
@@ -89,7 +85,7 @@ import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { type RestrictUserSchema, restrictUserSchema } from "@/schemas/user";
 import { glassModalContent } from "@/utils/modal-ui";
 
-const props = defineProps<{
+const { user } = defineProps<{
   open: boolean;
   user: UserDetailsDto | null;
   loading?: boolean;
@@ -102,8 +98,8 @@ const emit = defineEmits<{
 
 useModalBackGuard(() => emit("close", false));
 
-const form = ref();
-const lockoutEndDateInput = shallowRef();
+const form = useTemplateRef("form");
+const lockoutEndDateInput = useTemplateRef("lockoutEndDateInput");
 
 const state = reactive<{ lockoutEndDate: CalendarDate | undefined; userId: string }>({
   lockoutEndDate: undefined,
@@ -111,17 +107,25 @@ const state = reactive<{ lockoutEndDate: CalendarDate | undefined; userId: strin
 });
 
 watch(
-  () => props.user,
-  (user) => {
-    state.userId = user?.id ?? "";
+  () => user,
+  (nextUser) => {
+    state.userId = nextUser?.id ?? "";
     state.lockoutEndDate = undefined;
   },
   { immediate: true },
 );
 
+const description = computed(() => {
+  if (!user) return "";
+
+  const outcome = user.isLockedOut ? "unlocked immediately" : "locked until the chosen date";
+
+  return `@${user.userName} will be ${outcome}`;
+});
+
 const handleConfirm = () => {
-  if (props.user?.isLockedOut) {
-    emit("submit", { userId: props.user.id });
+  if (user?.isLockedOut) {
+    emit("submit", { userId: user.id });
   } else {
     form.value?.submit();
   }

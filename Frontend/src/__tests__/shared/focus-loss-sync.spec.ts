@@ -40,7 +40,7 @@ describe("useFocusLossSync", () => {
     await settle();
 
     expect(captured).toHaveBeenCalledOnce();
-    expect((captured.mock.calls[0]?.[0] as FocusEvent).relatedTarget).toBeNull();
+    expect((captured.mock.calls[0]![0] as FocusEvent).relatedTarget).toBeNull();
   });
 
   it("leaves plain window blur listeners alone, so drags are not cancelled", async () => {

@@ -18,7 +18,7 @@ const file: FileResult = {
     isDeleted: false,
     isEncrypted: false,
     mimeType: "application/pdf",
-    size: "1024",
+    size: 1024,
     versionNumber: 1,
   },
   deletedAt: null,

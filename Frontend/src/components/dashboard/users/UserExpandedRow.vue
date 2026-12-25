@@ -149,7 +149,7 @@
         </template>
         <template v-else>
           <p class="text-sm font-medium text-default leading-tight tabular-nums">
-            {{ fileCount?.toLocaleString() ?? "—" }}
+            {{ fileCount === undefined ? "—" : formatNumber(fileCount) }}
             <span class="text-xs font-normal text-muted">
               {{ pluralize(fileCount ?? 0, "file") }}
             </span>
@@ -259,11 +259,11 @@ import { computed } from "vue";
 import type { UserDetailsDto } from "@/types/user";
 
 import { getUserCount, getUserStorage } from "@/queries/user";
-import { pluralize } from "@/utils/count";
+import { formatNumber, pluralize } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 import { formatBytes } from "@/utils/size";
 
-const props = defineProps<{
+const { user } = defineProps<{
   user: UserDetailsDto;
 }>();
 
@@ -277,16 +277,16 @@ const {
   data: fileCount,
   isLoading: isFileCountLoading,
   error: fileCountError,
-} = useQuery(getUserCount({ deletedOnly: false, userId: props.user.id }));
+} = useQuery(getUserCount({ deletedOnly: false, userId: user.id }));
 
 const {
   data: storage,
   isLoading: isStorageLoading,
   error: storageError,
-} = useQuery(getUserStorage({ deletedOnly: false, userId: props.user.id }));
+} = useQuery(getUserStorage({ deletedOnly: false, userId: user.id }));
 
 const quotaLabel = computed(() => {
-  if (props.user.storageQuota <= 0) return "unlimited";
-  return formatBytes(props.user.storageQuota);
+  if (user.storageQuota <= 0) return "unlimited";
+  return formatBytes(user.storageQuota);
 });
 </script>

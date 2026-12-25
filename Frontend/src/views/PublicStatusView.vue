@@ -6,6 +6,7 @@ import { computed, ref, watch } from "vue";
 import type { DailyServiceStatus, PublicServiceState } from "@/api/publicStatus";
 import type { ServiceType } from "@/enums";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import {
@@ -92,16 +93,6 @@ const isRefreshing = computed(() => currentRefreshing.value || historyRefreshing
 const refreshAll = () => {
   void refetchCurrent();
   void refetchHistory();
-};
-
-// Auth refresh cycles produce transient 401/403s, never surface those
-const isAuthError = (err: unknown): boolean => {
-  if (!err) return false;
-  const e = err as Record<string, unknown>;
-  const status = (e.status ?? e.statusCode) as number | undefined;
-  if (status === 401 || status === 403) return true;
-  const msg = String(e.message ?? "").toLowerCase();
-  return msg.includes("unauthorized") || msg.includes("401") || msg.includes("forbidden");
 };
 
 // Missing data must never render as "operational": background refetches keep the

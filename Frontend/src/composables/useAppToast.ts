@@ -2,9 +2,10 @@ import type { ToastProps } from "@nuxt/ui";
 
 import { h } from "vue";
 
+import { ToastLevel } from "@/enums";
 import { describeToastError, isRetriableError } from "@/features/toast/errors";
 import { TOAST_SOURCES, type ToastSource } from "@/features/toast/sources";
-import { type ToastLevel, useSettingsStore } from "@/stores/settings";
+import { useSettingsStore } from "@/stores/settings";
 
 type Severity = "error" | "info" | "success" | "warning";
 
@@ -38,11 +39,13 @@ const DURATIONS: Record<Severity, number> = {
   warning: 6000,
 };
 
-const VISIBLE_AT: Record<Severity, ToastLevel[]> = {
-  error: ["all", "errors-only"],
-  info: ["all"],
-  success: ["all"],
-  warning: ["all", "errors-only"],
+// Lists what each level hides, not what it shows, so a level this build doesn't know, such as one
+// an older build saved in the browser, never hides an error.
+const HIDDEN_AT: Record<Severity, ToastLevel[]> = {
+  error: [ToastLevel.Silent],
+  info: [ToastLevel.ErrorsOnly, ToastLevel.Silent],
+  success: [ToastLevel.ErrorsOnly, ToastLevel.Silent],
+  warning: [ToastLevel.Silent],
 };
 
 // Avatar sizes are set per toast: a theme-level avatarSize merges with the default into an invalid size.
@@ -114,7 +117,7 @@ export const useAppToast = (defaultSource: ToastSource = "general") => {
   const toast = useToast();
   const settings = useSettingsStore();
 
-  const isVisible = (severity: Severity) => VISIBLE_AT[severity].includes(settings.toastLevel);
+  const isVisible = (severity: Severity) => !HIDDEN_AT[severity].includes(settings.toastLevel);
 
   const resolveErrorOptions = (cause: unknown, options: AppToastErrorOptions): AppToastOptions => {
     const description = options.description ?? describeToastError(cause);

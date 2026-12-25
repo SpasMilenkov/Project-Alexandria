@@ -3,6 +3,7 @@ import { useElementSize, useMediaQuery, useTimeoutFn } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 
 import { type TimelineLayout, monthDots, sectionAt, yearMarks } from "@/features/gallery/timeline";
+import { clamp } from "@/utils/math";
 
 const { layout, scrollTop, viewportHeight } = defineProps<{
   layout: TimelineLayout;
@@ -69,7 +70,7 @@ const visibility = computed(() =>
 );
 
 const scrollRange = computed(() => Math.max(1, layout.totalHeight - viewportHeight));
-const scrollFraction = computed(() => Math.min(1, Math.max(0, scrollTop / scrollRange.value)));
+const scrollFraction = computed(() => clamp(scrollTop / scrollRange.value, 0, 1));
 
 const marks = computed(() =>
   yearMarks(layout, scrollRange.value, trackHeight.value, MIN_LABEL_GAP_PX),
@@ -115,7 +116,7 @@ const fractionAt = (event: PointerEvent) => {
   const rect = track.value?.getBoundingClientRect();
   if (!rect || rect.height === 0) return 0;
 
-  return Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
+  return clamp((event.clientY - rect.top) / rect.height, 0, 1);
 };
 
 const seekToFraction = (fraction: number) => {
@@ -188,7 +189,7 @@ const onKeydown = (event: KeyboardEvent) => {
   if (!target) return;
 
   event.preventDefault();
-  seekToFraction(Math.min(1, Math.max(0, target(scrollFraction.value))));
+  seekToFraction(clamp(target(scrollFraction.value), 0, 1));
 };
 </script>
 

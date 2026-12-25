@@ -39,6 +39,9 @@ This file holds the full detail, including the rules that bite most often.
   for HTTP failures and `err.kind` (`http`, `network`, `timeout`) for the failure type. Use
   `isApiError` instead of duck typing. File uploads with progress use `XMLHttpRequest` in
   `fileApi.uploadToS3`, because `fetch` cannot report upload progress.
+- Failed queries are retried three times, except for 4xx answers other than 401, 408 and 429
+  (`shouldRetryQuery` in `src/queries/retry.ts`). A query whose endpoint answers 404 while a
+  worker is still busy, like `getPreviewByVersion`, needs its own `retry`.
 - `staleTime` does not schedule polling, and the installed Colada (1.4.8) has no
   `refetchInterval`; only the retry plugin is registered. Live displays poll with
   `useLiveRefresh(refetch, ms)` (pauses while the tab is hidden). Trailing windows take their
@@ -48,7 +51,7 @@ This file holds the full detail, including the rules that bite most often.
 - Numeric enums live in `src/enums/*` and re-export from the barrel. Never hand-write string
   unions for backend enums.
 - Transient auth 401/403s during token refresh are suppressed from UI error states via the
-  shared `isAuthError(err: unknown)` helper pattern — copy it, don't reinvent casts.
+  shared `isAuthError` helper. Import it from `@/api/errors`, never write a local copy.
 
 ## Components & UI
 

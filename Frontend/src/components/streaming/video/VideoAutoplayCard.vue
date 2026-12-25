@@ -5,6 +5,7 @@ import type { MediaFileDto } from "@/api/streaming";
 
 import { useFileThumbnail } from "@/composables/useFileThumbnail";
 import { VIDEO_AUTOPLAY_SECONDS } from "@/stores/player/autoplay-countdown";
+import { clamp } from "@/utils/math";
 
 const { seconds, file } = defineProps<{
   seconds: number;
@@ -31,7 +32,7 @@ const showArtwork = computed(() => file !== null && !thumbnailErrored.value);
 const displayName = computed(() => file?.title ?? file?.fileName ?? "Next video");
 
 const ringOffset = computed(() => {
-  const fraction = Math.min(1, Math.max(0, seconds / VIDEO_AUTOPLAY_SECONDS));
+  const fraction = clamp(seconds / VIDEO_AUTOPLAY_SECONDS, 0, 1);
   return RING_CIRCUMFERENCE * (1 - fraction);
 });
 </script>

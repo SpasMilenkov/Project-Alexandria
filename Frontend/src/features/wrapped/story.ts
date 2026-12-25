@@ -2,6 +2,7 @@ import type { WrappedCardFacts, WrappedPeriodPoint } from "@/api/stats";
 
 import { bounded } from "@/features/wrapped/art";
 import { formatCalendarDate, formatMonthYear, utcDayKey } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 const utcStamp = (value?: string | null): number => {
   const time = Date.parse(value ?? "");
@@ -41,6 +42,8 @@ export const calendarMonths = (
   const months: { key: string; label: string; cells: (CalendarCell | null)[] }[] = [];
   const month = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
 
+  // The loop advances `month` through a Date setter, which the rule cannot see.
+  // oxlint-disable-next-line no-unmodified-loop-condition
   while (month < end && months.length < 13) {
     const leading = (month.getUTCDay() + 6) % 7;
     const monthEnd = new Date(Date.UTC(month.getUTCFullYear(), month.getUTCMonth() + 1, 1));
@@ -126,7 +129,7 @@ export const returnGeometry = (from?: string | null, to?: string | null) => {
   const gapEnd = gapStart + MIN_GAP + t * (maxGap - MIN_GAP);
   const echoX = gapEnd + BEAT_WIDTH + ECHO_GAP;
 
-  const labelCenter = Math.min(WIDTH - LABEL_HALF, Math.max(LABEL_HALF, (gapStart + gapEnd) / 2));
+  const labelCenter = clamp((gapStart + gapEnd) / 2, LABEL_HALF, WIDTH - LABEL_HALF);
 
   return {
     days,
@@ -178,7 +181,7 @@ export const waveformDays = (
     series.findIndex((point) => point.date === peak),
   );
 
-  const start = Math.max(0, Math.min(series.length - 31, index - 15));
+  const start = clamp(index - 15, 0, series.length - 31);
 
   return series.slice(start, start + 31);
 };

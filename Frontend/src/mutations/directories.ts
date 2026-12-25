@@ -43,6 +43,7 @@ export const createDirectory = defineMutation(() => {
     mutation: (data: CreateDirectorySchema) => directoryApi.createDirectory(data),
     onSettled(_: any, __: any, data: CreateDirectorySchema) {
       invalidateDirectoryListings(queryCache, data.parentId ?? null);
+      queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "search"] });
     },
   });
 });
@@ -116,6 +117,7 @@ export const copyDirectory = defineMutation(() => {
       }: { directoryId: string; destinationId: string | null; originId: string | null },
     ) {
       invalidateDirectoryListings(queryCache, destinationId);
+      queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "search"] });
     },
   });
 });

@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  ListeningHistoryTracker,
   type HistorySessionCallbacks,
+  ListeningHistoryTracker,
 } from "@/features/player/history-tracker";
 
 const setup = () => {
   const calls = {
-    starts: [] as Array<{ fileId: string; startPositionSeconds: number }>,
-    closes: [] as Array<{ sessionId: string; listenedSeconds: number; endPositionSeconds: number }>,
+    starts: [] as { fileId: string; startPositionSeconds: number }[],
+    closes: [] as { sessionId: string; listenedSeconds: number; endPositionSeconds: number }[],
   };
   let currentFileId: string | null = null;
   let holdNext = false;

@@ -24,6 +24,24 @@
     "prefer-destructuring": "off",
     "one-var": "off",
     "no-underscore-dangle": "off",
+    "vue/require-default-prop": "off",
+    "no-continue": "off",
+    "init-declarations": "off",
+    "prefer-named-capture-group": "off",
+    "no-promise-executor-return": "off",
+    "no-negated-condition": "off",
+    "sort-vars": "off",
+    "no-warning-comments": "off",
+    "eqeqeq": ["warn", "always", { "null": "ignore" }],
+    "no-duplicate-imports": ["warn", { "allowSeparateTypeImports": true }],
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "destructuredArrayIgnorePattern": "^_"
+      }
+    ],
     "eslint/sort-imports": [
       "warn",
       {
@@ -35,7 +53,8 @@
       "warn",
       {
         "max": 500,
-        "skipBlankLines": true
+        "skipBlankLines": true,
+        "skipComments": true
       }
     ],
     "max-params": ["warn", { "max": 5 }],
@@ -72,6 +91,27 @@
             ]
           }
         ]
+      }
+    },
+    {
+      "files": ["src/__tests__/**", "e2e/**"],
+      "rules": {
+        "require-await": "off",
+        "typescript/no-extraneous-class": "off",
+        "max-lines": "off",
+        "max-lines-per-function": "off",
+        "max-statements": "off",
+        "max-classes-per-file": "off",
+        "func-names": "off"
+      }
+    },
+    {
+      "files": ["src/features/wrapped/**", "src/features/playlists/cover/**"],
+      "rules": {
+        "max-lines": "off",
+        "max-lines-per-function": "off",
+        "max-params": "off",
+        "max-statements": "off"
       }
     }
   ],

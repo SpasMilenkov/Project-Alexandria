@@ -25,7 +25,7 @@ import { formatTimeAgo } from "@/utils/date-formatters";
 
 import LyricsEmptyState from "./LyricsEmptyState.vue";
 
-const emit = defineEmits<{ (e: "close"): void }>();
+const emit = defineEmits<{ close: [] }>();
 
 const playerStore = usePlayerStore();
 const activeFile = computed(() => playerStore.activeFile);

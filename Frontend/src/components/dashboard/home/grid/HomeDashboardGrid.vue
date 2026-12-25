@@ -25,6 +25,7 @@ import {
   projectHomeLayout,
 } from "@/features/home/grid/placement";
 import { MAX_HOME_WIDGETS, createHomeWidget } from "@/features/home/layout";
+import { clamp } from "@/utils/math";
 
 const {
   layout,
@@ -116,7 +117,7 @@ const rows = computed(() => {
   if (candidate.value) extent = Math.max(extent, candidate.value.y + candidate.value.height);
   if (editing) extent += 6;
 
-  return Math.min(HOME_GRID_MAX_ROWS, Math.max(editing ? 8 : 0, extent));
+  return clamp(extent, editing ? 8 : 0, HOME_GRID_MAX_ROWS);
 });
 
 const slotStyle = (widget: HomeWidget) => ({

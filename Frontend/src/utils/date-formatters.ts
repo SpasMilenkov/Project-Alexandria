@@ -1,3 +1,5 @@
+import { padTwoDigits } from "@/utils/count";
+
 export type DateInput = string | number | Date;
 
 const SECOND_MS = 1000;
@@ -8,8 +10,6 @@ const DAY_MS = 24 * HOUR_MS;
 // Averaged so month and year counts stay right across short months and leap years.
 const MONTH_DAYS = 30.4375;
 const YEAR_DAYS = 365.25;
-
-const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
  * Player clock time: "3:07", or "1:02:03" past an hour, with hours counting on past a day.
@@ -23,9 +23,9 @@ export const formatPlaybackTime = (seconds: number): string => {
   const minutes = Math.floor((whole % 3600) / 60);
   const rest = whole % 60;
 
-  if (hours > 0) return `${hours}:${pad(minutes)}:${pad(rest)}`;
+  if (hours > 0) return `${hours}:${padTwoDigits(minutes)}:${padTwoDigits(rest)}`;
 
-  return `${minutes}:${pad(rest)}`;
+  return `${minutes}:${padTwoDigits(rest)}`;
 };
 
 export interface DateFormatOptions {
@@ -406,4 +406,4 @@ export const utcMonthKey = (date: Date | number): string =>
 
 // "yyyy-MM-dd" on the viewer's local calendar, for days the user picked or sees as "today".
 export const localDayKey = (date: Date): string =>
-  `${String(date.getFullYear()).padStart(4, "0")}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  `${String(date.getFullYear()).padStart(4, "0")}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;

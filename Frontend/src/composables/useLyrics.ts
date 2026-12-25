@@ -5,7 +5,7 @@ export interface LyricLine {
   text: string;
 }
 
-const TIME_TAG = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
+const TIME_TAG = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/gu;
 
 /**
  * Parses an LRC-formatted synced lyrics string into a sorted list of
@@ -15,8 +15,8 @@ const TIME_TAG = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g;
  * with an empty string so the UI can render a rest indicator.
  */
 export const parseSyncedLyrics = (raw: string): LyricLine[] => {
-  const normalized = raw.replace(/\\n/g, "\n");
-  const rawLines = normalized.split(/\r?\n/);
+  const normalized = raw.replace(/\\n/gu, "\n");
+  const rawLines = normalized.split(/\r?\n/u);
   const lines: LyricLine[] = [];
 
   for (const rawLine of rawLines) {
@@ -40,7 +40,8 @@ export const parseSyncedLyrics = (raw: string): LyricLine[] => {
  * Splits plain (unsynced) lyrics into display lines, normalizing the
  * same escaped-newline quirk as parseSyncedLyrics.
  */
-export const parsePlainLyrics = (raw: string): string[] => raw.replace(/\\n/g, "\n").split(/\r?\n/);
+export const parsePlainLyrics = (raw: string): string[] =>
+  raw.replace(/\\n/gu, "\n").split(/\r?\n/u);
 
 export type LyricsFormat = "synced" | "plain";
 

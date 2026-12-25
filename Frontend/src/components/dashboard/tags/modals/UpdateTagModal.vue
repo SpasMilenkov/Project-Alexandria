@@ -120,17 +120,17 @@ import { useSettingsStore } from "@/stores/settings";
 import { getIconByValue, iconOptions } from "@/utils/files/icons";
 import { glassModalContent } from "@/utils/modal-ui";
 
-const props = defineProps<{ tag: TagDto }>();
+const { tag } = defineProps<{ tag: TagDto }>();
 const emit = defineEmits<{ close: [boolean] }>();
 
 const settingsStore = useSettingsStore();
 const { mutateAsync, state: mutationState, isLoading: mutationLoading } = updateTag();
 
 const state = reactive<{ color: string; description: string; icon: string; name: string }>({
-  color: props.tag.color,
-  description: props.tag.description ?? "",
-  icon: props.tag.icon,
-  name: props.tag.name,
+  color: tag.color,
+  description: tag.description ?? "",
+  icon: tag.icon,
+  name: tag.name,
 });
 const isPreviewSelected = ref(false);
 
@@ -139,10 +139,10 @@ const exampleTag = computed(() => ({
   createdAt: new Date().toISOString(),
   description: state.description,
   icon: state.icon || "tag",
-  id: props.tag.id,
+  id: tag.id,
   name: state.name,
   updatedAt: new Date().toISOString(),
-  userId: props.tag.userId,
+  userId: tag.userId,
 }));
 
 const onSubmit = async (event: FormSubmitEvent<UpdateTagSchema>) => {
@@ -150,7 +150,7 @@ const onSubmit = async (event: FormSubmitEvent<UpdateTagSchema>) => {
     ...event.data,
     description: event.data.description?.trim() || null,
   };
-  await mutateAsync({ data, tagId: props.tag.id });
+  await mutateAsync({ data, tagId: tag.id });
   if (!mutationState.value.error) {
     emit("close", true);
   }

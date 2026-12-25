@@ -33,8 +33,6 @@ export const yearRange = (year: number, now: Date = new Date()): WrappedYearRang
   return { from, to };
 };
 
-export const padRank = (rank: number): string => String(rank).padStart(2, "0");
-
 export const wrappedEmptyState = (year: number, currentYear: number) => {
   if (year < currentYear) {
     return {

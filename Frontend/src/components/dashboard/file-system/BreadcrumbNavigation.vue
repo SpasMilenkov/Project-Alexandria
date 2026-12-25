@@ -18,7 +18,7 @@ type VisibleItem = NavItem | EllipsisItem;
 
 const COLLAPSE_THRESHOLD = 6;
 
-const props = defineProps<{
+const { items } = defineProps<{
   items: NavItem[];
 }>();
 
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 const isDrawerOpen = ref(false);
 
 watch(
-  () => props.items,
+  () => items,
   () => {
     isDrawerOpen.value = false;
   },
@@ -37,24 +37,24 @@ watch(
 
 const isEllipsis = (item: VisibleItem): item is EllipsisItem => item.key === "__ellipsis__";
 
-const currentItem = computed(() => props.items[props.items.length - 1]);
+const currentItem = computed(() => items[items.length - 1]);
 
 const { isDragging } = useExplorerDragSession();
 
 // Compact layouts cannot open the path drawer mid-drag, so a drag shows the
 // parent folder as its own drop chip.
 const parentItem = computed(() => {
-  if (props.items.length < 2) return null;
+  if (items.length < 2) return null;
 
-  return props.items[props.items.length - 2];
+  return items[items.length - 2];
 });
 
 const visibleItems = computed((): VisibleItem[] => {
-  if (props.items.length <= COLLAPSE_THRESHOLD) return props.items;
+  if (items.length <= COLLAPSE_THRESHOLD) return items;
 
-  const first = props.items[0];
-  const tail = props.items.slice(-2);
-  const hidden = props.items.slice(1, -2);
+  const first = items[0];
+  const tail = items.slice(-2);
+  const hidden = items.slice(1, -2);
 
   return [first, { hidden, key: "__ellipsis__", label: "…" }, ...tail];
 });

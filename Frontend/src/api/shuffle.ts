@@ -41,17 +41,6 @@ export const SHUFFLE_BATCH_LIMIT = 50;
 /** Single range size shared by sequential pages and shuffle reads. */
 export const RANGE_SIZE = SHUFFLE_BATCH_LIMIT;
 
-export const httpStatus = (err: unknown): number | null => {
-  if (!isApiError(err)) return null;
-
-  return err.status ?? null;
-};
-
-export const isAuthError = (err: unknown): boolean => {
-  const status = httpStatus(err);
-  return status === 401 || status === 403;
-};
-
 /** Builds the client error the 404 recovery paths match on. */
 export const sourceUnavailable = (): unknown =>
   new ApiError("The source is no longer available", { kind: "http", status: 404 });

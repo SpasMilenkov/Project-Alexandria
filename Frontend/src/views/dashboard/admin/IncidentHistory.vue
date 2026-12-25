@@ -24,7 +24,7 @@ const initialSeverity = ref<OperationalEventSeverity | null>(null);
 const highlightId = ref<string | null>(null);
 
 const scrollToFeed = () => {
-  void nextTick(() => {
+  void nextTick().then(() => {
     feedSection.value?.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 };

@@ -60,7 +60,7 @@ const absoluteDate = (file: FileResult) => {
 const rowModel = (file: FileResult) => ({
   file,
   ...homeFileVisual(file),
-  size: formatBytes(Number(file.currentVersion.size)),
+  size: formatBytes(file.currentVersion.size),
   age: age(file),
   date: absoluteDate(file),
 });

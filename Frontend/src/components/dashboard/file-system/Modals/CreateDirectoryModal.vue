@@ -10,7 +10,7 @@ import { createDirectory } from "@/mutations/directories";
 import { type CreateDirectorySchema, createDirectorySchema } from "@/schemas/directory";
 import { glassModalContent } from "@/utils/modal-ui";
 
-const props = defineProps<{
+const { parentId } = defineProps<{
   parentId: string | null;
 }>();
 
@@ -24,7 +24,7 @@ useModalBackGuard(() => emit("close", false));
 
 const state = reactive({
   name: "",
-  parentId: props.parentId,
+  parentId,
 });
 
 const onSubmit = async (event: FormSubmitEvent<CreateDirectorySchema>) => {

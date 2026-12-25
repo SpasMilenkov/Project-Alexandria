@@ -35,11 +35,7 @@
                 <div
                   :class="[
                     'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold transition-all duration-300',
-                    i < currentStep
-                      ? 'border-primary bg-primary text-white shadow-sm shadow-primary/30'
-                      : i === currentStep
-                        ? 'border-primary bg-primary/15 text-primary'
-                        : 'border-gray-300/60 bg-transparent text-gray-400 dark:border-gray-600/60 dark:text-gray-500',
+                    STEP_CIRCLE_CLASSES[stepState(i)],
                   ]"
                 >
                   <UIcon v-if="i < currentStep" name="i-lucide-check" class="h-3.5 w-3.5" />
@@ -50,11 +46,7 @@
                   <p
                     :class="[
                       'text-sm font-medium leading-tight transition-colors duration-200',
-                      i === currentStep
-                        ? 'text-gray-900 dark:text-gray-100'
-                        : i < currentStep
-                          ? 'text-gray-500 dark:text-gray-400'
-                          : 'text-gray-400 dark:text-gray-500',
+                      STEP_LABEL_CLASSES[stepState(i)],
                     ]"
                   >
                     {{ step.label }}
@@ -105,11 +97,7 @@
               <div
                 :class="[
                   'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-semibold transition-all duration-300',
-                  i < currentStep
-                    ? 'border-primary bg-primary text-white'
-                    : i === currentStep
-                      ? 'border-primary bg-primary/10 text-primary'
-                      : 'border-gray-300/60 bg-transparent text-gray-400 dark:border-gray-600/60 dark:text-gray-500',
+                  COMPACT_STEP_CIRCLE_CLASSES[stepState(i)],
                 ]"
               >
                 <UIcon v-if="i < currentStep" name="i-lucide-check" class="h-3 w-3" />
@@ -186,4 +174,33 @@ const currentStep = computed(() => {
   const name = String(route.name ?? "");
   return STEP_BY_ROUTE[name] ?? 0;
 });
+
+type StepState = "done" | "current" | "upcoming";
+
+const STEP_CIRCLE_CLASSES: Record<StepState, string> = {
+  done: "border-primary bg-primary text-white shadow-sm shadow-primary/30",
+  current: "border-primary bg-primary/15 text-primary",
+  upcoming:
+    "border-gray-300/60 bg-transparent text-gray-400 dark:border-gray-600/60 dark:text-gray-500",
+};
+
+const COMPACT_STEP_CIRCLE_CLASSES: Record<StepState, string> = {
+  done: "border-primary bg-primary text-white",
+  current: "border-primary bg-primary/10 text-primary",
+  upcoming:
+    "border-gray-300/60 bg-transparent text-gray-400 dark:border-gray-600/60 dark:text-gray-500",
+};
+
+const STEP_LABEL_CLASSES: Record<StepState, string> = {
+  done: "text-gray-500 dark:text-gray-400",
+  current: "text-gray-900 dark:text-gray-100",
+  upcoming: "text-gray-400 dark:text-gray-500",
+};
+
+const stepState = (index: number): StepState => {
+  if (index < currentStep.value) return "done";
+  if (index === currentStep.value) return "current";
+
+  return "upcoming";
+};
 </script>

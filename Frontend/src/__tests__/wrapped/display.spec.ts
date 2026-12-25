@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   MIN_WRAPPED_YEAR,
-  padRank,
   parseWrappedYear,
   wrappedEmptyState,
   yearRange,
@@ -49,12 +48,5 @@ describe("empty years", () => {
   it("invites listening only for the current year", () => {
     expect(wrappedEmptyState(2026, 2026).actionLabel).toBe("Find your soundtrack");
     expect(wrappedEmptyState(2026, 2026).description).toContain("Play some music");
-  });
-});
-
-describe("padRank", () => {
-  it("zero-pads single digits", () => {
-    expect(padRank(1)).toBe("01");
-    expect(padRank(12)).toBe("12");
   });
 });

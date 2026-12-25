@@ -82,17 +82,13 @@ import {
 } from "@internationalized/date";
 import { computed, ref, shallowRef, watch } from "vue";
 
+import type { CalendarRange } from "@/types/calendar-range";
+
 import { formatCalendarDate, formatCalendarDateRange } from "@/utils/date-formatters";
 
 export interface DateRangeValue {
   start?: CalendarDate;
   end?: CalendarDate;
-}
-
-// Mirrors the calendar's range shape, where both ends exist but may be unset mid-pick.
-interface CalendarRange {
-  start: DateValue | undefined;
-  end: DateValue | undefined;
 }
 
 interface Preset {

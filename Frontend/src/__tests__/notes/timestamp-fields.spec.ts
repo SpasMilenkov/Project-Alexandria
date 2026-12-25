@@ -4,7 +4,6 @@ import {
   clampTimestamp,
   joinTimestamp,
   lastStart,
-  padUnit,
   splitTimestamp,
   timestampUnits,
   unitMax,
@@ -45,12 +44,5 @@ describe("unitMax", () => {
     expect(unitMax("hours", 7200)).toBe(1);
     expect(unitMax("hours", 9000)).toBe(2);
     expect(unitMax("minutes", 9000)).toBe(59);
-  });
-});
-
-describe("padUnit", () => {
-  it("shows two digits", () => {
-    expect(padUnit(5)).toBe("05");
-    expect(padUnit(42)).toBe("42");
   });
 });

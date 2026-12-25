@@ -5,7 +5,7 @@ import { computed } from "vue";
 import type { HomeOptionsSection } from "@/features/home/editor/styles";
 import type { HomeClockOptions } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import {
   homeTimeZoneCatalogue,

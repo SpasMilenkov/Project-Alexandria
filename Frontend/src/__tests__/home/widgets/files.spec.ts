@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { StorageBreakdown } from "@/api/status";
 
-import { ApiError } from "@/api/errors";
-import { isAuthError } from "@/api/shuffle";
+import { ApiError, isAuthError } from "@/api/errors";
 import { HomeRecentFilesSource } from "@/enums/home-widget";
 import { SortBy } from "@/enums/SortBy";
 import { SortDirection } from "@/enums/SortDirection";

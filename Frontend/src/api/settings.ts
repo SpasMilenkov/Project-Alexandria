@@ -1,8 +1,7 @@
+import type { ToastLevel } from "@/enums";
 import type { ColorName, FontName, TabIconColor } from "@/stores/settings";
 
 import { api } from "./client";
-
-export type ToastLevel = "all" | "errors-only" | "silent";
 
 export interface AppearanceSettings {
   accentColor: ColorName;
@@ -39,30 +38,6 @@ export interface NotesSettings {
   attachmentsFolderId: string | null;
 }
 
-// Backend `ToastLevel` is a numeric enum (All=0, ErrorsOnly=1, Silent=2) serialized without a
-// JsonStringEnumConverter, so it travels as a number in both directions.
-const TOAST_LEVEL_TO_VALUE: Record<ToastLevel, number> = {
-  all: 0,
-  "errors-only": 1,
-  silent: 2,
-};
-
-const toastLevelFromServer: Record<number, ToastLevel> = {
-  0: "all",
-  1: "errors-only",
-  2: "silent",
-};
-
-const mapBehaviorFromServer = (raw: any): BehaviorSettings => ({
-  skipDeleteConfirmation: raw.skipDeleteConfirmation,
-  toastLevel: toastLevelFromServer[raw.toastLevel] ?? "all",
-  allowAutoTagRegression: raw.allowAutoTagRegression,
-  allowAutomaticMetadataOverwrite: raw.allowAutomaticMetadataOverwrite ?? false,
-  autoPlaylistMinTracks: raw.autoPlaylistMinTracks ?? 10,
-  autoPlaylistMinArtistTracks: raw.autoPlaylistMinArtistTracks ?? 2,
-  autoPlaylistMinAlbumTracks: raw.autoPlaylistMinAlbumTracks ?? 2,
-});
-
 export const settingsApi = {
   getHomeTimeZones: (): Promise<string[]> => api.get<string[]>("/settings/home/time-zones"),
 
@@ -85,10 +60,7 @@ export const settingsApi = {
     return result.url;
   },
 
-  getBehavior: async (): Promise<BehaviorSettings> => {
-    const result = await api.get("/settings/behavior");
-    return mapBehaviorFromServer(result);
-  },
+  getBehavior: (): Promise<BehaviorSettings> => api.get<BehaviorSettings>("/settings/behavior"),
 
   getNotes: (): Promise<NotesSettings> => api.get<NotesSettings>("/settings/notes"),
 
@@ -98,11 +70,6 @@ export const settingsApi = {
   updateAppearance: (payload: AppearanceSettings): Promise<AppearanceSettings> =>
     api.put<AppearanceSettings>("/settings/appearance", payload),
 
-  updateBehavior: async (payload: BehaviorSettings): Promise<BehaviorSettings> => {
-    const result = await api.put("/settings/behavior", {
-      ...payload,
-      toastLevel: TOAST_LEVEL_TO_VALUE[payload.toastLevel],
-    });
-    return mapBehaviorFromServer(result);
-  },
+  updateBehavior: (payload: BehaviorSettings): Promise<BehaviorSettings> =>
+    api.put<BehaviorSettings>("/settings/behavior", payload),
 };

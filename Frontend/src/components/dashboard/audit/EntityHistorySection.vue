@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 
 import type { EntityType } from "@/enums/entity-type";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import DetailsSection from "@/components/common/details/DetailsSection.vue";
 import { toAuditRouteQuery } from "@/features/audit/query";

@@ -1,3 +1,5 @@
+import type { JobStatusCount } from "@/types/job-status-count";
+
 import { JobStatus, StatsBucket } from "@/enums";
 import { formatDuration } from "@/utils/date-formatters";
 
@@ -50,11 +52,6 @@ export const percentileTiming = (
 
   return `Over the last 30 days a ${noun.one} usually took ${formatSeconds(duration.p50Minutes * 60)}; the slowest tenth took over ${formatSeconds(duration.p90Minutes * 60)}.`;
 };
-
-export interface JobStatusCount {
-  status: number;
-  count: number;
-}
 
 const truncateUtc = (ms: number, unit: "hour" | "day"): number => {
   const date = new Date(ms);

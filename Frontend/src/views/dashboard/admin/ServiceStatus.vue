@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import type { HealthCheckEntry, HealthStatus } from "@/api/status";
 
@@ -8,6 +8,7 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import InfoHint from "@/components/common/InfoHint.vue";
 import BackupStatusCard from "@/components/dashboard/admin/BackupStatusCard.vue";
 import OutboxPanel from "@/components/dashboard/admin/monitoring/OutboxPanel.vue";
+import { useLiveRefresh } from "@/composables/useLiveRefresh";
 import { useServiceDashboardRouting } from "@/composables/useServiceDashboardRouting";
 import { formatUptime, uptimeClass, useServiceStatus } from "@/composables/useServiceStatus";
 import { ServiceType } from "@/enums";
@@ -22,19 +23,28 @@ import { UPTIME_WINDOW_DAYS } from "@/queries/monitoring";
 import { serverResourceUsage, serverStatus } from "@/queries/status";
 import { formatAgeShort, formatClockTime, formatDuration } from "@/utils/date-formatters";
 
-const { data, status, asyncStatus, refresh } = useQuery(serverStatus());
-const { data: resources, refresh: refreshResources } = useQuery(serverResourceUsage());
+const { data, status, refetch } = useQuery(serverStatus());
+const { data: resources, refetch: refetchResources } = useQuery(serverResourceUsage());
 const services = useServiceStatus();
 const { goToServiceDetail } = useServiceDashboardRouting();
 
+// Not refresh(), which skips the request while the last answer is still within its stale time.
+useLiveRefresh(refetch, 30_000);
+useLiveRefresh(refetchResources, 15_000);
+
 const isLoading = computed(() => status.value === "pending");
 const isError = computed(() => status.value === "error");
-const isFetching = computed(() => asyncStatus.value === "loading");
 
-const handleRefresh = () => {
-  refresh();
-  refreshResources();
-  void services.refetch();
+// Set by the button alone, so background polls don't spin it.
+const refreshing = ref(false);
+
+const handleRefresh = async () => {
+  refreshing.value = true;
+  try {
+    await Promise.all([refetch(), refetchResources(), services.refetch()]);
+  } finally {
+    refreshing.value = false;
+  }
 };
 
 const overall = computed(() => data.value?.status ?? null);
@@ -332,7 +342,7 @@ const formatMb = (mb: number) =>
             square
             class="justify-center"
             aria-label="Refresh system vitals"
-            :loading="isFetching"
+            :loading="refreshing"
             @click="handleRefresh()"
           />
         </UTooltip>
@@ -346,7 +356,7 @@ const formatMb = (mb: number) =>
 
     <!-- Error -->
     <UAlert
-      v-else-if="isError"
+      v-else-if="isError && !data"
       color="error"
       variant="soft"
       title="Could not reach server"
@@ -356,6 +366,15 @@ const formatMb = (mb: number) =>
 
     <template v-else-if="data">
       <div class="space-y-3 lg:space-y-4">
+        <UAlert
+          v-if="isError"
+          color="warning"
+          variant="subtle"
+          title="These results are out of date"
+          :description="`The last refresh failed, so this is from ${lastChecked}. The server may be offline.`"
+          icon="i-lucide-plug"
+        />
+
         <!-- Row 1: Health overview -->
         <div
           class="grid grid-cols-1 lg:grid-cols-[300px_1fr] xl:grid-cols-[340px_1fr] gap-3 lg:gap-4 items-start"

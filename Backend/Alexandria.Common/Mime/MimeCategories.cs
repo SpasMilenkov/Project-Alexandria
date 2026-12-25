@@ -56,6 +56,10 @@ public static class MimeCategories
     public static MimeMatcher PreviewWorker { get; } =
         MimeMatcher.Union(Rules.Where(r => UsesPreviewWorker(r.Category)).Select(r => r.Matcher));
 
+    /// <summary>Every type whose preview is a PDF, so the frontend shows it in the browser's PDF viewer.</summary>
+    public static MimeMatcher PdfPreview { get; } =
+        MimeMatcher.Union(Rules.Where(r => HasPdfPreview(r.Category)).Select(r => r.Matcher));
+
     /// <summary>
     /// Every type whose preview is its own pages, so a link can point at one. Spreadsheets also
     /// preview as a PDF, but of their first rows, where a page number means nothing.
@@ -79,6 +83,10 @@ public static class MimeCategories
     }
 
     public static bool IsText(string? mimeType) => Categorize(mimeType) == FileCategory.Text;
+
+    /// <summary>Categories the document worker renders to a PDF.</summary>
+    public static bool HasPdfPreview(FileCategory category) => category
+        is FileCategory.Document or FileCategory.Spreadsheet or FileCategory.Presentation or FileCategory.Pdf;
 
     /// <summary>Categories whose preview keeps their pages, the first few of them.</summary>
     public static bool HasPagedPreview(FileCategory category) => category

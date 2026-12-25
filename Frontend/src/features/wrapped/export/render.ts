@@ -4,7 +4,6 @@ import { WrappedCardType as Type } from "@/enums/wrapped-card-type";
 import { WrappedRhythmEvidence, WrappedTimeScene } from "@/enums/wrapped-story";
 import { formatSongsPlayed } from "@/features/media/play-counts";
 import {
-  bounded,
   buildWrappedRecipe,
   factsFor,
   formatWrappedDuration,
@@ -24,7 +23,8 @@ import {
   vinylGroove,
   waveformDays,
 } from "@/features/wrapped/story";
-import { formatCount } from "@/utils/count";
+import { formatCount, padTwoDigits } from "@/utils/count";
+import { clamp } from "@/utils/math";
 import { mulberry32 } from "@/utils/random";
 
 export type WrappedExportFormat = "png" | "jpeg";
@@ -40,10 +40,10 @@ export const wrapExportText = (
 ): string[] => {
   const lines: string[] = [];
 
-  for (const paragraph of text.split(/\r?\n/)) {
+  for (const paragraph of text.split(/\r?\n/u)) {
     let line = "";
 
-    for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+    for (const word of paragraph.split(/\s+/u).filter(Boolean)) {
       const candidate = line ? `${line} ${word}` : word;
 
       if (measure(candidate) <= width) {
@@ -119,7 +119,7 @@ export const renderWrappedExport = async (
     ctx.textAlign = align;
     ctx.fillStyle = color;
 
-    const lines = wrapExportText(value, width, (value) => ctx.measureText(value).width);
+    const lines = wrapExportText(value, width, (candidate) => ctx.measureText(candidate).width);
     let drawX = x;
 
     if (align === "center") {
@@ -192,7 +192,7 @@ export const renderWrappedExport = async (
 
     ctx.scale(width / sourceWidth, height / 340);
 
-    if (compact) ctx.translate(-Math.max(0, Math.min(560, cfg.sunX - 170)), 0);
+    if (compact) ctx.translate(-clamp(cfg.sunX - 170, 0, 560), 0);
 
     const gradient = ctx.createLinearGradient(0, 0, 0, 340);
 
@@ -249,7 +249,7 @@ export const renderWrappedExport = async (
 
         circle(x + 40, top + 46, radius * 0.3, colors.panel);
         circle(x + 40, top + 46, radius * 0.05, colors.text);
-      } else text(String(entry.rank).padStart(2, "0"), x, top, 64, 32, colors.blue, 600);
+      } else text(padTwoDigits(entry.rank), x, top, 64, 32, colors.blue, 600);
 
       const left = x + 96;
       const available = width - 96;

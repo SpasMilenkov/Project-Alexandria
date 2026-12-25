@@ -1,6 +1,7 @@
 import type { TimelineDayPoint, TimelineMonthPoint } from "@/api/stats";
 
 import { formatMonth, utcDayKey, utcMonthKey } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 const DAY_MS = 86_400_000;
 
@@ -75,7 +76,7 @@ export const heatmapWeeks = (days: TimelineDayPoint[], year: number, today: numb
 export const heatLevel = (seconds: number, max: number): number => {
   if (seconds <= 0 || max <= 0) return 0;
 
-  return Math.min(4, Math.max(1, Math.ceil(Math.sqrt(seconds / max) * 4)));
+  return clamp(Math.ceil(Math.sqrt(seconds / max) * 4), 1, 4);
 };
 
 export const longestStreak = (days: TimelineDayPoint[]): number => {

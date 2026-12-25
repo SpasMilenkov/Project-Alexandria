@@ -1,11 +1,15 @@
+import { useQueryCache } from "@pinia/colada";
 import { ref } from "vue";
 
 import type { DirectoryOption } from "@/types/directory-option";
 
-import { useDirectoryStore } from "@/stores/directory";
+import { useAppToast } from "@/composables/useAppToast";
+import { searchDirectory } from "@/queries/directories";
+import { logger } from "@/utils/logger";
 
 export const useParentDirectoryPicker = (initialId?: string, initialName?: string) => {
-  const directoryStore = useDirectoryStore();
+  const queryCache = useQueryCache();
+  const appToast = useAppToast("folders");
   const selectedDirectoryId = ref<string | null>(initialId ?? null);
   const parentDirectoryOptions = ref<DirectoryOption[]>(
     initialId && initialName ? [{ id: initialId, label: initialName }] : [],
@@ -17,20 +21,21 @@ export const useParentDirectoryPicker = (initialId?: string, initialName?: strin
 
     isLoadingParentDirs.value = true;
     try {
-      const response = await directoryStore.searchDirectory({
-        isDeleted: false,
-        nameContains: query,
-        pageSize: 20,
-      });
+      const { data } = await queryCache.refresh(
+        queryCache.ensure(searchDirectory({ isDeleted: false, nameContains: query, pageSize: 20 })),
+      );
 
-      if (response.success && response.data) {
-        const newOptions = response.data.items.map((d) => ({ id: d.id, label: d.name }));
+      if (data) {
+        const newOptions = data.items.map((d) => ({ id: d.id, label: d.name }));
         const selectedId = selectedDirectoryId.value;
         const kept = parentDirectoryOptions.value.find((o) => o.id === selectedId);
         parentDirectoryOptions.value = kept
           ? [kept, ...newOptions.filter((o) => o.id !== selectedId)]
           : newOptions;
       }
+    } catch (error) {
+      logger.error("Folder picker: search failed", error);
+      appToast.error("Couldn't search folders", error);
     } finally {
       isLoadingParentDirs.value = false;
     }

@@ -1,5 +1,7 @@
 import type { WrappedPeriodPoint } from "@/api/stats";
 
+import { padTwoDigits } from "@/utils/count";
+
 export interface WrappedDayBar extends WrappedPeriodPoint {
   day: number;
   future: boolean;
@@ -25,7 +27,7 @@ export const wrappedDailyLandscape = (
 
   const days = Array.from({ length: count }, (_, index) => {
     const day = index + 1;
-    const date = `${month}-${String(day).padStart(2, "0")}`;
+    const date = `${month}-${padTwoDigits(day)}`;
     const future = Date.UTC(year, monthIndex, day) >= cutoff;
     const point = byDate.get(date);
     let seconds = 0;

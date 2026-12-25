@@ -149,7 +149,7 @@ export interface PlaylistFormPayload extends CreatePlaylistSchema {
   ambientTheme?: string;
 }
 
-const props = defineProps<{
+const { initial, suggestedName, loading } = defineProps<{
   initial?: PlaylistResponse;
   suggestedName?: string;
   loading?: boolean;
@@ -161,16 +161,16 @@ const emit = defineEmits<{
   ambientChange: [color: string | null];
 }>();
 
-const isEdit = computed(() => Boolean(props.initial));
+const isEdit = computed(() => Boolean(initial));
 const schema = computed(() => (isEdit.value ? updatePlaylistSchema : createPlaylistSchema));
 
 const state = reactive({
-  name: props.initial?.name ?? props.suggestedName ?? "",
-  description: props.initial?.description ?? "",
+  name: initial?.name ?? suggestedName ?? "",
+  description: initial?.description ?? "",
   coverFile: undefined as File | undefined,
 });
 
-const ambientColor = ref<string | null>(props.initial?.ambientTheme ?? null);
+const ambientColor = ref<string | null>(initial?.ambientTheme ?? null);
 const coverInput = ref<HTMLInputElement | null>(null);
 const coverDropZone = ref<HTMLElement | null>(null);
 const previewFailed = ref(false);
@@ -189,8 +189,8 @@ const selectedCoverUrl = useObjectUrl(() => {
 });
 const coverPreview = computed(() => {
   if (state.coverFile) return selectedCoverUrl.value;
-  if (props.initial?.hasCover) {
-    return playlistApi.getPlaylistCoverUrl(props.initial.id, props.initial.updatedAt);
+  if (initial?.hasCover) {
+    return playlistApi.getPlaylistCoverUrl(initial.id, initial.updatedAt);
   }
   return undefined;
 });
@@ -200,7 +200,7 @@ const coverWash = computed(() => {
 });
 
 const selectCover = (file?: File) => {
-  if (props.loading || !file) return;
+  if (loading || !file) return;
   state.coverFile = file;
 };
 
@@ -260,7 +260,7 @@ watch(
     onCleanup(() => {
       cancelled = true;
     });
-    ambientColor.value = props.initial?.ambientTheme ?? null;
+    ambientColor.value = initial?.ambientTheme ?? null;
     emit("ambientChange", ambientColor.value);
     if (!file || !coverValidation.value.success) return;
 

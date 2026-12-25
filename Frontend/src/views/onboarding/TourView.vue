@@ -14,13 +14,7 @@
           :key="slide.id"
           :aria-label="`Go to ${slide.title}`"
           class="rounded-full focus:outline-none transition-all duration-300"
-          :class="
-            i === current
-              ? 'w-6 h-2 bg-primary'
-              : i < current
-                ? 'w-2 h-2 bg-primary/40'
-                : 'w-2 h-2 bg-gray-300/50 dark:bg-gray-700/50'
-          "
+          :class="progressDotClass(i)"
           @click="goTo(i)"
         />
       </div>
@@ -362,6 +356,13 @@ const activeFeature = computed(() => {
   return slide.feature;
 });
 const isLast = computed(() => current.value === slides.length - 1);
+
+const progressDotClass = (index: number) => {
+  if (index === current.value) return "w-6 h-2 bg-primary";
+  if (index < current.value) return "w-2 h-2 bg-primary/40";
+
+  return "w-2 h-2 bg-gray-300/50 dark:bg-gray-700/50";
+};
 
 // Resolves the correct image from /public/images/onboarding/{dark|light}/
 const imageUrl = computed(() => {

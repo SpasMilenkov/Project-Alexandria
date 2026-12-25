@@ -137,7 +137,7 @@ export const createHomeWidgetPreview = (ownerId: string): HomeWidgetPreview => {
         isStarred: false,
         currentVersion: {
           id: `showcase-file-version-${index}`,
-          size: "5242880",
+          size: 5_242_880,
           mimeType: "",
           versionNumber: 1,
           isDeleted: false,

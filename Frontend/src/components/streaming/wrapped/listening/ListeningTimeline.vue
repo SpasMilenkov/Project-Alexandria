@@ -192,7 +192,7 @@
 import { useQuery } from "@pinia/colada";
 import { computed, ref } from "vue";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import TimelineHeatmap from "@/components/streaming/wrapped/listening/TimelineHeatmap.vue";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";
@@ -210,6 +210,7 @@ import { getTimeline } from "@/queries/stats";
 import { useAuthStore } from "@/stores/auth";
 import { formatCount, formatNumber } from "@/utils/count";
 import { formatDayMonth } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 const auth = useAuthStore();
 const { paletteStyle } = useWrappedPalette();
@@ -277,7 +278,7 @@ const activeSummary = computed(() => {
 });
 
 const shift = (steps: number) => {
-  year.value = Math.min(presentYear, Math.max(MIN_WRAPPED_YEAR, year.value + steps));
+  year.value = clamp(year.value + steps, MIN_WRAPPED_YEAR, presentYear);
   selectedDate.value = null;
 };
 

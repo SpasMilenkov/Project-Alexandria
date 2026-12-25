@@ -73,6 +73,7 @@ import { useQuery } from "@pinia/colada";
 import { useIntervalFn, useNow } from "@vueuse/core";
 import { computed } from "vue";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import AnnualRecapCard from "@/components/streaming/wrapped/recaps/AnnualRecapCard.vue";
 import MonthlyRecapCard from "@/components/streaming/wrapped/recaps/MonthlyRecapCard.vue";
@@ -102,14 +103,6 @@ const { data, status, error, refetch } = useQuery(() =>
 );
 
 const isPending = computed(() => status.value === "pending");
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err || typeof err !== "object") return false;
-
-  const record = err as Record<string, unknown>;
-
-  return record.status === 401 || record.status === 403;
-};
 
 const authWaiting = computed(() => !userId.value || isAuthError(error.value));
 

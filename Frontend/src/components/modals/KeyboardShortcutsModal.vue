@@ -109,7 +109,7 @@ const windowsKeys: Record<string, string> = {
 };
 
 const detectMac = () =>
-  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/u.test(navigator.userAgent);
 
 const query = ref("");
 const activeSection = ref(shortcutSections[0].id);

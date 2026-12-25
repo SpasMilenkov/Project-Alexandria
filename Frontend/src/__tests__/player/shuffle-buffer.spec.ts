@@ -4,11 +4,8 @@ import type { MediaFileDto } from "@/api/streaming";
 
 import {
   alignRangeStart,
-  isNearBottom,
   isRangeCovered,
   markRangeScanned,
-  nextBufferedPosition,
-  previousBufferedPosition,
   rangesToRetain,
   shouldPrefetchRange,
 } from "@/features/player/shuffle-buffer";
@@ -47,29 +44,6 @@ describe("player-shuffle-buffer", () => {
     expect(isRangeCovered(merged, 25, 75)).toBe(true);
   });
 
-  it("navigates forward through gaps without page-size dependence", () => {
-    const entries = new Map([
-      [0, file("a")],
-      [52, file("b")],
-      [97, file("c")],
-    ]);
-    expect(nextBufferedPosition(entries, 0, 100)).toBe(0);
-    expect(nextBufferedPosition(entries, 1, 100)).toBe(52);
-    expect(nextBufferedPosition(entries, 53, 100)).toBe(97);
-    expect(nextBufferedPosition(entries, 98, 100)).toBeNull();
-  });
-
-  it("navigates backward through earlier ranges", () => {
-    const entries = new Map([
-      [0, file("a")],
-      [52, file("b")],
-    ]);
-    expect(previousBufferedPosition(entries, 60)).toBe(52);
-    expect(previousBufferedPosition(entries, 52)).toBe(52);
-    expect(previousBufferedPosition(entries, 51)).toBe(0);
-    expect(previousBufferedPosition(entries, -1)).toBeNull();
-  });
-
   it("evicts ranges far from the cursor and keeps neighbors", () => {
     const entries = new Map<number, MediaFileDto>();
     for (const position of [0, 10, 50, 60, 100, 110, 150, 200]) {
@@ -98,12 +72,5 @@ describe("player-shuffle-buffer", () => {
     expect(shouldPrefetchRange(49, 0, scanned, 200)).toBe(50);
     expect(shouldPrefetchRange(45, 0, [{ from: 0, to: 100 }], 200)).toBeNull();
     expect(shouldPrefetchRange(48, 0, scanned, 50)).toBeNull();
-  });
-
-  it("detects the scroll position near the list bottom", () => {
-    expect(isNearBottom(400, 300, 600)).toBe(true);
-    expect(isNearBottom(100, 300, 600)).toBe(false);
-    expect(isNearBottom(0, 300, 300)).toBe(true);
-    expect(isNearBottom(0, 300, 900, 100)).toBe(false);
   });
 });

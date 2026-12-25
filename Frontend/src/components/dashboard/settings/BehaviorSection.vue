@@ -3,7 +3,8 @@ import { useDebounceFn } from "@vueuse/core";
 import { computed, watch } from "vue";
 
 import { useSettingsSync } from "@/composables/useSettingsSync";
-import { TOAST_LEVELS, type ToastLevel, useSettingsStore } from "@/stores/settings";
+import { ToastLevel } from "@/enums";
+import { TOAST_LEVELS, useSettingsStore } from "@/stores/settings";
 
 import SettingsChip from "./SettingsChip.vue";
 import SettingsSection from "./SettingsSection.vue";
@@ -22,10 +23,10 @@ const toastLevel = computed({
 });
 
 const toastChip = computed(() => {
-  if (toastLevel.value === "errors-only") {
+  if (toastLevel.value === ToastLevel.ErrorsOnly) {
     return "Errors only";
   }
-  if (toastLevel.value === "silent") {
+  if (toastLevel.value === ToastLevel.Silent) {
     return "Silent";
   }
   return "All notifications";

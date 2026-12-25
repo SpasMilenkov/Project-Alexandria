@@ -186,6 +186,7 @@ import { useRoute, useRouter } from "vue-router";
 
 import type { StorageBreakdown } from "@/api/status";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import StorageRing from "@/components/dashboard/StorageRing.vue";
 import { type RingArc, buildRingArcs } from "@/features/storage/ring";
@@ -264,15 +265,6 @@ const detailsClass = computed(() => {
 const endHover = () => {
   hovering.value = false;
   activeKey.value = null;
-};
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err) return false;
-  const e = err as Record<string, unknown>;
-  const status = (e.status ?? e.statusCode) as number | undefined;
-  if (status === 401 || status === 403) return true;
-  const msg = String(e.message ?? "").toLowerCase();
-  return msg.includes("unauthorized") || msg.includes("401") || msg.includes("forbidden");
 };
 
 const storageError = computed(() => Boolean(error.value) && !isAuthError(error.value));

@@ -39,11 +39,6 @@ export interface DirectorySummaryDto {
   systemKind?: DirectorySystemKind | null;
 }
 
-export interface RootContentDto {
-  directories: DirectorySummaryDto;
-  files: FileSummary;
-}
-
 export interface DirectoryDto {
   id: string;
   isStarred: boolean;
@@ -71,14 +66,6 @@ export interface DirectoryFavoriteResponse {
 
 export interface GetDirectoryResponse {
   directory: DirectorySummaryDto;
-}
-
-export interface GetDirectoryWithChildrenResponse {
-  directory: DirectoryDto;
-}
-
-export interface ListRootDirectoriesResponse {
-  directories: string[];
 }
 
 // Export enum DirectorySortBy {
@@ -130,12 +117,6 @@ export interface SearchDirectoryRequest {
 }
 
 // Response types
-export interface UserDto {
-  id: string;
-  email: string;
-  name: string;
-}
-
 export interface PaginatedResponse<T> {
   items: T[];
   currentPage: number;
@@ -206,7 +187,6 @@ export const directoryApi = {
     query: SearchDirectoryRequest,
   ): Promise<PaginatedResponse<DirectorySummaryDto>> => {
     const cleanParams = Object.fromEntries(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       Object.entries(query).filter(([_, value]) => value !== null),
     );
 

@@ -34,7 +34,7 @@ const showPlayAgain = computed(
 );
 const listRef = ref<HTMLElement | null>(null);
 
-const emit = defineEmits<{ (e: "close"): void }>();
+const emit = defineEmits<{ close: [] }>();
 
 const close = () => emit("close");
 

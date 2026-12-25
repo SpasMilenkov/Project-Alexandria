@@ -5,7 +5,7 @@ import { computed, useTemplateRef } from "vue";
 import type { AuditExportFormat } from "@/enums/audit-export-format";
 
 import { type AuditExportBounds, activityApi } from "@/api/activity";
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import ActivityCalendar from "@/components/dashboard/audit/ActivityCalendar.vue";
 import AuditExportMenu from "@/components/dashboard/audit/AuditExportMenu.vue";
@@ -21,6 +21,7 @@ import {
 } from "@/features/audit/query";
 import { personalPaginated } from "@/queries/activities";
 import { useAuthStore } from "@/stores/auth";
+import { formatNumber } from "@/utils/count";
 
 const authStore = useAuthStore();
 const viewerId = computed(() => authStore.user?.user.id);
@@ -82,7 +83,7 @@ const exportActivity = (format: AuditExportFormat, bounds?: AuditExportBounds) =
         <UIcon name="i-lucide-activity" class="h-5 w-5 shrink-0 text-gray-600 dark:text-gray-400" />
         <h1 class="truncate text-xl font-semibold text-gray-900 dark:text-gray-100">Activity</h1>
         <UBadge v-if="data" color="neutral" variant="subtle" size="sm">
-          {{ data.totalCount.toLocaleString() }}
+          {{ formatNumber(data.totalCount) }}
         </UBadge>
       </div>
     </header>

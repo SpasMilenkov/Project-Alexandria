@@ -25,6 +25,8 @@ const PUT_CONCURRENCY = 4;
 const WINDOW_MAX_FILES = 200;
 const WINDOW_MAX_BYTES = GIB;
 
+export const ENCRYPTION_MAX_FILE_SIZE = 500 * 1024 ** 2;
+
 /** The server rejected this one file. The rest of its batch is unaffected. */
 export class UploadItemError extends Error {
   constructor(message: string) {
@@ -191,15 +193,17 @@ export const runUploadWindow = <T>(
     sizeOf,
   });
 
-// Encrypting holds each file's ciphertext in memory until its upload finishes.
+// Browsers briefly need four to five times a file's size to encrypt it, then hold the ciphertext
+// until its upload finishes. Files share the limit a single file has, so several large ones take
+// turns while small ones still run side by side.
 export const runEncryptedUploadWindow = <T>(
   items: readonly T[],
   run: (item: T) => Promise<unknown>,
   sizeOf: (item: T) => number,
 ): Promise<void> =>
   runWindow(items, run, {
-    alwaysAdmit: PUT_CONCURRENCY,
-    maxBytes: 0,
+    alwaysAdmit: 1,
+    maxBytes: ENCRYPTION_MAX_FILE_SIZE,
     maxItems: PUT_CONCURRENCY,
     sizeOf,
   });

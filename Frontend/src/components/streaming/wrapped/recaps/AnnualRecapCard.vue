@@ -137,6 +137,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 
 import type { OverviewSummaryHeaderDtoResponse } from "@/api/stats";
 
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import RecapLandscape from "@/components/streaming/wrapped/recaps/RecapLandscape.vue";
 import { useAppToast } from "@/composables/useAppToast";
@@ -240,14 +241,6 @@ const emptyState = computed(() => wrappedEmptyState(year, new Date().getUTCFullY
 const isFinal = computed(() => data.value?.isFinal ?? header?.isFinal ?? false);
 
 const isPending = computed(() => status.value === "pending");
-
-const isAuthError = (err: unknown): boolean => {
-  if (!err || typeof err !== "object") return false;
-
-  const record = err as Record<string, unknown>;
-
-  return record.status === 401 || record.status === 403;
-};
 
 const authWaiting = computed(() => !userId.value || isAuthError(error.value));
 

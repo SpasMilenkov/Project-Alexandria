@@ -96,20 +96,24 @@ import { computed } from "vue";
 import { dateLabel, returnGeometry } from "@/features/wrapped/story";
 import { formatNumber, pluralize } from "@/utils/count";
 
-const props = defineProps<{ from?: string | null; to?: string | null; count: number }>();
+const { from, to, count } = defineProps<{
+  from?: string | null;
+  to?: string | null;
+  count: number;
+}>();
 
 // The line draws left to right; the ripple fires when the draw reaches the return beat.
 const REVEAL_SECONDS = 1.6;
 
-const geometry = computed(() => returnGeometry(props.from, props.to));
+const geometry = computed(() => returnGeometry(from, to));
 
 const rippleDelay = computed(
   () => `${((geometry.value.apex.x / geometry.value.width) * REVEAL_SECONDS).toFixed(2)}s`,
 );
 
-const unit = computed(() => pluralize(props.count, "day"));
+const unit = computed(() => pluralize(count, "day"));
 
-const countLabel = computed(() => formatNumber(props.count));
+const countLabel = computed(() => formatNumber(count));
 
 const ariaLabel = computed(() => `${countLabel.value} ${unit.value} between recorded plays.`);
 

@@ -10,7 +10,7 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { logger } from "@/utils/logger";
 
-import type { PaginatedResponse } from "./directory";
+import type { PaginatedResponse, UserDto } from "./directory";
 import type { TagDto } from "./tag";
 
 import { api } from "./client";
@@ -137,7 +137,7 @@ export interface TextPreviewDto {
 
 export interface FileVersionDto {
   id: string;
-  size: string;
+  size: number;
   mimeType: string;
   versionNumber: number;
   isDeleted: boolean;
@@ -146,12 +146,6 @@ export interface FileVersionDto {
   isPasswordProtected: boolean;
   // Set when this version has a manual cover
   coverUpdatedAt?: string | null;
-}
-
-export interface UserDto {
-  id: string;
-  name: string;
-  email: string;
 }
 
 // New upload flow types
@@ -464,7 +458,6 @@ export const fileApi = {
 
   searchFiles: (query: FileSearchQuery): Promise<PaginatedResponse<FileResult>> => {
     const cleanQuery = Object.fromEntries(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       Object.entries(query).filter(([_, value]) => value !== null),
     );
     return api.get<PaginatedResponse<FileResult>>("/files/search", {

@@ -196,6 +196,22 @@
       "application/vnd.amazon.ebook"
     ]
   },
+  "pdfPreview": {
+    "prefixes": [],
+    "types": [
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.oasis.opendocument.text",
+      "application/rtf",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "application/vnd.oasis.opendocument.spreadsheet",
+      "application/vnd.ms-powerpoint",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "application/vnd.oasis.opendocument.presentation",
+      "application/pdf"
+    ]
+  },
   "pagedPreview": {
     "prefixes": [],
     "types": [

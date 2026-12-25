@@ -32,6 +32,8 @@ describe("embedView", () => {
     ["image/png", "image"],
     ["application/pdf", "pdf"],
     ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "pdf"],
+    ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "pdf"],
+    ["text/csv", "card"],
     ["audio/flac", "media"],
     ["video/mp4", "media"],
     ["text/markdown", "card"],

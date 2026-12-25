@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 // The crop viewport is a square the image always fully covers. Offsets are the image centre's
 // distance from the viewport centre in on-screen pixels, so drags map onto them one to one.
 
@@ -35,8 +37,7 @@ export interface SourceRect {
   y: number;
 }
 
-export const clampZoom = (zoom: number) =>
-  Math.min(AVATAR_MAX_ZOOM, Math.max(AVATAR_MIN_ZOOM, zoom));
+export const clampZoom = (zoom: number) => clamp(zoom, AVATAR_MIN_ZOOM, AVATAR_MAX_ZOOM);
 
 export const displayScale = (frame: CropFrame, zoom: number) =>
   (frame.viewport / Math.min(frame.naturalWidth, frame.naturalHeight)) * clampZoom(zoom);
@@ -48,8 +49,8 @@ export const clampOffsets = (frame: CropFrame, state: CropState): CropState => {
   const maxY = Math.max(0, (frame.naturalHeight * scale - frame.viewport) / 2);
 
   return {
-    offsetX: Math.min(maxX, Math.max(-maxX, state.offsetX)),
-    offsetY: Math.min(maxY, Math.max(-maxY, state.offsetY)),
+    offsetX: clamp(state.offsetX, -maxX, maxX),
+    offsetY: clamp(state.offsetY, -maxY, maxY),
     zoom,
   };
 };

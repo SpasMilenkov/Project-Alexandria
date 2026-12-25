@@ -5,7 +5,7 @@ import { RouterLink } from "vue-router";
 
 import type { PlaylistResponse } from "@/api/playlist";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import HomeCollectionCover from "@/components/dashboard/home/widgets/collections/HomeCollectionCover.vue";
 import { autoGroupKindLabel } from "@/features/playlists/display";
 import { mediaOverviewPlaylists } from "@/queries/media-overview";

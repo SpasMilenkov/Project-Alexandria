@@ -67,36 +67,34 @@ import { formatWrappedDuration } from "@/features/wrapped/art";
 import { wrappedStoryNote } from "@/features/wrapped/copy";
 import { dateLabel, waveformDays } from "@/features/wrapped/story";
 
-const props = defineProps<{ facts: WrappedCardFacts }>();
+const { facts } = defineProps<{ facts: WrappedCardFacts }>();
 const whole = ref(false);
 const selected = ref<WrappedPeriodPoint | null>(null);
 const wave = ref<HTMLElement | null>(null);
 
-const storyNote = computed(() =>
-  wrappedStoryNote({ type: WrappedCardType.BusiestDay, facts: props.facts }),
-);
+const storyNote = computed(() => wrappedStoryNote({ type: WrappedCardType.BusiestDay, facts }));
 
 watch(
-  () => props.facts,
+  () => facts,
   () => {
     selected.value = null;
     whole.value = false;
   },
 );
 
-const days = computed(() => waveformDays(props.facts.series, props.facts.from, whole.value));
+const days = computed(() => waveformDays(facts.series, facts.from, whole.value));
 
-const max = computed(() => Math.max(1, ...props.facts.series.map((day) => day.seconds)));
+const max = computed(() => Math.max(1, ...facts.series.map((day) => day.seconds)));
 
 const focusIndex = computed(() =>
   Math.max(
     0,
-    days.value.findIndex((day) => day.date === (selected.value?.date ?? props.facts.from)),
+    days.value.findIndex((day) => day.date === (selected.value?.date ?? facts.from)),
   ),
 );
 
 const describe = (day: WrappedPeriodPoint) =>
-  `${dateLabel(day.date)} · ${formatWrappedDuration(day.seconds)} · ${formatSongsPlayed(day.plays)}${day.date === props.facts.from ? " · your peak day" : ""}`;
+  `${dateLabel(day.date)} · ${formatWrappedDuration(day.seconds)} · ${formatSongsPlayed(day.plays)}${day.date === facts.from ? " · your peak day" : ""}`;
 
 const move = (event: KeyboardEvent, index: number) => {
   if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;

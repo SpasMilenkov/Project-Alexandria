@@ -210,18 +210,23 @@
 </template>
 
 <script setup lang="ts">
+import { useQueryCache } from "@pinia/colada";
 import { useDebounceFn } from "@vueuse/core";
 import { computed, onMounted, ref } from "vue";
 
-import { type DirectorySummaryDto, directoryApi } from "@/api/directory";
+import {
+  type DirectorySummaryDto,
+  type SearchDirectoryRequest,
+  directoryApi,
+} from "@/api/directory";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { describeExplorerItems, quoted } from "@/features/toast/format";
 import { copyDirectory, moveDirectories } from "@/mutations/directories";
 import { copyFiles, moveFiles } from "@/mutations/files";
+import { searchDirectory } from "@/queries/directories";
 import { directorySearchApiSchema } from "@/schemas/search";
-import { useDirectoryStore } from "@/stores/directory";
 import { formatCount } from "@/utils/count";
 import { logger } from "@/utils/logger";
 import { glassModalBody, glassModalContentWide } from "@/utils/modal-ui";
@@ -285,7 +290,7 @@ const emit = defineEmits<{
 useModalBackGuard(() => emit("close", false));
 
 const appToast = useAppToast("move");
-const directoryStore = useDirectoryStore();
+const queryCache = useQueryCache();
 
 const { mutateAsync: moveFilesMutate } = moveFiles();
 const { mutateAsync: copyFilesMutate } = copyFiles();
@@ -360,6 +365,12 @@ const currentBrowseDirName = computed(() => browsePath.value.at(-1)?.name ?? "Ho
 const toDirSummaries = (items: DirectorySummaryDto[] | undefined): DirSummary[] =>
   (items ?? []).map((d) => ({ id: d.id, name: d.name }));
 
+const findFolders = async (request: SearchDirectoryRequest) => {
+  const state = await queryCache.refresh(queryCache.ensure(searchDirectory(request)));
+
+  return toDirSummaries(state.data?.items);
+};
+
 const loadBrowseSubdirs = async (parentId: string | null) => {
   const request = ++browseRequest;
   isLoadingDirs.value = true;
@@ -371,12 +382,14 @@ const loadBrowseSubdirs = async (parentId: string | null) => {
       pageSize: 50,
       parentDirectoryId: parentId ?? undefined,
     });
-    const result = await directoryStore.searchDirectory(parsed);
+    const folders = await findFolders(parsed);
     if (request !== browseRequest) return;
 
-    browseSubdirs.value = toDirSummaries(result.data?.items);
+    browseSubdirs.value = folders;
   } catch (e) {
     logger.error("FileTransferModal: failed to load subdirs", e);
+    if (request !== browseRequest) return;
+
     appToast.error("Couldn't load folders", e);
   } finally {
     if (request === browseRequest) isLoadingDirs.value = false;
@@ -433,12 +446,15 @@ const performSearch = useDebounceFn(async (query: string) => {
       page: 1,
       pageSize: 20,
     });
-    const result = await directoryStore.searchDirectory(parsed);
+    const folders = await findFolders(parsed);
     if (request !== searchRequest) return;
 
-    searchResults.value = toDirSummaries(result.data?.items);
+    searchResults.value = folders;
   } catch (e) {
     logger.error("FileTransferModal: search failed", e);
+    if (request !== searchRequest) return;
+
+    searchResults.value = [];
     appToast.error("Search failed", e);
   } finally {
     if (request === searchRequest) isSearching.value = false;

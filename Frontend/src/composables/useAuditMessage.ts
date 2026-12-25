@@ -1,4 +1,5 @@
 import { AuditEventCode } from "@/enums/audit-event-code";
+import { formatNumber } from "@/utils/count";
 import { formatDateTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
 import { formatBytes } from "@/utils/size";
@@ -306,7 +307,7 @@ const formatScalar = (key: string, value: unknown): string | null => {
   if (value === null || value === undefined || value === "") return null;
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (typeof value === "number" && BYTE_KEYS.has(key)) return formatBytes(value);
-  if (typeof value === "number") return value.toLocaleString();
+  if (typeof value === "number") return formatNumber(value);
   if (typeof value !== "string") return null;
   if (key === "reason") return REASON_LABELS[value] ?? value;
   if (ISO_DATE.test(value)) return formatDateTime(value);

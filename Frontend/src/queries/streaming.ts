@@ -74,7 +74,8 @@ export const getStreamingFile = defineQueryOptions((fileId: string) => ({
 
 export const getHistory = defineQueryOptions((query: StreamHistoryQuery) => ({
   key: STREAMING_QUERY_KEYS.history(query),
-  placeholderData: (prev) => prev,
+  // An empty page is not kept, or the next filter would look empty too while it loads.
+  placeholderData: (prev) => (prev?.items.length ? prev : undefined),
   query: () => streamingApi.getHistory(query),
 }));
 

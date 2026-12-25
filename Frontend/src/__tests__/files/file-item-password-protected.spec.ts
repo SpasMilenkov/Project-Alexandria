@@ -27,7 +27,7 @@ const makeFile = (
     isEncrypted: options.isEncrypted ?? false,
     isPasswordProtected: options.isPasswordProtected ?? false,
     mimeType: PPTX,
-    size: "1024",
+    size: 1024,
     versionNumber: 1,
   },
   deletedAt: null,

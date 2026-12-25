@@ -1,14 +1,14 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createApp, defineComponent } from "vue";
 
-type FakeOverlayEntry = {
+interface FakeOverlayEntry {
   component: unknown;
   destroyOnClose: boolean;
   id: symbol;
   isMounted: boolean;
   isOpen: boolean;
   resolvePromise?: (value: unknown) => void;
-};
+}
 
 const makeFakeOverlay = () => {
   const overlays: FakeOverlayEntry[] = [];

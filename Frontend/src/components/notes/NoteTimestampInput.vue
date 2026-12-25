@@ -8,12 +8,13 @@ import {
   type TimestampUnit,
   clampTimestamp,
   joinTimestamp,
-  padUnit,
   splitTimestamp,
   timestampUnits,
   unitMax,
 } from "@/features/notes/timestamp-fields";
+import { padTwoDigits } from "@/utils/count";
 import { formatPlaybackTime } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 // A start time typed segment by segment, minutes and seconds, plus hours for long recordings. It
 // never holds anything but a time inside the recording. Two digits move on to the next segment,
@@ -44,9 +45,9 @@ const textFor = (value: number): Record<TimestampUnit, string> => {
   const parts = splitTimestamp(clampTimestamp(value, limit), limit);
 
   return {
-    hours: padUnit(parts.hours),
-    minutes: padUnit(parts.minutes),
-    seconds: padUnit(parts.seconds),
+    hours: padTwoDigits(parts.hours),
+    minutes: padTwoDigits(parts.minutes),
+    seconds: padTwoDigits(parts.seconds),
   };
 };
 
@@ -104,9 +105,9 @@ const onInput = (unit: TimestampUnit, event: Event) => {
 
 const step = (unit: TimestampUnit, by: 1 | -1) => {
   const current = Number(texts.value[unit] || 0);
-  const next = Math.min(Math.max(0, current + by), unitMax(unit, limit));
+  const next = clamp(current + by, 0, unitMax(unit, limit));
 
-  texts.value[unit] = padUnit(next);
+  texts.value[unit] = padTwoDigits(next);
   publish();
 };
 

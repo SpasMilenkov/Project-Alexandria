@@ -8,7 +8,9 @@ import HomeFlipDigit from "@/components/dashboard/home/widgets/clock/HomeFlipDig
 import { HomeCountdownStyle } from "@/enums/home-widget";
 import { homeCalendarDate, homeCountdown } from "@/features/home/widgets/general";
 import { useHomeStore } from "@/stores/home";
+import { padTwoDigits } from "@/utils/count";
 import { formatFullDate } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 const home = useHomeStore();
@@ -55,11 +57,11 @@ const groups = computed(() => {
   return [
     {
       label: value.days < 0 ? "days ago" : "days",
-      digits: String(Math.abs(value.days)).padStart(2, "0"),
-      preciseDigits: value.days > 0 ? String(value.fullDays).padStart(2, "0") : null,
+      digits: padTwoDigits(Math.abs(value.days)),
+      preciseDigits: value.days > 0 ? padTwoDigits(value.fullDays) : null,
     },
-    { label: "hours", digits: String(value.hours).padStart(2, "0") },
-    { label: "min", digits: String(value.minutes).padStart(2, "0") },
+    { label: "hours", digits: padTwoDigits(value.hours) },
+    { label: "min", digits: padTwoDigits(value.minutes) },
   ];
 });
 
@@ -207,8 +209,7 @@ const relation = computed(() => {
               :key="index"
               class="rounded-full bg-gray-200 dark:bg-gray-800"
               :class="{
-                'countdown-elapsed-dot':
-                  index < 30 && index <= Math.min(30, Math.max(0, 30 - countdown.days)),
+                'countdown-elapsed-dot': index < 30 && index <= clamp(30 - countdown.days, 0, 30),
                 'countdown-target-dot': index === 30,
                 'countdown-past-dot': index === 30 && countdown.days < 0,
               }"

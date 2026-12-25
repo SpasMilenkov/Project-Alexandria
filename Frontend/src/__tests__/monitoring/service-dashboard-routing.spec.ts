@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { ServiceType } from "@/enums";
 import {
   FALLBACK_ROUTE,
-  parseDeepLinkQuery,
   SERVICE_DASHBOARD_ROUTES,
+  parseDeepLinkQuery,
 } from "@/features/monitoring/service-routing";
 
 describe("SERVICE_DASHBOARD_ROUTES", () => {

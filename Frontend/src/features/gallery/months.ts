@@ -1,8 +1,7 @@
 import { GallerySort } from "@/enums/gallery-sort";
-import { formatCount } from "@/utils/count";
+import { formatCount, padTwoDigits } from "@/utils/count";
 
-export const monthKey = (year: number, month: number) =>
-  `${year}-${String(month).padStart(2, "0")}`;
+export const monthKey = (year: number, month: number) => `${year}-${padTwoDigits(month)}`;
 
 // Capture times are stored as the camera's wall clock labeled UTC, so their months are UTC
 // months. Upload times are real instants, so their months are the viewer's local months,

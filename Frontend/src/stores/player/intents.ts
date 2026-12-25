@@ -240,12 +240,6 @@ export const createIntents = (deps: IntentDeps) => {
       queue.clear();
     });
 
-  const shuffleQueue = (): Promise<void> =>
-    // oxlint-disable-next-line require-await
-    transitions.run(async () => {
-      queue.shuffle();
-    });
-
   const enableNow = async (
     guard: Guard,
     live: { ref: SourceDescriptor; label: string },
@@ -404,7 +398,6 @@ export const createIntents = (deps: IntentDeps) => {
     addPlaylistToQueue,
     removeFromQueue,
     clearQueue,
-    shuffleQueue,
     enableShuffle,
     disableShuffle,
     toggleShuffle,
@@ -412,5 +405,3 @@ export const createIntents = (deps: IntentDeps) => {
     resumePrevious,
   };
 };
-
-export type PlayerIntents = ReturnType<typeof createIntents>;

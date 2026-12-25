@@ -312,7 +312,7 @@ import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistMod
 import { useLazyModal } from "@/composables/useLazyOverlay";
 import { isWatchedEntry, progressPercentOf, useVideoHistory } from "@/composables/useVideoHistory";
 import { MEDIA_LIST_ROW_HEIGHT, getMediaGridLayout } from "@/features/media/grid-layout";
-import { LIBRARY_PAGE_SIZE, libraryLabel, type SourceDescriptor } from "@/features/player/source";
+import { LIBRARY_PAGE_SIZE, type SourceDescriptor, libraryLabel } from "@/features/player/source";
 import { type SongSelection } from "@/features/playlists/add-songs";
 import { STREAMING_QUERY_KEYS, getFilesForStreaming } from "@/queries/streaming";
 import { usePlayerStore } from "@/stores/stream-player";

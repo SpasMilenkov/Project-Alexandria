@@ -68,7 +68,7 @@ import type { WrappedComparison } from "@/api/stats";
 
 import { WrappedDurationRelationship } from "@/enums/wrapped-story";
 
-const props = defineProps<{
+const { comparison, alternatives } = defineProps<{
   comparison: WrappedComparison;
   alternatives?: WrappedComparison[];
   ink: string;
@@ -77,15 +77,15 @@ const props = defineProps<{
 const active = ref(0);
 
 watch(
-  () => props.comparison.key,
+  () => comparison.key,
   () => {
     active.value = 0;
   },
 );
 
-const choices = computed(() => [props.comparison, ...(props.alternatives ?? []).slice(0, 2)]);
+const choices = computed(() => [comparison, ...(alternatives ?? []).slice(0, 2)]);
 
-const selected = computed(() => choices.value[active.value] ?? props.comparison);
+const selected = computed(() => choices.value[active.value] ?? comparison);
 
 const category = computed(
   () =>

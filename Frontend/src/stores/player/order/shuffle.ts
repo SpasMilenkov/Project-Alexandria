@@ -1,11 +1,10 @@
 import type { Order, RangeBufferHooks, RangeResult } from "@/stores/player/types";
 
+import { httpStatus, isAuthError } from "@/api/errors";
 import {
   RANGE_SIZE,
   type ShuffleSessionResponse,
   conflictField,
-  httpStatus,
-  isAuthError,
   shuffleApi,
   sourceUnavailable,
 } from "@/api/shuffle";
@@ -37,8 +36,6 @@ export type OpenShuffleOptions = {
   | { avoidFirstFileId: string | null; anchor?: never }
   | { anchor?: never; avoidFirstFileId?: never }
 );
-
-export class ShuffleUnavailable extends Error {}
 
 // A retry replays the original request id. Ids minted after a 409 are kept per
 // original id too, so a lost fallback response is replayed instead of leaked.

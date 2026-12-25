@@ -1,6 +1,7 @@
 import { HomeCountdownStyle, HomeDailyCoverStyle, HomeFocusStyle } from "@/enums/home-widget";
 import { pluralize } from "@/utils/count";
 import { calendarDaysBetween, formatFullDate, localDayKey } from "@/utils/date-formatters";
+import { clamp } from "@/utils/math";
 
 export const HOME_COUNTDOWN_STYLES = [
   {
@@ -95,7 +96,7 @@ export const homeCountdown = (target: string | Date | null, now: Date, dateLabel
     value: days === 0 ? "Today" : String(Math.abs(days)),
     unit,
     date: dateLabel ?? formatFullDate(date),
-    progress: Math.min(1, Math.max(0, (30 - days) / 30)),
+    progress: clamp((30 - days) / 30, 0, 1),
     fullDays: Math.floor(minutes / 1440),
     hours: Math.floor(minutes / 60) % 24,
     minutes: minutes % 60,

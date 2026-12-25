@@ -172,5 +172,3 @@ export const createNavigation = (deps: NavigationDeps) => {
 
   return { next, previous, playAgain, resolveNext, fileKind };
 };
-
-export type PlayerNavigation = ReturnType<typeof createNavigation>;

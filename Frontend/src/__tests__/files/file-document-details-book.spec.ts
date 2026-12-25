@@ -5,7 +5,7 @@ import { ref } from "vue";
 import type { DocumentMetadataDto } from "@/api/file";
 
 import FileDocumentDetails from "@/components/dashboard/file-system/FileDocumentDetails.vue";
-import { isEbookMimeType } from "@/utils/files/mimetype";
+import { isBookMime } from "@/utils/files/mime-catalog";
 
 const mockUseQuery = vi.fn();
 vi.mock("@pinia/colada", () => ({
@@ -102,13 +102,13 @@ describe("FileDocumentDetails for books", () => {
   });
 });
 
-describe("isEbookMimeType", () => {
+describe("isBookMime", () => {
   it("matches EPUB and Kindle formats regardless of case or padding", () => {
-    expect(isEbookMimeType("application/epub+zip")).toBe(true);
-    expect(isEbookMimeType(" Application/EPUB+zip ")).toBe(true);
-    expect(isEbookMimeType("application/vnd.amazon.mobi8-ebook")).toBe(true);
-    expect(isEbookMimeType("application/x-mobipocket-ebook")).toBe(true);
-    expect(isEbookMimeType("application/pdf")).toBe(false);
-    expect(isEbookMimeType(null)).toBe(false);
+    expect(isBookMime("application/epub+zip")).toBe(true);
+    expect(isBookMime(" Application/EPUB+zip ")).toBe(true);
+    expect(isBookMime("application/vnd.amazon.mobi8-ebook")).toBe(true);
+    expect(isBookMime("application/x-mobipocket-ebook")).toBe(true);
+    expect(isBookMime("application/pdf")).toBe(false);
+    expect(isBookMime(null)).toBe(false);
   });
 });

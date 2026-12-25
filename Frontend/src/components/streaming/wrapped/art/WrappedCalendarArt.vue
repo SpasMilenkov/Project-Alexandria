@@ -65,14 +65,14 @@ import type { WrappedCardFacts } from "@/api/stats";
 
 import { formatSongsPlayed } from "@/features/media/play-counts";
 import { formatWrappedDuration } from "@/features/wrapped/art";
-import { calendarMonths, dateLabel, type CalendarCell } from "@/features/wrapped/story";
+import { type CalendarCell, calendarMonths, dateLabel } from "@/features/wrapped/story";
 
-const props = defineProps<{ facts: WrappedCardFacts; from: string; to: string }>();
+const { facts, from, to } = defineProps<{ facts: WrappedCardFacts; from: string; to: string }>();
 const root = ref<HTMLElement | null>(null);
 const selected = ref<CalendarCell | null>(null);
 
 watch(
-  () => props.facts,
+  () => facts,
   () => {
     selected.value = null;
   },
@@ -80,11 +80,9 @@ watch(
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
-const months = computed(() =>
-  calendarMonths(props.facts.series, props.from, props.to, props.facts.from, props.facts.to),
-);
+const months = computed(() => calendarMonths(facts.series, from, to, facts.from, facts.to));
 
-const max = computed(() => Math.max(1, ...props.facts.series.map((day) => day.seconds)));
+const max = computed(() => Math.max(1, ...facts.series.map((day) => day.seconds)));
 
 const cellColor = (cell: CalendarCell) => {
   if (cell.seconds <= 0) return "transparent";

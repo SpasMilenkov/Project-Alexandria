@@ -46,7 +46,7 @@ import { STREAMING_QUERY_KEYS } from "@/queries/streaming";
 
 import PlaylistTrackSearchRow from "./PlaylistTrackSearchRow.vue";
 
-const props = defineProps<{
+defineProps<{
   addingIds: Set<string>;
   addedIds: Set<string>;
 }>();

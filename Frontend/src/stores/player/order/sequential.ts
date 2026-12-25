@@ -1,7 +1,8 @@
 import type { MediaFileDto } from "@/api/streaming";
 import type { RangeBufferHooks, RangeResult } from "@/stores/player/types";
 
-import { RANGE_SIZE, httpStatus } from "@/api/shuffle";
+import { httpStatus } from "@/api/errors";
+import { RANGE_SIZE } from "@/api/shuffle";
 import {
   type SourceAnchor,
   type SourceDescriptor,

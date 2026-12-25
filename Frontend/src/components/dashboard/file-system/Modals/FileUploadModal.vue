@@ -30,12 +30,13 @@ import {
 import { quoted } from "@/features/toast/format";
 import { hashFile } from "@/features/upload/hash-pool";
 import {
-  UploadItemError,
+  ENCRYPTION_MAX_FILE_SIZE,
   finalizeUpload,
   runEncryptedUploadWindow,
   runUploadWindow,
   sendUpload,
 } from "@/features/upload/upload-batches";
+import { extractErrorMessage } from "@/features/upload/upload-errors";
 import { useAuthStore } from "@/stores/auth";
 import { formatCount } from "@/utils/count";
 import { formatBytes } from "@/utils/size";
@@ -45,9 +46,11 @@ const authStore = useAuthStore();
 
 // enums & constants
 
-const ENCRYPTION_MAX_FILE_SIZE = 500 * 1024 * 1024; // 500 MB
 enum UploadStage {
   IDLE = "idle",
+  // Part of a running batch, waiting its turn. Its password was checked when the batch started,
+  // so the encryption settings can no longer change.
+  QUEUED = "queued",
   ENCRYPTING = "encrypting",
   HASHING = "hashing",
   INITIALIZING = "initializing",
@@ -107,7 +110,7 @@ interface FileUploadState {
 
 // props & emits
 
-const props = defineProps<{
+const { directoryId, directoryName, droppedFiles } = defineProps<{
   directoryId?: string;
   directoryName?: string;
   droppedFiles?: File[];
@@ -142,9 +145,9 @@ const createUploadState = (file: File): FileUploadState => ({
   uploadId: null,
 });
 
-const uploads = ref<FileUploadState[]>((props.droppedFiles ?? []).map(createUploadState));
+const uploads = ref<FileUploadState[]>((droppedFiles ?? []).map(createUploadState));
 
-const selectedDirectoryId = ref<string | undefined>(props.directoryId ?? undefined);
+const selectedDirectoryId = ref<string | undefined>(directoryId ?? undefined);
 
 const initialInputRef = ref<HTMLInputElement | null>(null);
 const addMoreInputRef = ref<HTMLInputElement | null>(null);
@@ -159,7 +162,9 @@ const isDragging = computed(() => dragCounter.value > 0);
 const isPipeline = (stage: UploadStage): boolean =>
   (PIPELINE_STAGES as readonly UploadStage[]).includes(stage);
 
-const isUploading = computed(() => uploads.value.some((u) => isPipeline(u.stage)));
+const isUploading = computed(() =>
+  uploads.value.some((u) => u.stage === UploadStage.QUEUED || isPipeline(u.stage)),
+);
 
 const allComplete = computed(
   () => uploads.value.length > 0 && uploads.value.every((u) => u.stage === UploadStage.COMPLETE),
@@ -283,6 +288,7 @@ const getLockColor = (state: FileUploadState) => {
 
 const STAGE_LABELS: Record<UploadStage, string> = {
   [UploadStage.IDLE]: "Ready",
+  [UploadStage.QUEUED]: "Waiting…",
   [UploadStage.ENCRYPTING]: "Encrypting…",
   [UploadStage.HASHING]: "Checking the file…",
   [UploadStage.INITIALIZING]: "Preparing…",
@@ -313,47 +319,6 @@ const progressColor = (state: FileUploadState) => {
   return "primary" as const;
 };
 
-const HTTP_ERROR_MAP: Record<number, string> = {
-  400: "The request was invalid. Check your file and try again.",
-  401: "Your session expired. Please reload and log back in.",
-  403: "You don't have permission to upload here.",
-  404: "The upload destination was not found.",
-  409: "A file with this name already exists in this directory.",
-  413: "The file is too large to upload to this server.",
-  422: "The file could not be processed. It may be corrupted.",
-  429: "Too many uploads at once. Wait a moment and retry.",
-  500: "Something went wrong on the server. Try again in a moment.",
-  502: "The server is temporarily unreachable. Try again shortly.",
-  503: "The service is currently unavailable. Try again shortly.",
-};
-
-const extractErrorMessage = (err: any): string => {
-  if (err instanceof DOMException && err.name === "AbortError") return "Cancelled";
-
-  if (err instanceof UploadItemError) return err.message;
-
-  if (err instanceof DOMException || err?.name === "OperationError")
-    return "Encryption failed. Check your password and try again.";
-
-  if (err?.status === undefined)
-    return "Could not reach the server. Check your connection and try again.";
-
-  const status: number | undefined = err?.status;
-  if (status && HTTP_ERROR_MAP[status]) return HTTP_ERROR_MAP[status];
-  if (status && status >= 500) return "Something went wrong on the server. Try again in a moment.";
-
-  const data = err?.data;
-  if (data?.errors && typeof data.errors === "object") {
-    const messages = Object.values(data.errors as Record<string, string[]>)
-      .flat()
-      .filter(Boolean);
-    if (messages.length) return messages.join(" · ");
-  }
-  if (data?.message && data.message.length < 120) return data.message;
-
-  return "An unexpected error occurred. Please try again.";
-};
-
 // upload pipeline
 //oxlint-disable-next-line max-statements
 const uploadSingle = async (state: FileUploadState) => {
@@ -366,12 +331,9 @@ const uploadSingle = async (state: FileUploadState) => {
   let contentType = state.file.type || FALLBACK_CONTENT_TYPE;
 
   if (state.isEncrypted) {
-    const result = await encryptFile(
-      state.file,
-      state.password,
-      KDF_PRESETS[state.kdfPreset].parameters,
-    );
-    fileToUpload = new Blob([result.ciphertext], { type: FALLBACK_CONTENT_TYPE });
+    const { parameters } = KDF_PRESETS[state.kdfPreset];
+    const result = await encryptFile(state.file, state.password, parameters, signal);
+    fileToUpload = result.ciphertext;
     contentType = FALLBACK_CONTENT_TYPE;
     state.encryptionIv = result.iv;
     state.encryptionSalt = result.salt;
@@ -441,7 +403,12 @@ const startUpload = async () => {
 
   const pending = uploads.value.filter((u) => u.stage === UploadStage.IDLE);
 
+  for (const state of pending) state.stage = UploadStage.QUEUED;
+
   const runOne = async (state: FileUploadState) => {
+    // Removed from the list while it waited its turn.
+    if (state.abortController.signal.aborted) return;
+
     try {
       await uploadSingle(state);
     } catch (err: any) {
@@ -453,21 +420,24 @@ const startUpload = async () => {
   };
 
   const sizeOf = (state: FileUploadState) => state.file.size;
+  // Files sent as they are never sit in memory, so they don't count towards the encryption limit.
+  const encryptedSizeOf = (state: FileUploadState) => (state.isEncrypted ? sizeOf(state) : 0);
 
   if (pending.some((state) => state.isEncrypted)) {
-    await runEncryptedUploadWindow(pending, runOne, sizeOf);
+    await runEncryptedUploadWindow(pending, runOne, encryptedSizeOf);
   } else {
     await runUploadWindow(pending, runOne, sizeOf);
   }
 
-  reportBatchOutcome(pending);
+  // Only removed files are still queued by now, and they don't belong in the summary.
+  reportBatchOutcome(pending.filter((state) => state.stage !== UploadStage.QUEUED));
 
   if (allComplete.value) {
     setTimeout(() => emit("close", true), 1000);
   }
 };
 
-const destinationName = ref(props.directoryName ?? "Home");
+const destinationName = ref(directoryName ?? "Home");
 
 const totalSize = computed(() => uploads.value.reduce((sum, state) => sum + state.file.size, 0));
 
@@ -560,6 +530,8 @@ const handleRemoveOrCancel = (state: FileUploadState) => {
     state.stage = UploadStage.ERROR;
     state.errorMessage = "Cancelled";
   } else {
+    // A queued file is already in the running batch, which skips it once it is aborted.
+    state.abortController.abort();
     uploads.value = uploads.value.filter((u) => u.id !== state.id);
   }
 };
@@ -760,7 +732,7 @@ const onDrop = (e: DragEvent) => {
                 </p>
 
                 <UProgress
-                  v-if="upload.stage !== UploadStage.IDLE"
+                  v-if="upload.stage !== UploadStage.IDLE && upload.stage !== UploadStage.QUEUED"
                   :model-value="upload.overallProgress"
                   :color="progressColor(upload)"
                   size="xs"

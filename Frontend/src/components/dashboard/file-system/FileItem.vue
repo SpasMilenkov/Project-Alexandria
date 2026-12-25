@@ -27,7 +27,7 @@
         <img
           v-if="showThumbnail"
           :src="thumbnailUrl"
-          :alt="props.data.fileName"
+          :alt="data.fileName"
           :width="thumbnailBox.width"
           :height="thumbnailBox.height"
           loading="lazy"
@@ -42,11 +42,11 @@
           v-if="!showThumbnail || !thumbnailLoaded"
           class="absolute inset-0 flex items-center justify-center"
         >
-          <UIcon :name="getFileIcon(props.data.fileName)" :size="iconSize" class="shrink-0" />
+          <UIcon :name="getFileIcon(data.fileName)" :size="iconSize" class="shrink-0" />
         </div>
         <span class="absolute top-2 left-2 flex items-center gap-1">
           <span
-            v-if="props.data.isStarred"
+            v-if="data.isStarred"
             class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
             data-favorite-indicator
           >
@@ -54,7 +54,7 @@
             <span class="sr-only">Favorite</span>
           </span>
           <span
-            v-if="props.data.currentVersion.isEncrypted"
+            v-if="data.currentVersion.isEncrypted"
             class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
             data-encrypted-indicator
           >
@@ -62,7 +62,7 @@
             <span class="sr-only">Encrypted</span>
           </span>
           <span
-            v-else-if="props.data.currentVersion.isPasswordProtected"
+            v-else-if="data.currentVersion.isPasswordProtected"
             class="flex items-center justify-center rounded-md bg-neutral-900/80 p-0.5 text-white"
             data-password-protected-indicator
           >
@@ -87,10 +87,10 @@
       <span
         class="line-clamp-2 min-h-10 w-full wrap-break-word px-0.5 text-sm font-medium leading-5 text-gray-900 dark:text-gray-100"
       >
-        {{ props.data.fileName }}
+        {{ data.fileName }}
       </span>
       <span class="truncate px-0.5 pb-0.5 text-xs tabular-nums text-gray-600 dark:text-gray-400">
-        {{ formatBytes(Number(props.data.currentVersion.size)) }} · {{ modifiedLabel }}
+        {{ formatBytes(data.currentVersion.size) }} · {{ modifiedLabel }}
       </span>
     </button>
   </div>
@@ -120,15 +120,15 @@
     >
       <span class="flex min-w-0 items-center gap-3 text-gray-900 dark:text-gray-100">
         <UIcon
-          :name="getFileIcon(props.data.fileName)"
+          :name="getFileIcon(data.fileName)"
           :size="iconSize"
           class="shrink-0 text-gray-500 dark:text-gray-400"
         />
         <span class="flex min-w-0 flex-col gap-0.5">
           <span class="flex min-w-0 items-center gap-3">
-            <span class="truncate">{{ props.data.fileName }}</span>
+            <span class="truncate">{{ data.fileName }}</span>
             <span
-              v-if="props.data.isStarred"
+              v-if="data.isStarred"
               class="flex shrink-0 items-center text-gray-600 dark:text-gray-400"
               data-favorite-indicator
             >
@@ -136,7 +136,7 @@
               <span class="sr-only">Favorite</span>
             </span>
             <span
-              v-if="props.data.currentVersion.isEncrypted"
+              v-if="data.currentVersion.isEncrypted"
               class="flex shrink-0 items-center text-gray-500 dark:text-gray-500"
               data-encrypted-indicator
             >
@@ -144,7 +144,7 @@
               <span class="sr-only">Encrypted</span>
             </span>
             <span
-              v-else-if="props.data.currentVersion.isPasswordProtected"
+              v-else-if="data.currentVersion.isPasswordProtected"
               class="flex shrink-0 items-center text-gray-500 dark:text-gray-500"
               data-password-protected-indicator
             >
@@ -170,7 +170,7 @@
         {{ modifiedLabel }}
       </span>
       <span class="text-right text-xs tabular-nums text-gray-600 dark:text-gray-400">
-        {{ formatBytes(Number(props.data.currentVersion.size)) }}
+        {{ formatBytes(data.currentVersion.size) }}
       </span>
     </button>
   </div>
@@ -204,7 +204,7 @@ const settingsStore = useSettingsStore();
 const queryCache = useQueryCache();
 const { isDragging } = useExplorerDragSession();
 
-const props = defineProps<{
+const { data, viewMode } = defineProps<{
   data: FileResult;
   viewMode: "grid" | "list";
   isSelected: boolean;
@@ -219,12 +219,12 @@ const emit = defineEmits<{
 }>();
 
 const iconSize = computed(() =>
-  props.viewMode === "grid" ? settingsStore.gridIconSize : settingsStore.listIconSize,
+  viewMode === "grid" ? settingsStore.gridIconSize : settingsStore.listIconSize,
 );
 
-const fileExtension = computed(() => getFileExtension(props.data.fileName));
+const fileExtension = computed(() => getFileExtension(data.fileName));
 
-const modifiedLabel = computed(() => formatTimeAgo(props.data.updatedAt || props.data.createdAt));
+const modifiedLabel = computed(() => formatTimeAgo(data.updatedAt || data.createdAt));
 
 // Version-scoped thumbnail URL: permanently cacheable, browser + nginx do the
 // work, no fetch layer. MIME guard skips the <img> for text/archive/unknown
@@ -237,12 +237,12 @@ const {
   onThumbnailLoad,
   onThumbnailError,
 } = useFileThumbnail(() => ({
-  fileId: props.data.fileId,
-  isEncrypted: props.data.currentVersion.isEncrypted,
-  isPasswordProtected: props.data.currentVersion.isPasswordProtected,
-  mimeType: props.data.mimeType,
-  versionId: props.data.currentVersion.id,
-  coverUpdatedAt: props.data.currentVersion.coverUpdatedAt,
+  fileId: data.fileId,
+  isEncrypted: data.currentVersion.isEncrypted,
+  isPasswordProtected: data.currentVersion.isPasswordProtected,
+  mimeType: data.mimeType,
+  versionId: data.currentVersion.id,
+  coverUpdatedAt: data.currentVersion.coverUpdatedAt,
 }));
 
 // Landscape tile scaled off the icon size (4:3, Windows-style proportions).
@@ -259,22 +259,22 @@ const showThumbnail = computed(
 const prefetchDetails = useDebounceFn(() => {
   if (isDragging.value) return;
 
-  queryCache.refresh(queryCache.ensure(getFile(props.data.fileId)));
-  queryCache.refresh(queryCache.ensure(getTagsForFile(props.data.fileId)));
+  queryCache.refresh(queryCache.ensure(getFile(data.fileId)));
+  queryCache.refresh(queryCache.ensure(getTagsForFile(data.fileId)));
 
   // Encrypted and password-protected versions have no backend preview, so
   // warming that query would only spend a doomed request.
-  const { isEncrypted, isPasswordProtected } = props.data.currentVersion;
+  const { isEncrypted, isPasswordProtected } = data.currentVersion;
   if (!isEncrypted && !isPasswordProtected) {
-    const { fileId } = props.data;
-    const versionId = props.data.currentVersion.id;
+    const { fileId } = data;
+    const versionId = data.currentVersion.id;
 
     queryCache.refresh(
       queryCache.ensure(
         getPreviewByVersion({
           fileId,
           versionId,
-          mimeType: props.data.mimeType,
+          mimeType: data.mimeType,
           cached: queryCache.getQueryData<PreviewResultDto>(
             FILES_QUERY_KEYS.previewByVersion(fileId, versionId),
           ),
@@ -284,13 +284,13 @@ const prefetchDetails = useDebounceFn(() => {
 
     // The image details section grows from a spinner to a full list, so it
     // has to be warm too or the drawer jumps on first open.
-    if (isCaptureMetadataSupportedMimeType(props.data.mimeType)) {
+    if (isCaptureMetadataSupportedMimeType(data.mimeType)) {
       queryCache.refresh(queryCache.ensure(getCaptureMetadata({ fileId, versionId })));
     }
   }
 
   queryCache.refresh(
-    queryCache.ensure(getVersionsForFile({ id: props.data.fileId, page: 1, pageSize: 10 })),
+    queryCache.ensure(getVersionsForFile({ id: data.fileId, page: 1, pageSize: 10 })),
   );
 }, 150);
 
@@ -307,7 +307,7 @@ onUnmounted(() => {
 });
 
 const handleClick = (event: MouseEvent) => emit("click", event);
-const handleDoubleClick = () => emit("open-details", props.data);
+const handleDoubleClick = () => emit("open-details", data);
 
 // Row actions live in the shared explorer-owned context menu. Rows forward
 // click and tooltip intent and keep no menu trees or menu-building state.
@@ -315,7 +315,7 @@ const handleDoubleClick = () => emit("open-details", props.data);
 const handlePointerEnter = (event: PointerEvent) => {
   if (event.pointerType === "touch") return;
   if (event.currentTarget instanceof HTMLElement) {
-    emit("tooltip-enter", props.data, event.currentTarget, "pointer");
+    emit("tooltip-enter", data, event.currentTarget, "pointer");
   }
 };
 
@@ -326,7 +326,7 @@ const handlePointerLeave = () => {
 
 const handleFocus = (event: FocusEvent) => {
   if (event.currentTarget instanceof HTMLElement) {
-    emit("tooltip-enter", props.data, event.currentTarget, "focus");
+    emit("tooltip-enter", data, event.currentTarget, "focus");
   }
 };
 

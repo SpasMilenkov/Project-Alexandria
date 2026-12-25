@@ -13,20 +13,41 @@ export type EncryptionResult = Omit<EncryptionWorkerOut, "type">;
  * Spawns a short-lived encryption worker, encrypts the file, and resolves
  * with the ciphertext blob and base64-encoded AES-GCM parameters.
  *
- * The worker is always terminated after one use regardless of outcome.
+ * The worker is always terminated after one use regardless of outcome. Aborting ends it at
+ * once, even in the middle of the key derivation.
  */
 export const encryptFile = (
   file: File,
   password: string,
   kdf: KdfParameters,
+  signal: AbortSignal,
 ): Promise<EncryptionResult> =>
   new Promise((resolve, reject) => {
+    const cancelled = () => new DOMException("Cancelled", "AbortError");
+
+    if (signal.aborted) {
+      reject(cancelled());
+      return;
+    }
+
     const worker = new Worker(new URL("@/workers/encryption.worker.ts", import.meta.url), {
       type: "module",
     });
 
-    worker.onmessage = ({ data }: MessageEvent<EncryptionWorkerOut | EncryptionWorkerError>) => {
+    const onAbort = () => {
       worker.terminate();
+      reject(cancelled());
+    };
+
+    const finish = () => {
+      worker.terminate();
+      signal.removeEventListener("abort", onAbort);
+    };
+
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    worker.onmessage = ({ data }: MessageEvent<EncryptionWorkerOut | EncryptionWorkerError>) => {
+      finish();
       if (data.type === "done") {
         resolve(data);
       } else {
@@ -35,7 +56,7 @@ export const encryptFile = (
     };
 
     worker.onerror = (e) => {
-      worker.terminate();
+      finish();
       reject(e);
     };
 

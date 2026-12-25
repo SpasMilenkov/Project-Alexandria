@@ -1,5 +1,7 @@
 import type { HomeFocusOptions } from "@/types/home";
 
+import { clamp } from "@/utils/math";
+
 export type HomeFocusPlan = Pick<
   HomeFocusOptions,
   "focusMinutes" | "shortBreakMinutes" | "longBreakMinutes" | "focusSessions"
@@ -40,7 +42,7 @@ export const homeFocusIdle = (plan: HomeFocusPlan): HomeFocusState => ({
 
 export const homeFocusRemaining = (state: HomeFocusState, now: number) => {
   if (state.status === "running" && state.endsAt !== null)
-    return Math.min(state.remaining, Math.max(0, Math.ceil((state.endsAt - now) / 1000)));
+    return clamp(Math.ceil((state.endsAt - now) / 1000), 0, state.remaining);
 
   return state.remaining;
 };

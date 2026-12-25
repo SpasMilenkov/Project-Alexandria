@@ -20,12 +20,9 @@ import {
   subDirectories,
 } from "@/queries/directories";
 import { FILES_QUERY_KEYS, rootFiles, subFiles } from "@/queries/files";
-import { useFileStore } from "@/stores/file";
 
 //oxlint-disable-next-line max-lines-per-function max-statements
 export const useFileExplorer = () => {
-  const fileStore = useFileStore();
-
   const queryCache = useQueryCache();
 
   // Default to list view on mobile — evaluated once at instantiation time.
@@ -40,7 +37,6 @@ export const useFileExplorer = () => {
 
   // STATE
   const currentDirId: Ref<string | null> = ref(null);
-  const pathList = ref<{ id: string; name: string }[]>([]);
 
   const dirPagination: Ref<{
     paginationParams: PaginationParams;
@@ -272,10 +268,6 @@ export const useFileExplorer = () => {
     setSelection(grouped.directory, "directory");
   };
 
-  const downloadFile = async (fileId: string, fileName: string) => {
-    await fileStore.downloadFile({ fileName, forceDownload: true, id: fileId });
-  };
-
   const clearSelection = () => {
     selectedFiles.value = new Set<string>();
     selectedDirectories.value = new Set<string>();
@@ -289,7 +281,6 @@ export const useFileExplorer = () => {
     dirPagination,
     directoriesList,
     directoriesQuery: directories,
-    downloadFile,
     filePagination,
     filesList,
     filesQuery: files,
@@ -302,7 +293,6 @@ export const useFileExplorer = () => {
     navigateForward,
     navigateTo,
     pageSize,
-    pathList,
     pathQuery,
     refreshDir,
     selectRange,

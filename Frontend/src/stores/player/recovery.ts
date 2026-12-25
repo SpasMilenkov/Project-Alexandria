@@ -1,4 +1,4 @@
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import { isSessionGone } from "@/stores/player/order/shuffle";
 
 import type { createAutoplayCountdown } from "./autoplay-countdown";
@@ -99,6 +99,8 @@ export const createRecovery = (deps: RecoveryDeps) => {
     const current = state.context.value;
     if (!current || current.ref.playlistId !== playlistId) return Promise.resolve();
     if (change.deleted) {
+      // A transition has to return a promise, even when its work is synchronous.
+      // oxlint-disable-next-line require-await
       return transitions.replace(async () => {
         orders.applySourceGone("That playlist was deleted. Kept playing this track.");
       });
@@ -253,5 +255,3 @@ export const createRecovery = (deps: RecoveryDeps) => {
     clearBusy,
   };
 };
-
-export type PlayerRecovery = ReturnType<typeof createRecovery>;

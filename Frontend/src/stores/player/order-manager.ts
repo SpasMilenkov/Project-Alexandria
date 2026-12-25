@@ -1,7 +1,7 @@
 import type { MediaFileDto } from "@/api/streaming";
 
 // oxlint-disable max-lines-per-function max-statements
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import {
   type SourceAnchor,
   type SourceDescriptor,
@@ -310,7 +310,7 @@ export const createOrderManager = (deps: OrderDeps) => {
         applySourceGone("That source is gone. Kept playing this track.");
         return false;
       }
-      throw new Error("This source is no longer available.");
+      throw new Error("This source is no longer available.", { cause: err });
     } finally {
       state.orderBusy.value = false;
     }

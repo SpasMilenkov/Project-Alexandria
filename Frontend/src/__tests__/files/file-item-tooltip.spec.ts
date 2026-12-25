@@ -18,7 +18,7 @@ const makeFile = (fileId: string): FileResult => ({
     isDeleted: false,
     isEncrypted: false,
     mimeType: "text/plain",
-    size: "1024",
+    size: 1024,
     versionNumber: 1,
   },
   deletedAt: null,

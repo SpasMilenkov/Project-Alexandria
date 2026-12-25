@@ -4,6 +4,7 @@ import { computed, ref, useId, watch } from "vue";
 
 import { HomeLibraryDestination, HomeLibraryStyle } from "@/enums/home-widget";
 import { type HomeLibraryLink, homeLibraryDisplayOrder } from "@/features/home/widgets/library";
+import { clamp } from "@/utils/math";
 
 import HomeLibrarySpotlightArt from "./HomeLibrarySpotlightArt.vue";
 
@@ -36,7 +37,7 @@ const orderedLinks = computed(() =>
   homeLibraryDisplayOrder(links, libraryStyle, featuredDestination),
 );
 
-const featuredSpan = computed(() => Math.min(3, Math.max(1, links.length - 1)));
+const featuredSpan = computed(() => clamp(links.length - 1, 1, 3));
 
 const visibleLinks = computed(() => {
   if (hasOverflow.value && !expanded.value) return orderedLinks.value.slice(0, limit.value);

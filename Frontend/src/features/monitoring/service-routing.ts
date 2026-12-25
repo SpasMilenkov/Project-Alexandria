@@ -43,7 +43,7 @@ export const buildDeepLink = (event: OperationalEvent): Record<string, string> =
 });
 
 const parseEnumValue = <T extends number>(raw: unknown, maxExclusive: number): T | undefined => {
-  if (typeof raw !== "string" || !/^\d+$/.test(raw)) return undefined;
+  if (typeof raw !== "string" || !/^\d+$/u.test(raw)) return undefined;
   const value = Number(raw);
   if (value < 0 || value >= maxExclusive) return undefined;
   return value as T;

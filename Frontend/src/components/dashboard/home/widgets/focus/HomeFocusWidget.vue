@@ -7,13 +7,13 @@ import { useHomeFocusTimer } from "@/composables/useHomeFocusTimer";
 import { HomeFocusStyle } from "@/enums/home-widget";
 import { homeFocusAction, homeFocusDuration, homeFocusLabel } from "@/features/home/widgets/focus";
 import { useHomeStore } from "@/stores/home";
+import { padTwoDigits } from "@/utils/count";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 const home = useHomeStore();
 const { state, remaining, toggle, reset, skipBreak } = useHomeFocusTimer(() => widget);
 const time = computed(
-  () =>
-    `${String(Math.floor(remaining.value / 60)).padStart(2, "0")}:${String(remaining.value % 60).padStart(2, "0")}`,
+  () => `${padTwoDigits(Math.floor(remaining.value / 60))}:${padTwoDigits(remaining.value % 60)}`,
 );
 
 const progress = computed(() =>

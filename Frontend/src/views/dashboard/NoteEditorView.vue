@@ -4,7 +4,7 @@ import { refDebounced, useEventListener } from "@vueuse/core";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from "vue-router";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import ConfirmModal from "@/components/dashboard/ConfirmModal.vue";
@@ -711,7 +711,7 @@ const copyMarkdown = async () => {
             :file-id="file.fileId"
             :directory-id="file.directoryId"
             :version-number="file.currentVersion.versionNumber"
-            :size-bytes="Number(file.currentVersion.size)"
+            :size-bytes="file.currentVersion.size"
             :edited-at="editedAt"
             :word-count="wordCount"
             :markdown="settledDraft"

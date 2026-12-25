@@ -68,7 +68,11 @@ import { factsFor, formatWrappedDuration } from "@/features/wrapped/art";
 import { type WrappedPalette, wrappedCssColors } from "@/features/wrapped/palette";
 import { buildWrappedSections } from "@/features/wrapped/sections";
 
-const props = defineProps<{
+const {
+  response,
+  year,
+  palette: chosenPalette,
+} = defineProps<{
   response: WrappedDeckResponse;
   year: number;
   periodLabel?: string;
@@ -78,29 +82,29 @@ const props = defineProps<{
 
 const { isDark } = useTheme();
 
-const palette = computed(() => props.palette ?? null);
+const palette = computed(() => chosenPalette ?? null);
 
 provide(wrappedPaletteKey, palette);
 
 const paletteStyle = computed(() => wrappedCssColors(isDark.value, palette.value));
 
-const sections = computed(() => buildWrappedSections(props.response.deck.cards));
+const sections = computed(() => buildWrappedSections(response.deck.cards));
 
 const dailySeries = computed(() => {
-  const bookends = props.response.deck.cards.find((card) => card.type === WrappedCardType.Bookends);
+  const bookends = response.deck.cards.find((card) => card.type === WrappedCardType.Bookends);
 
   return bookends ? factsFor(bookends).series : [];
 });
 
-const seed = computed(() => props.response.visualIdentity ?? String(props.year));
+const seed = computed(() => response.visualIdentity ?? String(year));
 
 const summary = computed(() => [
   {
     label: "Time with your music",
-    value: formatWrappedDuration(props.response.summary?.seconds ?? 0),
+    value: formatWrappedDuration(response.summary?.seconds ?? 0),
   },
-  { label: "Different tracks", value: props.response.summary?.tracks ?? 0 },
-  { label: "Different artists", value: props.response.summary?.artists ?? 0 },
-  { label: "Listening days", value: props.response.summary?.activeDays ?? 0 },
+  { label: "Different tracks", value: response.summary?.tracks ?? 0 },
+  { label: "Different artists", value: response.summary?.artists ?? 0 },
+  { label: "Listening days", value: response.summary?.activeDays ?? 0 },
 ]);
 </script>

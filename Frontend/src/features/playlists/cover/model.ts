@@ -53,7 +53,7 @@ export const relativeLuminance = (r: number, g: number, b: number): number => {
     if (c <= 0.03928) {
       return c / 12.92;
     }
-    return Math.pow((c + 0.055) / 1.055, 2.4);
+    return ((c + 0.055) / 1.055) ** 2.4;
   };
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 };
@@ -110,14 +110,14 @@ export const moodGlyphFor = (name: string): MoodGlyph | null => {
 };
 
 export const decadeDigits = (name: string): string | null => {
-  const match = name.match(/(\d{4})/);
+  const match = name.match(/(\d{4})/u);
   return match ? match[1] : null;
 };
 
 export const monogramFor = (name: string): string => {
   const letters = name
     .trim()
-    .split(/\s+/)
+    .split(/\s+/u)
     .filter((word) => word.length > 0)
     .slice(0, 2)
     .map((word) => word.charAt(0))

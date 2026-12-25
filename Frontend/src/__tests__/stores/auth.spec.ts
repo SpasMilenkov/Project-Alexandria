@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from "pinia";
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/api/errors";
 import { useAuthStore } from "@/stores/auth";

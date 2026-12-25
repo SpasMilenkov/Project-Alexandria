@@ -6,7 +6,7 @@ import type { AuditExportBounds } from "@/api/activity";
 import type { AuditExportFormat } from "@/enums/audit-export-format";
 
 import { adminAuditApi } from "@/api/adminAudit";
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import AccessViewTabs from "@/components/dashboard/admin/access/AccessViewTabs.vue";
 import AuditExportMenu from "@/components/dashboard/audit/AuditExportMenu.vue";
@@ -28,6 +28,7 @@ import {
 } from "@/features/audit/query";
 import { adminAuditSearch } from "@/queries/adminAudit";
 import { useAuthStore } from "@/stores/auth";
+import { formatNumber } from "@/utils/count";
 
 const LIVE_INTERVAL_MS = 15_000;
 
@@ -106,7 +107,7 @@ const exportAudit = (format: AuditExportFormat, bounds?: AuditExportBounds) =>
           Access & security
         </h1>
         <UBadge v-if="data" color="neutral" variant="subtle" size="sm">
-          {{ data.totalCount.toLocaleString() }}
+          {{ formatNumber(data.totalCount) }}
         </UBadge>
       </div>
 

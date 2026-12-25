@@ -4,7 +4,7 @@ import { computed, ref, watch } from "vue";
 import type { TopSong } from "@/api/listening-rankings";
 import type { HomeWidget } from "@/types/home";
 
-import { isAuthError } from "@/api/shuffle";
+import { isAuthError } from "@/api/errors";
 import HomeWidgetDataState from "@/components/dashboard/home/grid/HomeWidgetDataState.vue";
 import { useHomeWidgetPreview, useHomeWidgetQuery } from "@/composables/useHomeWidgetPreview";
 import { useHomeWidgetRows } from "@/composables/useHomeWidgetRows";

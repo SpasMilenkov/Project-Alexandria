@@ -1,3 +1,5 @@
+import { clamp } from "@/utils/math";
+
 export interface InsertedText {
   text: string;
   /** Just after the inserted blocks. */
@@ -30,7 +32,7 @@ export const insertBlocksAt = (
 ): InsertedText => {
   if (blocks.length === 0) return { caret, text };
 
-  const at = Math.max(0, Math.min(caret, text.length));
+  const at = clamp(caret, 0, text.length);
   const before = text.slice(0, at);
   const after = text.slice(at);
   const inserted = `${breakBefore(before)}${blocks.join("\n\n")}`;

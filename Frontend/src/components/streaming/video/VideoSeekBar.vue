@@ -3,7 +3,7 @@ import { computed, ref } from "vue";
 
 import { useSeekScrub } from "@/composables/useSeekScrub";
 import { formatPlaybackTime } from "@/utils/date-formatters";
-import { percentOf } from "@/utils/math";
+import { clamp, percentOf } from "@/utils/math";
 
 const { currentTime, duration, bufferedEnd } = defineProps<{
   currentTime: number;
@@ -39,7 +39,7 @@ const onPointerMove = (event: PointerEvent) => {
   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
   if (rect.width <= 0) return;
 
-  hoverFraction.value = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  hoverFraction.value = clamp((event.clientX - rect.left) / rect.width, 0, 1);
 };
 
 const onPointerLeave = () => {

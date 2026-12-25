@@ -1,3 +1,5 @@
+import { chunkArray } from "@/utils/chunk";
+
 interface Waiter<V> {
   resolve: (value: V) => void;
   reject: (reason: unknown) => void;
@@ -17,16 +19,6 @@ export interface BatcherOptions<K, V> {
   // How long to wait for more keys before sending, so chips mounting together share a request.
   waitMs: number;
 }
-
-const chunk = <T>(items: T[], size: number): T[][] => {
-  const chunks: T[][] = [];
-
-  for (let start = 0; start < items.length; start += size) {
-    chunks.push(items.slice(start, start + size));
-  }
-
-  return chunks;
-};
 
 /**
  * Collects single-key loads made close together into batched requests. Each distinct key is
@@ -68,7 +60,7 @@ export const createBatcher = <K, V>({
     const batch = [...pending.values()];
     pending = new Map();
 
-    for (const entries of chunk(batch, maxBatch)) void settle(entries);
+    for (const entries of chunkArray(batch, maxBatch)) void settle(entries);
   };
 
   const load = (key: K): Promise<V> =>

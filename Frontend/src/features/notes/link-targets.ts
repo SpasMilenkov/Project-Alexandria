@@ -7,7 +7,8 @@ import { LinkTargetState } from "@/enums/link-target-state";
 import { pdfPageOf, startSecondsOf } from "@/features/notes/deep-links";
 import { noteTitleOf } from "@/features/notes/note-name";
 import { getFileIcon } from "@/utils/files/icons";
-import { isMarkdownMimeType, isPdfPreviewMimeType } from "@/utils/files/mimetype";
+import { hasPdfPreview } from "@/utils/files/mime-catalog";
+import { isMarkdownMimeType } from "@/utils/files/mimetype";
 
 /**
  * Where following a link leads: a page, a file selected in its folder (its details open at a
@@ -134,7 +135,7 @@ const fileDestination = (target: LinkTargetDto, suffix: string): LinkDestination
     type: "reveal",
   };
 
-  if (page !== null && isPdfPreviewMimeType(target.mimeType) && !target.isEncrypted) {
+  if (page !== null && hasPdfPreview(target.mimeType) && !target.isEncrypted) {
     return { ...reveal, page };
   }
 

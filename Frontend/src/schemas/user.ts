@@ -40,7 +40,7 @@ export const createUserSchema = z
       .string()
       .min(2, "Must be at least 2 characters")
       .max(50, "Max 50 characters")
-      .regex(/^[a-zA-Z0-9_.-]+$/, "Only letters, numbers, underscores, dots, and hyphens"),
+      .regex(/^[a-zA-Z0-9_.-]+$/u, "Only letters, numbers, underscores, dots, and hyphens"),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords don't match",
@@ -175,7 +175,7 @@ export const updateUserSchema = z.object({
     .string()
     .max(50, "Username cannot exceed 50 characters")
     .regex(
-      /^[a-zA-Z0-9_.-]*$/,
+      /^[a-zA-Z0-9_.-]*$/u,
       "Username can only contain letters, numbers, underscores, dots and hyphens",
     )
     .optional(),

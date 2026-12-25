@@ -1,11 +1,7 @@
 import type { StatsBucket } from "@/enums";
+import type { JobStatusCount } from "@/types/job-status-count";
 
 import { api } from "./client";
-
-export interface JobStatusCount {
-  status: number;
-  count: number;
-}
 
 export interface PlaylistRatePoint {
   bucketStart: string; // ISO

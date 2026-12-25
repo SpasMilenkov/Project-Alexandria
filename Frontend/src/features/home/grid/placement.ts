@@ -3,6 +3,7 @@ import type { HomeLayout, HomeWidget } from "@/types/home";
 import { HomeWidgetSize } from "@/enums/home-widget";
 import { homeWidgetMinimum } from "@/features/home/grid/sizing";
 import { cloneHomeWidgetOptions } from "@/features/home/widget-options";
+import { clamp } from "@/utils/math";
 
 export const HOME_GRID_MAX_ROWS = 256;
 export const HOME_GRID_MAX_HEIGHT = 12;
@@ -136,10 +137,7 @@ export const projectHomeLayout = (
     if (source.width !== preset.width || source.height !== preset.height) {
       const minimum = homeWidgetMinimum(source.type, columns);
       footprint = {
-        width: Math.max(
-          minimum.width,
-          Math.min(columns, Math.ceil((source.width * columns) / layout.columns)),
-        ),
+        width: clamp(Math.ceil((source.width * columns) / layout.columns), minimum.width, columns),
         height: source.height,
       };
     }

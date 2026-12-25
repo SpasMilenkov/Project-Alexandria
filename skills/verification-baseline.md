@@ -32,12 +32,15 @@ the entry in the same task, with the date of the run. A stale baseline makes eve
 agent misjudge what is new. Record only what you actually ran; leave an entry's old date
 in place when you did not re-run that check.
 
-- `pnpm type-check`: clean as of 2026-12-13. Any error is a regression.
-- `pnpm lint` (oxlint), observed 2026-11-26: 19 errors and 258 warnings repo-wide (unused
-  imports/params, shadowing, statement counts, sort rules, `preserve-caught-error`). Capture
+- `pnpm type-check`: clean as of 2026-12-25. Any error is a regression.
+- `pnpm lint` (oxlint), observed 2026-12-25: 0 errors and 10 warnings repo-wide
+  (mostly file, function and parameter limits). Any error is a regression. Capture
   the actual pre-change output when using this gate. The rule is zero new findings in
   touched files, not zero total findings.
-- `pnpm test:unit`, observed 2026-12-13: 1822 tests in 190 tracked files (`vitest run src`), one
+- `pnpm fmt:check` (oxfmt), observed 2026-12-25: only `vite.config.ts` is unformatted. `pnpm fmt`
+  rewrites the whole project, so it changes that file too; pass your own files to `oxfmt` to
+  keep it out of an unrelated diff.
+- `pnpm test:unit`, observed 2026-12-25: 1892 tests in 209 tracked files (`vitest run src`), one
   known failure:
   - `src/__tests__/home/landing.spec.ts` "uses Home for an unusable return URL:
     \"/missing-page\"". The `not-found` catch-all route (added 2026-11-14) matches every

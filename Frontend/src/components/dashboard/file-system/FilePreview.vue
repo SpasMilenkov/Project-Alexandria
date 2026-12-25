@@ -135,7 +135,7 @@
 
     <!-- PDF Preview -->
     <div
-      v-else-if="isPdfPreviewMimeType(mimeType) && previewUrl"
+      v-else-if="hasPdfPreview(mimeType) && previewUrl"
       class="relative h-[36rem] w-full overflow-hidden rounded-lg border border-gray-200/70 dark:border-gray-700/70"
     >
       <!-- Keyed by page, since the PDF viewer reads the fragment only when it loads. -->
@@ -166,11 +166,11 @@ import { useFileDownload } from "@/composables/useFileDownload";
 import { atPdfPage } from "@/features/notes/deep-links";
 import { FILES_QUERY_KEYS, getPreviewByVersion } from "@/queries/files";
 import { formatPlaybackTime } from "@/utils/date-formatters";
-import { isPdfPreviewMimeType } from "@/utils/files/mimetype";
+import { hasPdfPreview } from "@/utils/files/mime-catalog";
 
 import TextPreviewPane from "./TextPreviewPane.vue";
 
-const props = defineProps<{
+const { fileId, currentVersionId, mimeType, isEncrypted, coverUpdatedAt, page } = defineProps<{
   fileId: string;
   currentVersionId: string;
   fileName: string;
@@ -191,25 +191,25 @@ const queryCache = useQueryCache();
 // immediately gets the short stale window instead of being kept for good.
 const { data: previewData, isLoading: previewLoading } = useQuery(() => ({
   ...getPreviewByVersion({
-    fileId: props.fileId,
-    versionId: props.currentVersionId,
-    mimeType: props.mimeType,
+    fileId,
+    versionId: currentVersionId,
+    mimeType,
     cached: queryCache.getQueryData<PreviewResultDto>(
-      FILES_QUERY_KEYS.previewByVersion(props.fileId, props.currentVersionId),
+      FILES_QUERY_KEYS.previewByVersion(fileId, currentVersionId),
     ),
   }),
-  enabled: !props.isEncrypted,
+  enabled: !isEncrypted,
 }));
 
 const previewUrl = computed(() => previewData.value?.previewUrl ?? null);
 const archivePreview = computed(() => previewData.value?.archivePreview ?? null);
 const textPreview = computed(() => previewData.value?.textPreview ?? null);
-const pdfSrc = computed(() => atPdfPage(previewUrl.value ?? "", props.page ?? null));
+const pdfSrc = computed(() => atPdfPage(previewUrl.value ?? "", page ?? null));
 
 const { downloadVersion } = useFileDownload();
 
 const downloadPreview = (): void => {
-  void downloadVersion(props.currentVersionId);
+  void downloadVersion(currentVersionId);
 };
 
 // Audio player state
@@ -280,7 +280,7 @@ const toggleMute = (): void => {
 
 // Stop audio when fileId changes (drawer opened for a different file)
 watch(
-  () => props.fileId,
+  () => fileId,
   () => {
     if (audioPlayer.value) {
       audioPlayer.value.pause();
@@ -306,7 +306,7 @@ interface ArchiveData {
 }
 
 const thumbnailSrc = computed(() =>
-  fileApi.getThumbnailUrlForVersion(props.fileId, props.currentVersionId, props.coverUpdatedAt),
+  fileApi.getThumbnailUrlForVersion(fileId, currentVersionId, coverUpdatedAt),
 );
 
 const archivePreviewItems = computed(() => {

@@ -4,7 +4,7 @@ import { computed, ref } from "vue";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useTrackAudioAnalysis } from "@/composables/useTrackAudioAnalysis";
 import { formatConfidence } from "@/features/audio-analysis/taxonomy";
-import { formatCount } from "@/utils/count";
+import { formatCount, padTwoDigits } from "@/utils/count";
 import { formatTimeAgo } from "@/utils/date-formatters";
 
 import AudioConfidenceBar from "./AudioConfidenceBar.vue";
@@ -269,7 +269,7 @@ const historySummary = computed(() => {
               class="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5"
             >
               <span class="text-xs tabular-nums text-gray-600 dark:text-gray-400">
-                {{ String(index + 2).padStart(2, "0") }}
+                {{ padTwoDigits(index + 2) }}
               </span>
 
               <span class="flex min-w-0 items-center gap-2">

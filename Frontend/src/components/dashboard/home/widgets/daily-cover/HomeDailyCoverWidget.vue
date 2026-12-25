@@ -7,7 +7,7 @@ import type { HomeWidget } from "@/types/home";
 import { HomeDailyCoverStyle } from "@/enums/home-widget";
 import { homeCalendarDate } from "@/features/home/widgets/general";
 import { useHomeStore } from "@/stores/home";
-import { localDayKey } from "@/utils/date-formatters";
+import { formatFullDate, formatMonthYear, localDayKey } from "@/utils/date-formatters";
 
 import HomeDailyCoverArt from "./HomeDailyCoverArt.vue";
 
@@ -19,15 +19,11 @@ const day = computed(() => localDayKey(now.value));
 
 const date = computed(() => homeCalendarDate(day.value)!);
 
-const label = computed(() =>
-  date.value.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }),
-);
+const label = computed(() => formatFullDate(date.value, { showYear: false }));
 
 const weekday = computed(() => date.value.toLocaleDateString(undefined, { weekday: "long" }));
 
-const month = computed(() =>
-  date.value.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
-);
+const month = computed(() => formatMonthYear(date.value));
 </script>
 
 <template>

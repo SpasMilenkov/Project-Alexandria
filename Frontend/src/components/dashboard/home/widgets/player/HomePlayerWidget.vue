@@ -11,7 +11,7 @@ import { useHomeStore } from "@/stores/home";
 import { useSettingsStore } from "@/stores/settings";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
-import { percentOf } from "@/utils/math";
+import { clamp, percentOf } from "@/utils/math";
 
 const { widget } = defineProps<{ widget: HomeWidget }>();
 
@@ -99,7 +99,7 @@ const {
   seek: (seconds) => {
     if (disabled.value || failure.value || !duration.value) return;
 
-    player.seek(Math.max(0, Math.min(duration.value, seconds)));
+    player.seek(clamp(seconds, 0, duration.value));
   },
 });
 

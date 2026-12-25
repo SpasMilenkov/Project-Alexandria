@@ -16,7 +16,7 @@
 
       <div class="absolute inset-0 flex flex-col items-center justify-center">
         <span class="text-5xl font-black tabular-nums text-gray-900 dark:text-gray-100">{{
-          count.toLocaleString()
+          formatNumber(count)
         }}</span>
 
         <span class="mt-2 text-xs tracking-widest text-gray-600 uppercase dark:text-gray-400"
@@ -40,8 +40,9 @@
 import { computed } from "vue";
 
 import { replayMarks } from "@/features/wrapped/story";
+import { formatNumber } from "@/utils/count";
 
-const props = defineProps<{ count: number }>();
+const { count } = defineProps<{ count: number }>();
 
-const tally = computed(() => replayMarks(props.count));
+const tally = computed(() => replayMarks(count));
 </script>

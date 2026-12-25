@@ -8,6 +8,7 @@ import { createApp } from "vue";
 import VueVirtualScroller from "vue-virtual-scroller";
 
 import { startSessionBoundaryWatcher } from "@/features/auth/session-boundary";
+import { shouldRetryQuery } from "@/queries/retry";
 import { logger } from "@/utils/logger";
 
 import App from "./App.vue";
@@ -29,7 +30,7 @@ app.use(PiniaColada, {
   plugins: [
     PiniaColadaRetry({
       delay: (attempt) => Math.min(1000 * 2 ** attempt, 30_000),
-      retry: 3,
+      retry: shouldRetryQuery,
     }),
   ],
   queryOptions: {

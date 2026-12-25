@@ -7,7 +7,7 @@ import { ApiError } from "@/api/errors";
 import { RANGE_SIZE, SHUFFLE_BATCH_LIMIT, conflictField, shuffleApi } from "@/api/shuffle";
 import { type MediaFileDto, streamingApi } from "@/api/streaming";
 import { SHUFFLE_RANGE_SIZE } from "@/features/player/shuffle-buffer";
-import { LIBRARY_PAGE_SIZE, indexOfAnchor, positionOf } from "@/features/player/source";
+import { LIBRARY_PAGE_SIZE, indexOfAnchor } from "@/features/player/source";
 import { createAutoplayCountdown } from "@/stores/player/autoplay-countdown";
 import { createEngineBridge } from "@/stores/player/engine-bridge";
 import { createHistory } from "@/stores/player/history";
@@ -53,12 +53,11 @@ describe("player foundations", () => {
     expect(LIBRARY_PAGE_SIZE).toBe(RANGE_SIZE);
   });
 
-  it("matches anchors by occurrence and derives absolute positions", () => {
+  it("matches anchors by occurrence", () => {
     const items = [file("a", "i1"), file("a", "i2"), file("b", "i3")];
     expect(indexOfAnchor(items, { fileId: "a", playlistItemId: "i2" })).toBe(1);
     expect(indexOfAnchor(items, { fileId: "b" })).toBe(2);
     expect(indexOfAnchor(items, { fileId: "missing" })).toBe(-1);
-    expect(positionOf(3, 12)).toBe(112);
   });
 
   it("propagates totalCount and currentPage from sequential pages", async () => {
@@ -262,7 +261,7 @@ describe("player foundations", () => {
   });
 
   it("plays queue entries in order and drops skipped ones", () => {
-    const entries = ref<{ id: string; file: MediaFileDto; group: string | null }[]>([]);
+    const entries = ref<{ file: MediaFileDto; group: string | null }[]>([]);
     const queue = createQueue(entries);
     queue.add([file("a"), file("b")], "P", false);
     queue.add([file("head")], null, true);

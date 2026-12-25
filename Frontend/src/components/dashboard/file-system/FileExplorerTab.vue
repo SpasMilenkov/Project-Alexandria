@@ -651,9 +651,9 @@
       @favorite="handleDirectoryFavorite"
       @navigate="handleNavigate"
       @rename="handleDirectoryRename"
-      @move="openTransferModal('move')"
-      @download="(ids) => handleDownload('dir', ids[0])"
-      @delete="handleDelete"
+      @move="(id) => openTransferModal('move', [], [id])"
+      @download="(ids) => downloadBulk([], ids)"
+      @delete="(ids) => handleDelete([], ids)"
     />
 
     <!-- shared rich tooltip — single controller for every FileItem and DirectoryItem trigger -->
@@ -704,6 +704,7 @@ import SearchModal from "@/components/dashboard/file-system/Modals/SearchModal.v
 import ShareLinkModal from "@/components/dashboard/file-system/Modals/ShareLinkModal.vue";
 import UpdateDirectoryModal from "@/components/dashboard/file-system/Modals/UpdateDirectoryModal.vue";
 import UpdateFileModal from "@/components/dashboard/file-system/Modals/UpdateFileModal.vue";
+import DirectoryTooltipCard from "@/components/dashboard/file-system/tooltip/DirectoryTooltipCard.vue";
 import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useCreateNote } from "@/composables/useCreateNote";
@@ -762,7 +763,6 @@ import FileDetailsDrawer from "./FileDetailsDrawer.vue";
 import FileItem from "./FileItem.vue";
 import FileTooltipCard from "./FileTooltipCard.vue";
 import FolderDetailsDrawer from "./FolderDetailsDrawer.vue";
-import DirectoryTooltipCard from "./tooltip/DirectoryTooltipCard.vue";
 
 const fileStore = useFileStore();
 const directoryStore = useDirectoryStore();
@@ -1491,17 +1491,6 @@ const handleShare = (fileId: string, fileName: string) => {
   shareLinkModal.open({ fileId, fileName });
 };
 
-const handleDownload = async (type: "dir" | "file", emittedId?: string) => {
-  const isMulti = selectedCount.value > 1;
-  logger.log("emitted ids", emittedId);
-  if (isMulti || type === "dir") {
-    await downloadBulk([...selectedFiles.value], [...selectedDirectories.value]);
-    return;
-  }
-
-  if (emittedId) await downloadFile(emittedId);
-};
-
 const handleCopy = () => {
   fileStore.selectedFiles = [...selectedFiles.value];
   fileStore.modificationOriginDirId = currentDirId.value;
@@ -1822,10 +1811,6 @@ const handleFileUpload = async (type: "File" | "Directory" | "Archive") => {
   if (shouldRefresh) {
     logger.log("refreshing");
     refreshDir();
-    return;
-  }
-  if (!shouldRefresh && directoryStore.error) {
-    appToast.error("Upload failed", directoryStore.error, { source: "upload" });
   }
 };
 

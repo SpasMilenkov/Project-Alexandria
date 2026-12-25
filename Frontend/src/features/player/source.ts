@@ -26,18 +26,8 @@ export const VIDEO_LIBRARY_LABEL = "Video library";
 export const libraryLabel = (ref: SourceDescriptor): string =>
   ref.isVideo ? VIDEO_LIBRARY_LABEL : AUDIO_LIBRARY_LABEL;
 
-export const describeSource = (descriptor: SourceDescriptor): string =>
-  descriptor.playlistId
-    ? `playlist:${descriptor.playlistId}`
-    : `library:${descriptor.isVideo ? "video" : "audio"}`;
-
 export const isAudioFile = (file: MediaFileDto | null): boolean =>
   (file?.mimeType ?? "").startsWith("audio/");
-
-export const descriptorForFile = (file: MediaFileDto): SourceDescriptor => ({
-  isVideo: !isAudioFile(file),
-  playlistId: null,
-});
 
 export interface PageResult {
   items: MediaFileDto[];
@@ -88,8 +78,6 @@ export const fetchAnchorPage = async (
   };
 };
 
-export const entryIdentity = (file: MediaFileDto): string => file.playlistItemId ?? file.fileId;
-
 export const anchorMatches = (file: MediaFileDto, anchor: SourceAnchor): boolean =>
   anchor.playlistItemId
     ? file.playlistItemId === anchor.playlistItemId
@@ -98,32 +86,12 @@ export const anchorMatches = (file: MediaFileDto, anchor: SourceAnchor): boolean
 export const indexOfAnchor = (items: MediaFileDto[], anchor: SourceAnchor): number =>
   items.findIndex((file) => anchorMatches(file, anchor));
 
-export const positionOf = (currentPage: number, indexInPage: number): number =>
-  (currentPage - 1) * LIBRARY_PAGE_SIZE + indexInPage;
-
-export const anchorForFile = (file: MediaFileDto): SourceAnchor =>
-  file.playlistItemId
-    ? { fileId: file.fileId, playlistItemId: file.playlistItemId }
-    : { fileId: file.fileId };
-
 export const toAnchor = (ref: SourceDescriptor, file: MediaFileDto): SourceAnchor => {
   if (ref.playlistId && file.playlistItemId) {
     return { fileId: file.fileId, playlistItemId: file.playlistItemId };
   }
   return { fileId: file.fileId };
 };
-
-export const shuffleRowKey = (sessionId: string, position: number): string =>
-  `${sessionId}:${position}`;
-
-export const loadPlaylistFirstPage = (playlistId: string, pageSize: number = LIBRARY_PAGE_SIZE) =>
-  streamingApi.getFilesForStreaming({
-    page: 1,
-    pageSize,
-    playlistId,
-    isVideo: false,
-    query: null,
-  });
 
 export const loadPlaylistAnchorPage = (
   playlistId: string,
@@ -143,17 +111,6 @@ export const loadPlaylistAnchorPage = (
 
 export const findPlaylistItemIndex = (items: MediaFileDto[], itemId: string): number =>
   items.findIndex((f) => f.playlistItemId === itemId);
-
-export const playlistPageFetcher =
-  (playlistId: string, pageSize: number = LIBRARY_PAGE_SIZE) =>
-  (page: number) =>
-    streamingApi.getFilesForStreaming({
-      page,
-      pageSize,
-      playlistId,
-      isVideo: false,
-      query: null,
-    });
 
 export const APPEND_PAGE_SIZE = 500;
 
