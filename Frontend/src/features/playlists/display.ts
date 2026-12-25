@@ -11,8 +11,18 @@ export type PlaylistKindFilter = AutoGroupKind | "all";
 
 export const PLAYLIST_SEARCH_MAX_LENGTH = 100;
 
+export const DEFAULT_PLAYLIST_PAGE_SIZE = 15;
+
+export const playlistPageSizeOptions = [
+  { label: "15 per page", value: 15 },
+  { label: "30 per page", value: 30 },
+  { label: "60 per page", value: 60 },
+  { label: "100 per page", value: 100 },
+];
+
 export interface PlaylistBrowseState {
   page: number;
+  pageSize: number;
   origin: PlaylistOriginFilter;
   kind: PlaylistKindFilter;
   sort: PlaylistSort;
@@ -24,6 +34,7 @@ export interface PlaylistBrowseState {
 
 export const DEFAULT_BROWSE_STATE: PlaylistBrowseState = {
   page: 1,
+  pageSize: DEFAULT_PLAYLIST_PAGE_SIZE,
   origin: "all",
   kind: "all",
   sort: PlaylistSort.Newest,
@@ -86,6 +97,12 @@ const parsePage = (value: unknown): number => {
     return 1;
   }
   return parsed;
+};
+
+const parsePageSize = (value: unknown): number => {
+  const raw = firstQueryValue(value);
+  const option = playlistPageSizeOptions.find((candidate) => String(candidate.value) === raw);
+  return option?.value ?? DEFAULT_PLAYLIST_PAGE_SIZE;
 };
 
 const parseOrigin = (value: unknown): PlaylistOriginFilter => {
@@ -166,6 +183,7 @@ export const parsePlaylistBrowseQuery = (query: Record<string, unknown>): Playli
 
   return {
     page: parsePage(query.page),
+    pageSize: parsePageSize(query.pageSize),
     origin: parseOrigin(query.origin),
     kind: parseKind(query.kind),
     sort,
@@ -176,10 +194,38 @@ export const parsePlaylistBrowseQuery = (query: Record<string, unknown>): Playli
   };
 };
 
+/**
+ * State for a link into the page. A bare link gets everything that was remembered.
+ * One that picks its own collection or kind gets only the order and page size, so a
+ * remembered filter never hides part of what it points at.
+ */
+export const openPlaylistBrowseState = (
+  query: Record<string, unknown>,
+  remembered: Record<string, string>,
+): PlaylistBrowseState => {
+  if (Object.keys(query).length === 0) {
+    return parsePlaylistBrowseQuery(remembered);
+  }
+
+  // A page number only makes sense with the order and size it was copied with.
+  if ("page" in query) {
+    return parsePlaylistBrowseQuery(query);
+  }
+
+  const { pageSize, favoritesFirst, sort, direction } = remembered;
+  const hasOwnOrder = "sort" in query || "direction" in query;
+  const order = hasOwnOrder ? {} : { sort, direction };
+
+  return parsePlaylistBrowseQuery({ pageSize, favoritesFirst, ...order, ...query });
+};
+
 export const playlistBrowseQuery = (state: PlaylistBrowseState): Record<string, string> => {
   const query: Record<string, string> = {};
   if (state.page > 1) {
     query.page = String(state.page);
+  }
+  if (state.pageSize !== DEFAULT_PLAYLIST_PAGE_SIZE) {
+    query.pageSize = String(state.pageSize);
   }
   if (state.origin !== "all") {
     query.origin = state.origin;
