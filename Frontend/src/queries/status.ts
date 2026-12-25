@@ -58,6 +58,8 @@ export const storageSplit = defineQueryOptions(() => ({
   staleTime: 30000,
 }));
 
+// Without the annotation, defineQueryOptions types the parameter as unknown.
+// oxlint-disable-next-line typescript/no-inferrable-types
 export const userStorageRanking = defineQueryOptions((top: number = 10) => ({
   key: STATUS_QUERY_KEYS.userStorageRanking(top),
   query: () => statusApi.getUserStorageRanking(top),
