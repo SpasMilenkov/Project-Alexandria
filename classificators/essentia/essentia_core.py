@@ -32,6 +32,24 @@ essentia.log.warningActive = False
 
 MODEL_DIR = os.environ.get("ESSENTIA_MODEL_DIR", "/app/models")
 
+SAMPLE_RATE = 16000
+
+# The least audio each model accepts. EffNet reads 128 frames of 256 samples
+# at a time, about 2 seconds.
+EFFNET_MIN_SAMPLES = 128 * 256
+MAEST_MIN_SAMPLES = 30 * SAMPLE_RATE
+
+
+def loop_to_length(audio, min_samples):
+    """
+    Repeats audio shorter than min_samples until it is that long, because the
+    models reject short tracks such as album intros. Empty audio is returned
+    as is: filling it would tag silence instead of failing the file.
+    """
+    if len(audio) == 0 or len(audio) >= min_samples:
+        return audio
+    return np.resize(audio, min_samples)
+
 
 def load_meta(json_name):
     with open(os.path.join(MODEL_DIR, json_name)) as f:
@@ -117,13 +135,13 @@ class Models:
     def classify_file(self, audio):
         result = {"genre": None, "mood": {}}
 
-        effnet_embeddings = self.effnet_embedder(audio)
+        effnet_embeddings = self.effnet_embedder(loop_to_length(audio, EFFNET_MIN_SAMPLES))
 
         if self.backbone == "effnet":
             genre_predictions = self.genre_clf(effnet_embeddings)
             result["genre"] = {"backbone": "effnet", "predictions": top_n(genre_predictions, self.genre_labels)}
         else:
-            genre_predictions = self.maest_model(audio)
+            genre_predictions = self.maest_model(loop_to_length(audio, MAEST_MIN_SAMPLES))
             result["genre"] = {"backbone": "maest", "predictions": top_n(genre_predictions, self.genre_labels)}
 
         for m in self.mood_classifiers:
@@ -146,7 +164,7 @@ def process_file(models, input_path, output_dir):
 
     start = time.perf_counter()
     try:
-        audio = es.MonoLoader(filename=input_path, sampleRate=16000, resampleQuality=4)()
+        audio = es.MonoLoader(filename=input_path, sampleRate=SAMPLE_RATE, resampleQuality=4)()
         result = models.classify_file(audio)
         payload["genre"] = result["genre"]
         payload["mood"] = result["mood"]
