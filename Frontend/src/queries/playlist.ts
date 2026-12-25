@@ -5,6 +5,7 @@ import type { PlaylistSort } from "@/enums/playlist-sort";
 import type { SortDirection } from "@/enums/SortDirection";
 
 import { playlistApi } from "@/api/playlist";
+import { streamingApi } from "@/api/streaming";
 
 export const PLAYLIST_QUERY_KEYS = {
   root: ["playlists"] as const,
@@ -33,7 +34,22 @@ export const PLAYLIST_QUERY_KEYS = {
     searchItems ?? false,
   ],
   detail: (id: string) => [...PLAYLIST_QUERY_KEYS.root, "detail", id],
+  // Nested under the detail so changes to the playlist refresh an open search too.
+  itemSearch: (search: SearchPlaylistItemsQuery) => [
+    ...PLAYLIST_QUERY_KEYS.detail(search.playlistId),
+    "search",
+    search.query,
+    search.page,
+    search.pageSize,
+  ],
 };
+
+export interface SearchPlaylistItemsQuery {
+  playlistId: string;
+  query: string;
+  page: number;
+  pageSize: number;
+}
 
 export interface GetPlaylistsQuery {
   page: number;
@@ -75,5 +91,12 @@ export const getPlaylists = defineQueryOptions((query: GetPlaylistsQuery) => ({
 export const getPlaylistById = defineQueryOptions((id: string) => ({
   key: PLAYLIST_QUERY_KEYS.detail(id),
   query: () => playlistApi.getById(id),
+  staleTime: 30_000,
+}));
+
+export const searchPlaylistItems = defineQueryOptions((search: SearchPlaylistItemsQuery) => ({
+  key: PLAYLIST_QUERY_KEYS.itemSearch(search),
+  placeholderData: (prev) => prev,
+  query: () => streamingApi.getFilesForStreaming({ ...search, isVideo: false }),
   staleTime: 30_000,
 }));
