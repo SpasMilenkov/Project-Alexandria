@@ -41,8 +41,8 @@
       <div
         class="mt-4 flex flex-col gap-4 max-md:rounded-xl max-md:border max-md:border-gray-200/70 max-md:bg-black/5 max-md:p-4 max-md:dark:border-gray-700/70 max-md:dark:bg-white/5"
       >
-        <div class="flex flex-col gap-4 md:flex-row md:items-center">
-          <div class="relative flex w-full flex-col gap-2 md:max-w-xl md:flex-1">
+        <div class="flex flex-col gap-4 md:flex-row md:flex-wrap md:items-center">
+          <div class="relative flex w-full flex-col gap-2 md:min-w-80 md:max-w-xl md:flex-1">
             <UInput
               v-model="searchTerm"
               icon="i-lucide-search"
@@ -101,6 +101,20 @@
               "
               class="h-10 w-10 shrink-0 justify-center rounded-xl"
               @click="toggleSortDirection"
+            />
+            <!-- The Favorites collection holds nothing else, so the order
+                 would not change there. -->
+            <UButton
+              v-if="originFilter !== 'favorites'"
+              icon="i-lucide-heart"
+              title="Favorites first"
+              aria-label="Favorites first"
+              :aria-pressed="favoritesFirst"
+              :color="favoritesFirst ? 'primary' : 'neutral'"
+              :variant="favoritesFirst ? 'soft' : 'outline'"
+              :ui="{ leadingIcon: favoritesFirst ? 'icon-solid' : '' }"
+              class="h-10 w-10 shrink-0 justify-center rounded-xl"
+              @click="favoritesFirst = !favoritesFirst"
             />
           </div>
         </div>
@@ -198,22 +212,34 @@
             @click="clearFilters"
           />
         </div>
-        <UPagination
-          v-if="totalPages > 1"
-          v-model:page="page"
-          :total="total"
-          :items-per-page="pageSize"
-          :sibling-count="1"
-          :disabled="isFetching"
-          :ui="{ first: 'hidden', last: 'hidden' }"
-          color="neutral"
-          variant="ghost"
-          active-color="primary"
-          active-variant="soft"
-          size="sm"
-          aria-label="Playlist pages"
-          class="shrink-0"
-        />
+        <!-- On phones the wrapper dissolves so the page size can share the first
+             row with the count, leaving a full row for the page buttons. -->
+        <div class="flex items-center gap-4 max-sm:contents">
+          <USelect
+            v-if="total > DEFAULT_PLAYLIST_PAGE_SIZE"
+            v-model="pageSize"
+            :items="playlistPageSizeOptions"
+            aria-label="Playlists per page"
+            size="sm"
+            class="w-32 shrink-0"
+          />
+          <UPagination
+            v-if="totalPages > 1"
+            v-model:page="page"
+            :total="total"
+            :items-per-page="pageSize"
+            :sibling-count="1"
+            :disabled="isFetching"
+            :ui="{ first: 'hidden', last: 'hidden' }"
+            color="neutral"
+            variant="ghost"
+            active-color="primary"
+            active-variant="soft"
+            size="sm"
+            aria-label="Playlist pages"
+            class="shrink-0"
+          />
+        </div>
       </div>
 
       <div class="flex flex-1 flex-col p-4 sm:p-6" :aria-busy="isFetching">
@@ -360,7 +386,7 @@
 
 <script setup lang="ts">
 import { useQuery, useQueryCache } from "@pinia/colada";
-import { useDebounceFn } from "@vueuse/core";
+import { useDebounceFn, useLocalStorage } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
@@ -378,12 +404,17 @@ import { AutoGroupKind } from "@/enums/auto-group-kind";
 import { PlaylistSort } from "@/enums/playlist-sort";
 import { SortDirection } from "@/enums/SortDirection";
 import {
+  DEFAULT_BROWSE_STATE,
+  DEFAULT_PLAYLIST_PAGE_SIZE,
   PLAYLIST_SEARCH_MAX_LENGTH,
+  type PlaylistBrowseState,
   type PlaylistKindFilter,
   type PlaylistOriginFilter,
   naturalSortDirection,
+  openPlaylistBrowseState,
   parsePlaylistBrowseQuery,
   playlistBrowseQuery,
+  playlistPageSizeOptions,
 } from "@/features/playlists/display";
 import { quoted } from "@/features/toast/format";
 import {
@@ -411,9 +442,25 @@ const queryCache = useQueryCache();
 const fieldUi = { base: "h-10 rounded-xl" };
 const searchUi = { base: "h-10 rounded-xl md:pe-44" };
 
-const initialBrowse = parsePlaylistBrowseQuery(route.query);
+// Kept in the URL format so the same parser validates what was stored.
+const rememberedFilters = useLocalStorage<Record<string, string>>(
+  "alexandria:playlist-filters:v1",
+  {},
+);
+
+// The URL leaves defaults out, so by itself it cannot tell a link apart from a
+// view this page already wrote. The mark lives on the history entry, which lets
+// back and reload restore that view exactly.
+const isSavedEntry = () => window.history.state?.playlistBrowse === true;
+
+const readBrowseState = () =>
+  isSavedEntry()
+    ? parsePlaylistBrowseQuery(route.query)
+    : openPlaylistBrowseState(route.query, rememberedFilters.value);
+
+const initialBrowse = readBrowseState();
 const page = ref(initialBrowse.page);
-const pageSize = 15;
+const pageSize = ref(initialBrowse.pageSize);
 
 // Browse state initializes from the route query and stays synced there, so
 // drilling into a playlist and back (or reloading) restores page + filters.
@@ -423,6 +470,7 @@ const originFilter = ref<PlaylistOriginFilter>(initialBrowse.origin);
 const kindFilter = ref<PlaylistKindFilter>(initialBrowse.kind);
 const sort = ref<PlaylistSort>(initialBrowse.sort);
 const sortDirection = ref<SortDirection>(initialBrowse.direction);
+const favoritesFirst = ref(initialBrowse.favoritesFirst);
 
 // The raw input drives the URL and the query only through the debounce, so
 // typing does not fire a request per keystroke.
@@ -472,7 +520,7 @@ const playlistsQuery = useQuery({
   key: () =>
     PLAYLIST_QUERY_KEYS.list(
       page.value,
-      pageSize,
+      pageSize.value,
       isAutoGeneratedParam.value,
       kindParam.value,
       isStarredParam.value,
@@ -480,10 +528,11 @@ const playlistsQuery = useQuery({
       sortDirection.value,
       debouncedQ.value || null,
       searchItems.value,
+      favoritesFirst.value,
     ),
   placeholderData: (prev) => prev,
   query: () =>
-    playlistApi.getAll(page.value, pageSize, {
+    playlistApi.getAll(page.value, pageSize.value, {
       isAutoGenerated: isAutoGeneratedParam.value,
       autoGroupKind: kindParam.value,
       isStarred: isStarredParam.value,
@@ -491,16 +540,19 @@ const playlistsQuery = useQuery({
       sortDirection: sortDirection.value,
       query: debouncedQ.value || null,
       searchItems: searchItems.value,
+      starredFirst: favoritesFirst.value,
     }),
 });
 
 const playlists = computed(() => playlistsQuery.data.value?.items ?? []);
 const total = computed(() => playlistsQuery.data.value?.totalCount ?? 0);
-const totalPages = computed(() => Math.ceil(total.value / pageSize));
+const totalPages = computed(() => Math.ceil(total.value / pageSize.value));
 const isFetching = computed(() => playlistsQuery.asyncStatus.value === "loading");
-const firstResult = computed(() => (playlists.value.length ? (page.value - 1) * pageSize + 1 : 0));
+const firstResult = computed(() =>
+  playlists.value.length ? (page.value - 1) * pageSize.value + 1 : 0,
+);
 const lastResult = computed(() =>
-  Math.min((page.value - 1) * pageSize + playlists.value.length, total.value),
+  Math.min((page.value - 1) * pageSize.value + playlists.value.length, total.value),
 );
 
 const originOptions: { label: string; value: PlaylistOriginFilter }[] = [
@@ -534,8 +586,11 @@ const clearFilters = () => {
   kindFilter.value = "all";
   sort.value = PlaylistSort.Newest;
   sortDirection.value = naturalSortDirection(PlaylistSort.Newest);
+  favoritesFirst.value = false;
   clearSearch();
   searchItems.value = false;
+  // A link can hide a remembered filter, and clearing has to reach that one too.
+  rememberFilters({ ...DEFAULT_BROWSE_STATE, pageSize: pageSize.value });
 };
 
 interface FilterPill {
@@ -581,27 +636,88 @@ const activeFilterPills = computed(() => {
 
 // A new filter set starts on page one: staying on a later page would show an
 // empty grid when the filtered set is shorter. Pagination math itself is out
-// of scope here.
-watch([originFilter, kindFilter, sort, sortDirection, debouncedQ, searchItems], () => {
-  page.value = 1;
+// of scope here. Sync, so the inbound watcher can still restore a page after
+// the filters it sets have triggered this reset.
+watch(
+  [
+    pageSize,
+    originFilter,
+    kindFilter,
+    sort,
+    sortDirection,
+    favoritesFirst,
+    debouncedQ,
+    searchItems,
+  ],
+  () => {
+    page.value = 1;
+  },
+  { flush: "sync" },
+);
+
+// Only what the user changes here is remembered, one control at a time, so a
+// link's own filters are not. Sync, so the flag still tells who made the change.
+let isAdoptingUrl = false;
+
+const rememberFilters = (change: Partial<PlaylistBrowseState>) => {
+  if (isAdoptingUrl) {
+    return;
+  }
+  const remembered = parsePlaylistBrowseQuery(rememberedFilters.value);
+  rememberedFilters.value = playlistBrowseQuery({ ...remembered, ...change });
+};
+
+watch(pageSize, (value) => rememberFilters({ pageSize: value }), { flush: "sync" });
+watch(originFilter, (origin) => rememberFilters({ origin }), { flush: "sync" });
+watch(kindFilter, (kind) => rememberFilters({ kind }), { flush: "sync" });
+watch(favoritesFirst, (value) => rememberFilters({ favoritesFirst: value }), { flush: "sync" });
+watch(searchItems, (value) => rememberFilters({ searchItems: value }), { flush: "sync" });
+watch([sort, sortDirection], ([field, direction]) => rememberFilters({ sort: field, direction }), {
+  flush: "sync",
 });
 
 // Outbound: reflect browse state in the URL (defaults omitted). Replace, not
-// push, so paging does not spam history. Registered after the reset watcher
-// so the reset page is what lands in the URL.
-watch([page, originFilter, kindFilter, sort, sortDirection, debouncedQ, searchItems], () => {
+// push, so paging does not spam history.
+const saveBrowseState = () => {
   void router.replace({
     query: playlistBrowseQuery({
       page: page.value,
+      pageSize: pageSize.value,
       origin: originFilter.value,
       kind: kindFilter.value,
       sort: sort.value,
       direction: sortDirection.value,
+      favoritesFirst: favoritesFirst.value,
       q: debouncedQ.value,
       searchItems: searchItems.value,
     }),
+    state: { playlistBrowse: true },
+    // The router skips a replace that keeps the URL, and the mark with it.
+    force: !isSavedEntry(),
   });
-});
+};
+
+// Runs after the sync reset above, so the reset page is what lands in the URL.
+watch(
+  [
+    page,
+    pageSize,
+    originFilter,
+    kindFilter,
+    sort,
+    sortDirection,
+    favoritesFirst,
+    debouncedQ,
+    searchItems,
+  ],
+  saveBrowseState,
+);
+
+// A link's entry gets its full state and the mark right away, so opening a
+// playlist and going back lands on the same view.
+if (!isSavedEntry()) {
+  saveBrowseState();
+}
 
 // Inbound: pick up query changes without a remount. Guarded to this route so
 // leaving for a detail page never resets the restored state. Search fields are
@@ -613,12 +729,14 @@ watch(
     if (route.path !== "/streaming/playlists") {
       return;
     }
-    const next = parsePlaylistBrowseQuery(route.query);
-    page.value = next.page;
+    const next = readBrowseState();
+    isAdoptingUrl = true;
+    pageSize.value = next.pageSize;
     originFilter.value = next.origin;
     kindFilter.value = next.kind;
     sort.value = next.sort;
     sortDirection.value = next.direction;
+    favoritesFirst.value = next.favoritesFirst;
 
     if (next.q !== debouncedQ.value) {
       searchTerm.value = next.q;
@@ -626,6 +744,14 @@ watch(
     }
     if (next.searchItems !== searchItems.value) {
       searchItems.value = next.searchItems;
+    }
+
+    // Last, because any change above resets the page.
+    page.value = next.page;
+    isAdoptingUrl = false;
+
+    if (!isSavedEntry()) {
+      saveBrowseState();
     }
   },
 );

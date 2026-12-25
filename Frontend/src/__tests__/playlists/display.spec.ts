@@ -7,6 +7,7 @@ import {
   DEFAULT_BROWSE_STATE,
   PLAYLIST_SEARCH_MAX_LENGTH,
   autoGroupKindLabel,
+  openPlaylistBrowseState,
   parsePlaylistBrowseQuery,
   playlistBadgeLabel,
   playlistBrowseQuery,
@@ -64,19 +65,23 @@ describe("parsePlaylistBrowseQuery", () => {
     expect(
       parsePlaylistBrowseQuery({
         page: "3",
+        pageSize: "60",
         origin: "auto",
         kind: "5",
         sort: "1",
         direction: "desc",
+        favoritesFirst: "1",
         q: "miles",
         searchItems: "1",
       }),
     ).toEqual({
       page: 3,
+      pageSize: 60,
       origin: "auto",
       kind: AutoGroupKind.Decade,
       sort: PlaylistSort.Name,
       direction: SortDirection.Desc,
+      favoritesFirst: true,
       q: "miles",
       searchItems: true,
     });
@@ -99,6 +104,12 @@ describe("parsePlaylistBrowseQuery", () => {
     expect(parsePlaylistBrowseQuery({ page: "0", origin: "junk", kind: "99", sort: "x" })).toEqual(
       DEFAULT_BROWSE_STATE,
     );
+  });
+
+  it("falls back to the default page size for anything that is not offered", () => {
+    for (const pageSize of ["25", "0", "1000", "30abc", "", 30]) {
+      expect(parsePlaylistBrowseQuery({ pageSize }).pageSize).toBe(15);
+    }
   });
 
   it("parses the favorites collection scope", () => {
@@ -202,5 +213,44 @@ describe("playlistBrowseQuery", () => {
 
     expect(query).toEqual({ origin: "favorites" });
     expect(parsePlaylistBrowseQuery(query)).toEqual(state);
+  });
+
+  it("serializes favorites first and the page size and round-trips", () => {
+    const state = { ...DEFAULT_BROWSE_STATE, favoritesFirst: true, pageSize: 100 };
+    const query = playlistBrowseQuery(state);
+
+    expect(query).toEqual({ favoritesFirst: "1", pageSize: "100" });
+    expect(parsePlaylistBrowseQuery(query)).toEqual(state);
+  });
+});
+
+describe("openPlaylistBrowseState", () => {
+  const remembered = { kind: "5", sort: "1", direction: "desc", pageSize: "60", searchItems: "1" };
+
+  it("gives a bare link everything that was remembered", () => {
+    expect(openPlaylistBrowseState({}, remembered)).toEqual(parsePlaylistBrowseQuery(remembered));
+  });
+
+  it("gives a link with its own collection only the order and page size", () => {
+    expect(openPlaylistBrowseState({ origin: "auto" }, remembered)).toEqual({
+      ...DEFAULT_BROWSE_STATE,
+      origin: "auto",
+      sort: PlaylistSort.Name,
+      direction: SortDirection.Desc,
+      pageSize: 60,
+    });
+  });
+
+  it("does not mix a link's own order with the remembered one", () => {
+    const state = openPlaylistBrowseState({ sort: "1" }, remembered);
+
+    expect(state.direction).toBe(SortDirection.Asc);
+  });
+
+  it("leaves a link to a certain page as it is", () => {
+    expect(openPlaylistBrowseState({ page: "3" }, remembered)).toEqual({
+      ...DEFAULT_BROWSE_STATE,
+      page: 3,
+    });
   });
 });

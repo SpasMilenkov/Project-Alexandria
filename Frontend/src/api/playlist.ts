@@ -85,6 +85,7 @@ export interface GetPlaylistsFilters {
   sortDirection?: SortDirection;
   query?: string | null;
   searchItems?: boolean;
+  starredFirst?: boolean;
 }
 
 // Request types
@@ -144,6 +145,7 @@ export const playlistApi = {
         direction: filters?.sortDirection,
         query: filters?.query ?? undefined,
         searchItems: filters?.searchItems ? true : undefined,
+        starredFirst: filters?.starredFirst ? true : undefined,
       },
     }),
 
