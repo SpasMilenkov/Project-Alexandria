@@ -12,6 +12,12 @@ public sealed class GetFileEnrichmentResponse
 
     public List<EnrichmentRowDto> Enrichments { get; init; } = [];
 
+    /// <summary>
+    /// The genre each predicted label is filed under, by label. The payloads keep the model's own
+    /// labels, whose genre can differ.
+    /// </summary>
+    public required IReadOnlyDictionary<string, string> GenreParents { get; init; }
+
     public List<BatchRowDto> Batches { get; init; } = [];
 }
 

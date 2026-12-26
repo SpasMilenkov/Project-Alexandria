@@ -35,6 +35,13 @@ public interface ITagRepository : IRepository<Tag>
     Task<DateTime?> GetGenreTaxonomyChangedAtAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// The name of the genre each of the model's <paramref name="labels"/> is filed under, by label.
+    /// It can differ from the genre named in the label. Unknown labels are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetGenreParentNamesAsync(IReadOnlyCollection<string> labels,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Live files whose analysis genre tags no longer fit the taxonomy, because a subgenre moved to
     /// another parent: a top-level genre without one of its subgenres, a subgenre without its
     /// parent, or a subgenre that only repeats its parent's name. A tag the user removed still

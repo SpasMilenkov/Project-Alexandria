@@ -227,6 +227,18 @@ public class TagRepository(AlexandriaDbContext context) : ITagRepository
         return await SeededGenres().MaxAsync(t => (DateTime?)(t.UpdatedAt ?? t.CreatedAt), ct);
     }
 
+    public async Task<IReadOnlyDictionary<string, string>> GetGenreParentNamesAsync(
+        IReadOnlyCollection<string> labels,
+        CancellationToken ct = default)
+    {
+        if (labels.Count == 0) return new Dictionary<string, string>();
+
+        return await SeededGenres()
+            .Where(t => labels.Contains(t.ExternalKey!) && t.Parent != null)
+            .Select(t => new { Label = t.ExternalKey!, Parent = t.Parent!.Name })
+            .ToDictionaryAsync(genre => genre.Label, genre => genre.Parent, ct);
+    }
+
     private IQueryable<Tag> SeededGenres()
     {
         return _tags

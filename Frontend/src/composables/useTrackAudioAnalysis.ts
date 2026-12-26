@@ -68,14 +68,22 @@ export const useTrackAudioAnalysis = (
   const genrePredictions = computed(() => {
     const payload = genreEnrichment.value?.payload;
     const predictions = payload ? (readGenrePredictions(payload) ?? []) : [];
+    const genreParents = data.value?.genreParents ?? {};
 
     return [...predictions]
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_GENRES)
-      .map((prediction) => ({
-        ...parseGenreLabel(prediction.label),
-        confidence: prediction.score,
-      }));
+      .map((prediction) => {
+        const genre = parseGenreLabel(prediction.label);
+
+        return {
+          ...genre,
+          confidence: prediction.score,
+          // Some genres are filed under another parent than the model's label names, and the
+          // song's tags already show that one.
+          parent: genreParents[prediction.label] ?? genre.parent,
+        };
+      });
   });
 
   const topGenre = computed(() => genrePredictions.value[0]);

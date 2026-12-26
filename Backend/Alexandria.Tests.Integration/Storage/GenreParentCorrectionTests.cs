@@ -72,6 +72,21 @@ public class GenreParentCorrectionTests(DatabaseFixture fixture) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task Parent_names_follow_the_corrections()
+    {
+        await using var db = fixture.CreateDbContext();
+
+        var parents = await new TagRepository(db).GetGenreParentNamesAsync(
+            [Ethereal, "Rock---Dream Pop", "Rock---Not A Genre"], Ct);
+
+        parents.Should().BeEquivalentTo(new Dictionary<string, string>
+        {
+            [Ethereal] = "Electronic",
+            ["Rock---Dream Pop"] = "Rock",
+        });
+    }
+
+    [Fact]
     public async Task Song_tagged_before_the_correction_is_found_until_it_is_synced_again()
     {
         await RestoreDiscogsParentsAsync();

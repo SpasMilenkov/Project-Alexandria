@@ -92,6 +92,8 @@ export interface EnrichmentBatchAttemptDto {
 export interface GetFileAudioAnalysisResponse {
   fileId: string;
   enrichments: EnrichmentRowDto[];
+  // The genre each predicted label is filed under, by label.
+  genreParents: Record<string, string>;
   batches: EnrichmentBatchAttemptDto[];
 }
 
