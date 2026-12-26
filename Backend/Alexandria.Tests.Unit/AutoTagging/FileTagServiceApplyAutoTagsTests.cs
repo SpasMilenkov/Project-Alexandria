@@ -232,6 +232,32 @@ public class FileTagServiceApplyAutoTagsTests
         file.FileTags.Should().Contain(ft => ft.TagId == AggressiveId);
     }
 
+    [Theory]
+    [InlineData(true, 2)]
+    [InlineData(false, 1)]
+    public async Task Apply_prune_keeps_a_same_named_subgenre_only_if_its_parent_was_removed(
+        bool parentRemoved, int expectedRows)
+    {
+        var parentId = Guid.NewGuid();
+        var subgenreId = Guid.NewGuid();
+        var parentSource = parentRemoved ? TagSource.Suppressed : TagSource.Auto;
+        var file = CreateFile(
+        [
+            (parentId, parentSource, TagFacet.Genre, 0.2),
+            (subgenreId, TagSource.Auto, TagFacet.Genre, 0.2),
+        ]);
+        var subgenre = file.FileTags.Single(ft => ft.TagId == subgenreId).Tag;
+        subgenre.ParentId = parentId;
+        subgenre.Name = parentId.ToString();
+        var service = CreateService(file);
+
+        await service.ApplyAutoTagsAsync(file.Id, [Cand(parentId, 0.2, TagFacet.Genre)],
+            allowAutoTagRegression: false, TestContext.Current.CancellationToken);
+
+        file.FileTags.Should().HaveCount(expectedRows);
+        file.FileTags.Should().Contain(ft => ft.TagId == parentId && ft.Source == parentSource);
+    }
+
     [Fact]
     public async Task Apply_prune_removes_only_auto_rows_not_in_candidates()
     {

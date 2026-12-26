@@ -15,7 +15,8 @@ const genreCache = new Map<string, ParsedGenre>();
 // Genre labels come from the discogs taxonomy as "Parent---Subgenre" strings,
 // e.g. "Rock---Pop Rock". Splits that into a parent tag and a display name.
 // The parent/subgenre names are inferred from the label itself, so no bundled
-// genre taxonomy is needed on the frontend.
+// genre taxonomy is needed on the frontend. This parent is only a fallback: the
+// API sends the genre each label is filed under, which can be a different one.
 export const parseGenreLabel = (raw: string): ParsedGenre => {
   const cached = genreCache.get(raw);
   if (cached) {

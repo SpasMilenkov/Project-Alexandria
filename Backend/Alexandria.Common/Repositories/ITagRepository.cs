@@ -28,6 +28,28 @@ public interface ITagRepository : IRepository<Tag>
     /// <summary>The seeded genres and subgenres, untracked.</summary>
     Task<IReadOnlyList<Tag>> GetGenreTaxonomyAsync(CancellationToken ct = default);
 
+    /// <summary>
+    /// When the seeded genres last changed, or null while there are none. The API seeds them at
+    /// startup, so a worker that started earlier can tell that it used the old ones.
+    /// </summary>
+    Task<DateTime?> GetGenreTaxonomyChangedAtAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// The name of the genre each of the model's <paramref name="labels"/> is filed under, by label.
+    /// It can differ from the genre named in the label. Unknown labels are left out.
+    /// </summary>
+    Task<IReadOnlyDictionary<string, string>> GetGenreParentNamesAsync(IReadOnlyCollection<string> labels,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Live files whose analysis genre tags no longer fit the taxonomy, because a subgenre moved to
+    /// another parent: a top-level genre without one of its subgenres, a subgenre without its
+    /// parent, or a subgenre that only repeats its parent's name. A tag the user removed still
+    /// counts as present, and a subgenre stays when the user removed the parent it repeats.
+    /// Syncing the file's stored analysis again corrects them.
+    /// </summary>
+    Task<IReadOnlyList<Guid>> GetFilesWithOutdatedGenreTagsAsync(CancellationToken ct = default);
+
     /// <summary>The distinct genre texts stored for live files, per file type.</summary>
     Task<IReadOnlyList<EmbeddedGenre>> GetEmbeddedGenresAsync(CancellationToken ct = default);
 

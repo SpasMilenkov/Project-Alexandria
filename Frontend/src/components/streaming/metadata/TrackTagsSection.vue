@@ -116,7 +116,7 @@ import { computed, ref, watch } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
 
-import { FACET_LABELS, type TagDto } from "@/api/tag";
+import { FACET_LABELS, TAG_FACET, type TagDto } from "@/api/tag";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import TagBadge from "@/components/dashboard/tags/TagBadge.vue";
 import { useAutoTag } from "@/composables/useAutoTag";
@@ -166,6 +166,9 @@ const getGroupName = (tag: TagDto): string => {
   return FACET_LABELS[tag.facet] ?? UNGROUPED_LABEL;
 };
 
+// The server returns tags in no particular order, so the groups need a fixed one.
+const GROUP_ORDER = [FACET_LABELS[TAG_FACET.Genre], FACET_LABELS[TAG_FACET.Mood], UNGROUPED_LABEL];
+
 const groups = computed(() => {
   const byName = new Map<string, TagDto[]>();
   for (const tag of tags.value) {
@@ -176,7 +179,7 @@ const groups = computed(() => {
   }
   return [...byName.entries()]
     .map(([name, members]) => ({ name, tags: members }))
-    .sort((a, b) => Number(a.name === UNGROUPED_LABEL) - Number(b.name === UNGROUPED_LABEL));
+    .sort((a, b) => GROUP_ORDER.indexOf(a.name) - GROUP_ORDER.indexOf(b.name));
 });
 
 const summary = computed(() => {

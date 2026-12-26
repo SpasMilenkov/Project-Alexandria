@@ -16,4 +16,8 @@ public partial class AutoTagSweepWorker
 
     [LoggerMessage(22603, LogLevel.Error, "Auto-tag sweep failed")]
     private static partial void LogSweepError(ILogger logger, Exception ex);
+
+    [LoggerMessage(22604, LogLevel.Information,
+        "Queued {Count} file(s) whose genre tags no longer fit the taxonomy")]
+    private static partial void LogOutdatedGenresQueued(ILogger logger, int count);
 }

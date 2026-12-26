@@ -1,5 +1,6 @@
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Autotag;
 using Alexandria.Services.Storage.AutoTagging;
 using AwesomeAssertions;
 
@@ -119,6 +120,27 @@ public class AutoTagDeriverTests
         result.Candidates.Should().Contain(c => c.TagId == NuMetalId && c.Confidence == 0.6);
         result.Candidates.Should().Contain(c => c.TagId == PunkId && c.Confidence == 0.4);
         result.Candidates.Should().NotContain(c => c.TagId == BluesId);
+    }
+
+    [Fact]
+    public void DeriveGenre_subgenre_named_like_its_parent_only_tags_the_parent()
+    {
+        var classicalId = Guid.NewGuid();
+        var taxonomy = new Dictionary<string, Tag>
+        {
+            ["Classical"] = Parent(classicalId, "Classical"),
+            ["Classical---Classical"] = Child(Guid.NewGuid(), "Classical---Classical", "Classical", classicalId),
+        };
+        var payload = new EssentiaGenrePayload
+        {
+            Backbone = "maest",
+            Predictions = [new EssentiaGenrePrediction { Label = "Classical---Classical", Score = 0.14 }],
+        };
+
+        var result = AutoTagDeriver.DeriveGenre(payload, taxonomy, new GenreTaggingOptions());
+
+        result.Candidates.Should().Equal(new TagCandidate(classicalId, 0.14, TagFacet.Genre));
+        result.UnknownKeys.Should().BeEmpty();
     }
 
     // ---- Genre: drift ----

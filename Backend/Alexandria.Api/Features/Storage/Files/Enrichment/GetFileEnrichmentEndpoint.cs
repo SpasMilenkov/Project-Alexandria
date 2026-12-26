@@ -52,21 +52,26 @@ internal sealed class GetFileEnrichmentEndpoint(IUnitOfWork unitOfWork)
                 batchIdToStatus[batchId] = batch.Status.ToString();
         }
 
+        var rows = enrichments
+            .GroupBy(e => e.Analyzer)
+            .Select(g => g.OrderByDescending(e => e.CreatedAt).First())
+            .OrderBy(e => e.Analyzer)
+            .Select(e => new EnrichmentRowDto
+            {
+                Analyzer = e.Analyzer,
+                Version = e.Version,
+                Payload = JsonNode.Parse(e.PayloadJson) ?? JsonNode.Parse("{}")!,
+                CreatedAt = e.CreatedAt,
+            })
+            .ToList();
+
+        var genreLabels = rows.SelectMany(row => PredictedGenreLabels(row.Payload)).Distinct().ToList();
+
         var response = new GetFileEnrichmentResponse
         {
             FileId = req.FileId,
-            Enrichments = enrichments
-                .GroupBy(e => e.Analyzer)
-                .Select(g => g.OrderByDescending(e => e.CreatedAt).First())
-                .OrderBy(e => e.Analyzer)
-                .Select(e => new EnrichmentRowDto
-                {
-                    Analyzer = e.Analyzer,
-                    Version = e.Version,
-                    Payload = JsonNode.Parse(e.PayloadJson) ?? JsonNode.Parse("{}")!,
-                    CreatedAt = e.CreatedAt,
-                })
-                .ToList(),
+            Enrichments = rows,
+            GenreParents = await unitOfWork.Tags.GetGenreParentNamesAsync(genreLabels, ct),
             Batches = fileBatchFiles
                 .OrderByDescending(f => f.CreatedAt)
                 .Select(f => new BatchRowDto
@@ -81,5 +86,15 @@ internal sealed class GetFileEnrichmentEndpoint(IUnitOfWork unitOfWork)
         };
 
         await Send.OkAsync(response, ct);
+    }
+
+    // Only genre payloads hold predictions; mood and failure payloads yield nothing
+    private static IEnumerable<string> PredictedGenreLabels(JsonNode payload)
+    {
+        if (payload is not JsonObject fields || fields["predictions"] is not JsonArray predictions) return [];
+
+        return predictions
+            .Select(prediction => prediction?["label"]?.GetValue<string>())
+            .OfType<string>();
     }
 }
