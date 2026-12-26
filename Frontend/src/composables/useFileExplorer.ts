@@ -162,6 +162,9 @@ export const useFileExplorer = () => {
     filePagination.value.paginationParams.page = 1;
     directoriesList.value = [];
     filesList.value = [];
+    // Opening a folder selects it first, so a kept selection would let Delete hit the open folder.
+    clearSelection();
+    lastSelected.value = "";
     currentDirId.value = target;
   };
 

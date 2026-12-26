@@ -237,6 +237,49 @@ describe("useFileExplorer", () => {
     });
   });
 
+  // navigation
+
+  describe("navigation", () => {
+    it("drops the selection when a folder is opened", () => {
+      const { lastSelected, navigateTo, selectedDirectories, selectedFiles, toggleSelect } =
+        withSetup(() => useFileExplorer());
+
+      toggleSelect("d1", "directory");
+      toggleSelect("f1", "file");
+      lastSelected.value = "d1";
+      navigateTo("d1");
+
+      expect(selectedDirectories.value.size).toBe(0);
+      expect(selectedFiles.value.size).toBe(0);
+      expect(lastSelected.value).toBe("");
+    });
+
+    it("drops the selection when going back and forward", () => {
+      const { navigateBack, navigateForward, navigateTo, selectedFiles, toggleSelect } = withSetup(
+        () => useFileExplorer(),
+      );
+
+      navigateTo("d1");
+      toggleSelect("f1", "file");
+      navigateBack();
+      expect(selectedFiles.value.size).toBe(0);
+
+      toggleSelect("f2", "file");
+      navigateForward();
+      expect(selectedFiles.value.size).toBe(0);
+    });
+
+    it("keeps the selection when the folder is already open", () => {
+      const { navigateTo, selectedFiles, toggleSelect } = withSetup(() => useFileExplorer());
+
+      navigateTo("d1");
+      toggleSelect("f1", "file");
+      navigateTo("d1");
+
+      expect(selectedFiles.value.has("f1")).toBe(true);
+    });
+  });
+
   // selectRange
 
   describe("selectRange", () => {
