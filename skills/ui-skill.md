@@ -183,8 +183,9 @@ people arrange themselves. It holds pages from `sidebar.ts` only, never favorite
 Dragging uses `useListReorder`; reuse it for other lists people can order by hand. Pins are saved
 on the server by page path, so changing a page's path drops its pin for everyone who made one.
 
-Every section has a label that opens and closes it. Closed, it still shows the current page. A
-section that is down to one page shows a plain label and stays open.
+Every section has a label that opens and closes it. Its arrow only shows while the section is
+hovered, has keyboard focus or is closed. Closed, it still shows the current page. A section that
+is down to one page shows a plain label and stays open.
 
 Current grouping:
 ```
