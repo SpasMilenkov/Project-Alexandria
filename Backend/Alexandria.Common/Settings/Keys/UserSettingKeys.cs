@@ -6,4 +6,5 @@ public static class UserSettingKeys
     public const string Behavior = "user:behavior";
     public const string HomePreferences = "user:home-preferences";
     public const string Notes = "user:notes";
+    public const string Sidebar = "user:sidebar";
 }
