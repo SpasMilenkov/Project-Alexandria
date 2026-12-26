@@ -28,7 +28,9 @@ namespace Alexandria.Data.Seeders;
 ///     unique Color per parent (see <see cref="GenrePalette"/>), both by parent order.
 ///   - Genre children: inherit the parent's Icon/Color; <c>Name</c> is the child part of
 ///     the discogs label (after the first <c>---</c>); <c>ExternalKey</c> is the full label;
-///     <c>ParentId</c> points at the declared parent tag.
+///     <c>ParentId</c> points at the parent named in the label, unless
+///     <c>genreParentCorrections</c> files the label elsewhere. Parents are re-synced on
+///     every run too, so a new correction reaches existing installs.
 ///   - Mood tags: Icon/Color from <see cref="MoodPresentation"/>, keyed by <c>ExternalKey</c>.
 ///   - All rows: <c>Facet</c> = <see cref="TagFacet.Genre"/>/<see cref="TagFacet.Mood"/>,
 ///     <c>OwnerId</c> and <c>UpdatedBy</c> = <see cref="SystemConfig.SystemId"/>.
@@ -94,11 +96,48 @@ public class TagSeeder(
         await dbContext.SaveChangesAsync(ct);
 
         var descriptionsUpdated = await SyncDescriptionsAsync(descriptions, ct);
+        var parentsUpdated = await SyncGenreParentsAsync(taxonomy, parentTags, ct);
 
         var created = parentsToCreate.Count + childrenToCreate.Count + moodsToCreate.Count;
         logger.LogInformation(
-            "Tag taxonomy seed complete: {Created} created, {Existing} already present, {DescriptionsUpdated} descriptions updated.",
-            created, existingKeys.Count, descriptionsUpdated);
+            "Tag taxonomy seed complete: {Created} created, {Existing} already present, {DescriptionsUpdated} descriptions updated, {ParentsUpdated} genres moved to another parent.",
+            created, existingKeys.Count, descriptionsUpdated, parentsUpdated);
+    }
+
+    private async Task<int> SyncGenreParentsAsync(
+        TaggingTaxonomy taxonomy,
+        Dictionary<string, Tag> parentTags,
+        CancellationToken ct)
+    {
+        var labels = taxonomy.GenreLabels.ToHashSet();
+        var subgenres = await dbContext.Tags
+            .Where(t => t.OwnerId == SystemConfig.SystemId && t.Facet == TagFacet.Genre && t.ParentId != null)
+            .ToListAsync(ct);
+
+        var now = DateTime.UtcNow;
+        var updated = 0;
+        foreach (var tag in subgenres)
+        {
+            if (tag.ExternalKey is null || !labels.Contains(tag.ExternalKey)) continue;
+
+            var parent = FindParent(tag.ExternalKey, taxonomy, parentTags);
+            if (tag.ParentId == parent.Id) continue;
+
+            tag.ParentId = parent.Id;
+            tag.Icon = parent.Icon;
+            tag.Color = parent.Color;
+            tag.UpdatedBy = SystemConfig.SystemId;
+            // The workers correct tagged songs and genre playlists when they see a newer timestamp
+            tag.UpdatedAt = now;
+            updated++;
+        }
+
+        if (updated > 0)
+        {
+            await dbContext.SaveChangesAsync(ct);
+        }
+
+        return updated;
     }
 
     private async Task<int> SyncDescriptionsAsync(
@@ -166,20 +205,8 @@ public class TagSeeder(
         {
             if (existingKeys.Contains(label)) continue;
 
-            var parentName = label.Split("---", 2)[0];
             var childName = label.Split("---", 2)[1];
-
-            if (!taxonomy.GenreParents.Contains(parentName))
-            {
-                throw new InvalidOperationException(
-                    $"Taxonomy label '{label}' references undeclared parent '{parentName}'.");
-            }
-
-            if (!parentTags.TryGetValue(parentName, out var parent))
-            {
-                throw new InvalidOperationException(
-                    $"Taxonomy label '{label}' has no seeded parent tag '{parentName}'.");
-            }
+            var parent = FindParent(label, taxonomy, parentTags);
 
             tags.Add(new Tag
             {
@@ -196,6 +223,30 @@ public class TagSeeder(
         }
 
         return tags;
+    }
+
+    // Discogs files some styles under a genre that misleads as a tag, such as Ethereal under Rock
+    private static Tag FindParent(
+        string label,
+        TaggingTaxonomy taxonomy,
+        Dictionary<string, Tag> parentTags)
+    {
+        var parentName = taxonomy.GenreParentCorrections.GetValueOrDefault(label)
+                         ?? label.Split("---", 2)[0];
+
+        if (!taxonomy.GenreParents.Contains(parentName))
+        {
+            throw new InvalidOperationException(
+                $"Taxonomy label '{label}' references undeclared parent '{parentName}'.");
+        }
+
+        if (!parentTags.TryGetValue(parentName, out var parent))
+        {
+            throw new InvalidOperationException(
+                $"Taxonomy label '{label}' has no seeded parent tag '{parentName}'.");
+        }
+
+        return parent;
     }
 
     private static List<Tag> CreateMoodTags(
@@ -246,6 +297,9 @@ public class TagSeeder(
         [JsonPropertyName("version")] public string Version { get; set; } = "";
 
         [JsonPropertyName("genreParents")] public List<string> GenreParents { get; set; } = [];
+
+        [JsonPropertyName("genreParentCorrections")]
+        public Dictionary<string, string> GenreParentCorrections { get; set; } = [];
 
         [JsonPropertyName("genreLabels")] public List<string> GenreLabels { get; set; } = [];
 

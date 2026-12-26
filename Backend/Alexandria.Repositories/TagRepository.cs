@@ -219,9 +219,54 @@ public class TagRepository(AlexandriaDbContext context) : ITagRepository
 
     public async Task<IReadOnlyList<Tag>> GetGenreTaxonomyAsync(CancellationToken ct = default)
     {
-        return await _tags
+        return await SeededGenres().ToListAsync(ct);
+    }
+
+    public async Task<DateTime?> GetGenreTaxonomyChangedAtAsync(CancellationToken ct = default)
+    {
+        return await SeededGenres().MaxAsync(t => (DateTime?)(t.UpdatedAt ?? t.CreatedAt), ct);
+    }
+
+    private IQueryable<Tag> SeededGenres()
+    {
+        return _tags
             .AsNoTracking()
-            .Where(t => t.ExternalKey != null && t.Facet == TagFacet.Genre && t.DeletedAt == null)
+            .Where(t => t.ExternalKey != null && t.Facet == TagFacet.Genre && t.DeletedAt == null);
+    }
+
+    public async Task<IReadOnlyList<Guid>> GetFilesWithOutdatedGenreTagsAsync(CancellationToken ct = default)
+    {
+        var analysisGenres = context.FileTags
+            .AsNoTracking()
+            .Where(ft => ft.Source == TagSource.Auto
+                         && ft.Tag.Facet == TagFacet.Genre
+                         && ft.File.DeletedAt == null);
+
+        // A parent with a subgenre of the same name can stand alone, because that subgenre is
+        // never tagged
+        var parentsWithoutSubgenre = analysisGenres
+            .Where(ft => ft.Tag.ParentId == null
+                         && !ft.Tag.Children!.Any(child => child.Name == ft.Tag.Name)
+                         && !ft.File.FileTags.Any(other => other.Tag.ParentId == ft.TagId))
+            .Select(ft => ft.FileId);
+
+        var subgenresWithoutParent = analysisGenres
+            .Where(ft => ft.Tag.ParentId != null
+                         && !ft.File.FileTags.Any(other => other.TagId == ft.Tag.ParentId))
+            .Select(ft => ft.FileId);
+
+        // The sync keeps a repeated name when the user removed the parent, so those files would be
+        // listed forever
+        var repeatedNames = analysisGenres
+            .Where(ft => ft.Tag.ParentId != null
+                         && ft.Tag.Name == ft.Tag.Parent!.Name
+                         && !ft.File.FileTags.Any(other => other.TagId == ft.Tag.ParentId
+                                                           && other.Source == TagSource.Suppressed))
+            .Select(ft => ft.FileId);
+
+        return await parentsWithoutSubgenre
+            .Union(subgenresWithoutParent)
+            .Union(repeatedNames)
             .ToListAsync(ct);
     }
 

@@ -11,11 +11,13 @@ namespace Alexandria.Workers.MediaMetadata.Workers;
 
 /// <summary>
 /// Safety net for the auto-tag pipeline. Runs on a timer
-/// (<c>Tagging:AutoTagSyncIntervalSeconds</c>) and does two jobs:
+/// (<c>Tagging:AutoTagSyncIntervalSeconds</c>) and does three jobs:
 /// <list type="bullet">
 /// <item><b>Backstop</b>: re-queues files whose enrichment committed but whose tag sync
 /// was lost (worker crash between commit and enqueue) by pushing their file IDs into the
 /// in-process <see cref="AutoTagQueueService"/>.</item>
+/// <item><b>Outdated genres</b>: queues files whose genre tags no longer fit the taxonomy the
+/// same way, so moving a subgenre to another parent also corrects songs tagged before.</item>
 /// <item><b>Failed retry</b>: re-enqueues <c>media-metadata.enrich</c> for files whose
 /// newest enrichment attempt is <c>Failed</c>/<c>MissingOutput</c> and older than
 /// <c>Tagging:RetryCooldownHours</c> (default 24h), skipping client-encrypted files.
@@ -31,6 +33,11 @@ public partial class AutoTagSweepWorker(
     IOptions<ProcessingCapabilities> capabilities) : BackgroundService
 {
     private const string EnrichRoutingKey = "media-metadata.enrich";
+
+    // When each file was last queued for outdated genres. A file whose stored analysis yields no
+    // genre keeps its old tags, so it would otherwise be queued again on every sweep.
+    private readonly Dictionary<Guid, DateTime> _outdatedGenresQueuedAt = [];
+    private DateTime? _genresChangedAt;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -74,7 +81,7 @@ public partial class AutoTagSweepWorker(
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
         var cooldown = taggingOptions.Value.RetryCooldown;
 
-        // Job A — backstop: recovery for files the in-process queue missed.
+        // Backstop: recovery for files the in-process queue missed.
         var backstop = (await unitOfWork.EssentiaBatchFiles.GetAutoTagBackstopCandidatesAsync(ct)).ToList();
         foreach (var fileId in backstop)
         {
@@ -84,7 +91,9 @@ public partial class AutoTagSweepWorker(
         if (backstop.Count > 0)
             LogBackstopQueued(logger, backstop.Count);
 
-        // Job B — failed retry: re-trigger enrichment past the cooldown.
+        await QueueOutdatedGenresAsync(unitOfWork, ct);
+
+        // Failed retry: re-trigger enrichment past the cooldown.
         var cutoff = DateTime.UtcNow.Add(-cooldown);
         var retry = (await unitOfWork.EssentiaBatchFiles.GetAutoTagRetryCandidatesAsync(cutoff, JobRetryPolicy.MaxAutoRetries, ct)).ToList();
 
@@ -100,5 +109,35 @@ public partial class AutoTagSweepWorker(
         }, ct);
 
         LogRetryQueued(logger, retry.Count);
+    }
+
+    private async Task QueueOutdatedGenresAsync(IUnitOfWork unitOfWork, CancellationToken ct)
+    {
+        // The API moves genres at startup, and this worker can start first. Files it queued before
+        // the move were synced with the old parents, so they get another turn.
+        var genresChangedAt = await unitOfWork.Tags.GetGenreTaxonomyChangedAtAsync(ct);
+        if (genresChangedAt != _genresChangedAt)
+        {
+            _outdatedGenresQueuedAt.Clear();
+            _genresChangedAt = genresChangedAt;
+        }
+
+        var outdated = await unitOfWork.Tags.GetFilesWithOutdatedGenreTagsAsync(ct);
+        var now = DateTime.UtcNow;
+        var retryBefore = now - taggingOptions.Value.RetryCooldown;
+        var queued = 0;
+
+        foreach (var fileId in outdated)
+        {
+            // Past the cooldown it is tried again, in case the sync failed
+            if (_outdatedGenresQueuedAt.TryGetValue(fileId, out var queuedAt) && queuedAt > retryBefore) continue;
+
+            await queue.QueueFileAsync(fileId, ct);
+            _outdatedGenresQueuedAt[fileId] = now;
+            queued++;
+        }
+
+        if (queued > 0)
+            LogOutdatedGenresQueued(logger, queued);
     }
 }

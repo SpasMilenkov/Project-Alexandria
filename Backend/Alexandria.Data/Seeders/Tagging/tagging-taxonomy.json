@@ -18,6 +18,15 @@
     "Rock",
     "Stage & Screen"
   ],
+  "genreParentCorrections": {
+    "Electronic---Acid Jazz": "Jazz",
+    "Electronic---Modern Classical": "Classical",
+    "Hip Hop---RnB/Swing": "Funk / Soul",
+    "Rock---Ethereal": "Electronic",
+    "Rock---Lounge": "Jazz",
+    "Rock---Neofolk": "Folk, World, & Country",
+    "Rock---Y\u00e9-Y\u00e9": "Pop"
+  },
   "genreLabels": [
     "Blues---Boogie Woogie",
     "Blues---Chicago Blues",
