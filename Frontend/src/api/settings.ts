@@ -38,6 +38,11 @@ export interface NotesSettings {
   attachmentsFolderId: string | null;
 }
 
+export interface SidebarSettings {
+  /** Paths of the pinned pages, in the order they show. */
+  pinnedPages: string[];
+}
+
 export const settingsApi = {
   getHomeTimeZones: (): Promise<string[]> => api.get<string[]>("/settings/home/time-zones"),
 
@@ -66,6 +71,11 @@ export const settingsApi = {
 
   updateNotes: (payload: NotesSettings): Promise<NotesSettings> =>
     api.put<NotesSettings>("/settings/notes", payload),
+
+  getSidebar: (): Promise<SidebarSettings> => api.get<SidebarSettings>("/settings/sidebar"),
+
+  updateSidebar: (payload: SidebarSettings): Promise<SidebarSettings> =>
+    api.put<SidebarSettings>("/settings/sidebar", payload),
 
   updateAppearance: (payload: AppearanceSettings): Promise<AppearanceSettings> =>
     api.put<AppearanceSettings>("/settings/appearance", payload),

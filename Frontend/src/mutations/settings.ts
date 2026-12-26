@@ -1,9 +1,12 @@
 import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
+import type { PinEdit } from "@/features/navigation/sidebar-pins";
+
 import {
   type AppearanceSettings,
   type BehaviorSettings,
   type NotesSettings,
+  type SidebarSettings,
   settingsApi,
 } from "@/api/settings";
 import { SETTINGS_QUERY_KEYS } from "@/queries/settings";
@@ -90,6 +93,49 @@ export const updateNotesSettings = defineMutation(() => {
     onError(_err: Error, _vars: NotesSettings, ctx: Partial<OwnerContext>): void {
       if (isSameOwner(ctx)) {
         queryCache.invalidateQueries({ key: SETTINGS_QUERY_KEYS.notes() });
+      }
+    },
+  });
+});
+
+export const updatePinnedPages = defineMutation(() => {
+  const queryCache = useQueryCache();
+  const { capture, isSameOwner } = useOwnerGuard();
+  let lastSave: Promise<unknown> = Promise.resolve();
+
+  // The edit goes on top of the server's list as it is now, so it doesn't undo what another tab or
+  // device changed since this one loaded it.
+  const save = async (edit: PinEdit, owner: OwnerContext): Promise<SidebarSettings> => {
+    const checkOwner = () => {
+      if (!isSameOwner(owner)) throw new Error("The account changed before the pins were saved");
+    };
+
+    checkOwner();
+    const { pinnedPages } = await settingsApi.getSidebar();
+    checkOwner();
+
+    return settingsApi.updateSidebar({ pinnedPages: edit(pinnedPages) });
+  };
+
+  return useMutation({
+    // One at a time, because two saves side by side would both start from the same list.
+    mutation: (edit: PinEdit, owner: OwnerContext): Promise<SidebarSettings> => {
+      const result = Promise.allSettled([lastSave]).then(() => save(edit, owner));
+      lastSave = result;
+
+      return result;
+    },
+    onMutate: capture,
+    onSuccess(data: SidebarSettings, _vars: PinEdit, ctx: OwnerContext): void {
+      if (!isSameOwner(ctx)) return;
+
+      // A load that started before the save would bring the old list back when it finishes.
+      queryCache.cancelQueries({ key: SETTINGS_QUERY_KEYS.sidebar() });
+      queryCache.setQueryData(SETTINGS_QUERY_KEYS.sidebar(), data);
+    },
+    onError(_err: Error, _vars: PinEdit, ctx: Partial<OwnerContext>): void {
+      if (isSameOwner(ctx)) {
+        queryCache.invalidateQueries({ key: SETTINGS_QUERY_KEYS.sidebar() });
       }
     },
   });

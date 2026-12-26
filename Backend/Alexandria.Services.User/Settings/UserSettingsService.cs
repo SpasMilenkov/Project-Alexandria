@@ -22,6 +22,9 @@ public class UserSettingsService(
     public Task<NotesSettingsValue> GetNotesAsync(Guid userId, CancellationToken ct = default)
         => GetAsync<NotesSettingsValue>(userId, UserSettingKeys.Notes, ct);
 
+    public Task<SidebarSettingsValue> GetSidebarAsync(Guid userId, CancellationToken ct = default)
+        => GetAsync<SidebarSettingsValue>(userId, UserSettingKeys.Sidebar, ct);
+
     public async Task SetAppearanceAsync(Guid userId, AppearanceSettingsValue value, Guid updatedBy,
         CancellationToken ct = default)
     {
@@ -49,6 +52,10 @@ public class UserSettingsService(
 
         await UpsertAsync(userId, UserSettingKeys.Notes, value, updatedBy, ct);
     }
+
+    public Task SetSidebarAsync(Guid userId, SidebarSettingsValue value, Guid updatedBy,
+        CancellationToken ct = default)
+        => UpsertAsync(userId, UserSettingKeys.Sidebar, value, updatedBy, ct);
 
     public async Task ResetAsync(Guid userId, Guid updatedBy, CancellationToken ct = default)
     {

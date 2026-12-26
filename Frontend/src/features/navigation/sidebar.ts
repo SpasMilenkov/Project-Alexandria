@@ -12,7 +12,6 @@ export interface SidebarItem {
 export interface SidebarSection {
   id: SidebarSectionId;
   label: string;
-  collapsible: boolean;
   items: SidebarItem[];
 }
 
@@ -129,16 +128,14 @@ const ADMIN_ITEMS: SidebarItem[] = [
 ];
 
 export const buildSidebarSections = ({ isAdmin, streamingEnabled }: SidebarOptions) => {
-  const sections: SidebarSection[] = [
-    { id: "library", label: "Library", collapsible: false, items: LIBRARY_ITEMS },
-  ];
+  const sections: SidebarSection[] = [{ id: "library", label: "Library", items: LIBRARY_ITEMS }];
 
   if (streamingEnabled) {
-    sections.push({ id: "media", label: "Media", collapsible: true, items: MEDIA_ITEMS });
+    sections.push({ id: "media", label: "Media", items: MEDIA_ITEMS });
   }
 
   if (isAdmin) {
-    sections.push({ id: "admin", label: "Admin", collapsible: true, items: ADMIN_ITEMS });
+    sections.push({ id: "admin", label: "Admin", items: ADMIN_ITEMS });
   }
 
   return sections;

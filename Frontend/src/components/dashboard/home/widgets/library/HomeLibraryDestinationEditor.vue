@@ -3,7 +3,7 @@ import { computed, ref, useId } from "vue";
 
 import type { HomeLibraryOptions, HomeLibraryShortcut } from "@/types/home";
 
-import { useHomeLibraryReorder } from "@/composables/useHomeLibraryReorder";
+import { useListReorder } from "@/composables/useListReorder";
 import { HomeLibraryDestination, HomeLibraryStyle } from "@/enums/home-widget";
 import {
   HOME_LIBRARY_DESTINATIONS,
@@ -48,9 +48,14 @@ const changeSelection = (shortcuts: HomeLibraryShortcut[]) => {
   emit("change", homeLibraryCustomChange(options, shortcuts));
 };
 
-const { list, dragging, dropTarget, announcement, start, keyboard } = useHomeLibraryReorder({
-  selection: () => selection.value,
-  change: changeSelection,
+const { list, dragging, dropTarget, announcement, start, keyboard } = useListReorder({
+  keys: () => selection.value.map((shortcut) => shortcut.destination),
+  reorder: (destinations) =>
+    changeSelection(
+      destinations.map((destination) =>
+        selection.value.find((shortcut) => shortcut.destination === destination)!,
+      ),
+    ),
   label: (destination) =>
     HOME_LIBRARY_DESTINATIONS.find((target) => target.destination === destination)?.label ??
     "Shortcut",
@@ -114,15 +119,13 @@ const feature = (destination: number) => {
         <li
           v-for="row in rows"
           :key="row.destination"
-          :data-library-destination="row.destination"
+          :data-reorder-item="row.destination"
           class="library-destination-row relative space-y-2 py-4 first:pt-0"
           :class="{
             'rounded-lg bg-gray-100/70 dark:bg-gray-800/70': dragging === row.destination,
           }"
           :data-drop-edge="
-            dragging !== null &&
-            dropTarget?.destination === row.destination &&
-            dragging !== row.destination
+            dragging !== null && dropTarget?.key === row.destination && dragging !== row.destination
               ? String(dropTarget.after)
               : undefined
           "
@@ -130,7 +133,7 @@ const feature = (destination: number) => {
           <span
             v-if="
               dragging !== null &&
-              dropTarget?.destination === row.destination &&
+              dropTarget?.key === row.destination &&
               dragging !== row.destination
             "
             class="pointer-events-none absolute inset-x-0 h-0.5 rounded-full bg-primary"
@@ -147,9 +150,9 @@ const feature = (destination: number) => {
               :aria-label="`Reorder ${row.target.label}`"
               :aria-describedby="reorderInstructions"
               :title="`Drag to reorder ${row.target.label}`"
-              :data-library-reorder="row.destination"
+              :data-reorder-handle="row.destination"
               :disabled="rows.length === 1"
-              @pointerdown.stop="start(row.destination, $event)"
+              @pointerdown.stop.prevent="start(row.destination, $event)"
               @keydown="keyboard(row.destination, $event)"
               @dragstart.prevent
             />

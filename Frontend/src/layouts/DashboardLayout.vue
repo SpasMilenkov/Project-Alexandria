@@ -19,19 +19,50 @@
 
       <template #default="{ collapsed }">
         <div class="hidden lg:flex lg:flex-col lg:flex-1 gap-1 min-w-0 overflow-x-hidden">
+          <SidebarPinned
+            v-if="hasPins"
+            :items="pinnedPages"
+            :collapsed="collapsed"
+            :open="settingsStore.isPinnedSectionOpen"
+            @update:open="settingsStore.setPinnedSectionOpen"
+            @unpin="unpinPage"
+            @reorder="reorder"
+          />
+
           <SidebarSection
-            v-for="section in sidebarSections"
+            v-for="(section, index) in sidebarSections"
             :key="section.id"
             :section="section"
             :collapsed="collapsed"
+            :separated="hasPins || index > 0"
             :open="isSectionOpen(section.id)"
             @update:open="(value) => setSectionOpen(section.id, value)"
+            @pin="pinPage"
           />
         </div>
 
         <div class="flex flex-col flex-1 min-w-0 lg:hidden overflow-y-auto overflow-x-hidden">
+          <template v-if="hasPins">
+            <div class="px-3 pt-6 pb-1">
+              <p class="text-[10px] font-semibold uppercase tracking-widest text-dimmed px-2 mb-1">
+                Pinned
+              </p>
+            </div>
+
+            <nav class="flex flex-col gap-0.5 px-3" aria-label="Pinned pages">
+              <MobileNavItem
+                v-for="item in pinnedPages"
+                :key="item.to"
+                :icon="item.icon"
+                :label="item.label"
+                :to="item.to"
+                :active="isSidebarItemActive(item, route.name)"
+              />
+            </nav>
+          </template>
+
           <template v-for="section in sidebarSections" :key="section.id">
-            <div v-if="section.id !== 'library'" class="px-3 pt-6 pb-1">
+            <div v-if="section.id !== 'library' || hasPins" class="px-3 pt-6 pb-1">
               <p class="text-[10px] font-semibold uppercase tracking-widest text-dimmed px-2 mb-1">
                 {{ section.label }}
               </p>
@@ -39,7 +70,7 @@
 
             <nav
               class="flex flex-col gap-0.5 px-3"
-              :class="{ 'pt-5': section.id === 'library' }"
+              :class="{ 'pt-5': section.id === 'library' && !hasPins }"
               :aria-label="`${section.label} navigation`"
             >
               <MobileNavItem
@@ -175,6 +206,7 @@ import { computed, defineAsyncComponent, ref } from "vue";
 import { useRoute } from "vue-router";
 
 import MobileNavItem from "@/components/dashboard/MobileNavItem.vue";
+import SidebarPinned from "@/components/dashboard/SidebarPinned.vue";
 import SidebarSection from "@/components/dashboard/SidebarSection.vue";
 import SidebarUserMenu from "@/components/dashboard/SidebarUserMenu.vue";
 import KeyboardShortcutsModal from "@/components/modals/KeyboardShortcutsModal.vue";
@@ -183,6 +215,7 @@ import LyricsPanel from "@/components/streaming/player/lyrics/LyricsPanel.vue";
 import { useAppChrome } from "@/composables/useAppChrome";
 import { useOnboardingGuard } from "@/composables/useOnboardingGuard";
 import { useSettingsSync } from "@/composables/useSettingsSync";
+import { useSidebarPins } from "@/composables/useSidebarPins";
 import { useStreamingMediaContext } from "@/composables/useStreamingMediaContext";
 import { OnboardingStep } from "@/enums";
 import {
@@ -276,20 +309,44 @@ defineShortcuts({
   meta_k: openShortCutsModal,
 });
 
-const sidebarSections = computed(() =>
+const allSections = computed(() =>
   buildSidebarSections({ isAdmin: authStore.isAdmin, streamingEnabled }),
 );
+
+const {
+  pin,
+  pinned: pinnedPages,
+  reorder,
+  sections: sidebarSections,
+  unpin,
+} = useSidebarPins(allSections);
+
+const hasPins = computed(() => pinnedPages.value.length > 0);
 
 const isSectionOpen = (id: SidebarSectionId) => {
   if (id === "media") return settingsStore.isMediaSectionOpen;
   if (id === "admin") return settingsStore.isAdminSectionOpen;
 
-  return true;
+  return settingsStore.isLibrarySectionOpen;
 };
 
 const setSectionOpen = (id: SidebarSectionId, value: boolean) => {
+  if (id === "library") settingsStore.setLibrarySectionOpen(value);
   if (id === "media") settingsStore.setMediaSectionOpen(value);
   if (id === "admin") settingsStore.setAdminSectionOpen(value);
+};
+
+// A page that moves into a closed section would seem to disappear.
+const pinPage = (to: string) => {
+  settingsStore.setPinnedSectionOpen(true);
+  void pin(to);
+};
+
+const unpinPage = (to: string) => {
+  const section = allSections.value.find(({ items }) => items.some((item) => item.to === to));
+
+  if (section) setSectionOpen(section.id, true);
+  void unpin(to);
 };
 
 interface MobileAccountItem {
