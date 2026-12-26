@@ -74,7 +74,11 @@ in place when you did not re-run that check.
   three failures are real or unresolved, not stale tests, so do not weaken them:
   - `home/widgets/library-reorder` touch reorder on a phone: inside the mobile editing drawer the
     widget inspector `fieldset` reports overflow but ignores `scrollTop`, so the drag's edge
-    auto-scroll cannot reveal the lower shortcuts (the drawer's outer container scrolls).
+    auto-scroll cannot reveal the lower shortcuts (the drawer's outer container scrolls). Seen
+    again 2026-12-25. In Firefox and WebKit it always fails, because it needs a CDP session.
+  - `home/widgets/library` "listening destinations open and focus...", observed 2026-12-25: the
+    fixture has no listening data, so Listening stats shows its welcome page without the Recaps
+    and Timeline sections. The spec is out of date.
   - `home/editor/resize` touch corner resizing on a phone: touching a resize handle dismisses the
     non-modal editing drawer, which drops the canvas `.has-sheet` 72dvh bottom padding; when
     the canvas was scrolled near the end its `scrollTop` is clamped mid-gesture and the

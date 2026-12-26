@@ -75,7 +75,7 @@ test("dragging destination handles saves order with Done and preserves labels an
   const state = await fixture(page, value);
   const widget = widgets(page).first();
   await openLibraryOptions(page, widget);
-  const target = page.locator('[data-library-destination="1"]');
+  const target = page.locator('[data-reorder-item="1"]');
   await dragShortcut(
     page,
     page.getByRole("button", { name: "Reorder Access History", exact: true }),
@@ -116,7 +116,7 @@ test("Escape cancels shortcut dragging and keyboard handles keep ordering bounde
   const widget = widgets(page).first();
   await openLibraryOptions(page, widget);
   const handle = page.getByRole("button", { name: "Reorder Access History", exact: true });
-  await dragShortcut(page, handle, page.locator('[data-library-destination="1"]'));
+  await dragShortcut(page, handle, page.locator('[data-reorder-item="1"]'));
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expect(page.getByRole("list", { name: "Selected destinations" })).toBeVisible();
@@ -152,7 +152,7 @@ const touchReorderWithScroll = async (page: Page) => {
     type: "touchMove",
     touchPoints: [{ x, y: bounds.y + bounds.height - 12 }],
   });
-  const target = page.locator('[data-library-destination="7"]');
+  const target = page.locator('[data-reorder-item="7"]');
   await expect
     .poll(() =>
       target.evaluate((row) => {
@@ -180,6 +180,36 @@ const touchReorderWithScroll = async (page: Page) => {
 test.describe("Touch shortcut ordering", () => {
   test.use({ hasTouch: true });
 
+  test("a drag handle moves a shortcut", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await fixture(page, document());
+    const widget = widgets(page).first();
+    await openLibraryOptions(page, widget);
+    const source = page.getByRole("button", { name: "Reorder Access History", exact: true });
+    const target = page.locator('[data-reorder-item="1"]');
+    await source.scrollIntoViewIfNeeded();
+    const from = (await source.boundingBox())!;
+    const to = (await target.boundingBox())!;
+    const x = from.x + from.width / 2;
+    const y = from.y + from.height / 2;
+    const session = await page.context().newCDPSession(page);
+
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+    for (const moved of [y - 10, y - 20, to.y + 8]) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [{ x, y: moved }],
+      });
+    }
+    await expect(target).toHaveAttribute("data-drop-edge", "false");
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await session.detach();
+
+    await expect
+      .poll(() => shortcutOrder(widget))
+      .toEqual(["File Explorer", "Access History", "Tags and Categories", "Your Storage"]);
+  });
+
   test("drag handles scroll the inspector and place a shortcut at the end on a phone", async ({
     page,
   }) => {
@@ -200,7 +230,7 @@ test.describe("Touch shortcut ordering", () => {
         list
           .getByRole("listitem")
           .evaluateAll((rows) =>
-            rows.map((row) => Number((row as HTMLElement).dataset.libraryDestination)),
+            rows.map((row) => Number((row as HTMLElement).dataset.reorderItem)),
           ),
       )
       .toEqual([1, 2, 3, 4, 5, 6, 7, 0]);
