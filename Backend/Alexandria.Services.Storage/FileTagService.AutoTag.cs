@@ -88,7 +88,8 @@ public partial class FileTagService
                 var stale = file.FileTags!
                     .Where(ft => ft.Source is TagSource.Auto or TagSource.FileMetadata
                                  && ft.Tag?.Facet == facet
-                                 && !candidateIds.Contains(ft.TagId))
+                                 && !candidateIds.Contains(ft.TagId)
+                                 && !StandsInForRemovedParent(ft, file.FileTags!, candidateIds))
                     .ToList();
 
                 foreach (var row in stale)
@@ -116,5 +117,20 @@ public partial class FileTagService
             LogAutoTagsApplyFailed(logger, ex, fileId);
             throw;
         }
+    }
+
+    // "Classical" and its subgenre "Classical" used to be tagged together and look the same. A user
+    // who removed one as a duplicate may have removed the parent, and pruning the subgenre would
+    // then take the genre off a song the model still files there.
+    private static bool StandsInForRemovedParent(
+        FileTag row,
+        IEnumerable<FileTag> fileTags,
+        HashSet<Guid> candidateIds)
+    {
+        if (row.Tag?.ParentId is not { } parentId || !candidateIds.Contains(parentId)) return false;
+
+        return fileTags.Any(other => other.TagId == parentId
+                                     && other.Source == TagSource.Suppressed
+                                     && other.Tag.Name == row.Tag.Name);
     }
 }

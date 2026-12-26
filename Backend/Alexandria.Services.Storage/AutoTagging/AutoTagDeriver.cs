@@ -44,6 +44,7 @@ public static class AutoTagDeriver
         }
 
         var candidates = matched
+            .Where(m => !RepeatsItsParent(m.Tag, taxonomy))
             .Select(m => new TagCandidate(m.Tag.Id, m.Score, TagFacet.Genre))
             .ToList();
 
@@ -54,6 +55,13 @@ public static class AutoTagDeriver
 
         return new TagDerivationResult(candidates, unknown);
     }
+
+    // "Classical---Classical" adds nothing to "Classical", and a file with both shows the same name
+    // twice. A top-level genre's key is its name, so the subgenre's name finds the parent.
+    private static bool RepeatsItsParent(Tag tag, IReadOnlyDictionary<string, Tag> taxonomy)
+        => tag.ParentId is { } parentId
+           && taxonomy.TryGetValue(tag.Name, out var sameName)
+           && sameName.Id == parentId;
 
     /// <summary>
     /// Derives mood candidates: per axis the winning pole (max score, ties broken
