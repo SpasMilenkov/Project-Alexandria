@@ -178,15 +178,25 @@ must not contain:
 - Log out as a prominent full-width button (the user menu holds it; on mobile it is a small
   muted text link at the very bottom, `text-gray-600 dark:text-gray-400`, no red fill)
 
+Every row has a pin button that moves the page to **Pinned**, the only list in the sidebar that
+people arrange themselves. It holds pages from `sidebar.ts` only, never favorites or folders.
+Dragging uses `useListReorder`; reuse it for other lists people can order by hand. Pins are saved
+on the server by page path, so changing a page's path drops its pin for everyone who made one.
+
+Every section has a label that opens and closes it. Closed, it still shows the current page. A
+section that is down to one page shows a plain label and stays open.
+
 Current grouping:
 ```
-Library (always open, no label on mobile)
+Pinned (first, only when something is pinned; its pages leave their own section)
+
+Library
   Home, Files, Notes, Photos, Tags, Access history, Trash
 
-Media (collapsible, only when streaming is enabled)
+Media (only when streaming is enabled)
   Overview, Music, Videos, Playlists, Listening stats, Play history, Conversions
 
-Admin (collapsible, admins only)
+Admin (admins only)
   System vitals (the landing page; service dashboards open from it), Incidents,
   Users, Storage, Access & security, Configuration
 

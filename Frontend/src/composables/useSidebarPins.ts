@@ -1,6 +1,6 @@
 import { useQuery } from "@pinia/colada";
 import { useLocalStorage } from "@vueuse/core";
-import { type MaybeRefOrGetter, computed, nextTick, shallowRef, toValue, watch } from "vue";
+import { type MaybeRefOrGetter, computed, shallowRef, toValue, watch } from "vue";
 
 import type { SidebarSection } from "@/features/navigation/sidebar";
 
@@ -26,11 +26,9 @@ const keepKeyboardFocus = () => {
 
   const control = `[data-sidebar-page="${page}"] ${focused.localName}`;
 
-  void nextTick(() => {
-    // A closed section keeps a copy of the current page that cannot take the focus.
-    [...document.querySelectorAll<HTMLElement>(control)]
-      .find((element) => !element.closest("[inert]"))
-      ?.focus();
+  // A section that was closed builds its rows later than the next tick.
+  requestAnimationFrame(() => {
+    document.querySelector<HTMLElement>(control)?.focus();
   });
 };
 

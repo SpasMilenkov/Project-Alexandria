@@ -26,7 +26,6 @@ describe("sidebar navigation", () => {
     const sections = buildSidebarSections({ isAdmin: true, streamingEnabled: true });
 
     expect(sections.map((section) => section.id)).toEqual(["library", "media", "admin"]);
-    expect(sections.map((section) => section.collapsible)).toEqual([false, true, true]);
   });
 
   it("points every item at a registered route and names only registered routes", () => {

@@ -65,6 +65,8 @@ const prepareLanding = async (
       };
     } else if (path === "/api/settings/home/time-zones") {
       body = ["local", "UTC", "Europe/Bucharest"];
+    } else if (path === "/api/settings/sidebar") {
+      body = { pinnedPages: [] };
     } else if (path === "/api/stats/top-songs" || path === "/api/stats/jump-back-in") {
       body = { items: [], inactiveDays: 30 };
     } else if (path === "/api/stats/wrapped") {

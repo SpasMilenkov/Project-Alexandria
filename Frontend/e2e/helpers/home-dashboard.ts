@@ -232,6 +232,7 @@ export const fixture = async (
     writes: [] as HomeDocument[],
     batches: [] as BoardChanges[],
     failNextSave: false,
+    pinnedPages: [] as string[],
   };
 
   await page.addInitScript(() => {
@@ -335,6 +336,13 @@ export const fixture = async (
         autoPlaylistMinArtistTracks: 2,
         autoPlaylistMinAlbumTracks: 2,
       };
+    } else if (path === "/api/settings/sidebar") {
+      if (route.request().method() === "PUT") {
+        const saved = route.request().postDataJSON() as { pinnedPages: string[] };
+        state.pinnedPages = saved.pinnedPages;
+      }
+
+      body = { pinnedPages: state.pinnedPages };
     }
 
     await route.fulfill({ json: body });

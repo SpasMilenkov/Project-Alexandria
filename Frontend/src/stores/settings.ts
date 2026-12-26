@@ -234,6 +234,8 @@ const DEFAULT_UI_STATE = {
   isBehaviorSectionOpen: true,
   isNotesSectionOpen: true,
   isSystemTagsVisible: false,
+  isPinnedSectionOpen: true,
+  isLibrarySectionOpen: true,
   isMediaSectionOpen: true,
   isAdminSectionOpen: true,
   isCameraSettingsOpen: false,
@@ -275,6 +277,8 @@ export const useSettingsStore = defineStore(
     const isAutoPlaylistsSectionOpen = ref(DEFAULT_UI_STATE.isAutoPlaylistsSectionOpen);
     const isNotesSectionOpen = ref(DEFAULT_UI_STATE.isNotesSectionOpen);
     const isSystemTagsVisible = ref(DEFAULT_UI_STATE.isSystemTagsVisible);
+    const isPinnedSectionOpen = ref(DEFAULT_UI_STATE.isPinnedSectionOpen);
+    const isLibrarySectionOpen = ref(DEFAULT_UI_STATE.isLibrarySectionOpen);
     const isMediaSectionOpen = ref(DEFAULT_UI_STATE.isMediaSectionOpen);
     const isAdminSectionOpen = ref(DEFAULT_UI_STATE.isAdminSectionOpen);
     const isCameraSettingsOpen = ref(DEFAULT_UI_STATE.isCameraSettingsOpen);
@@ -472,6 +476,14 @@ export const useSettingsStore = defineStore(
       isSystemTagsVisible.value = v;
     };
 
+    const setPinnedSectionOpen = (v: boolean) => {
+      isPinnedSectionOpen.value = v;
+    };
+
+    const setLibrarySectionOpen = (v: boolean) => {
+      isLibrarySectionOpen.value = v;
+    };
+
     const setMediaSectionOpen = (v: boolean) => {
       isMediaSectionOpen.value = v;
     };
@@ -649,6 +661,8 @@ export const useSettingsStore = defineStore(
       isAutoPlaylistsSectionOpen.value = DEFAULT_UI_STATE.isAutoPlaylistsSectionOpen;
       isNotesSectionOpen.value = DEFAULT_UI_STATE.isNotesSectionOpen;
       isSystemTagsVisible.value = DEFAULT_UI_STATE.isSystemTagsVisible;
+      isPinnedSectionOpen.value = DEFAULT_UI_STATE.isPinnedSectionOpen;
+      isLibrarySectionOpen.value = DEFAULT_UI_STATE.isLibrarySectionOpen;
       isMediaSectionOpen.value = DEFAULT_UI_STATE.isMediaSectionOpen;
       isAdminSectionOpen.value = DEFAULT_UI_STATE.isAdminSectionOpen;
       isCameraSettingsOpen.value = DEFAULT_UI_STATE.isCameraSettingsOpen;
@@ -700,6 +714,8 @@ export const useSettingsStore = defineStore(
       isNotesSectionOpen,
       isBehaviorSectionOpen,
       isSystemTagsVisible,
+      isPinnedSectionOpen,
+      isLibrarySectionOpen,
       isMediaSectionOpen,
       isAdminSectionOpen,
       isCameraSettingsOpen,
@@ -726,6 +742,8 @@ export const useSettingsStore = defineStore(
       setBackgroundImage,
       setBackgroundImageOpacity,
       setBehaviorSectionOpen,
+      setPinnedSectionOpen,
+      setLibrarySectionOpen,
       setMediaSectionOpen,
       setAdminSectionOpen,
       setCameraSettingsOpen,
@@ -777,6 +795,8 @@ export const useSettingsStore = defineStore(
         "isAutoTaggingSectionOpen",
         "isNotesSectionOpen",
         "isSystemTagsVisible",
+        "isPinnedSectionOpen",
+        "isLibrarySectionOpen",
         "isMediaSectionOpen",
         "isAdminSectionOpen",
         "isCameraSettingsOpen",

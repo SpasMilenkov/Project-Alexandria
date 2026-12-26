@@ -22,7 +22,7 @@ const stubs = {
   Separator: { template: '<hr data-rule="true" />' },
 };
 
-const [library, media] = buildSidebarSections({ isAdmin: false, streamingEnabled: true });
+const [, media] = buildSidebarSections({ isAdmin: false, streamingEnabled: true });
 
 const mountSection = async (props: Record<string, unknown>, path = "/streaming/music") => {
   const page = { template: "<div />" };
@@ -43,26 +43,26 @@ const linksIn = (wrapper: Awaited<ReturnType<typeof mountSection>>, label: strin
   wrapper.get(`nav[aria-label="${label}"]`).findAll("a");
 
 describe("SidebarSection", () => {
-  it("renders the library without a header", async () => {
-    const wrapper = await mountSection({ section: library });
-
-    expect(wrapper.find("button").exists()).toBe(false);
-    expect(linksIn(wrapper, "Library navigation")).toHaveLength(7);
-  });
-
   it("highlights only the leaf for the current page", async () => {
     const wrapper = await mountSection({ open: true, section: media });
     const active = linksIn(wrapper, "Media navigation").filter(
-      (link) => link.attributes("data-active") === "true",
+      (link) => link.attributes("aria-current") === "page",
     );
 
     expect(active.map((link) => link.text())).toEqual(["Music"]);
     expect(wrapper.find('nav[aria-label="Current Media page"]').exists()).toBe(false);
   });
 
+  it("asks to pin the row whose button was pressed", async () => {
+    const wrapper = await mountSection({ open: true, section: media });
+
+    await wrapper.get('[aria-label="Pin Videos"]').trigger("click");
+    expect(wrapper.emitted("pin")).toEqual([["/streaming/videos"]]);
+  });
+
   it("toggles through the header and reports the new state", async () => {
     const wrapper = await mountSection({ open: true, section: media });
-    const header = wrapper.get("button");
+    const header = wrapper.get("[aria-expanded]");
 
     expect(header.attributes("aria-expanded")).toBe("true");
     await header.trigger("click");
@@ -71,7 +71,7 @@ describe("SidebarSection", () => {
 
   it("keeps the current page visible while closed", async () => {
     const wrapper = await mountSection({ open: false, section: media });
-    const header = wrapper.get("button");
+    const header = wrapper.get("[aria-expanded]");
 
     expect(header.attributes("aria-expanded")).toBe("false");
     expect(header.text()).toBe("Media");
@@ -84,13 +84,31 @@ describe("SidebarSection", () => {
     expect(wrapper.find('nav[aria-label="Current Media page"]').exists()).toBe(false);
   });
 
+  it("always shows a page that is the only one left", async () => {
+    const items = media.items.filter((item) => item.to === "/streaming/music");
+    const wrapper = await mountSection({ open: false, section: { ...media, items } });
+
+    expect(wrapper.find("[aria-expanded]").exists()).toBe(false);
+    expect(wrapper.text()).toContain("Media");
+    expect(linksIn(wrapper, "Media navigation").map((link) => link.text())).toEqual(["Music"]);
+    expect(wrapper.find('nav[aria-label="Current Media page"]').exists()).toBe(false);
+  });
+
   it("shows every destination as an icon in the rail, even when closed", async () => {
-    const wrapper = await mountSection({ collapsed: true, open: false, section: media });
+    const wrapper = await mountSection({
+      collapsed: true,
+      open: false,
+      section: media,
+      separated: true,
+    });
     const nav = wrapper.get('nav[aria-label="Media navigation"]');
 
     expect(wrapper.find("button").exists()).toBe(false);
     expect(wrapper.find("[data-rule]").exists()).toBe(true);
     expect(nav.attributes("data-collapsed")).toBe("true");
     expect(nav.findAll("a")).toHaveLength(media.items.length);
+
+    await wrapper.setProps({ separated: false });
+    expect(wrapper.find("[data-rule]").exists()).toBe(false);
   });
 });
