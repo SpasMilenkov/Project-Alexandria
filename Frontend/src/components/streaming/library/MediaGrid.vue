@@ -81,20 +81,6 @@
               <UIcon v-else name="i-lucide-refresh-cw" class="size-4.5" />
             </button>
 
-            <button
-              v-if="mediaType === 'audio' && lyricsEnabled"
-              class="flex size-9 items-center justify-center rounded-md transition-all duration-150"
-              :class="
-                lyricsOpen
-                  ? 'bg-white dark:bg-white/10 text-gray-700 dark:text-white/80 shadow-sm'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-              "
-              aria-label="Toggle lyrics"
-              @click="playerStore.toggleLyrics()"
-            >
-              <UIcon name="i-lucide-scroll-text" class="size-4.5" />
-            </button>
-
             <div
               class="inline-flex items-center gap-0.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.05] p-0.5"
             >
@@ -337,10 +323,6 @@ const { mediaType, emptyMessage = true } = defineProps<{
 // Store
 
 const playerStore = usePlayerStore();
-// Lyrics live in the shared dashboard side panel (desktop) or the mobile
-// sheet, toggled through the player store. This grid owns no lyrics instance.
-const lyricsOpen = computed(() => playerStore.lyricsOpen);
-const lyricsEnabled = import.meta.env.VITE_LYRICS_ENABLED === "true";
 
 const queryCache = useQueryCache();
 const router = useRouter();

@@ -166,7 +166,7 @@ const modeIcon = computed(() => {
 const cardVariantClass = computed(() => {
   if (isStrip.value) return "w-full rounded-3xl shadow-xl";
 
-  const floating = "w-84 rounded-2xl shadow-2xl touch-none select-none";
+  const floating = "w-88 rounded-2xl shadow-2xl touch-none select-none";
   if (isDragging.value) return `${floating} cursor-grabbing`;
   return `${floating} cursor-grab`;
 });
@@ -346,6 +346,17 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
             <div class="flex items-center justify-end">
               <PlayerQueue compact />
               <PlayerSettings compact />
+              <button
+                v-if="lyricsEnabled"
+                class="size-8 rounded-lg flex items-center justify-center transition-colors"
+                :class="lyricsToggleClass"
+                title="Lyrics"
+                aria-label="Lyrics"
+                :aria-pressed="lyricsOpen"
+                @click="store.toggleLyrics()"
+              >
+                <UIcon name="i-lucide-scroll-text" class="size-4" />
+              </button>
             </div>
           </div>
         </div>
