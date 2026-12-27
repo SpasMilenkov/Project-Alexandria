@@ -13,6 +13,10 @@ public record PlaylistItemDto
     public string? Album { get; init; }
     public double? Duration { get; init; }
     public string? SegmentPrefix { get; init; }
+
+    /// <summary>The song is listed but can't be played until its file is restored.</summary>
+    public bool IsInTrash { get; init; }
+
     public IReadOnlyList<StreamingRepresentationDto> Representations { get; init; } = [];
     public DateTime CreatedAt { get; init; }
 }

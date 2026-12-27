@@ -100,9 +100,9 @@ export const setFileFavorite = defineMutation(() => {
   });
 });
 
-// A playlist lists its tracks with their title, artist and album, and which playlists hold
-// a file is not known here.
-const invalidatePlaylistTracks = (queryCache: QueryCache) => {
+// A playlist lists its tracks with their title, artist and album and marks the ones in the
+// trash, and which playlists hold a file is not known here.
+export const invalidatePlaylistTracks = (queryCache: QueryCache) => {
   queryCache.invalidateQueries({ key: [...PLAYLIST_QUERY_KEYS.root, "detail"] });
 };
 
@@ -179,6 +179,7 @@ export const deleteFiles = defineMutation(() => {
     ) {
       invalidateFileListings(queryCache, directoryId ?? null);
       invalidateFolderSizes(queryCache);
+      invalidatePlaylistTracks(queryCache);
 
       if (!hardDelete) {
         queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "search-files"] });
@@ -252,6 +253,7 @@ export const restoreFiles = defineMutation(() => {
       // so we must do a broad invalidation here.
       queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
       invalidateFolderSizes(queryCache);
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
@@ -266,6 +268,8 @@ export const deleteVersion = defineMutation(() => {
       queryCache.invalidateQueries({
         key: [...FILES_QUERY_KEYS.root, "versions-for-file", fileId],
       });
+      // Deleting the only version moves the file to the trash.
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
@@ -293,6 +297,8 @@ export const restoreFileVersion = defineMutation(() => {
         key: [...FILES_QUERY_KEYS.root, "versions-for-file", fileId],
       });
       invalidateFolderSizes(queryCache);
+      // Restoring a version also takes its file out of the trash.
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });

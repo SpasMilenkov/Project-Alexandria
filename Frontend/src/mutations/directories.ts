@@ -7,6 +7,7 @@ import type {
 } from "@/schemas/directory";
 
 import { directoryApi } from "@/api/directory";
+import { invalidatePlaylistTracks } from "@/mutations/files";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 
 /**
@@ -142,6 +143,7 @@ export const deleteDirectory = defineMutation(() => {
       queryCache.invalidateQueries({ exact: true, key: DIRECTORY_QUERY_KEYS.byId(id) });
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "favorites"] });
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "search"] });
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
@@ -152,6 +154,7 @@ export const restoreDirectories = defineMutation(() => {
     mutation: (directoryIds: string[]) => directoryApi.restoreDirectories(directoryIds),
     onSettled() {
       queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
