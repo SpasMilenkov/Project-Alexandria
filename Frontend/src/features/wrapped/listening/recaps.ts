@@ -21,6 +21,26 @@ export const annualRecapHeaders = (
     })
     .sort((a, b) => b.periodStart.localeCompare(a.periodStart));
 
+const WRAPPED_NEWS_MS = 31 * 24 * 60 * 60 * 1000;
+
+// Counted from when the server finished the year, so a server that was off in January still tells people.
+export const newWrappedYear = (
+  headers: OverviewSummaryHeaderDtoResponse[],
+  now: Date,
+  seenYear: number,
+): number | null => {
+  const lastYear = now.getUTCFullYear() - 1;
+  const [latest] = annualRecapHeaders(headers, now.getUTCFullYear());
+
+  if (!latest?.finalizedAt || lastYear <= seenYear) return null;
+
+  if (new Date(latest.periodStart).getUTCFullYear() !== lastYear) return null;
+
+  if (now.getTime() - Date.parse(latest.finalizedAt) > WRAPPED_NEWS_MS) return null;
+
+  return lastYear;
+};
+
 export const annualRecapMonths = (
   series: WrappedPeriodPoint[],
   year: number,

@@ -169,7 +169,12 @@ const monthTitle = (month: YearMonthBar) => {
         Your year in music starts with the first song.
       </p>
 
-      <UButton class="mt-6" to="/streaming/music" color="primary">Browse music</UButton>
+      <div class="mt-6 flex flex-wrap justify-center gap-2">
+        <UButton to="/streaming/music" color="primary">Browse music</UButton>
+        <UButton to="/streaming/history" color="neutral" variant="outline" icon="i-lucide-history"
+          >Playback history</UButton
+        >
+      </div>
     </div>
 
     <div v-else class="mt-4 flex flex-wrap items-center gap-6 sm:gap-8">
@@ -260,13 +265,13 @@ const monthTitle = (month: YearMonthBar) => {
           >
 
           <UButton
-            :to="`/stats/wrapped/${year}`"
+            to="/streaming/history"
             color="neutral"
             variant="outline"
             size="lg"
-            icon="i-lucide-gift"
+            icon="i-lucide-history"
             class="min-h-11 rounded-full px-5"
-            >Open {{ year }} Wrapped</UButton
+            >Playback history</UButton
           >
         </div>
       </div>

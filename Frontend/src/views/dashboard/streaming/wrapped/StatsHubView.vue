@@ -7,6 +7,8 @@
     </template>
 
     <template v-else>
+      <WrappedReadyNotice />
+
       <ListeningHero :key="userId" />
 
       <div
@@ -34,6 +36,7 @@ import ListeningHero from "@/components/streaming/wrapped/listening/ListeningHer
 import ListeningPreviews from "@/components/streaming/wrapped/listening/ListeningPreviews.vue";
 import ListeningTimeline from "@/components/streaming/wrapped/listening/ListeningTimeline.vue";
 import ListeningWelcomeHero from "@/components/streaming/wrapped/listening/ListeningWelcomeHero.vue";
+import WrappedReadyNotice from "@/components/streaming/wrapped/listening/WrappedReadyNotice.vue";
 import ListeningRecaps from "@/components/streaming/wrapped/recaps/ListeningRecaps.vue";
 import { useListeningHistoryEmpty } from "@/composables/useListeningHistoryEmpty";
 import { useAuthStore } from "@/stores/auth";

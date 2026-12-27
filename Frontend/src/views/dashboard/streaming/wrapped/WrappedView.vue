@@ -133,7 +133,7 @@
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
 import { useIntervalFn, useNow } from "@vueuse/core";
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 import { isAuthError } from "@/api/errors";
@@ -142,6 +142,7 @@ import WrappedPaletteSwitcher from "@/components/streaming/wrapped/palette/Wrapp
 import WrappedBackdrop from "@/components/streaming/wrapped/story/WrappedBackdrop.vue";
 import WrappedExperience from "@/components/streaming/wrapped/story/WrappedExperience.vue";
 import WrappedExportButton from "@/components/streaming/wrapped/story/WrappedExportButton.vue";
+import { useSeenWrappedYear } from "@/composables/useSeenWrappedYear";
 import { useWrappedPalette } from "@/composables/useWrappedPalette";
 import { HomeRecapPeriod } from "@/enums/home-widget";
 import {
@@ -168,6 +169,7 @@ const auth = useAuthStore();
 const { palette, paletteStyle } = useWrappedPalette();
 
 const userId = computed(() => auth.user?.user.id);
+const seenYear = useSeenWrappedYear(userId);
 
 const now = useNow({ scheduler: (cb) => useIntervalFn(cb, 60_000) });
 const currentYear = new Date().getUTCFullYear();
@@ -269,6 +271,15 @@ const hasDeck = computed(
     !visibleError.value &&
     !unsupportedPayload.value &&
     Boolean(deck.value?.deck.cards.length),
+);
+
+// Opening a finished year from anywhere clears its notice on Listening stats.
+watch(
+  () => (hasDeck.value && isFinal.value && !month.value ? year.value : null),
+  (opened) => {
+    if (opened && opened > seenYear.value) seenYear.value = opened;
+  },
+  { immediate: true },
 );
 
 const moreActions = computed(() => [
