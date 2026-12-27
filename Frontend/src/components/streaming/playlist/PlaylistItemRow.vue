@@ -5,15 +5,16 @@
     :class="{
       'opacity-40': isDragging,
       'bg-primary/5 dark:bg-primary/10': isDragOver || isPlaying,
-      'hover:bg-white/60 dark:hover:bg-white/6': !isDragging && !isPlaying,
+      'hover:bg-white/60 dark:hover:bg-white/6': !isDragging && !isPlaying && !item.isInTrash,
     }"
     :aria-current="isPlaying ? 'true' : undefined"
+    :aria-disabled="item.isInTrash ? 'true' : undefined"
     @dragstart="onDragStart"
     @dragend="onDragEnd"
     @dragover.prevent="onDragOver"
     @dragleave="onDragLeave"
     @drop.prevent="onDrop"
-    @click.stop="emit('play')"
+    @click.stop="play"
   >
     <UIcon
       name="i-lucide-grip-vertical"
@@ -21,18 +22,23 @@
     />
 
     <!-- Position number hides on hover, play button takes its place.
-         The now-playing track keeps the equalizer visible instead. -->
+         The now-playing track keeps the equalizer visible instead, and a
+         track in the trash keeps its number because it can't be played. -->
     <div class="w-5 shrink-0 flex items-center justify-center">
       <div v-if="isPlaying" class="flex" role="status" aria-label="Now playing">
         <MediaEqualizer :playing="player.isPlaying" class="text-primary" />
       </div>
       <template v-else>
-        <span class="text-xs text-muted text-right group-hover:hidden">
+        <span
+          class="text-xs text-muted text-right"
+          :class="{ 'group-hover:hidden': !item.isInTrash }"
+        >
           {{ item.position + 1 }}
         </span>
         <button
+          v-if="!item.isInTrash"
           class="hidden group-hover:flex items-center justify-center text-gray-500 dark:text-white/50 hover:text-primary dark:hover:text-primary transition-colors"
-          @click.stop="emit('play')"
+          @click.stop="play"
         >
           <UIcon name="i-lucide-play" class="w-4 h-4 icon-solid" />
         </button>
@@ -41,6 +47,7 @@
 
     <div
       class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-gray-100/80 dark:bg-white/5"
+      :class="{ 'grayscale opacity-50': item.isInTrash }"
     >
       <img
         v-if="showThumbnail"
@@ -60,14 +67,20 @@
     </div>
 
     <div class="flex-1 min-w-0">
-      <p
-        class="text-sm font-medium truncate"
-        :class="isPlaying ? 'text-primary' : 'text-highlighted'"
-      >
-        {{ title }}
-      </p>
+      <p class="text-sm font-medium truncate" :class="titleColor">{{ title }}</p>
       <p v-if="byline" class="text-xs text-muted truncate">{{ byline }}</p>
     </div>
+
+    <UTooltip v-if="item.isInTrash" text="Restore the file from the trash to play it">
+      <UBadge
+        icon="i-lucide-trash-2"
+        label="In trash"
+        color="neutral"
+        variant="subtle"
+        size="sm"
+        class="shrink-0"
+      />
+    </UTooltip>
 
     <span v-if="item.duration" class="shrink-0 text-xs tabular-nums text-muted">
       {{ formatPlaybackTime(item.duration) }}
@@ -116,6 +129,17 @@ const player = usePlayerStore();
 
 const title = computed(() => item.title ?? item.fileName);
 const byline = computed(() => trackByline(item));
+
+const titleColor = computed(() => {
+  if (isPlaying) return "text-primary";
+  if (item.isInTrash) return "text-muted";
+
+  return "text-highlighted";
+});
+
+const play = () => {
+  if (!item.isInTrash) emit("play");
+};
 
 const isVideo = computed(() => item.mimeType.startsWith("video/"));
 const isDragging = computed(() => draggedItemId === item.id);

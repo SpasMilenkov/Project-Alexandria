@@ -114,7 +114,7 @@
                   class="size-14 rounded-full justify-center shadow-lg transition-transform hover:scale-105"
                   :ui="{ leadingIcon: isLoadingQueue ? 'size-6' : 'size-6 icon-solid' }"
                   :loading="isLoadingQueue"
-                  :disabled="!localItems.length"
+                  :disabled="!hasPlayableItems && !isPlaylistPlaying"
                   @click="handlePlay"
                 />
               </UTooltip>
@@ -127,7 +127,7 @@
                   square
                   aria-label="Shuffle"
                   class="size-10 rounded-full justify-center"
-                  :disabled="!localItems.length || isLoadingQueue"
+                  :disabled="!hasPlayableItems || isLoadingQueue"
                   @click="shuffleAll"
                 />
               </UTooltip>
@@ -437,7 +437,7 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from "@nuxt/ui";
 
-import { useQuery } from "@pinia/colada";
+import { useQuery, useQueryCache } from "@pinia/colada";
 import { breakpointsTailwind, useBreakpoints, useDebounceFn } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -445,6 +445,7 @@ import { useRoute, useRouter } from "vue-router";
 import type { MediaFileDto } from "@/api/streaming";
 import type { UpdatePlaylistSchema } from "@/schemas/playlist";
 
+import { httpStatus } from "@/api/errors";
 import { type PlaylistItemResponse, playlistApi } from "@/api/playlist";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import PlaylistCover from "@/components/streaming/playlist/PlaylistCover.vue";
@@ -472,6 +473,7 @@ import { formatCount } from "@/utils/count";
 import { glassModalContent, playlistModalUi } from "@/utils/modal-ui";
 
 const store = usePlayerStore();
+const queryCache = useQueryCache();
 const toast = useAppToast("playlists");
 
 const playlistLabel = () => (playlist.value?.name ? quoted(playlist.value.name) : "this playlist");
@@ -659,6 +661,8 @@ watch(
   { immediate: true },
 );
 
+const hasPlayableItems = computed(() => localItems.value.some((item) => !item.isInTrash));
+
 // The search runs on the server, so it keeps finding every track even if this
 // page stops loading the whole playlist at once.
 const itemSearchTerm = ref("");
@@ -741,7 +745,7 @@ const favoriteIcon = computed(() =>
 // Overflow menu: secondary actions first, destructive action in its own group.
 // Shuffle only lives here on mobile, where the header shows a single action.
 const menuItems = computed<DropdownMenuItem[][]>(() => {
-  const isEmpty = !localItems.value.length;
+  const hasNothingToPlay = !hasPlayableItems.value;
   const secondary: DropdownMenuItem[] = [];
 
   if (isMobile.value) {
@@ -749,7 +753,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
       {
         label: "Shuffle",
         icon: "i-lucide-shuffle",
-        disabled: isEmpty || isLoadingQueue.value,
+        disabled: hasNothingToPlay || isLoadingQueue.value,
         onSelect: shuffleAll,
       },
       {
@@ -765,7 +769,7 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
     {
       label: "Add all to queue",
       icon: "i-lucide-list-plus",
-      disabled: isEmpty || isAddingAllToQueue.value,
+      disabled: hasNothingToPlay || isAddingAllToQueue.value,
       onSelect: addAllToQueue,
     },
     {
@@ -794,6 +798,34 @@ const menuItems = computed<DropdownMenuItem[][]>(() => {
 // Drag-and-drop state
 const draggedItemId = ref<string | null>(null);
 
+// The server only says that a track can't be played, so the refreshed playlist tells why.
+const explainUnplayableTrack = async (itemId: string) => {
+  try {
+    // An open search in this playlist is stored under the same key, so it refreshes too.
+    await queryCache.invalidateQueries({ key: PLAYLIST_QUERY_KEYS.detail(playlistId.value) });
+  } catch (err) {
+    toast.error(`Couldn't refresh ${playlistLabel()}`, err);
+    return;
+  }
+
+  const item = playlist.value?.items.find((candidate) => candidate.id === itemId);
+
+  if (!item) {
+    toast.warning("That track is no longer in this playlist");
+    return;
+  }
+
+  if (item.isInTrash) {
+    toast.warning("That track is in the trash", "Restore the file to play it.");
+    return;
+  }
+
+  toast.warning(
+    "That track can't be played right now",
+    "It may still be transcoding, or the version it uses was deleted.",
+  );
+};
+
 const playFromItem = async (itemId: string, fileId: string) => {
   isLoadingQueue.value = true;
   const descriptor = { isVideo: false, playlistId: playlistId.value };
@@ -811,6 +843,12 @@ const playFromItem = async (itemId: string, fileId: string) => {
     }
     await store.playTrackInContext(file, descriptor, playlist.value?.name ?? "Playlist");
   } catch (err) {
+    // The open list can be out of date, for example after the file was deleted in another tab.
+    if (httpStatus(err) === 404) {
+      await explainUnplayableTrack(itemId);
+      return;
+    }
+
     toast.error(`Couldn't start playback from ${playlistLabel()}`, err, {
       retry: () => playFromItem(itemId, fileId),
       source: "playback",

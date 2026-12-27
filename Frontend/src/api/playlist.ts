@@ -28,6 +28,8 @@ export interface PlaylistItemResponse {
   album: string | null;
   duration: number | null;
   segmentPrefix?: string;
+  // Listed but not playable until the file is restored.
+  isInTrash: boolean;
   representations: PlaylistRepresentationResponse[];
   createdAt: string;
 }
