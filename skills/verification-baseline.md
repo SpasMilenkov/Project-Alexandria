@@ -86,5 +86,26 @@ in place when you did not re-run that check.
   - `home/clock/text-position` clock style 3: the clock face overflows its widget area by
     about 6px for one regular shape. Fails consistently, including before the 2026-11-01
     dashboard frame redesign.
+- Playwright `media/overview` only, observed 2026-12-27: 7 of 11 pass. The build needs
+  `VITE_STREAMING_ENABLED=true`, or every test in it fails. "desktop Media section collapses..." also
+  fails on an unchanged copy of main that day: it finds the section's panel through the toggle's
+  `aria-controls`, which is empty since the sidebar sections use `UCollapsible`. The other three
+  failed on an unchanged copy of main on 2026-12-17. It is open whether the app or the spec is out
+  of date:
+  - "fills the dashboard with bounded lists...": On repeat shows listening minutes where the spec
+    expects "12 plays".
+  - "an empty library welcomes with policy guidance...": the text "No plays yet" is not on the page.
+  - "Jump back in retries independently...": shows "2 months ago" where the spec expects
+    "69 days ago".
+- Playwright `wrapped/listening-months` only, observed 2026-12-27: two fail, and the spec is out
+  of date in both:
+  - "recent months lead the page...": the card says "5 songs played" where the spec expects
+    "5 plays".
+  - "each month loads and retries independently...": the spec looks for one loading status, but the
+    block spinner inside it has a status role too.
+- Playwright `explorer/directory-favorites` only, observed 2026-12-27: all three fail, on an
+  unchanged copy of main too. The specs are out of date. The fake server answers `{}` for the
+  folder's policy where the real one answers 404, so the folder drawer crashes, and the specs look
+  for "Favorite folder" where the drawer says "Favorite".
 - After large renames/removals, stale strings can persist in `bin/`/`obj/` DLLs — a clean
   rebuild flushes them; don't grep binaries as evidence of source state.
