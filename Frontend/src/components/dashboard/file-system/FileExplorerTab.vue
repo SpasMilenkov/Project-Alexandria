@@ -706,6 +706,7 @@ import ShareLinkModal from "@/components/dashboard/file-system/Modals/ShareLinkM
 import UpdateDirectoryModal from "@/components/dashboard/file-system/Modals/UpdateDirectoryModal.vue";
 import UpdateFileModal from "@/components/dashboard/file-system/Modals/UpdateFileModal.vue";
 import DirectoryTooltipCard from "@/components/dashboard/file-system/tooltip/DirectoryTooltipCard.vue";
+import FolderAutomationModal from "@/components/policy/FolderAutomationModal.vue";
 import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useCreateNote } from "@/composables/useCreateNote";
@@ -1133,6 +1134,9 @@ const explorerMenuActions: ExplorerMenuActions = {
     if (!snap) return;
     openTransferModal("move", snap.fileIds, snap.directoryIds);
   },
+  openAutomation: (directory) => {
+    automationModal.open({ directoryId: directory.id, directoryName: directory.name });
+  },
   openDirectory: (directoryId) => handleNavigate(directoryId),
   openDirectoryDetails: (directory) => {
     activeDetailsDirectory.value = directory;
@@ -1377,6 +1381,9 @@ const fileTransferModal = useLazyModal<
   TransferResult | false
 >(FileTransferModal);
 const shareLinkModal = useLazyModal<{ fileId: string; fileName: string }, boolean>(ShareLinkModal);
+const automationModal = useLazyModal<{ directoryId: string; directoryName: string }, void>(
+  FolderAutomationModal,
+);
 const addToPlaylistModal = useLazyModal<
   { selection: SongSelection; selectionLabel: string; suggestedName?: string },
   boolean

@@ -78,9 +78,9 @@ const FLOW = [
         </ol>
 
         <p class="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-          Set one up in Files: open a folder's details and add a Transcode rule under
-          <span class="font-semibold text-gray-900 dark:text-gray-100">Automation</span>. Subfolders
-          can inherit it.
+          Set one up in Files: right-click a folder, choose
+          <span class="font-semibold text-gray-900 dark:text-gray-100">Automation…</span> and add a
+          Transcode rule. Subfolders can inherit it.
         </p>
       </div>
     </template>

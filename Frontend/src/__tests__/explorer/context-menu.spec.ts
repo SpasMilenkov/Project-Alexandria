@@ -54,6 +54,7 @@ const spies = {
   favoriteSelection: vi.fn(),
   isFavoritePending: vi.fn(() => false),
   moveSelection: vi.fn(),
+  openAutomation: vi.fn(),
   openDirectory: vi.fn(),
   openDirectoryDetails: vi.fn(),
   openFileDetails: vi.fn(),
@@ -181,6 +182,7 @@ describe("buildExplorerMenuItems", () => {
       "Open",
       "Add to favorites",
       "Rename",
+      "Automation…",
       "Move to…",
       "Copy to…",
       "Download",
@@ -192,6 +194,8 @@ describe("buildExplorerMenuItems", () => {
     expect(spies.openDirectory).toHaveBeenCalledWith("d1");
     findItem(items, "Rename").onSelect?.();
     expect(spies.renameDirectory).toHaveBeenCalledWith("d1");
+    findItem(items, "Automation…").onSelect?.();
+    expect(spies.openAutomation).toHaveBeenCalledWith(makeDir("d1"));
   });
 
   it("builds the multi-directory menu without details", () => {
