@@ -74,11 +74,13 @@
     <UTooltip v-if="item.isInTrash" text="Restore the file from the trash to play it">
       <UBadge
         icon="i-lucide-trash-2"
-        label="In trash"
+        role="img"
+        aria-label="In trash"
         color="neutral"
         variant="subtle"
-        size="sm"
-        class="shrink-0"
+        size="lg"
+        class="shrink-0 p-1.5"
+        :ui="{ leadingIcon: 'size-4' }"
       />
     </UTooltip>
 
