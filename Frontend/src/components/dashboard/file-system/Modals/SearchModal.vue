@@ -2,6 +2,7 @@
   <UModal
     title="Search"
     description="Search files and folders by name and documents by their text, narrowed with filters"
+    :content="{ onCloseAutoFocus }"
     :ui="{ body: 'p-2 sm:p-2', content: modalContent, header: 'hidden' }"
   >
     <template #body>
@@ -122,6 +123,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { useRouter } from "vue-router";
 
 import type { SearchFilter } from "@/features/explorer/search-filters";
 import type { SearchPreviewTarget } from "@/types/search-preview-target";
@@ -151,9 +153,12 @@ const { currentDirectoryId = null, currentDirectoryName = "" } = defineProps<{
   currentDirectoryName?: string;
 }>();
 
-const emit = defineEmits<{ close: [string | "root" | "close"] }>();
+// Closes with the result to show in the explorer, or with nothing when there is none.
+const emit = defineEmits<{ close: [result?: SearchPreviewTarget] }>();
 
-useModalBackGuard(() => emit("close", "close"));
+const router = useRouter();
+
+useModalBackGuard(() => emit("close"));
 
 const input = useTemplateRef<InstanceType<typeof SearchChipsInput>>("inputRef");
 
@@ -239,14 +244,42 @@ const {
   setActive: setActiveResult,
 } = useListNavigation(() => results.value, resultKey);
 
-const handleNavigate = (id: string | null) => emit("close", id ?? "root");
+const isShowingDeleted = computed(() =>
+  filters.value.some((filter) => filter.key === "is" && filter.value === "deleted"),
+);
+
+// Folder results don't say whether they were deleted, only the filter that found them does.
+const isDeleted = (result: SearchPreviewTarget) => {
+  if (result.kind === "file") return Boolean(result.file.deletedAt);
+
+  return isShowingDeleted.value;
+};
+
+// The trash only has a list, so the name goes into its search box to find the item again.
+const openInTrash = async (result: SearchPreviewTarget) => {
+  const name = result.kind === "file" ? result.file.fileName : result.directory.name;
+
+  // Closing first would step a phone back in its history, which cancels the page change.
+  await router.push({ name: "trash", query: { search: name } });
+  emit("close");
+};
+
+let isFileRevealed = false;
 
 const openResult = (result: SearchPreviewTarget) => {
-  if (result.kind === "file") {
-    handleNavigate(result.file.directoryId);
-  } else {
-    handleNavigate(result.directory.id);
+  if (isDeleted(result)) {
+    void openInTrash(result);
+    return;
   }
+
+  isFileRevealed = result.kind === "file";
+  emit("close", result);
+};
+
+// The explorer focuses the file it reveals. Handing focus back to whatever had it before the
+// search would scroll the folder away from that file again.
+const onCloseAutoFocus = (event: Event) => {
+  if (isFileRevealed) event.preventDefault();
 };
 
 watch(activeResult, async (result) => {
