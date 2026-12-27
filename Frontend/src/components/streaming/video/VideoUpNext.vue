@@ -26,6 +26,9 @@ const emit = defineEmits<{
   select: [file: MediaFileDto];
 }>();
 
+// One column beside the player, several when the list spans the page.
+const ROWS_CLASS = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-x-2";
+
 const store = usePlayerStore();
 const { videoAutoplay } = storeToRefs(store);
 const { historyByFileId } = useVideoHistory();
@@ -94,39 +97,45 @@ const selectSuggested = (file: MediaFileDto) => emit("select", file);
             Clear
           </button>
         </div>
-        <VideoUpNextRow
-          v-for="item in queuedItems"
-          :key="`q-${item.queueIndex}`"
-          :file="item.file"
-          :progress-percent="progressFor(item.file)"
-          :watched="watchedFor(item.file)"
-          @select="playQueued(item)"
-        />
+        <div :class="ROWS_CLASS">
+          <VideoUpNextRow
+            v-for="item in queuedItems"
+            :key="`q-${item.queueIndex}`"
+            :file="item.file"
+            :progress-percent="progressFor(item.file)"
+            :watched="watchedFor(item.file)"
+            @select="playQueued(item)"
+          />
+        </div>
       </template>
 
       <template v-if="hasActiveVideo && contextItems.length > 0">
         <p class="px-2 pt-2 pb-1 text-xs text-gray-600 dark:text-gray-400">
           From {{ contextLabel }}
         </p>
-        <VideoUpNextRow
-          v-for="item in contextItems"
-          :key="`c-${item.position}`"
-          :file="item.file"
-          :progress-percent="progressFor(item.file)"
-          :watched="watchedFor(item.file)"
-          @select="playContext(item)"
-        />
+        <div :class="ROWS_CLASS">
+          <VideoUpNextRow
+            v-for="item in contextItems"
+            :key="`c-${item.position}`"
+            :file="item.file"
+            :progress-percent="progressFor(item.file)"
+            :watched="watchedFor(item.file)"
+            @select="playContext(item)"
+          />
+        </div>
       </template>
 
       <template v-if="!hasActiveVideo">
-        <VideoUpNextRow
-          v-for="file in suggested"
-          :key="file.fileId"
-          :file="file"
-          :progress-percent="progressFor(file)"
-          :watched="watchedFor(file)"
-          @select="selectSuggested(file)"
-        />
+        <div :class="ROWS_CLASS">
+          <VideoUpNextRow
+            v-for="file in suggested"
+            :key="file.fileId"
+            :file="file"
+            :progress-percent="progressFor(file)"
+            :watched="watchedFor(file)"
+            @select="selectSuggested(file)"
+          />
+        </div>
       </template>
 
       <p
