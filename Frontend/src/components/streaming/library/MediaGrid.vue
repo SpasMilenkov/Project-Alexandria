@@ -39,7 +39,7 @@
             color="primary"
             size="xs"
             :disabled="selectedCount === 0"
-            @click="bulkOpen = true"
+            @click="openEditMetadata(selectedFiles)"
           >
             <span class="sm:hidden">Edit</span>
             <span class="max-sm:hidden">Edit metadata</span>
@@ -233,6 +233,7 @@
               @select="onFileClick"
               @info="onMediaInfo"
               @add-to-playlist="onAddToPlaylist"
+              @edit-metadata="onEditMetadata"
               @toggle="onToggleSelect"
               @longpress="onCardLongPress"
             />
@@ -274,6 +275,7 @@
                   @select="onFileClick"
                   @info="onMediaInfo"
                   @add-to-playlist="onAddToPlaylist"
+                  @edit-metadata="onEditMetadata"
                   @toggle="onToggleSelect"
                   @longpress="onCardLongPress"
                 />
@@ -291,7 +293,7 @@
 
     <BulkMetadataDrawer
       :open="bulkOpen"
-      :files="selectedFiles"
+      :files="editingFiles"
       @close="bulkOpen = false"
       @applied="onBulkApplied"
     />
@@ -303,6 +305,8 @@ import { useQuery, useQueryCache } from "@pinia/colada";
 import { onKeyStroke } from "@vueuse/core";
 import { computed, ref, watch, watchEffect } from "vue";
 import { useRouter } from "vue-router";
+
+import type { MetadataChange } from "@/types/metadata-change";
 
 import { type MediaFileDto } from "@/api/streaming";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
@@ -469,6 +473,7 @@ const selectionMode = ref(false);
 const selectedIds = ref(new Set<string>());
 const lastToggleIndex = ref<number | null>(null);
 const bulkOpen = ref(false);
+const editingFiles = ref<MediaFileDto[]>([]);
 
 const selectedCount = computed(() => selectedIds.value.size);
 
@@ -532,9 +537,24 @@ const selectAllLoaded = () => {
   lastToggleIndex.value = null;
 };
 
-const onBulkApplied = () => {
-  bulkOpen.value = false;
-  exitSelection();
+const openEditMetadata = (files: MediaFileDto[]) => {
+  // A new array each time, so a save that finishes late can tell this edit from its own.
+  editingFiles.value = [...files];
+  bulkOpen.value = true;
+};
+
+const onBulkApplied = ({ fileIds, patch }: MetadataChange, edited: MediaFileDto[]) => {
+  const changedIds = new Set(fileIds);
+
+  // The refetch after an edit only covers the last loaded page, and rows already in the list
+  // keep the copy they were loaded with.
+  allItems.value = allItems.value.map((file) =>
+    changedIds.has(file.fileId) ? { ...file, ...patch } : file,
+  );
+
+  if (edited === editingFiles.value) bulkOpen.value = false;
+
+  if (edited.some((file) => selectedIds.value.has(file.fileId))) exitSelection();
 };
 
 const addToPlaylistModal = useLazyModal<
@@ -561,10 +581,16 @@ const openAddToPlaylist = async (files: MediaFileDto[]) => {
   }
 };
 
-// Right-clicking a selected song acts on the whole selection, any other song only on itself.
+// Right-clicking a selected file acts on the whole selection, any other file only on itself.
+const contextTargets = (file: MediaFileDto) =>
+  selectedIds.value.has(file.fileId) ? selectedFiles.value : [file];
+
 const onAddToPlaylist = (file: MediaFileDto) => {
-  const files = selectedIds.value.has(file.fileId) ? selectedFiles.value : [file];
-  void openAddToPlaylist(files);
+  void openAddToPlaylist(contextTargets(file));
+};
+
+const onEditMetadata = (file: MediaFileDto) => {
+  openEditMetadata(contextTargets(file));
 };
 
 onKeyStroke("Escape", () => {

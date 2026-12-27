@@ -42,6 +42,7 @@ import { breakpointsTailwind, useBreakpoints } from "@vueuse/core";
 import { computed, reactive, ref, watch } from "vue";
 
 import type { MediaFileDto } from "@/api/streaming";
+import type { MetadataChange } from "@/types/metadata-change";
 
 import { useAppToast } from "@/composables/useAppToast";
 import { bulkUpdateFileMetadata } from "@/mutations/files";
@@ -60,7 +61,7 @@ const { open, files } = defineProps<{
 
 const emit = defineEmits<{
   close: [];
-  applied: [];
+  applied: [change: MetadataChange, edited: MediaFileDto[]];
 }>();
 
 const breakpoints = useBreakpoints(breakpointsTailwind);
@@ -75,8 +76,10 @@ const onOpenChange = (value: boolean) => {
 };
 
 const description = computed(() => {
-  const count = files.length;
-  return `${formatCount(count, "file")} selected`;
+  // A single file can come from its right-click menu, without being selected.
+  if (files.length === 1) return files[0].title || files[0].fileName;
+
+  return `${formatCount(files.length, "file")} selected`;
 });
 
 const distinctValues = (pick: (file: MediaFileDto) => string | null): string[] => {
@@ -135,6 +138,18 @@ const patchFor = (key: FieldKey): string | undefined => {
   return trimmed;
 };
 
+// Unchanged fields stay out, because the list copies this patch onto its own rows.
+const buildPatch = (): MetadataChange["patch"] => {
+  const patch: MetadataChange["patch"] = {};
+
+  for (const { key } of fields.value) {
+    const value = patchFor(key);
+    if (value !== undefined) patch[key] = value;
+  }
+
+  return patch;
+};
+
 const isSubmittable = computed(
   () =>
     patchFor("artist") !== undefined ||
@@ -145,30 +160,30 @@ const isSubmittable = computed(
 const onSubmit = async () => {
   if (!isSubmittable.value || isSaving.value) return;
   isSaving.value = true;
-  const progress = appToast.track(`Updating ${formatCount(files.length, "track")}…`);
+  // The drawer can be closed and opened for other files before this save finishes.
+  const edited = files;
+  const progress = appToast.track(`Updating ${formatCount(edited.length, "track")}…`);
   try {
-    const patch = {
-      artist: patchFor("artist"),
-      album: patchFor("album"),
-      title: patchFor("title"),
-    };
-    let succeeded = 0;
+    const patch = buildPatch();
+    const updatedIds: string[] = [];
     let failed = 0;
     const chunks = chunkArray(
-      files.map((file) => file.fileId),
+      edited.map((file) => file.fileId),
       BULK_CHUNK_SIZE,
     );
     for (const chunk of chunks) {
       try {
         const response = await bulkMutate({ fileIds: chunk, ...patch });
         for (const result of response.results) {
-          if (result.success) succeeded += 1;
+          if (result.success) updatedIds.push(result.fileId);
           else failed += 1;
         }
       } catch {
         failed += chunk.length;
       }
     }
+
+    const succeeded = updatedIds.length;
     if (failed === 0) {
       progress.succeed(`Updated ${formatCount(succeeded, "track")}`);
     } else if (succeeded === 0) {
@@ -182,7 +197,7 @@ const onSubmit = async () => {
         `${formatCount(failed, "track")} kept their old details.`,
       );
     }
-    emit("applied");
+    emit("applied", { fileIds: updatedIds, patch }, edited);
   } catch (error) {
     progress.fail("Couldn't update the selected tracks", error);
   } finally {
