@@ -199,7 +199,8 @@ Library
   Home, Files, Notes, Photos, Tags, Access history, Trash
 
 Media (only when streaming is enabled)
-  Overview, Music, Videos, Playlists, Listening stats, Playback history, Conversions
+  Overview, Music, Videos, Playlists, Listening stats, Playback history
+  (Conversions opens from the Music and Videos toolbars)
 
 Admin (admins only)
   System vitals (the landing page; service dashboards open from it), Incidents,

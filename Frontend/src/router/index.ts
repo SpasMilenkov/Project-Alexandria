@@ -331,7 +331,7 @@ const router = createRouter({
         requiresAdmin: false,
         requiresAuth: true,
         siteIcon: "jobs",
-        title: "Transcoding jobs",
+        title: "Conversions",
       },
       name: "transpilation-jobs",
       path: "/streaming/jobs",

@@ -5,7 +5,7 @@ description: Your self-hosted music and video player, playlists, lyrics, playbac
 
 import { Aside } from '@astrojs/starlight/components';
 
-Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats**, **Playback history** and **Conversions**.
+Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats** and **Playback history**.
 
 <Aside type="caution">
   Streaming is optional. If your sidebar has no **Media** section, or **Overview** says "Media streaming is unavailable", the operator has it disabled (`STREAMING_ENABLED`). You can still browse and manage your files.
@@ -21,7 +21,7 @@ Media only appears in **Music** and **Videos** once it has been **converted** in
 - In a file's **Versions** list, the arrows icon queues a conversion for one version and lets you pick the qualities.
 - Until one of those has run, the library shows "Nothing to play yet" with three steps: **Upload**, **Convert**, **Play**.
 
-The **Conversions** page (`/streaming/jobs`, "Transcoding jobs") lists your jobs with their status (**Queued**, **Partial**, **Processing**, **Ready**, **Failed**, **Cancelled**), filters for **Video** or **Audio** and for dates and retry counts, and updates live. An empty library also shows a small explainer of how a folder rule ("transcode rule") prepares media for streaming.
+The **Conversions** button at the top of **Music** and **Videos** opens a page (`/streaming/jobs`) that lists your files with their status (**Failed**, **Converting**, **Waiting**, **Ready**, **Cancelled**) and updates while files are converting. Failed files come first, followed by the ones still converting or waiting. You can show only one status, only **Music** or **Video**, or only files added in a certain period. An empty library also shows a small explainer of how a folder rule ("transcode rule") prepares media for streaming.
 
 ## Overview
 
@@ -34,7 +34,7 @@ The **Conversions** page (`/streaming/jobs`, "Transcoding jobs") lists your jobs
 - Search at the top finds tracks, and its results can all be added to the queue with **Enqueue all**.
 - Click a card to play it. Its right-click menu offers **Play**, **Add to queue** or **Remove from queue**, **Add to playlist…** and **Edit metadata…** (title, artist and album).
 - **Select files** turns on selection, with **Select all loaded** and **Edit metadata** to change several tracks at once. Right-clicking a selected track acts on the whole selection.
-- The grid/list buttons switch the layout.
+- The **Conversions** button shows what is still being prepared, and the grid/list buttons switch the layout.
 - A track's **Track details** page (`/streaming/track/...`) shows its artwork and metadata, and has **Edit details** (title, artist, album, year), **Change cover**, tags, and a link to its audio analysis.
 
 ### The player

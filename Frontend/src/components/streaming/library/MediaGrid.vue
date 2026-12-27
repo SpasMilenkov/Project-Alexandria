@@ -81,6 +81,15 @@
               <UIcon v-else name="i-lucide-refresh-cw" class="size-4.5" />
             </button>
 
+            <RouterLink
+              to="/streaming/jobs"
+              class="flex size-9 items-center justify-center rounded-md text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-black/[0.04] dark:hover:bg-white/[0.06] transition-all duration-150"
+              aria-label="Conversions"
+              title="Conversions"
+            >
+              <UIcon name="i-lucide-layers" class="size-4.5" />
+            </RouterLink>
+
             <div
               class="inline-flex items-center gap-0.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.05] p-0.5"
             >

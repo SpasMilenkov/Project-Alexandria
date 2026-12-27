@@ -51,6 +51,7 @@ describe("sidebar navigation", () => {
     expect(activeLabels("history")).toEqual(["media:Playback history"]);
     expect(activeLabels("playlist-details")).toEqual(["media:Playlists"]);
     expect(activeLabels("note-editor")).toEqual(["library:Notes"]);
+    expect(activeLabels("transpilation-jobs")).toEqual(["media:Overview"]);
   });
 
   it("highlights nothing for pages outside the sidebar", () => {

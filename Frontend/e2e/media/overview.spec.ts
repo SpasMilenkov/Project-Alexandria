@@ -176,7 +176,6 @@ test("desktop Media section collapses to the current page and remembers its stat
     "Playlists",
     "Listening stats",
     "Playback history",
-    "Conversions",
   ]) {
     await expect(navigation.getByRole("link", { name, exact: true })).toBeVisible();
   }

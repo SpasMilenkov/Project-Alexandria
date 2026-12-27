@@ -45,7 +45,8 @@ const MEDIA_ITEMS: SidebarItem[] = [
     label: "Overview",
     icon: "i-lucide-circle-play",
     to: "/media",
-    activeRoutes: ["media-overview"],
+    // Conversions opens from both the Music and Videos toolbars, so neither can claim it.
+    activeRoutes: ["media-overview", "transpilation-jobs"],
   },
   {
     label: "Music",
@@ -71,12 +72,6 @@ const MEDIA_ITEMS: SidebarItem[] = [
     icon: "i-lucide-history",
     to: "/streaming/history",
     activeRoutes: ["history"],
-  },
-  {
-    label: "Conversions",
-    icon: "i-lucide-layers",
-    to: "/streaming/jobs",
-    activeRoutes: ["transpilation-jobs"],
   },
 ];
 
