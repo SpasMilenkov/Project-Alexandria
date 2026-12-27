@@ -11,6 +11,7 @@ import { useFloatingPlayer } from "@/composables/useFloatingPlayer";
 import { usePlayerControls } from "@/composables/usePlayerControls";
 import { usePlayerModeTransition } from "@/composables/usePlayerModeTransition";
 import { useSeekScrub } from "@/composables/useSeekScrub";
+import { useVolumePopout } from "@/composables/useVolumePopout";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { percentOf } from "@/utils/math";
@@ -18,6 +19,8 @@ import { percentOf } from "@/utils/math";
 import PlayerArtwork from "./PlayerArtwork.vue";
 import PlayerQueue from "./PlayerQueue.vue";
 import PlayerSettings from "./PlayerSettings.vue";
+import VolumeBubble from "./VolumeBubble.vue";
+import VolumeLevel from "./VolumeLevel.vue";
 
 const router = useRouter();
 const store = usePlayerStore();
@@ -76,7 +79,8 @@ const shuffleTitle = computed(() => {
   return `Shuffle ${label}`;
 });
 
-const { playIcon, playLabel, muteLabel, volumeIcon, toggleMute } = usePlayerControls();
+const { playIcon, playLabel, muteLabel, volumeIcon, toggleMute, nudgeVolume, onVolumeWheel } =
+  usePlayerControls();
 
 const repeatIcon = computed(() => {
   if (repeatMode.value === "one") return "i-lucide-repeat-1";
@@ -114,13 +118,11 @@ const onVolumeInput = (e: Event) => {
   store.setVolume(Number((e.target as HTMLInputElement).value));
 };
 
-// The compact slider lives in a portal that closes when the mute button loses focus,
-// so the button itself takes the arrow keys.
-const VOLUME_KEY_STEP = 0.05;
+const volumeRef = ref<HTMLDivElement | null>(null);
+const volumeShown = useVolumePopout(volumeRef);
 
-const nudgeVolume = (delta: number) => {
-  store.setVolume(volume.value + delta);
-};
+// The handle is 12px wide and stays inside the track at both ends.
+const volumeHandleLeft = computed(() => `calc(6px + ${volume.value} * (100% - 12px))`);
 
 const activeFileName = computed(
   () => activeFile.value?.title ?? activeFile.value?.fileName ?? null,
@@ -478,7 +480,14 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
 
           <div class="flex items-center justify-end gap-2">
             <div class="flex items-center gap-0.5 rounded-full bg-gray-500/10 px-1">
-              <div class="flex items-center flex-shrink-0" :class="{ 'pr-1': !isCompactVolume }">
+              <div
+                ref="volumeRef"
+                class="flex items-center flex-shrink-0"
+                :class="{ 'pr-1': !isCompactVolume }"
+                @wheel="onVolumeWheel"
+              >
+                <!-- The compact slider lives in a portal that closes when the mute button loses
+                     focus, so the button itself takes the arrow keys. -->
                 <UPopover
                   mode="hover"
                   :open="volumePopoverOpen"
@@ -496,14 +505,17 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
                     :title="muteLabel"
                     :aria-label="muteLabel"
                     @click="toggleMute"
-                    @keydown.up.prevent="nudgeVolume(VOLUME_KEY_STEP)"
-                    @keydown.down.prevent="nudgeVolume(-VOLUME_KEY_STEP)"
+                    @keydown.up.prevent="nudgeVolume(1)"
+                    @keydown.down.prevent="nudgeVolume(-1)"
                   >
                     <UIcon :name="volumeIcon" class="w-5 h-5" />
                   </button>
 
                   <template #content>
-                    <div class="flex flex-col items-center gap-2 px-2 pt-4 pb-3">
+                    <div
+                      class="flex flex-col items-center gap-2 px-2 pt-4 pb-3"
+                      @wheel="onVolumeWheel"
+                    >
                       <!-- Rotated rather than writing-mode, so the shared track and thumb styles apply as-is. -->
                       <div class="relative w-6 h-28">
                         <input
@@ -520,25 +532,50 @@ watch(playerMode, (m) => store.setPlayerMode(m), { immediate: true });
                           @input="onVolumeInput"
                         />
                       </div>
-                      <span class="text-xs tabular-nums text-gray-600 dark:text-gray-400">
-                        {{ Math.round(volume * 100) }}
-                      </span>
+                      <!-- Wide enough for 100%, so the popover never changes size. -->
+                      <VolumeLevel
+                        :volume="volume"
+                        class="w-12 text-lg text-gray-900 dark:text-gray-100"
+                      />
                     </div>
                   </template>
                 </UPopover>
-                <input
-                  v-if="!isCompactVolume"
-                  type="range"
-                  class="audio-player-range volume-slider w-24 flex-shrink-0"
-                  :style="{ '--player-range-fill': `${volume * 100}%` }"
-                  :min="0"
-                  :max="1"
-                  :step="0.02"
-                  :value="volume"
-                  aria-label="Volume"
-                  :aria-valuetext="`${Math.round(volume * 100)} percent`"
-                  @input="onVolumeInput"
-                />
+                <div v-if="!isCompactVolume" class="relative flex w-24 flex-shrink-0">
+                  <input
+                    type="range"
+                    class="audio-player-range volume-slider w-full"
+                    :style="{ '--player-range-fill': `${volume * 100}%` }"
+                    :min="0"
+                    :max="1"
+                    :step="0.02"
+                    :value="volume"
+                    aria-label="Volume"
+                    :aria-valuetext="`${Math.round(volume * 100)} percent`"
+                    @input="onVolumeInput"
+                  />
+                  <!-- The card clips what leaves it, so the bubble floats above the page and is
+                       tied to a point that follows the slider handle. -->
+                  <UTooltip
+                    :open="volumeShown"
+                    :content="{ side: 'top', sideOffset: 7, updatePositionStrategy: 'always' }"
+                    :ui="{
+                      content:
+                        'pointer-events-none h-auto overflow-visible rounded-none bg-transparent p-0 shadow-none ring-0',
+                    }"
+                  >
+                    <span
+                      class="pointer-events-none absolute top-0 size-px"
+                      :style="{ left: volumeHandleLeft }"
+                    />
+
+                    <template #content>
+                      <VolumeBubble
+                        :volume="volume"
+                        class="border border-gray-200/70 text-gray-900 frosted-glass glass-surface-strong dark:border-gray-700/70 dark:text-gray-100"
+                      />
+                    </template>
+                  </UTooltip>
+                </div>
               </div>
 
               <PlayerQueue />

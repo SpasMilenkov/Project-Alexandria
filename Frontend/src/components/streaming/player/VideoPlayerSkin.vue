@@ -5,12 +5,14 @@ import { storeToRefs } from "pinia";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
+import VolumeBubble from "@/components/streaming/player/VolumeBubble.vue";
 import VideoAutoplayCard from "@/components/streaming/video/VideoAutoplayCard.vue";
 import VideoSeekBar from "@/components/streaming/video/VideoSeekBar.vue";
 import VideoSettingsMenu from "@/components/streaming/video/VideoSettingsMenu.vue";
 import { usePlayerControls } from "@/composables/usePlayerControls";
 import { useVideoSurface } from "@/composables/useSharedVideo";
 import { useVideoFullscreen } from "@/composables/useVideoFullscreen";
+import { useVolumePopout } from "@/composables/useVolumePopout";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 
@@ -97,7 +99,7 @@ const syncBuffered = () => {
 watch(video, syncBuffered, { immediate: true });
 useEventListener(video, ["progress", "timeupdate"], syncBuffered);
 
-const { playLabel, muteLabel, volumeIcon, toggleMute, seekTo } = usePlayerControls();
+const { playLabel, muteLabel, volumeIcon, toggleMute, onVolumeWheel, seekTo } = usePlayerControls();
 
 const seekBy = (delta: number) => {
   seekTo(currentTime.value + delta);
@@ -167,6 +169,9 @@ const onVolumeInput = (event: Event) => {
   store.setVolume(Number((event.target as HTMLInputElement).value));
 };
 
+const volumeRef = ref<HTMLDivElement | null>(null);
+const volumeShown = useVolumePopout(volumeRef);
+
 // Settings menu
 
 const settingsOpen = ref(false);
@@ -215,6 +220,12 @@ const wakeChrome = () => {
   idleTimer = setTimeout(() => {
     pointerActive.value = false;
   }, CHROME_IDLE_MS);
+};
+
+// Turning the wheel does not move the pointer, so without this the bar would hide mid-scroll.
+const onVolumeBarWheel = (event: WheelEvent) => {
+  wakeChrome();
+  onVolumeWheel(event);
 };
 
 const chromeShown = computed(
@@ -455,7 +466,7 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
               <UIcon name="i-lucide-skip-forward" class="h-5 w-5 icon-solid" />
             </button>
 
-            <div class="vps-volume">
+            <div ref="volumeRef" class="vps-volume" @wheel="onVolumeBarWheel">
               <button
                 type="button"
                 class="vps-btn"
@@ -477,8 +488,16 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
                   :value="volume"
                   class="vps-volume-input"
                   aria-label="Volume"
+                  :aria-valuetext="`${Math.round(volume * 100)} percent`"
                   @input="onVolumeInput"
                 />
+                <div
+                  class="vps-volume-popout"
+                  :class="{ 'vps-volume-popout-on': volumeShown }"
+                  :style="{ left: `${volume * 100}%` }"
+                >
+                  <VolumeBubble :volume="volume" class="vps-volume-bubble" />
+                </div>
               </div>
             </div>
 
@@ -869,6 +888,26 @@ defineExpose({ toggleFullscreen, toggleMute, seekBy });
 .vps-volume {
   display: flex;
   align-items: center;
+}
+
+/* Above the slider handle. It stays inside the player, or fullscreen would hide it. */
+.vps-volume-popout {
+  position: absolute;
+  bottom: calc(100% + 0.25rem);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 100ms ease-out;
+}
+
+.vps-volume-popout-on {
+  opacity: 1;
+}
+
+.vps-volume-bubble {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #18181b;
+  color: #fff;
 }
 
 .vps-volume-slider {
