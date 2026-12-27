@@ -246,6 +246,8 @@ public class JobRepository(AlexandriaDbContext context) : IJobRepository
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(j => j.Status, JobStatus.Failed)
                 .SetProperty(j => j.ErrorDetail, errorDetail)
+                // Left from an earlier run, the start time would make this failure look days long.
+                .SetProperty(j => j.StartedAt, (DateTime?)null)
                 .SetProperty(j => j.CompletedAt, now)
                 .SetProperty(j => j.UpdatedAt, now), ct);
 

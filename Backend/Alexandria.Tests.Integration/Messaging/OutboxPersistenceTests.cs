@@ -300,4 +300,30 @@ public class OutboxPersistenceTests(DatabaseFixture fixture) : IAsyncLifetime
         (await db.Jobs.SingleAsync(j => j.Id == queued.Id, Ct)).Status.Should().Be(JobStatus.Failed);
         (await db.Jobs.SingleAsync(j => j.Id == processing.Id, Ct)).Status.Should().Be(JobStatus.Processing);
     }
+
+    [Fact]
+    public async Task fail_if_queued_drops_the_start_time_of_an_earlier_run()
+    {
+        var requeued = new JobBuilder()
+            .WithStatus(JobStatus.Queued)
+            .WithUser(_userId)
+            .WithStartedAt(DateTime.UtcNow.AddDays(-3))
+            .Build();
+
+        await using (var db = fixture.CreateDbContext())
+        {
+            db.Jobs.Add(requeued);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        await using var scope = _provider.CreateAsyncScope();
+        var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        (await unitOfWork.Jobs.FailIfQueuedAsync(requeued.Id, "parked", Ct)).Should().BeTrue();
+
+        await using var check = fixture.CreateDbContext();
+        var failed = await check.Jobs.SingleAsync(j => j.Id == requeued.Id, Ct);
+        failed.StartedAt.Should().BeNull();
+        failed.CompletedAt.Should().NotBeNull();
+    }
 }
