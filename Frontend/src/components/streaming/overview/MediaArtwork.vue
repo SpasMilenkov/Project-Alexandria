@@ -85,8 +85,14 @@ const isPending = computed(
     skeleton && showArtwork.value && !thumbnail.thumbnailLoaded.value && !firstAttemptFailed.value,
 );
 
+// The skeleton stays under the artwork while it fades in. Switching to the generated cover for
+// that moment would flash its colors.
+const showsSkeleton = computed(
+  () => skeleton && showArtwork.value && !artworkSettled.value && !firstAttemptFailed.value,
+);
+
 const coverStyle = computed(() => {
-  if (isPending.value) return undefined;
+  if (showsSkeleton.value) return undefined;
   if (showArtwork.value && thumbnail.thumbnailLoaded.value && artworkSettled.value)
     return undefined;
   return { background: cover.value.background };
@@ -137,7 +143,10 @@ watch(
     class="block overflow-hidden"
     :class="[
       floating ? 'absolute' : 'relative',
-      { 'animate-pulse bg-gray-500/15 motion-reduce:animate-none': isPending },
+      {
+        'bg-gray-500/15': showsSkeleton,
+        'animate-pulse motion-reduce:animate-none': isPending,
+      },
     ]"
     :style="coverStyle"
   >

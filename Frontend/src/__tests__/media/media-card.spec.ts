@@ -70,6 +70,43 @@ const makeFile = (fileId: string, currentVersionId = "version-1"): MediaFileDto 
 
 enableAutoUnmount(afterEach);
 
+describe("MediaCard right-click menu", () => {
+  interface MenuItem {
+    label: string;
+    onSelect: () => void;
+  }
+
+  const mountMenu = (props: { file: MediaFileDto; selectedCount?: number }) => {
+    const wrapper = shallowMount(MediaCard, {
+      props: { ...props, viewMode: "list" },
+      global: { plugins: [createPinia()], renderStubDefaultSlot: true },
+    });
+    const menu = wrapper.findComponent({ name: "ContextMenu" });
+    const items = (menu.props("items") as MenuItem[][]).flat();
+
+    return { items, wrapper };
+  };
+
+  it("offers metadata editing for songs and videos", () => {
+    const song = makeFile("song");
+    const video = { ...makeFile("film"), isVideo: true, mimeType: "video/mp4" };
+
+    for (const file of [song, video]) {
+      const { items, wrapper } = mountMenu({ file });
+
+      items.find((item) => item.label === "Edit metadata…")?.onSelect();
+
+      expect(wrapper.emitted("editMetadata")).toEqual([[file]]);
+    }
+  });
+
+  it("names how many files an edit covers", () => {
+    const { items } = mountMenu({ file: makeFile("song"), selectedCount: 3 });
+
+    expect(items.map((item) => item.label)).toContain("Edit metadata of 3 songs…");
+  });
+});
+
 describe.each(["list", "grid"] as const)("MediaCard %s artwork", (viewMode) => {
   beforeEach(() => {
     vi.useFakeTimers();

@@ -146,7 +146,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="flex min-h-full w-full flex-col gap-4 p-4">
+  <div class="flex min-h-full w-full flex-col gap-4 p-3">
     <header
       class="flex shrink-0 items-center gap-2.5 rounded-xl border border-gray-200/70 px-4 py-3 frosted-glass glass-surface-strong md:px-5 dark:border-gray-700/70"
     >
@@ -222,7 +222,9 @@ onUnmounted(() => {
       @select="playInLibrary"
     />
 
+    <!-- The grid brings its own page padding, which would indent it next to the cards above. -->
     <MediaGrid
+      class="-m-3"
       mediaType="video"
       :empty-message="!libraryEmpty"
       :class="{ 'flex-1': libraryEmpty }"
@@ -247,25 +249,11 @@ onUnmounted(() => {
   display: grid;
   gap: 1rem;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "player"
-    "info"
-    "rail";
 }
 
-.video-area-player {
-  grid-area: player;
-  min-width: 0;
-}
-
-.video-area-info {
-  grid-area: info;
-  min-width: 0;
-  align-self: start;
-}
-
+.video-area-player,
+.video-area-info,
 .video-area-rail {
-  grid-area: rail;
   min-width: 0;
 }
 
@@ -275,8 +263,9 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
+/* Theatre keeps the stacked layout: beside the short details card, the list would leave a hole. */
 @media (min-width: 1280px) {
-  .video-layout {
+  .video-layout:not(.video-layout-theatre) {
     grid-template-columns: minmax(0, 1fr) 360px;
     grid-template-areas:
       "player rail"
@@ -284,32 +273,26 @@ onUnmounted(() => {
     grid-template-rows: auto 1fr;
   }
 
+  .video-layout:not(.video-layout-theatre) .video-area-player {
+    grid-area: player;
+  }
+
+  .video-layout:not(.video-layout-theatre) .video-area-info {
+    grid-area: info;
+    align-self: start;
+  }
+
   /* Beside the player the list takes the column's height instead of setting it. */
-  .video-area-rail {
+  .video-layout:not(.video-layout-theatre) .video-area-rail {
+    grid-area: rail;
     position: relative;
     min-height: 20rem;
   }
 
-  .video-rail-inner {
+  .video-layout:not(.video-layout-theatre) .video-rail-inner {
     position: absolute;
     inset: 0;
     max-height: none;
-  }
-
-  .video-layout-theatre {
-    grid-template-areas:
-      "player player"
-      "info rail";
-  }
-
-  .video-layout-theatre .video-area-rail {
-    position: static;
-    min-height: 0;
-  }
-
-  .video-layout-theatre .video-rail-inner {
-    position: static;
-    max-height: 32rem;
   }
 }
 </style>

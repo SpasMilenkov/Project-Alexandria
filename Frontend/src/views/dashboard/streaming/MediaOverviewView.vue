@@ -10,7 +10,7 @@ const streamingEnabled = import.meta.env.VITE_STREAMING_ENABLED === "true";
 </script>
 
 <template>
-  <main class="w-full px-4 py-6 md:px-6 md:py-8" aria-labelledby="media-title">
+  <main class="w-full p-3" aria-labelledby="media-title">
     <template v-if="streamingEnabled">
       <MediaOverviewContent v-if="userId" :key="userId" :user-id="userId" />
     </template>

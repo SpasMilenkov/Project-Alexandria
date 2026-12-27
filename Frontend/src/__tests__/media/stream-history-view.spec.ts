@@ -8,6 +8,12 @@ const mocks = vi.hoisted(() => ({ history: vi.fn() }));
 
 vi.mock("@/queries/streaming", () => ({ getHistory: mocks.history }));
 
+vi.mock("@/composables/useAppToast", () => ({ useAppToast: () => ({}) }));
+
+vi.mock("@/stores/stream-player", () => ({
+  usePlayerStore: () => ({ activeFile: null, isPlaying: false, orderBusy: false }),
+}));
+
 vi.mock("@pinia/colada", () => ({
   useQuery: (options: () => unknown) => {
     watchEffect(options);
@@ -37,19 +43,23 @@ vi.mock("@pinia/colada", () => ({
       error: ref<unknown>(null),
       isLoading: ref(false),
       isPending: ref(false),
+      isPlaceholderData: ref(false),
       refetch: vi.fn(),
     };
   },
 }));
+
+// jsdom does not implement scrolling.
+Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { value: vi.fn() });
 
 const mountHistory = () =>
   mount(StreamHistoryView, {
     global: {
       stubs: {
         Button: { template: "<button><slot /></button>" },
-        Badge: { template: "<span><slot /></span>" },
-        Collapsible: { template: "<section><slot /><slot name='content' /></section>" },
         Icon: true,
+        MediaArtwork: { template: "<span><slot /></span>" },
+        RouterLink: { template: "<a><slot /></a>" },
       },
     },
   });
@@ -59,11 +69,9 @@ describe("stream history qualified plays", () => {
     const wrapper = mountHistory();
 
     try {
-      expect(wrapper.text()).toContain("Played");
-      expect(wrapper.text()).toContain("Times played");
-      expect(wrapper.text()).toContain("Last played");
-      expect(wrapper.text()).not.toContain("Completed");
-      expect(wrapper.text()).not.toContain("Times completed");
+      expect(wrapper.text()).toContain("1 play");
+      expect(wrapper.text()).toContain("30s listened");
+      expect(wrapper.text()).not.toMatch(/completed/iu);
     } finally {
       wrapper.unmount();
     }
@@ -80,7 +88,7 @@ describe("stream history qualified plays", () => {
       expect(mocks.history).toHaveBeenLastCalledWith({
         qualified: true,
         page: 1,
-        pageSize: 20,
+        pageSize: 50,
       });
     } finally {
       wrapper.unmount();

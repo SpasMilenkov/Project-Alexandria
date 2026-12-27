@@ -11,7 +11,11 @@ import ListeningRecaps from "@/components/streaming/wrapped/recaps/ListeningReca
 import MonthlyRecapCard from "@/components/streaming/wrapped/recaps/MonthlyRecapCard.vue";
 import RecapLandscape from "@/components/streaming/wrapped/recaps/RecapLandscape.vue";
 import { HomeRecapPeriod } from "@/enums/home-widget";
-import { annualRecapHeaders, annualRecapMonths } from "@/features/wrapped/listening/recaps";
+import {
+  annualRecapHeaders,
+  annualRecapMonths,
+  newWrappedYear,
+} from "@/features/wrapped/listening/recaps";
 import { wrappedMonth, wrappedMonthLabel, wrappedMonthRange } from "@/features/wrapped/month";
 
 const api = vi.hoisted(() => ({
@@ -175,6 +179,18 @@ describe("annual recap overview", () => {
         (row) => row.id,
       ),
     ).toEqual([`recap-${year - 1}`, `recap-${year - 2}`]);
+  });
+
+  it("announces last year's Wrapped for a month, until it has been seen", () => {
+    const headers = [header(2026), header(2025)];
+    const soon = new Date("2027-01-03T12:00:00Z");
+
+    expect(newWrappedYear(headers, soon, 0)).toBe(2026);
+    expect(newWrappedYear(headers, soon, 2025)).toBe(2026);
+    expect(newWrappedYear(headers, soon, 2026)).toBeNull();
+    expect(newWrappedYear(headers, new Date("2027-02-10T12:00:00Z"), 0)).toBeNull();
+    expect(newWrappedYear([header(2025)], soon, 0)).toBeNull();
+    expect(newWrappedYear([], soon, 0)).toBeNull();
   });
 
   it("keeps month positions, zero months and exact supplied totals", () => {

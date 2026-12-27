@@ -7,32 +7,42 @@ import { useExplorerReveal } from "@/composables/useExplorerReveal";
 
 const file = (fileId: string) => ({ fileId }) as FileResult;
 
-interface Setup {
+interface Explorer {
   currentDirId: Ref<string | null>;
   filesList: Ref<FileResult[]>;
   hasNext: Ref<boolean>;
+  isPageLoading: Ref<boolean>;
   loadMoreFiles: ReturnType<typeof vi.fn>;
+  reveal: ReturnType<typeof useExplorerReveal>;
   select: ReturnType<typeof vi.fn>;
 }
 
-const setup = (startDir: string | null = "folder"): Setup => {
+const setupExplorer = (startDir: string | null = "folder"): Explorer => {
   const currentDirId = ref<string | null>(startDir);
   const filesList = ref<FileResult[]>([]);
   const hasNext = ref(false);
+  const isPageLoading = ref(false);
   const loadMoreFiles = vi.fn();
   const select = vi.fn();
 
-  useExplorerReveal({
-    fileId: "target",
-    directoryId: "folder",
+  const reveal = useExplorerReveal({
     currentDirId,
     filesList,
     hasMoreFiles: () => hasNext.value,
+    isPageLoading: () => isPageLoading.value,
     loadMoreFiles,
     select,
   });
 
-  return { currentDirId, filesList, hasNext, loadMoreFiles, select };
+  return { currentDirId, filesList, hasNext, isPageLoading, loadMoreFiles, reveal, select };
+};
+
+const setup = (startDir: string | null = "folder"): Explorer => {
+  const explorer = setupExplorer(startDir);
+
+  explorer.reveal.revealFile({ directoryId: "folder", fileId: "target" });
+
+  return explorer;
 };
 
 describe("useExplorerReveal", () => {
@@ -98,6 +108,52 @@ describe("useExplorerReveal", () => {
     await nextTick();
 
     currentDirId.value = "folder";
+    filesList.value = [file("target")];
+    await nextTick();
+
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it("selects a file the open folder already lists right away", () => {
+    const { filesList, reveal, select } = setupExplorer();
+
+    filesList.value = [file("other"), file("target")];
+    reveal.revealFile({ directoryId: "folder", fileId: "target" });
+
+    expect(select).toHaveBeenCalledWith("target");
+  });
+
+  it("waits for a page already on its way instead of skipping it", async () => {
+    const { filesList, hasNext, isPageLoading, loadMoreFiles, reveal, select } = setupExplorer();
+
+    hasNext.value = true;
+    isPageLoading.value = true;
+    filesList.value = [file("other")];
+    reveal.revealFile({ directoryId: "folder", fileId: "target" });
+
+    expect(loadMoreFiles).not.toHaveBeenCalled();
+
+    isPageLoading.value = false;
+    filesList.value = [file("other"), file("target")];
+    await nextTick();
+
+    expect(select).toHaveBeenCalledWith("target");
+  });
+
+  it("follows only the latest file", async () => {
+    const { filesList, reveal, select } = setup();
+
+    reveal.revealFile({ directoryId: "folder", fileId: "newer" });
+    filesList.value = [file("target"), file("newer")];
+    await nextTick();
+
+    expect(select).toHaveBeenCalledExactlyOnceWith("newer");
+  });
+
+  it("leaves the selection alone once cancelled", async () => {
+    const { filesList, reveal, select } = setup();
+
+    reveal.cancelReveal();
     filesList.value = [file("target")];
     await nextTick();
 

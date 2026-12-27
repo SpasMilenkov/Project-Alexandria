@@ -80,6 +80,8 @@ export interface StreamHistoryResponse {
   album?: string | null;
   duration?: number | null;
   isVideo?: boolean | null;
+  currentVersionId?: string | null;
+  coverUpdatedAt?: string | null;
   positionSeconds: number;
   maxPositionReachedSeconds: number;
   totalListenedSeconds: number;

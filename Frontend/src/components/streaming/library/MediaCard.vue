@@ -126,6 +126,12 @@ const playlistItems = computed((): ContextMenuItem[] => {
   ];
 });
 
+const editLabel = computed(() => {
+  if (selectedCount <= 1) return "Edit metadata…";
+
+  return `Edit metadata of ${formatCount(selectedCount, isVideo.value ? "video" : "song")}…`;
+});
+
 const contextItems = computed((): ContextMenuItem[][] => [
   [
     {
@@ -148,10 +154,18 @@ const contextItems = computed((): ContextMenuItem[][] => [
         },
     ...playlistItems.value,
   ],
+  [
+    {
+      label: editLabel.value,
+      icon: "i-lucide-pencil",
+      onSelect: () => emit("editMetadata", file),
+    },
+  ],
 ]);
 
 const emit = defineEmits<{
   addToPlaylist: [file: MediaFileDto];
+  editMetadata: [file: MediaFileDto];
   info: [file: MediaFileDto];
   select: [file: MediaFileDto];
   toggle: [file: MediaFileDto, event: MouseEvent];

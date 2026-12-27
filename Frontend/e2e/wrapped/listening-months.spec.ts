@@ -90,6 +90,7 @@ const openListening = async (
     holdCurrent?: boolean;
     failCurrent?: boolean;
     failArchive?: boolean;
+    archive?: object[];
   } = {},
 ) => {
   const now = options.now ?? currentDate;
@@ -110,7 +111,10 @@ const openListening = async (
     requests.push(url);
 
     if (url.pathname === "/api/stats/summaries") {
-      await route.fulfill({ status: options.failArchive ? 500 : 200, json: [] });
+      await route.fulfill({
+        status: options.failArchive ? 500 : 200,
+        json: options.archive ?? [],
+      });
     } else if (url.pathname === "/api/stats/wrapped") {
       const month = url.searchParams.get("from")!.slice(0, 7);
 
@@ -161,16 +165,19 @@ const openListening = async (
         },
       });
     } else {
-      const annual = recap(`${now.slice(0, 4)}-01`, now);
+      const from = url.searchParams.get("from") ?? now;
+      const to = url.searchParams.get("to");
+      const annual = recap(`${from.slice(0, 4)}-01`, now);
 
       await route.fulfill({
         json: {
           id: "annual",
           schemaVersion: 3,
           periodStart: annual.from,
-          periodEnd: now,
+          periodEnd: to ?? now,
           generatedAt: now,
-          isFinal: false,
+          // Only a year that is over is asked for with an end date.
+          isFinal: to !== null,
           payload: {
             type: "wrapped",
             deck: annual.deck,
@@ -262,6 +269,65 @@ test("recent months lead the page and open cached monthly recaps with annual acc
   await page.goBack();
   await page.getByRole("link", { name: "Open 2026 Wrapped", exact: true }).click();
   await expect(page.getByRole("heading", { name: "2026 Wrapped", exact: true })).toBeVisible();
+});
+
+test("the header opens playback history and the annual section opens this year", async ({
+  page,
+}) => {
+  await openListening(page);
+  await page
+    .getByRole("region", { name: "Your listening", exact: true })
+    .getByRole("link", { name: "Playback history", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/streaming\/history$/u);
+  await page.goBack();
+
+  const annual = page.getByRole("region", { name: "Annual Wrapped", exact: true });
+
+  await annual.getByRole("link", { name: "Open 2026 Wrapped", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "2026 Wrapped", exact: true })).toBeVisible();
+});
+
+test("a new annual Wrapped is announced at the top until it is opened or closed", async ({
+  page,
+}) => {
+  await openListening(page, {
+    now: "2026-01-03T12:00:00Z",
+    archive: [
+      {
+        id: "recap-2025",
+        kind: 0,
+        periodStart: "2025-01-01T00:00:00Z",
+        periodEnd: "2026-01-01T00:00:00Z",
+        generatedAt: "2026-01-01T06:00:00Z",
+        finalizedAt: "2026-01-01T06:00:00Z",
+        isFinal: true,
+        schemaVersion: 3,
+      },
+    ],
+  });
+
+  const notice = page.getByRole("region", { name: "New Wrapped", exact: true });
+  const pastYear = page.getByRole("article", { name: "2025 Wrapped", exact: true });
+
+  await expect(notice).toContainText("Your 2025 Wrapped is ready");
+  await notice.getByRole("link", { name: "Open", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "2025 Wrapped", exact: true })).toBeVisible();
+  await expect(page.getByText("Final record", { exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(pastYear).toBeVisible();
+  await expect(notice).toHaveCount(0);
+
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage))
+      if (key.startsWith("alexandria:wrapped-seen:")) localStorage.removeItem(key);
+  });
+  await page.reload();
+  await notice.getByRole("button", { name: "Dismiss", exact: true }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(pastYear).toBeVisible();
+  await expect(notice).toHaveCount(0);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {

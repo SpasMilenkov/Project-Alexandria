@@ -13,12 +13,14 @@
           </p>
         </div>
 
-        <p
-          v-if="!isPending && !visibleError && !authWaiting"
-          class="text-xs text-gray-600 tabular-nums dark:text-gray-400"
+        <UButton
+          :to="`/stats/wrapped/${currentYear}`"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-gift"
+          class="rounded-full px-4"
+          >Open {{ currentYear }} Wrapped</UButton
         >
-          {{ formatCount(rows.length, "recap") }}
-        </p>
       </header>
 
       <section aria-label="Past years">
@@ -84,7 +86,6 @@ import { wrappedMonth } from "@/features/wrapped/month";
 import { SUMMARY_KIND_WRAPPED, summaryYear } from "@/features/wrapped/summary";
 import { listSummaries } from "@/queries/stats";
 import { useAuthStore } from "@/stores/auth";
-import { formatCount } from "@/utils/count";
 
 const auth = useAuthStore();
 const { paletteStyle } = useWrappedPalette();

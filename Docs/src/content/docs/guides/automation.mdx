@@ -11,7 +11,7 @@ Some things are set per folder, some per account, some per installation. The tab
 
 | Automation | Where you set it | Who can set it |
 |---|---|---|
-| [Folder rules](#folder-rules) (convert to streamable, auto-tag) | **Files** → folder details → **Automation** | Any user, on their own folders |
+| [Folder rules](#folder-rules) (convert to streamable, auto-tag) | **Files** → right-click a folder → **Automation…** | Any user, on their own folders |
 | [Starter folders and rules](#starter-folders-during-the-welcome-tour) | **Welcome tour**, **Your library** and **Automation** steps | The new user, once |
 | [Auto-tagging behavior](#auto-tagging) | **Settings** → **Auto-tagging** | Any user, for their own account |
 | [Auto-tag one file now](#auto-tag-a-single-file) | File details → **Auto-tag** | Any user, on their own files |
@@ -26,7 +26,7 @@ Some things are set per folder, some per account, some per installation. The tab
 
 ## Folder Rules
 
-A **folder rule** tells Alexandria what to do with files that are uploaded into a folder. Rules live in an **Automation** section on the folder's details panel. The full concept (triggers, priority, inheritance) is covered in [Access Policies](/guides/access-policies/); this section walks through the clicks.
+A **folder rule** tells Alexandria what to do with files that are uploaded into a folder. To see a folder's rules, right-click it and choose **Automation…**. The same rules are in the **Automation** section of the folder's details panel. The full concept (triggers, priority, inheritance) is covered in [Access Policies](/guides/access-policies/); this section walks through the clicks.
 
 Folder rules are personal: you can only set them on folders you own, and they apply to your uploads. They do not need administrator rights.
 
@@ -34,9 +34,9 @@ Folder rules are personal: you can only set them on folders you own, and they ap
 
 <Steps>
 
-1. Open **Files** and find the folder. Right-click it (or open its menu) and choose **View details**. The keyboard shortcut is Alt+Enter.
+1. Open **Files** and find the folder. Right-click it (or open its menu) and choose **Automation…**.
 
-2. In the details panel, scroll to the **Automation** section. If the folder has nothing set up you will see "No automation configured". Choose **Set up automation**.
+2. If the folder has nothing set up you will see "No automation configured". Choose **Set up automation**.
 
 3. The section now shows "No rules yet". Choose **Add your first rule**. After the first rule, use **Add rule** in the section header.
 
@@ -98,7 +98,7 @@ When the installation supports streaming or auto-tagging, a following **Automati
 - Music and Movies show a **Streaming quality** row of buttons. Pick the qualities to produce. If you turn all of them off and nothing else is enabled for that folder, the tour asks you to pick at least one quality or turn the folder off.
 - Music also shows a **Tag genre and mood automatically** checkbox.
 
-Folders created with automation get the same kind of rules described above (Transcode first, Auto-tag after it, both re-running on new versions) with subfolders included. You can change everything later from the folder details panel. If neither streaming nor auto-tagging is enabled on the installation, the **Automation** step does not appear.
+Folders created with automation get the same kind of rules described above (Transcode first, Auto-tag after it, both re-running on new versions) with subfolders included. You can change everything later by right-clicking the folder and choosing **Automation…**. If neither streaming nor auto-tagging is enabled on the installation, the **Automation** step does not appear.
 
 ## Auto-Tagging
 
@@ -125,9 +125,9 @@ Tags you added or removed by hand are never affected by either switch. For how t
 
 Converting media into streamable qualities (transcoding) is what Transcode rules trigger. You can also watch and manage the work:
 
-- Open **Conversions** in the **Media** section of the sidebar. The page is titled **Transpilation Jobs**.
-- Each file shows its jobs with status (Queued, Partial, Processing, Ready, Failed, Cancelled) and the qualities being produced. Filter by status, by Video or Audio, and with **Filters** (created and completed dates, minimum retries). The page updates live while jobs run.
-- **Cancel** stops a queued or running job. **Requeue** (shown on Failed, Cancelled or Ready jobs) opens a small panel where you can choose qualities again, then queue the job anew.
+- Open **Music** or **Videos** and choose the **Conversions** button at the top.
+- Each row is one conversion with its qualities, its status (Failed, Converting, Waiting, Ready, Cancelled), how long it took and when it was added. Failed files come first and say what went wrong, and **Details** shows the full error. Filter by status, by Music or Video, and by when the file was **Added**. The page updates while files are converting.
+- **Cancel** stops a file that is waiting or converting. **Try again** restarts a failed one with the same qualities, and the button next to it lets you choose other qualities first. Ready and cancelled files have a **Convert again** button that does the same.
 
 ### Convert a file by hand
 

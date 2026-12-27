@@ -213,6 +213,7 @@ import { getLocalTimeZone, today } from "@internationalized/date";
 import { useQuery } from "@pinia/colada";
 import { watchDebounced } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
+import { useRoute } from "vue-router";
 
 import type { FileResult } from "@/api/file";
 
@@ -248,8 +249,19 @@ const GROUP_HEADING_CLASS =
 
 const toast = useAppToast("trash");
 
-const searchQuery = ref("");
-const debouncedSearch = ref("");
+const route = useRoute();
+
+// Opening a deleted item from the search brings its name along.
+const nameFromAddress = computed(() => {
+  const name = route.query.search;
+
+  if (typeof name === "string") return name;
+
+  return "";
+});
+
+const searchQuery = ref(nameFromAddress.value);
+const debouncedSearch = ref(nameFromAddress.value);
 const daysFilter = ref(DEFAULT_DAYS);
 const currentPage = ref(1);
 const selectedFiles = ref(new Set<string>());
@@ -455,6 +467,11 @@ const restoreSelected = async () => {
     toast.error(`Couldn't restore ${notRestored}`, firstFailure.reason);
   }
 };
+
+// Choosing Trash in the sidebar afterwards shows everything again.
+watch(nameFromAddress, (name) => {
+  searchQuery.value = name;
+});
 
 watchDebounced(
   searchQuery,

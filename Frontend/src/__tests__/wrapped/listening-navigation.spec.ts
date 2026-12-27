@@ -49,6 +49,10 @@ vi.mock("@/components/streaming/wrapped/listening/ListeningHero.vue", () => ({
   default: { template: "<section><h1>Your listening</h1></section>" },
 }));
 
+vi.mock("@/components/streaming/wrapped/listening/WrappedReadyNotice.vue", () => ({
+  default: { template: "<div />" },
+}));
+
 vi.mock("@/components/streaming/wrapped/recaps/ListeningRecaps.vue", async () => {
   const { onMounted } = await import("vue");
 

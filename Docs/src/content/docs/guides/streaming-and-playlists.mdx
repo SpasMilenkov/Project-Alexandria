@@ -1,11 +1,11 @@
 ---
 title: Streaming & Playlists
-description: Your self-hosted music and video player, playlists, lyrics, play history and listening recaps.
+description: Your self-hosted music and video player, playlists, lyrics, playback history and listening recaps.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats**, **Play history** and **Conversions**.
+Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats** and **Playback history**.
 
 <Aside type="caution">
   Streaming is optional. If your sidebar has no **Media** section, or **Overview** says "Media streaming is unavailable", the operator has it disabled (`STREAMING_ENABLED`). You can still browse and manage your files.
@@ -21,7 +21,7 @@ Media only appears in **Music** and **Videos** once it has been **converted** in
 - In a file's **Versions** list, the arrows icon queues a conversion for one version and lets you pick the qualities.
 - Until one of those has run, the library shows "Nothing to play yet" with three steps: **Upload**, **Convert**, **Play**.
 
-The **Conversions** page (`/streaming/jobs`, "Transcoding jobs") lists your jobs with their status (**Queued**, **Partial**, **Processing**, **Ready**, **Failed**, **Cancelled**), filters for **Video** or **Audio** and for dates and retry counts, and updates live. An empty library also shows a small explainer of how a folder rule ("transcode rule") prepares media for streaming.
+The **Conversions** button at the top of **Music** and **Videos** opens a page (`/streaming/jobs`) that lists your files with their status (**Failed**, **Converting**, **Waiting**, **Ready**, **Cancelled**) and updates while files are converting. Failed files come first, followed by the ones still converting or waiting. You can show only one status, only **Music** or **Video**, or only files added in a certain period. An empty library also shows a small explainer of how a folder rule ("transcode rule") prepares media for streaming.
 
 ## Overview
 
@@ -32,23 +32,23 @@ The **Conversions** page (`/streaming/jobs`, "Transcoding jobs") lists your jobs
 **Music** (`/streaming/music`) is a grid or list of your ready-to-stream audio.
 
 - Search at the top finds tracks, and its results can all be added to the queue with **Enqueue all**.
-- Click a card to play it. Its menu offers **Play**, **Add to queue** and **Remove from queue**.
-- **Select files** turns on selection, with **Select all loaded** and **Edit metadata** to change several tracks at once.
-- The lyrics button toggles the lyrics panel, and the grid/list buttons switch the layout.
+- Click a card to play it. Its right-click menu offers **Play**, **Add to queue** or **Remove from queue**, **Add to playlist…** and **Edit metadata…** (title, artist and album).
+- **Select files** turns on selection, with **Select all loaded** and **Edit metadata** to change several tracks at once. Right-clicking a selected track acts on the whole selection.
+- The **Conversions** button shows what is still being prepared, and the grid/list buttons switch the layout.
 - A track's **Track details** page (`/streaming/track/...`) shows its artwork and metadata, and has **Edit details** (title, artist, album, year), **Change cover**, tags, and a link to its audio analysis.
 
 ### The player
 
 The player follows you across every page, as a **docked strip** along the bottom or a small **mini player** you can drag; it snaps to the nearest corner when you let go. Use the picture-in-picture button to switch between them and the x (**Close player**) to dismiss it. Dismissing the player does not stop your queue: a **Resume music** button appears in the top bar to bring it back. On a phone the player collapses to a pill in the top bar that expands into a full player with tabs.
 
-Controls: previous, play or pause, next, a seek bar, **Shuffle**, **Repeat** (all or one), volume and mute, lyrics, a **Queue** button, and **Player settings**. Position is remembered, so a partly heard track resumes where you left it.
+Controls: previous, play or pause, next, a seek bar, **Shuffle**, **Repeat** (all or one), volume and mute, lyrics, a **Queue** button, and **Player settings**. Turn the mouse wheel over the volume control to change the level, here and in the video player. Position is remembered, so a partly heard track resumes where you left it.
 
 - **Queue**: "Next in queue" holds tracks you added by hand (**Clear queue** empties it), followed by "Next from" the library or playlist you are playing, with a shuffled marker. When playback ends you can press **Play again**.
 - **Player settings** has **Quality** (**Auto**, which adapts to your connection, or a specific bitrate or resolution), **Speed** (0.5x to 2x) and, for audio, **When a playlist ends**: **Stop**, **Continue with library shuffle** or **Return to what I was playing**.
 
 ### Lyrics
 
-When lyrics are enabled on your instance, the lyrics button opens a side panel that follows the song. It shows the states "Looking for lyrics", "No lyrics found" and "Couldn't fetch lyrics", with **Try again** and **Add manually** so you can paste your own. Lyrics are for audio only; videos show "No lyrics for videos". See the [Lyrics reference](/reference/lyrics/).
+When lyrics are enabled on your instance, the lyrics button on the player opens a side panel that follows the song. It shows the states "Looking for lyrics", "No lyrics found" and "Couldn't fetch lyrics", with **Try again** and **Add manually** so you can paste your own. Lyrics are for audio only; videos show "No lyrics for videos". See the [Lyrics reference](/reference/lyrics/).
 
 ## Video
 
@@ -69,16 +69,17 @@ Open a playlist to play it, **Shuffle** it, **Add all to queue**, **Edit playlis
 
 {/* TODO screenshot: playlist details */}
 
-## Play history
+## Playback history
 
-**Play history** (`/streaming/history`, "Stream history") lists what you played, newest first, and feeds "continue listening". Each entry shows **Resume at**, **Total listened**, **Times played** and **Last played**. A listen counts as **Played** once you have heard at least 30 seconds (or half of a track shorter than a minute); shorter ones are labelled **Brief listens**. Filter by **All**, **Brief listens** or **Played**.
+**Playback history** (`/streaming/history`) lists the songs and videos you played, grouped by day with the newest first. Each row shows how many times you played the file, how long you listened in total and when you last played it, and videos also show where you stopped. Press the cover to play it again. A listen counts as **Played** once you have heard at least 30 seconds (or half of a track shorter than a minute); shorter ones are labelled **Brief listen**. Filter by **All**, **Played** or **Brief listens**.
 
 ## Listening stats and Wrapped
 
-**Listening stats** (`/stats`) turns your play history into recaps. Once you have played something it shows:
+**Listening stats** (`/stats`) turns your listening history into recaps. Once you have played something it shows:
 
 - A **Your listening** summary (songs played, listening days) with **Play top songs**.
-- **Annual Wrapped**: one card per year. The current year reads "so far"; past years are final records. Open one for a full Wrapped page with year selector, a shareable image (**Export**, made on your device) and a palette switcher. Monthly recaps are listed alongside, each with tracks, artists and listening days.
+- **Annual Wrapped**: one card per finished year, and a button that opens the current year so far. Open one for a full Wrapped page with year selector, a shareable image (**Export**, made on your device) and a palette switcher. Monthly recaps are listed alongside, each with tracks, artists and listening days.
+- A notice at the top when last year's Wrapped is ready, usually on January 1. It stays for a month, or until you open that Wrapped or close the notice.
 - A **Listening timeline**: a day-by-day heat map you can step through year by year.
 
 Until you have played music the page shows a welcome page instead. The Home page's **Latest recap** and **Top songs** widgets show the same data.

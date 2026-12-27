@@ -111,9 +111,10 @@ These principles govern layout, spacing, and interaction design across the entir
 
 Use an 8px base grid throughout. Tailwind spacing map:
 - `gap-2` / `p-2` = 8px, tight inline spacing
+- `gap-3` / `p-3` = 12px, page padding and the gap between a page's panels
 - `gap-4` / `p-4` = 16px, default component padding
 - `gap-6` / `p-6` = 24px, section separation
-- `gap-8` / `p-8` = 32px, page-level breathing room
+- `gap-8` / `p-8` = 32px, space between large sections inside a panel
 
 Never mix arbitrary spacing values (`p-[13px]`) with the scale. Stick to the grid.
 
@@ -136,8 +137,11 @@ Constrain width only for running text (a note body reads best near 65 characters
 small form inside a card (`max-w-md`), never for the page itself.
 
 The sidebar is resizable (13 to 20rem, default 14rem) and collapses to a 4rem icon rail, so
-never assume its width. Add `px-6 py-5` to the content area and let each page control its own
-internal layout.
+never assume its width.
+
+The layout adds no padding, so each page's outer element sets `p-3` (12px), with `gap-3` between
+its panels. Keep to it at every screen size: with a different padding the content jumps when
+people switch pages. Only the full-page Wrapped views set their own.
 
 ### Information hierarchy
 
@@ -195,7 +199,8 @@ Library
   Home, Files, Notes, Photos, Tags, Access history, Trash
 
 Media (only when streaming is enabled)
-  Overview, Music, Videos, Playlists, Listening stats, Play history, Conversions
+  Overview, Music, Videos, Playlists, Listening stats, Playback history
+  (Conversions opens from the Music and Videos toolbars)
 
 Admin (admins only)
   System vitals (the landing page; service dashboards open from it), Incidents,

@@ -45,6 +45,29 @@ export default defineConfig(({ mode }) => {
           container: {
             base: "w-full max-w-(--ui-container) mx-auto px-4 sm:px-6 lg:px-8",
           },
+          // The accent marks today and the picked days only. Weekday letters and hover stay neutral,
+          // and days use the app's rounded squares instead of circles.
+          calendar: {
+            compoundVariants: [
+              {
+                class: {
+                  // The second half keeps the range preview tinted under the pointer.
+                  cellTrigger:
+                    "hover:not-data-selected:bg-elevated data-highlighted:hover:not-data-selected:bg-primary/20",
+                },
+                color: "primary",
+                variant: "solid",
+              },
+            ],
+            variants: {
+              color: {
+                primary: { headCell: "font-medium text-gray-600 dark:text-gray-400" },
+              },
+              view: {
+                day: { cellTrigger: "rounded-lg" },
+              },
+            },
+          },
           // Toasts are overlays, so they stay solid. Severity lives in the source tile and the
           // countdown bar, which follows the rounded corners instead of being clipped by them.
           toast: {

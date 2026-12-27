@@ -29,6 +29,7 @@ interface ExplorerMenuActions {
   deleteSelection: () => void;
   openDirectoryDetails: (directory: DirectorySummaryDto) => void;
   openDirectory: (directoryId: string) => void;
+  openAutomation: (directory: DirectorySummaryDto) => void;
   renameDirectory: (directoryId: string) => void;
   favoriteDirectory: (directory: DirectorySummaryDto) => void;
   favoriteSelection: () => void;
@@ -310,6 +311,11 @@ const buildDirectoryItems = (
           label: "Rename",
           kbds: ["R"],
           onSelect: () => actions.renameDirectory(target.id),
+        },
+        {
+          icon: "i-lucide-zap",
+          label: "Automation…",
+          onSelect: () => actions.openAutomation(target),
         },
       ],
       [

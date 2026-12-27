@@ -692,6 +692,7 @@ import { useRouter } from "vue-router";
 import type { DirectorySummaryDto } from "@/api/directory";
 import type { ExplorerItemKind } from "@/features/explorer/drag/geometry";
 import type { NavItem } from "@/types/nav-item";
+import type { SearchPreviewTarget } from "@/types/search-preview-target";
 
 import { type FileFavoriteResponse, type FileResult } from "@/api/file";
 import BlocksSpinner from "@/components/common/BlockSpinner.vue";
@@ -705,6 +706,7 @@ import ShareLinkModal from "@/components/dashboard/file-system/Modals/ShareLinkM
 import UpdateDirectoryModal from "@/components/dashboard/file-system/Modals/UpdateDirectoryModal.vue";
 import UpdateFileModal from "@/components/dashboard/file-system/Modals/UpdateFileModal.vue";
 import DirectoryTooltipCard from "@/components/dashboard/file-system/tooltip/DirectoryTooltipCard.vue";
+import FolderAutomationModal from "@/components/policy/FolderAutomationModal.vue";
 import AddToPlaylistModal from "@/components/streaming/playlist/AddToPlaylistModal.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useCreateNote } from "@/composables/useCreateNote";
@@ -1132,6 +1134,9 @@ const explorerMenuActions: ExplorerMenuActions = {
     if (!snap) return;
     openTransferModal("move", snap.fileIds, snap.directoryIds);
   },
+  openAutomation: (directory) => {
+    automationModal.open({ directoryId: directory.id, directoryName: directory.name });
+  },
   openDirectory: (directoryId) => handleNavigate(directoryId),
   openDirectoryDetails: (directory) => {
     activeDetailsDirectory.value = directory;
@@ -1357,7 +1362,7 @@ const updateDirectoryModal = useLazyModal<{ currentName: string; directoryId: st
 );
 const searchModal = useLazyModal<
   { currentDirectoryId: string | null; currentDirectoryName?: string },
-  string
+  SearchPreviewTarget | undefined
 >(SearchModal);
 const confirmModal = useLazyModal<Record<string, unknown>, boolean>(ConfirmModal);
 const updateFileModal = useLazyModal<{ fileId: string; originalName: string }, boolean>(
@@ -1376,6 +1381,9 @@ const fileTransferModal = useLazyModal<
   TransferResult | false
 >(FileTransferModal);
 const shareLinkModal = useLazyModal<{ fileId: string; fileName: string }, boolean>(ShareLinkModal);
+const automationModal = useLazyModal<{ directoryId: string; directoryName: string }, void>(
+  FolderAutomationModal,
+);
 const addToPlaylistModal = useLazyModal<
   { selection: SongSelection; selectionLabel: string; suggestedName?: string },
   boolean
@@ -1452,9 +1460,17 @@ const openSearch = async () => {
   });
   const result = await instance.result;
 
-  if (isDisposed.value || result === "close") return;
-  if (result === "root") handleNavigate(null);
-  else if (typeof result === "string") handleNavigate(result);
+  if (isDisposed.value || !result) return;
+
+  if (result.kind === "directory") {
+    handleNavigate(result.directory.id);
+    return;
+  }
+
+  const { directoryId, fileId } = result.file;
+
+  handleNavigate(directoryId);
+  revealFile({ directoryId, fileId });
 };
 
 // interaction handlers
@@ -1833,6 +1849,8 @@ const handleItemClick = (event: MouseEvent, id: string, type: "file" | "director
   const isShift = event.shiftKey;
 
   explorerTooltip.dismiss();
+  // A file still being looked for must not take the selection back from this click.
+  cancelReveal();
 
   if (isShift && lastSelected.value) {
     selectRange(lastSelected.value, id);
@@ -1847,8 +1865,12 @@ const handleItemClick = (event: MouseEvent, id: string, type: "file" | "director
 };
 
 const handleNavigate = (dirId: string | null) => {
-  dirHasLoaded.value = false;
-  fileHasLoaded.value = false;
+  // Staying in the same folder keeps its lists, so loading more must not show the skeleton.
+  if (dirId !== currentDirId.value) {
+    dirHasLoaded.value = false;
+    fileHasLoaded.value = false;
+  }
+
   navigateTo(dirId);
   tabStore.setActiveDir(tabId, dirId);
 };
@@ -2211,26 +2233,27 @@ const detailsPreviewPage = computed(() => {
   return previewPage.value.page;
 });
 
-if (revealFileId) {
-  useExplorerReveal({
-    fileId: revealFileId,
-    directoryId: tabStore.getTab(tabId)?.activeDirId ?? null,
-    currentDirId,
-    filesList,
-    hasMoreFiles: () => filePagination.value.hasNext,
-    loadMoreFiles,
-    select: (fileId) => {
-      clearSelection();
-      toggleSelect(fileId, "file");
-      lastSelected.value = fileId;
+const { cancelReveal, revealFile } = useExplorerReveal({
+  currentDirId,
+  filesList,
+  hasMoreFiles: () => filePagination.value.hasNext,
+  isPageLoading: () => filesQuery.isPending.value || filesQuery.isPlaceholderData.value,
+  loadMoreFiles,
+  select: (fileId) => {
+    clearSelection();
+    toggleSelect(fileId, "file");
+    lastSelected.value = fileId;
+  },
+});
 
+if (revealFileId) {
+  revealFile({
+    directoryId: tabStore.getTab(tabId)?.activeDirId ?? null,
+    fileId: revealFileId,
+    onFound: (file) => {
       if (revealPage === undefined) return;
 
-      const file = filesList.value.find((candidate) => candidate.fileId === fileId);
-
-      if (!file) return;
-
-      previewPage.value = { fileId, page: revealPage };
+      previewPage.value = { fileId: file.fileId, page: revealPage };
       activeDetailsFile.value = file;
     },
   });

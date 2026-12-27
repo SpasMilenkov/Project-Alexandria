@@ -959,7 +959,7 @@ onUnmounted(() => {
 
 <style scoped>
 .home-page {
-  padding: 1.5rem 1rem calc(6rem + env(safe-area-inset-bottom));
+  padding: 0.75rem 0.75rem calc(6rem + env(safe-area-inset-bottom));
 }
 
 .home-toolbar {
@@ -1030,7 +1030,7 @@ onUnmounted(() => {
 
 @media (min-width: 768px) {
   .home-page:not(.is-editing) {
-    padding: 2rem 1.5rem;
+    padding: 0.75rem;
   }
 
   .home-editor-workspace.has-controls {

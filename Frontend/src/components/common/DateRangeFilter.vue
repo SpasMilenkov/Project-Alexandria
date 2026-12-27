@@ -5,14 +5,15 @@
       variant="outline"
       :disabled="disabled"
       :aria-label="`${label}: ${summary}`"
-      class="h-10 w-full justify-between gap-2 rounded-xl px-3"
+      class="justify-between gap-2"
+      :class="SIZES[size].button"
     >
-      <span class="flex min-w-0 items-center gap-2">
+      <span class="flex min-w-0 items-center gap-2" :class="SIZES[size].text">
         <UIcon :name="icon" class="size-4 shrink-0 text-gray-500 dark:text-gray-500" />
 
-        <span class="shrink-0 text-sm text-gray-600 dark:text-gray-400">{{ label }}</span>
+        <span class="shrink-0 text-gray-600 dark:text-gray-400">{{ label }}</span>
 
-        <span class="truncate text-sm font-medium" :class="summaryClass">{{ summary }}</span>
+        <span class="truncate font-medium" :class="summaryClass">{{ summary }}</span>
       </span>
 
       <UIcon
@@ -23,7 +24,8 @@
     </UButton>
 
     <template #content>
-      <div class="flex flex-col sm:flex-row">
+      <!-- Without a cap the presets stay on one line and push the popup past a phone's edge. -->
+      <div class="flex max-w-[calc(100vw-1rem)] flex-col sm:max-w-none sm:flex-row">
         <div
           role="group"
           :aria-label="`${label} presets`"
@@ -46,6 +48,7 @@
           <UCalendar
             v-model="draft"
             range
+            :week-starts-on="1"
             :max-value="todayDate"
             :aria-label="`${label} date range`"
           />
@@ -96,11 +99,18 @@ interface Preset {
   range: () => Required<DateRangeValue>;
 }
 
-const { disabled } = defineProps<{
+const { disabled, size = "md" } = defineProps<{
   label: string;
   icon: string;
   disabled?: boolean;
+  /** "md" fills a form column, "sm" fits a toolbar row. */
+  size?: "sm" | "md";
 }>();
+
+const SIZES = {
+  md: { button: "h-10 w-full rounded-xl px-3", text: "text-sm" },
+  sm: { button: "h-8 rounded-lg px-2.5", text: "text-xs" },
+};
 
 const model = defineModel<DateRangeValue>({ required: true });
 

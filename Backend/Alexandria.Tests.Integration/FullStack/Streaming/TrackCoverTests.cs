@@ -134,7 +134,23 @@ public class TrackCoverTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
             var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
             (playlistId, itemIds) = await StreamingSeedHelper.SeedPlaylistAsync(
                 db, UserId, "mix", [seed.JobId], Ct);
+
+            db.StreamHistories.Add(new StreamHistory
+            {
+                Id = Guid.NewGuid(),
+                UserId = UserId,
+                FileId = seed.FileId,
+                LastAccessedAt = DateTime.UtcNow,
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync(Ct);
         }
+
+        var history = await Auth.GetFromJsonAsync<PaginatedResult<StreamHistoryDto>>(
+            "/api/stream-history?page=1&pageSize=10", Ct);
+        var entry = history!.Items.Single();
+        entry.CurrentVersionId.Should().Be(seed.VersionId);
+        entry.CoverUpdatedAt.Should().BeCloseTo(stamp, TimeSpan.FromMilliseconds(1));
 
         var playlist = await Auth.GetFromJsonAsync<PaginatedResult<MediaFileDto>>(
             $"/api/streaming/files?playlistId={playlistId}&page=1&pageSize=10&isVideo=false", Ct);

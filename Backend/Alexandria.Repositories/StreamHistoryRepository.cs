@@ -3,6 +3,7 @@ using Alexandria.Common.Exceptions.Streaming;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
+using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Shuffle;
@@ -80,6 +81,11 @@ public class StreamHistoryRepository(AlexandriaDbContext context) : IStreamHisto
                 Album = h.File.MediaMetadata!.Album,
                 Duration = h.File.MediaMetadata == null ? null : h.File.MediaMetadata.Duration,
                 IsVideo = h.File.MimeType.StartsWith("video/"),
+                CurrentVersionId = h.File.CurrentVersionId,
+                CoverUpdatedAt = h.File.CurrentVersion!.Previews
+                    .Where(p => p.Kind == PreviewKind.Thumbnail && p.IsManual)
+                    .Select(p => p.UpdatedAt)
+                    .FirstOrDefault(),
                 PositionSeconds = h.PositionSeconds,
                 MaxPositionReachedSeconds = h.MaxPositionReachedSeconds,
                 TotalListenedSeconds = h.TotalListenedSeconds,

@@ -280,7 +280,6 @@ const {
   duration,
   volume,
   transientEpoch,
-  lyricsOpen,
 } = storeToRefs(store);
 
 const presentation = ref<Presentation>("pill");
@@ -443,22 +442,7 @@ watch(transientEpoch, () => {
   presentation.value = "pill";
 });
 
-// The music grid's lyrics button toggles shared state with no panel of its
-// own on mobile, so the island hosts it in the sheet there. Closing the sheet
-// lyrics syncs the toggle back off.
-const isMobileViewport = () =>
-  typeof window !== "undefined" && window.matchMedia("(max-width: 767px)").matches;
-
-watch(lyricsOpen, (open) => {
-  if (!open) {
-    if (presentation.value === "sheet" && pane.value === "lyrics") collapseToCard();
-    return;
-  }
-  if (!isMobileViewport()) return;
-  if (presentation.value === "sheet" && pane.value === "lyrics") return;
-  openSheet("lyrics");
-});
-
+// Lyrics left open on a wide screen would come back there after being closed here.
 watch(presentation, (current, previous) => {
   if (previous === "sheet" && current !== "sheet" && pane.value === "lyrics") {
     store.setLyricsOpen(false);
