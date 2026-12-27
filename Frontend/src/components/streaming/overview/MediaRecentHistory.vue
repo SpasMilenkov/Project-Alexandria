@@ -55,9 +55,12 @@ const subtitle = (entry: StreamHistoryResponse) => {
             >
               <MediaArtwork
                 :file-id="entry.fileId"
+                :version-id="entry.currentVersionId ?? undefined"
+                :cover-updated-at="entry.coverUpdatedAt"
                 :seed="
                   coverSeed({ fileId: entry.fileId, artist: entry.artist, album: entry.album })
                 "
+                skeleton
                 class="h-10 shrink-0 rounded-lg"
                 :class="entry.isVideo ? 'w-16' : 'w-10'"
                 aria-hidden="true"

@@ -14,6 +14,11 @@ public sealed class StreamHistoryDto
     // Filled by the history page query only; null wherever the DTO is built from the entity alone.
     public bool? IsVideo { get; init; }
 
+    /// <summary>Together with <see cref="CoverUpdatedAt"/>, gives clients a thumbnail URL they can cache.</summary>
+    public Guid? CurrentVersionId { get; init; }
+
+    public DateTime? CoverUpdatedAt { get; init; }
+
     public long PositionSeconds { get; init; }
     public long MaxPositionReachedSeconds { get; init; }
     public long TotalListenedSeconds { get; init; }

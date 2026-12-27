@@ -73,6 +73,8 @@ const fromFile = (file: MediaFileDto, kind: "active" | "fresh"): HeroSubject => 
 const fromHistory = (entry: StreamHistoryResponse): HeroSubject => ({
   kind: "history",
   fileId: entry.fileId,
+  versionId: entry.currentVersionId ?? undefined,
+  coverUpdatedAt: entry.coverUpdatedAt,
   title: entry.title,
   artist: entry.artist ?? null,
   album: entry.album ?? null,
