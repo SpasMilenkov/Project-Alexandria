@@ -2,6 +2,7 @@ import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
 import { directoryApi } from "@/api/directory";
 import { fileApi } from "@/api/file";
+import { invalidatePlaylistTracks } from "@/mutations/files";
 import { ACTIVITY_QUERY_KEYS } from "@/queries/activities";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
@@ -36,6 +37,7 @@ export const restoreFromAudit = defineMutation(() => {
       queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
       queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
       queryCache.invalidateQueries({ key: ACTIVITY_QUERY_KEYS.root });
+      invalidatePlaylistTracks(queryCache);
     },
   });
 });
