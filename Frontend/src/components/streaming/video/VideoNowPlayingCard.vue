@@ -7,7 +7,7 @@ import type { MediaFileDto } from "@/api/streaming";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useFileDownload } from "@/composables/useFileDownload";
-import { shortSide } from "@/features/player/quality";
+import { sizeLabel } from "@/features/player/quality";
 import { usePlayerStore } from "@/stores/stream-player";
 import { formatPlaybackTime } from "@/utils/date-formatters";
 import { logger } from "@/utils/logger";
@@ -31,7 +31,7 @@ const displayName = computed(() => file.title ?? file.fileName);
 const activeQuality = computed(() => {
   const track = variantTracks.value.find((candidate) => candidate.active);
   if (!track) return null;
-  return `${shortSide(track)}p`;
+  return sizeLabel(track);
 });
 
 const metaText = computed(() => {

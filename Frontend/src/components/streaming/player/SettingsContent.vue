@@ -5,7 +5,7 @@ import { computed } from "vue";
 import {
   SPEED_OPTIONS,
   formatBitrate as fmtBitrate,
-  shortSide,
+  sizeLabel,
   videoQualityOptions,
 } from "@/features/player/quality";
 import { isAudioFile } from "@/features/player/source";
@@ -40,13 +40,15 @@ const activeTrack = computed(() => variantTracks.value.find((t) => t.active) ?? 
 
 const autoLabel = computed(() => {
   if (!activeTrack.value) return "Auto";
-  return isAudioOnly.value
-    ? `Auto · ${fmtBitrate(activeTrack.value.bandwidth)}`
-    : `Auto · ${shortSide(activeTrack.value)}p`;
+  if (isAudioOnly.value) return `Auto · ${fmtBitrate(activeTrack.value.bandwidth)}`;
+
+  const label = sizeLabel(activeTrack.value);
+  if (!label) return "Auto";
+  return `Auto · ${label}`;
 });
 
 const trackLabel = (t: (typeof variantTracks.value)[0]) =>
-  isAudioOnly.value ? fmtBitrate(t.bandwidth) : `${shortSide(t)}p`;
+  isAudioOnly.value ? fmtBitrate(t.bandwidth) : (sizeLabel(t) ?? "Unknown size");
 
 const trackSublabel = (t: (typeof variantTracks.value)[0]) =>
   isAudioOnly.value ? (t.audioCodec ?? "") : fmtBitrate(t.bandwidth);

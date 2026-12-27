@@ -8,7 +8,7 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import {
   SPEED_OPTIONS,
   formatBitrate,
-  shortSide,
+  sizeLabel,
   videoQualityOptions,
 } from "@/features/player/quality";
 import { usePlayerStore } from "@/stores/stream-player";
@@ -27,8 +27,9 @@ const qualityOptions = computed(() => videoQualityOptions(variantTracks.value));
 const activeTrack = computed(() => variantTracks.value.find((track) => track.active) ?? null);
 
 const autoSublabel = computed(() => {
-  if (!activeTrack.value) return "";
-  return `now ${shortSide(activeTrack.value)}p`;
+  const label = activeTrack.value && sizeLabel(activeTrack.value);
+  if (!label) return "";
+  return `now ${label}`;
 });
 
 const isShuffled = computed(() => context.value?.shuffled ?? false);
@@ -73,7 +74,7 @@ const speedLabel = (speed: number) => `${speed}×`;
         @click="store.selectVariant(track.id)"
       >
         <UIcon name="i-lucide-check" class="vsm-check" />
-        <span>{{ shortSide(track) }}p</span>
+        <span>{{ sizeLabel(track) ?? "Unknown size" }}</span>
         <span class="vsm-sub">{{ formatBitrate(track.bandwidth) }}</span>
       </button>
     </template>
