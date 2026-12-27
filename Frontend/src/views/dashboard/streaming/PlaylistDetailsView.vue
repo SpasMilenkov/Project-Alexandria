@@ -1,5 +1,5 @@
 <template>
-  <div class="px-2 md:px-6 py-5">
+  <div class="p-3">
     <!-- Back -->
     <UButton
       icon="i-lucide-arrow-left"

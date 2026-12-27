@@ -1,5 +1,5 @@
 <template>
-  <div class="px-2 md:px-6 py-5">
+  <div class="p-3">
     <div class="flex flex-col gap-6">
       <UButton
         icon="i-lucide-arrow-left"
