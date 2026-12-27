@@ -1,292 +1,202 @@
 <script setup lang="ts">
 import { useQuery } from "@pinia/colada";
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 
 import type { StreamHistoryQuery } from "@/api/streaming";
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
+import HeaderPager from "@/components/common/HeaderPager.vue";
 import StreamHistoryGhost from "@/components/streaming/ghosts/StreamHistoryGhost.vue";
+import HistoryRow from "@/components/streaming/history/HistoryRow.vue";
+import { usePlayHistoryEntry } from "@/composables/usePlayHistoryEntry";
+import { useScrollToNewRows } from "@/composables/useScrollToNewRows";
+import { groupByDay } from "@/features/media/overview";
 import { getHistory } from "@/queries/streaming";
-import { formatCount } from "@/utils/count";
-import {
-  type DateInput,
-  formatCalendarDate,
-  formatPlaybackTime,
-  formatTimeAgo,
-} from "@/utils/date-formatters";
+import { formatCount, formatNumber } from "@/utils/count";
 
-const pageSize = 20;
+const PAGE_SIZE = 50;
+
 const currentPage = ref(1);
 const qualifiedFilter = ref<boolean | undefined>(undefined);
 
 const query = computed<StreamHistoryQuery>(() => ({
   qualified: qualifiedFilter.value,
   page: currentPage.value,
-  pageSize,
+  pageSize: PAGE_SIZE,
 }));
 
-const { data, error, isLoading, isPending, refetch } = useQuery(() => getHistory(query.value));
-
-type HistoryEntry = NonNullable<NonNullable<typeof data.value>["items"]>[number];
-
-const filterDefs: { label: string; value: boolean | undefined }[] = [
-  { label: "All", value: undefined },
-  { label: "Brief listens", value: false },
-  { label: "Played", value: true },
-];
-
-const filterOptions = computed(() =>
-  filterDefs.map((def) => {
-    const isActive = qualifiedFilter.value === def.value;
-    return {
-      ...def,
-      color: (isActive ? "primary" : "neutral") as "neutral" | "primary",
-      isActive,
-      key: String(def.value),
-      variant: (isActive ? "subtle" : "ghost") as "ghost" | "subtle",
-    };
-  }),
+const { data, error, isLoading, isPending, isPlaceholderData, refetch } = useQuery(() =>
+  getHistory(query.value),
 );
+
+useScrollToNewRows(useTemplateRef("pageTop"), query, isPlaceholderData);
+
+const { play, startingId } = usePlayHistoryEntry();
+
+const FILTERS: { label: string; value: boolean | undefined }[] = [
+  { label: "All", value: undefined },
+  { label: "Played", value: true },
+  { label: "Brief listens", value: false },
+];
 
 const setFilter = (value: boolean | undefined) => {
   qualifiedFilter.value = value;
   currentPage.value = 1;
 };
 
+const filterClass = (value: boolean | undefined) => {
+  if (value === qualifiedFilter.value) return "bg-primary/10 text-primary";
+
+  return "text-gray-600 hover:bg-black/[0.05] dark:text-gray-400 dark:hover:bg-white/[0.07]";
+};
+
 const totalCount = computed(() => data.value?.totalCount ?? 0);
 const totalPages = computed(() => data.value?.totalPages ?? 1);
-const hasItems = computed(() => (data.value?.items?.length ?? 0) > 0);
 
-const countText = computed(() => formatCount(totalCount.value, "entry", "entries"));
+const groups = computed(() => groupByDay(data.value?.items ?? []));
+const isEmpty = computed(() => data.value !== undefined && groups.value.length === 0);
 
-const rangeText = computed(() => {
-  const start = (currentPage.value - 1) * pageSize + 1;
-  const end = Math.min(currentPage.value * pageSize, totalCount.value);
-  return `Showing ${start} to ${end} of ${totalCount.value}`;
+const countText = computed(() => {
+  if (totalPages.value <= 1) return formatCount(totalCount.value, "entry", "entries");
+
+  const start = (currentPage.value - 1) * PAGE_SIZE + 1;
+  const end = Math.min(currentPage.value * PAGE_SIZE, totalCount.value);
+
+  return `${formatNumber(start)} to ${formatNumber(end)} of ${formatNumber(totalCount.value)}`;
 });
 
-const emptyState = computed(() => {
-  if (qualifiedFilter.value === true) {
-    return { canReset: true, title: "Nothing played yet" };
-  }
-  if (qualifiedFilter.value === false) {
-    return { canReset: true, title: "No brief listens" };
-  }
-  return { canReset: false, title: "No history yet" };
+const emptyTitle = computed(() => {
+  if (qualifiedFilter.value === true) return "Nothing played yet";
+  if (qualifiedFilter.value === false) return "No brief listens";
+
+  return "No history yet";
 });
-
-// Relative time for the last week, absolute date for anything older
-const formatWhen = (value: DateInput) => formatTimeAgo(value, { absoluteAfterDays: 7 });
-
-const statusOf = (entry: HistoryEntry) => {
-  if (entry.qualifiedPlayCount > 1) {
-    return {
-      color: "success" as const,
-      icon: "i-lucide-circle-check",
-      label: `Played ${entry.qualifiedPlayCount} times`,
-    };
-  }
-  if (entry.qualifiedPlayCount === 1) {
-    return { color: "success" as const, icon: "i-lucide-circle-check", label: "Played" };
-  }
-  return { color: "warning" as const, icon: "i-lucide-circle-play", label: "Brief listens" };
-};
-
-const subtitleOf = (entry: HistoryEntry) => {
-  if (entry.qualifiedPlayCount > 0) {
-    return `Listened ${formatPlaybackTime(entry.totalListenedSeconds)}`;
-  }
-  return `Resume at ${formatPlaybackTime(entry.positionSeconds)}`;
-};
 </script>
 
 <template>
-  <div class="flex min-h-full flex-col px-4 py-5 sm:px-6">
-    <div
-      class="rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 frosted-glass glass-surface"
+  <div ref="pageTop" class="@container flex min-h-full w-full flex-col gap-3 p-3">
+    <header
+      class="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-gray-200/70 px-4 py-2 frosted-glass glass-surface-strong dark:border-gray-700/70"
     >
-      <div>
-        <h1 class="text-lg font-semibold text-gray-900 dark:text-gray-100">Stream history</h1>
-        <p class="text-sm text-gray-600 dark:text-gray-400">{{ countText }}</p>
-      </div>
+      <h1 class="m-0 flex-1 text-lg font-semibold text-gray-900 @3xl:flex-none dark:text-gray-100">
+        Playback history
+      </h1>
 
       <div
-        class="inline-flex self-start sm:self-auto gap-1 p-0.5 rounded-lg bg-neutral-100 dark:bg-neutral-800"
+        class="order-last flex w-full items-center gap-1 @3xl:order-none @3xl:w-auto @3xl:flex-1"
         role="group"
-        aria-label="Filter by status"
+        aria-label="Show"
       >
-        <UButton
-          v-for="option in filterOptions"
-          :key="option.key"
-          size="xs"
-          :color="option.color"
-          :variant="option.variant"
-          :aria-pressed="option.isActive"
-          @click="setFilter(option.value)"
+        <button
+          v-for="filter in FILTERS"
+          :key="filter.label"
+          type="button"
+          class="inline-flex h-8 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium transition-colors"
+          :class="filterClass(filter.value)"
+          :aria-pressed="qualifiedFilter === filter.value"
+          @click="setFilter(filter.value)"
         >
-          {{ option.label }}
-        </UButton>
+          {{ filter.label }}
+        </button>
       </div>
-    </div>
 
-    <div v-if="isPending" class="flex items-center justify-center py-20">
-      <BlockSpinner
-        :size="24"
-        class="text-gray-600 dark:text-gray-400"
-        aria-label="Loading history"
+      <span
+        v-if="totalCount > 0"
+        class="whitespace-nowrap text-xs tabular-nums text-gray-600 dark:text-gray-400"
+        :class="{ 'hidden @4xl:inline': totalPages > 1 }"
+      >
+        {{ countText }}
+      </span>
+
+      <HeaderPager
+        v-model:page="currentPage"
+        :total="totalCount"
+        :page-size="PAGE_SIZE"
+        label="History pages"
       />
-    </div>
+    </header>
 
-    <!-- A failed background refresh keeps the rows that are already on screen. -->
-    <div v-else-if="error && !data" class="flex py-16">
-      <GlassEmptyState
-        icon="i-lucide-circle-alert"
-        title="Couldn't load history"
-        description="Something went wrong while loading your history. Try again in a moment."
-        class="m-auto"
-      >
-        <UButton
-          color="neutral"
-          variant="outline"
-          class="rounded-full px-5"
-          :loading="isLoading"
-          @click="refetch()"
-        >
-          Try again
-        </UButton>
-      </GlassEmptyState>
-    </div>
-
-    <EmptyStatePanel v-else-if="!hasItems">
-      <template #ghost>
-        <StreamHistoryGhost />
-      </template>
-
-      <GlassEmptyState
-        icon="i-lucide-history"
-        :title="emptyState.title"
-        description="Things you play will show up here so you can pick up where you left off."
-        class="m-auto"
-      >
-        <UButton
-          v-if="emptyState.canReset"
-          color="neutral"
-          variant="outline"
-          class="rounded-full px-5"
-          @click="setFilter(undefined)"
-        >
-          Show all
-        </UButton>
-
-        <UButton v-else to="/media" color="neutral" variant="outline" class="rounded-full px-5">
-          Browse media
-        </UButton>
-      </GlassEmptyState>
-    </EmptyStatePanel>
-
-    <template v-else>
-      <div
-        class="rounded-xl border border-gray-200/70 dark:border-gray-700/70 frosted-glass glass-surface overflow-hidden divide-y divide-gray-100/50 dark:divide-gray-800/50"
-      >
-        <UCollapsible v-for="entry in data?.items" :key="entry.id">
-          <button
-            type="button"
-            class="group w-full flex items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-gray-50 dark:hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-          >
-            <div
-              class="shrink-0 w-8 h-8 rounded-lg flex items-center justify-center bg-neutral-100 dark:bg-neutral-800 text-gray-600 dark:text-gray-400"
-            >
-              <UIcon :name="statusOf(entry).icon" class="w-4 h-4" />
-            </div>
-
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
-                {{ entry.title }}
-              </p>
-              <p class="text-xs text-gray-500 dark:text-gray-500 tabular-nums">
-                {{ subtitleOf(entry) }}
-              </p>
-            </div>
-
-            <div
-              class="shrink-0 flex flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4"
-            >
-              <UBadge :color="statusOf(entry).color" variant="subtle" size="sm">
-                {{ statusOf(entry).label }}
-              </UBadge>
-              <span
-                class="text-xs text-gray-500 dark:text-gray-500 tabular-nums sm:w-28 sm:text-right"
-                :title="formatCalendarDate(entry.lastAccessedAt)"
-              >
-                {{ formatWhen(entry.lastAccessedAt) }}
-              </span>
-            </div>
-
-            <UIcon
-              name="i-lucide-chevron-down"
-              class="shrink-0 w-4 h-4 text-gray-500 dark:text-gray-500 transition-transform duration-200 group-data-[state=open]:rotate-180"
-            />
-          </button>
-
-          <template #content>
-            <dl
-              class="grid grid-cols-2 sm:grid-cols-4 gap-x-6 gap-y-4 px-4 py-4 bg-gray-50 dark:bg-white/5"
-            >
-              <div>
-                <dt class="text-xs text-gray-600 dark:text-gray-400">Resume at</dt>
-                <dd class="text-sm font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                  {{ formatPlaybackTime(entry.positionSeconds) }}
-                </dd>
-                <dd class="text-xs text-gray-500 dark:text-gray-500 tabular-nums">
-                  Furthest {{ formatPlaybackTime(entry.maxPositionReachedSeconds) }}
-                </dd>
-              </div>
-
-              <div>
-                <dt class="text-xs text-gray-600 dark:text-gray-400">Total listened</dt>
-                <dd class="text-sm font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                  {{ formatPlaybackTime(entry.totalListenedSeconds) }}
-                </dd>
-              </div>
-
-              <div>
-                <dt class="text-xs text-gray-600 dark:text-gray-400">Times played</dt>
-                <dd class="text-sm font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                  {{ entry.qualifiedPlayCount }}
-                </dd>
-              </div>
-
-              <div>
-                <dt class="text-xs text-gray-600 dark:text-gray-400">Last played</dt>
-                <dd class="text-sm font-medium text-gray-900 dark:text-gray-100">
-                  <span v-if="entry.lastPlayedAt">{{ formatWhen(entry.lastPlayedAt) }}</span>
-                  <span v-else class="text-gray-500 dark:text-gray-500">Never</span>
-                </dd>
-              </div>
-            </dl>
-          </template>
-        </UCollapsible>
-      </div>
-
-      <div
-        v-if="totalPages > 1"
-        class="flex flex-col sm:flex-row items-center justify-between gap-4 mt-6"
-      >
-        <p class="text-xs text-gray-500 dark:text-gray-500 tabular-nums">{{ rangeText }}</p>
-        <UPagination
-          v-model:page="currentPage"
-          :total="totalCount"
-          :items-per-page="pageSize"
-          :sibling-count="1"
-          size="sm"
-          color="neutral"
-          variant="ghost"
-          active-color="primary"
-          active-variant="subtle"
+    <section
+      class="@container overflow-hidden rounded-xl border border-gray-200/70 frosted-glass glass-surface dark:border-gray-700/70"
+      :class="{ 'flex flex-1 flex-col': isEmpty }"
+      aria-label="Playback history"
+    >
+      <div v-if="isPending" class="flex items-center justify-center py-20">
+        <BlockSpinner
+          :size="24"
+          class="text-gray-600 dark:text-gray-400"
+          aria-label="Loading history"
         />
       </div>
-    </template>
+
+      <!-- A failed background refresh keeps the rows that are already on screen. -->
+      <div v-else-if="error && !data" class="flex py-16">
+        <GlassEmptyState
+          icon="i-lucide-circle-alert"
+          title="Couldn't load history"
+          description="Something went wrong while loading your history. Try again in a moment."
+          class="m-auto"
+        >
+          <UButton
+            color="neutral"
+            variant="outline"
+            class="rounded-full px-5"
+            :loading="isLoading"
+            @click="refetch()"
+          >
+            Try again
+          </UButton>
+        </GlassEmptyState>
+      </div>
+
+      <EmptyStatePanel v-else-if="isEmpty" :panel="false">
+        <template #ghost>
+          <StreamHistoryGhost />
+        </template>
+
+        <GlassEmptyState
+          icon="i-lucide-history"
+          :title="emptyTitle"
+          description="Things you play will show up here so you can pick up where you left off."
+          class="m-auto"
+        >
+          <UButton
+            v-if="qualifiedFilter !== undefined"
+            color="neutral"
+            variant="outline"
+            class="rounded-full px-5"
+            @click="setFilter(undefined)"
+          >
+            Show all
+          </UButton>
+
+          <UButton v-else to="/media" color="neutral" variant="outline" class="rounded-full px-5">
+            Browse media
+          </UButton>
+        </GlassEmptyState>
+      </EmptyStatePanel>
+
+      <div v-else class="divide-y divide-gray-200/70 dark:divide-gray-700/70">
+        <div v-for="group in groups" :key="group.label">
+          <h2
+            class="m-0 border-b border-gray-200/70 bg-gray-500/5 px-4 py-1.5 text-xs font-semibold text-gray-600 dark:border-gray-700/70 dark:text-gray-400"
+          >
+            {{ group.label }}
+          </h2>
+
+          <ul class="m-0 list-none divide-y divide-gray-200/70 p-0 dark:divide-gray-700/70">
+            <HistoryRow
+              v-for="entry in group.items"
+              :key="entry.id"
+              :entry="entry"
+              :is-starting="startingId === entry.id"
+              @play="play(entry)"
+            />
+          </ul>
+        </div>
+      </div>
+    </section>
   </div>
 </template>

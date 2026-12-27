@@ -319,7 +319,7 @@ const router = createRouter({
         requiresAdmin: false,
         requiresAuth: true,
         siteIcon: "music",
-        title: "Listening history",
+        title: "Playback history",
       },
       name: "history",
       path: "/streaming/history",

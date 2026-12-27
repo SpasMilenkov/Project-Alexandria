@@ -199,7 +199,7 @@ Library
   Home, Files, Notes, Photos, Tags, Access history, Trash
 
 Media (only when streaming is enabled)
-  Overview, Music, Videos, Playlists, Listening stats, Play history, Conversions
+  Overview, Music, Videos, Playlists, Listening stats, Playback history, Conversions
 
 Admin (admins only)
   System vitals (the landing page; service dashboards open from it), Incidents,

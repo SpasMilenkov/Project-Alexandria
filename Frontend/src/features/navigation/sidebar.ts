@@ -67,7 +67,7 @@ const MEDIA_ITEMS: SidebarItem[] = [
     activeRoutes: ["stats-hub", "timeline", "wrapped", "wrapped-gallery"],
   },
   {
-    label: "Play history",
+    label: "Playback history",
     icon: "i-lucide-history",
     to: "/streaming/history",
     activeRoutes: ["history"],

@@ -3,13 +3,12 @@ import { useQuery } from "@pinia/colada";
 import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
-import type { StreamHistoryResponse } from "@/api/streaming";
-
 import { isAuthError } from "@/api/errors";
 import { coverSeed } from "@/features/media/generated-cover";
+import { historySubtitle } from "@/features/media/history";
 import { groupByDay } from "@/features/media/overview";
 import { mediaOverviewHistory } from "@/queries/media-overview";
-import { formatClockTime, formatPlaybackTime } from "@/utils/date-formatters";
+import { formatClockTime } from "@/utils/date-formatters";
 
 import MediaArtwork from "./MediaArtwork.vue";
 import MediaOverviewSection from "./MediaOverviewSection.vue";
@@ -17,13 +16,6 @@ import MediaOverviewSection from "./MediaOverviewSection.vue";
 const { userId, session } = defineProps<{ userId: string; session: string }>();
 const query = useQuery(() => mediaOverviewHistory({ userId, session }));
 const groups = computed(() => groupByDay(query.data.value?.items ?? []));
-
-const subtitle = (entry: StreamHistoryResponse) => {
-  if (!entry.isVideo) return entry.artist || entry.album || "Unknown artist";
-  if (entry.hasFinished || entry.positionSeconds <= 0) return "Video";
-
-  return `Video · stopped at ${formatPlaybackTime(entry.positionSeconds)}`;
-};
 </script>
 
 <template>
@@ -74,7 +66,7 @@ const subtitle = (entry: StreamHistoryResponse) => {
                 >
 
                 <span class="mt-0.5 block truncate text-xs text-gray-600 dark:text-gray-400">{{
-                  subtitle(entry)
+                  historySubtitle(entry)
                 }}</span>
               </span>
 

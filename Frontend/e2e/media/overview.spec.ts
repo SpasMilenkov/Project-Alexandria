@@ -175,23 +175,23 @@ test("desktop Media section collapses to the current page and remembers its stat
     "Videos",
     "Playlists",
     "Listening stats",
-    "Play history",
+    "Playback history",
     "Conversions",
   ]) {
     await expect(navigation.getByRole("link", { name, exact: true })).toBeVisible();
   }
 
-  await navigation.getByRole("link", { name: "Play history", exact: true }).click();
-  await expect(page).toHaveURL(/\/streaming\/history$/u);
+  await navigation.getByRole("link", { name: "Playlists", exact: true }).click();
+  await expect(page).toHaveURL(/\/streaming\/playlists$/u);
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(panel).toHaveAttribute("inert", "");
-  await expect(currentPage.getByRole("link", { name: "Play history", exact: true })).toBeVisible();
+  await expect(currentPage.getByRole("link", { name: "Playlists", exact: true })).toBeVisible();
 
   await page.reload();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(currentPage.getByRole("link", { name: "Play history", exact: true })).toBeVisible();
+  await expect(currentPage.getByRole("link", { name: "Playlists", exact: true })).toBeVisible();
 
   await toggle.click();
   await expect(panel).not.toHaveAttribute("inert");

@@ -1,11 +1,11 @@
 ---
 title: Streaming & Playlists
-description: Your self-hosted music and video player, playlists, lyrics, play history and listening recaps.
+description: Your self-hosted music and video player, playlists, lyrics, playback history and listening recaps.
 ---
 
 import { Aside } from '@astrojs/starlight/components';
 
-Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats**, **Play history** and **Conversions**.
+Alexandria includes a built-in player for audio and video stored in your library. In the sidebar, the **Media** section holds **Overview**, **Music**, **Videos**, **Playlists**, **Listening stats**, **Playback history** and **Conversions**.
 
 <Aside type="caution">
   Streaming is optional. If your sidebar has no **Media** section, or **Overview** says "Media streaming is unavailable", the operator has it disabled (`STREAMING_ENABLED`). You can still browse and manage your files.
@@ -69,9 +69,9 @@ Open a playlist to play it, **Shuffle** it, **Add all to queue**, **Edit playlis
 
 {/* TODO screenshot: playlist details */}
 
-## Play history
+## Playback history
 
-**Play history** (`/streaming/history`, "Stream history") lists what you played, newest first, and feeds "continue listening". Each entry shows **Resume at**, **Total listened**, **Times played** and **Last played**. A listen counts as **Played** once you have heard at least 30 seconds (or half of a track shorter than a minute); shorter ones are labelled **Brief listens**. Filter by **All**, **Brief listens** or **Played**.
+**Playback history** (`/streaming/history`) lists the songs and videos you played, grouped by day with the newest first. Each row shows how many times you played the file, how long you listened in total and when you last played it, and videos also show where you stopped. Press the cover to play it again. A listen counts as **Played** once you have heard at least 30 seconds (or half of a track shorter than a minute); shorter ones are labelled **Brief listen**. Filter by **All**, **Played** or **Brief listens**.
 
 ## Listening stats and Wrapped
 

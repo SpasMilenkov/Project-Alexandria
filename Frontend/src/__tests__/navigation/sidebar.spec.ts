@@ -48,6 +48,7 @@ describe("sidebar navigation", () => {
     expect(activeLabels("dashboard")).toEqual(["library:Files"]);
     expect(activeLabels("lyrics-dashboard")).toEqual(["admin:System vitals"]);
     expect(activeLabels("wrapped")).toEqual(["media:Listening stats"]);
+    expect(activeLabels("history")).toEqual(["media:Playback history"]);
     expect(activeLabels("playlist-details")).toEqual(["media:Playlists"]);
     expect(activeLabels("note-editor")).toEqual(["library:Notes"]);
   });

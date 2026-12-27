@@ -8,6 +8,10 @@ import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { STREAMING_QUERY_KEYS } from "@/queries/streaming";
 import StreamHistoryView from "@/views/dashboard/streaming/StreamHistoryView.vue";
 
+// jsdom does not implement scrolling.
+const scrollIntoView = vi.fn();
+Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { value: scrollIntoView });
+
 const page = (titles: string[]) =>
   ({
     items: titles.map((title) => ({
@@ -30,8 +34,8 @@ const mountPage = async (titles: string[]) => {
       plugins: [pinia, PiniaColada],
       stubs: {
         Button: { template: "<button><slot /></button>" },
-        Collapsible: { template: "<section><slot /></section>" },
         EmptyStatePanel: { template: "<div><slot /></div>" },
+        HistoryRow: { props: ["entry"], template: "<li>{{ entry.title }}</li>" },
       },
     },
   });
@@ -47,6 +51,7 @@ const mountPage = async (titles: string[]) => {
 describe("Stream history refresh", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    scrollIntoView.mockClear();
   });
 
   it("keeps the rows during a background refresh, also when it fails", async () => {
@@ -64,6 +69,7 @@ describe("Stream history refresh", () => {
     await refreshed.catch(() => {});
     await flushPromises();
     expect(wrapper.text()).toContain("Song");
+    expect(scrollIntoView).not.toHaveBeenCalled();
     wrapper.unmount();
   });
 
@@ -81,6 +87,23 @@ describe("Stream history refresh", () => {
     await flushPromises();
     expect(hasSpinner()).toBe(false);
     expect(wrapper.text()).toContain("Song");
+    wrapper.unmount();
+  });
+
+  it("moves to the top only once the next filter's rows are in", async () => {
+    const { api, wrapper } = await mountPage(["Song"]);
+
+    const { promise, resolve } = Promise.withResolvers<never>();
+    api.mockReturnValue(promise);
+    const played = wrapper.findAll("button").find((button) => button.text() === "Played")!;
+    await played.trigger("click");
+    expect(wrapper.text()).toContain("Song");
+    expect(scrollIntoView).not.toHaveBeenCalled();
+
+    resolve(page(["Another"]));
+    await flushPromises();
+    expect(wrapper.text()).toContain("Another");
+    expect(scrollIntoView).toHaveBeenCalledOnce();
     wrapper.unmount();
   });
 });
