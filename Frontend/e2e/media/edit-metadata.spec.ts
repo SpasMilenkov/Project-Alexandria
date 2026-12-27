@@ -98,9 +98,10 @@ test("right-clicking a selected song edits the whole selection", async ({ page }
   await page.getByRole("menuitem", { name: "Edit metadata of 3 songs…" }).click();
 
   const drawer = page.getByRole("dialog", { name: "Edit metadata" });
-  await expect(drawer).toContainText("3 files selected");
+  await expect(drawer).toContainText("3 songs");
 
   await drawer.getByLabel("Album").fill("Shared Album");
+  await expect(drawer).toContainText("Changes the album of 3 songs.");
   await drawer.getByRole("button", { name: "Apply" }).click();
   await expect(drawer).toBeHidden();
 
