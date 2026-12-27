@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -17,13 +18,15 @@ public class PlaylistSortQueryTests
         return new AlexandriaDbContext(options);
     }
 
+    private static Expression<Func<PlaylistItem, bool>> IsListed => PlaylistRepository.IsListed([Guid.NewGuid()]);
+
     [Fact]
     public void ApplySort_name_ascending_orders_by_name()
     {
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.Name, SortDirection.Asc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.Name, SortDirection.Asc)
             .ToQueryString();
 
         sql.Should().Contain("ORDER BY p.\"Name\", p.\"CreatedAt\" DESC");
@@ -35,7 +38,7 @@ public class PlaylistSortQueryTests
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.Name, SortDirection.Desc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.Name, SortDirection.Desc)
             .ToQueryString();
 
         sql.Should().Contain("ORDER BY p.\"Name\" DESC, p.\"CreatedAt\" DESC");
@@ -47,7 +50,7 @@ public class PlaylistSortQueryTests
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.Newest, SortDirection.Asc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.Newest, SortDirection.Asc)
             .ToQueryString();
 
         sql.Should().Contain("ORDER BY p.\"CreatedAt\"");
@@ -60,7 +63,7 @@ public class PlaylistSortQueryTests
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.Newest, SortDirection.Desc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.Newest, SortDirection.Desc)
             .ToQueryString();
 
         sql.Should().Contain("ORDER BY p.\"CreatedAt\" DESC");
@@ -72,11 +75,11 @@ public class PlaylistSortQueryTests
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.TrackCount, SortDirection.Asc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.TrackCount, SortDirection.Asc)
             .ToQueryString();
 
         sql.Should().Contain("count(*)::int");
-        sql.Should().Contain("\"DeletedAt\" IS NULL), p.\"Name\"");
+        sql.Should().Contain(")), p.\"Name\"");
     }
 
     [Fact]
@@ -85,11 +88,11 @@ public class PlaylistSortQueryTests
         using var context = TranslationContext();
 
         var sql = PlaylistRepository
-            .ApplySort(context.Playlists, PlaylistSort.TrackCount, SortDirection.Desc)
+            .ApplySort(context.Playlists, IsListed, PlaylistSort.TrackCount, SortDirection.Desc)
             .ToQueryString();
 
         sql.Should().Contain("count(*)::int");
-        sql.Should().Contain("\"DeletedAt\" IS NULL) DESC, p.\"Name\"");
+        sql.Should().Contain(")) DESC, p.\"Name\"");
     }
 
     [Theory]
@@ -103,9 +106,10 @@ public class PlaylistSortQueryTests
     {
         using var context = TranslationContext();
 
-        var plainOrder = OrderByClause(PlaylistRepository.ApplySort(context.Playlists, sort, direction));
+        var plainOrder = OrderByClause(
+            PlaylistRepository.ApplySort(context.Playlists, IsListed, sort, direction));
         var starredOrder = OrderByClause(
-            PlaylistRepository.ApplySort(context.Playlists, sort, direction, starredFirst: true));
+            PlaylistRepository.ApplySort(context.Playlists, IsListed, sort, direction, starredFirst: true));
 
         plainOrder.Should().NotContain("IsStarred");
         starredOrder.Should().Be($"p.\"IsStarred\" DESC, {plainOrder}");

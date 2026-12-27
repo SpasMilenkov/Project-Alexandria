@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Alexandria.Common.Policies;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -136,6 +138,28 @@ public class PlaylistSongsTests(AlexandriaFixture fixture) : FullStackTestBase(f
     }
 
     [Fact]
+    public async Task Playlist_songInTrash_staysListedUntilItCannotBeRestored()
+    {
+        var kept = await SeedSongAsync("kept.mp3");
+        var trashed = await SeedSongAsync("trashed.mp3");
+        var (playlistId, _) = await SeedPlaylistAsync(trashed.JobId, kept.JobId);
+
+        await SetTrashedAtAsync(trashed.FileId, DateTime.UtcNow.AddDays(-1));
+
+        (await GetTrashStatesAsync(playlistId)).Should().Equal((trashed.FileId, true), (kept.FileId, false));
+        (await GetItemCountAsync(playlistId)).Should().Be(2);
+
+        await SetTrashedAtAsync(trashed.FileId, null);
+
+        (await GetTrashStatesAsync(playlistId)).Should().Equal((trashed.FileId, false), (kept.FileId, false));
+
+        await SetTrashedAtAsync(trashed.FileId, TrashRetentionPolicy.RestorableSince(DateTime.UtcNow).AddDays(-1));
+
+        (await GetTrashStatesAsync(playlistId)).Should().Equal((kept.FileId, false));
+        (await GetItemCountAsync(playlistId)).Should().Be(1);
+    }
+
+    [Fact]
     public async Task AddSongs_acrossUsers_exposesNothing()
     {
         var folder = await SeedDirectoryAsync();
@@ -169,6 +193,29 @@ public class PlaylistSongsTests(AlexandriaFixture fixture) : FullStackTestBase(f
 
         return playlist!.Items.Select(i => i.FileId);
     }
+
+    private async Task<IEnumerable<(Guid FileId, bool IsInTrash)>> GetTrashStatesAsync(Guid playlistId)
+    {
+        var playlist = await Auth.GetFromJsonAsync<PlaylistDetailDto>($"/api/playlists/{playlistId}", Ct);
+
+        return playlist!.Items.Select(i => (i.FileId, i.IsInTrash));
+    }
+
+    private async Task<int> GetItemCountAsync(Guid playlistId)
+    {
+        var playlists = await Auth.GetFromJsonAsync<PaginatedResult<PlaylistDto>>(
+            "/api/playlists?page=1&pageSize=15", Ct);
+
+        return playlists!.Items.Single(p => p.Id == playlistId).ItemCount;
+    }
+
+    private Task SetTrashedAtAsync(Guid fileId, DateTime? trashedAt) => WithDbAsync(async db =>
+    {
+        await db.Files.Where(f => f.Id == fileId)
+            .ExecuteUpdateAsync(s => s.SetProperty(f => f.DeletedAt, trashedAt), Ct);
+        await db.FileVersions.Where(v => v.FileId == fileId)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.DeletedAt, trashedAt), Ct);
+    });
 
     private async Task WithDbAsync(Func<AlexandriaDbContext, Task> action)
     {
