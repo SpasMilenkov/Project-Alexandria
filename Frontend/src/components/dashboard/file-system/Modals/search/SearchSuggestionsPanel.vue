@@ -13,7 +13,7 @@
     </p>
 
     <div v-if="calendarOpen" class="space-y-2 p-2">
-      <UCalendar v-model="range" range :max-value="maxDate" />
+      <UCalendar v-model="range" range :week-starts-on="1" :max-value="maxDate" />
       <div class="flex justify-end gap-2">
         <UButton size="sm" color="neutral" variant="outline" @click="emit('cancelCalendar')">
           Cancel

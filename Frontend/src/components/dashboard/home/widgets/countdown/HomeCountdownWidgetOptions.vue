@@ -78,7 +78,12 @@ const targetDate = computed<DateValue | undefined>({
               />
 
               <template #content>
-                <UCalendar v-model="targetDate" :min-value="minDate" :max-value="maxDate" />
+                <UCalendar
+                  v-model="targetDate"
+                  :week-starts-on="1"
+                  :min-value="minDate"
+                  :max-value="maxDate"
+                />
               </template>
             </UPopover>
           </template>

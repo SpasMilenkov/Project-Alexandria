@@ -23,7 +23,8 @@
     </UButton>
 
     <template #content>
-      <div class="flex flex-col sm:flex-row">
+      <!-- Without a cap the presets stay on one line and push the popup past a phone's edge. -->
+      <div class="flex max-w-[calc(100vw-1rem)] flex-col sm:max-w-none sm:flex-row">
         <div
           role="group"
           :aria-label="`${label} presets`"
@@ -46,6 +47,7 @@
           <UCalendar
             v-model="draft"
             range
+            :week-starts-on="1"
             :max-value="todayDate"
             :aria-label="`${label} date range`"
           />

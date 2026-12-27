@@ -47,7 +47,7 @@
                   />
                   <template #content>
                     <!-- @vue-ignore -->
-                    <UCalendar v-model="state.lockoutEndDate" />
+                    <UCalendar v-model="state.lockoutEndDate" :week-starts-on="1" />
                   </template>
                 </UPopover>
               </template>
