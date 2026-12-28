@@ -6,6 +6,7 @@ import { invalidatePlaylistTracks } from "@/mutations/files";
 import { ACTIVITY_QUERY_KEYS } from "@/queries/activities";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
 import { FILES_QUERY_KEYS } from "@/queries/files";
+import { invalidateTrash } from "@/queries/trash";
 
 export type AuditRestoreTarget =
   | { kind: "file"; fileId: string }
@@ -38,6 +39,7 @@ export const restoreFromAudit = defineMutation(() => {
       queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
       queryCache.invalidateQueries({ key: ACTIVITY_QUERY_KEYS.root });
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });

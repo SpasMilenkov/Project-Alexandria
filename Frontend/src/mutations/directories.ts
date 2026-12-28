@@ -9,6 +9,7 @@ import type {
 import { directoryApi } from "@/api/directory";
 import { invalidatePlaylistTracks } from "@/mutations/files";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
+import { invalidateTrash } from "@/queries/trash";
 
 /**
  * Invalidates directory listings for a specific parent.
@@ -144,6 +145,7 @@ export const deleteDirectory = defineMutation(() => {
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "favorites"] });
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "search"] });
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });
@@ -155,6 +157,7 @@ export const restoreDirectories = defineMutation(() => {
     onSettled() {
       queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });

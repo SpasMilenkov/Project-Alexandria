@@ -8,6 +8,7 @@ import { PLAYLIST_QUERY_KEYS } from "@/queries/playlist";
 import { STATS_QUERY_KEYS } from "@/queries/stats";
 import { STREAMING_QUERY_KEYS } from "@/queries/streaming";
 import { TAGS_QUERY_KEYS } from "@/queries/tags";
+import { invalidateTrash } from "@/queries/trash";
 import { type UpdateFileMetadataSchema } from "@/schemas/file";
 import { usePlayerStore } from "@/stores/stream-player";
 import { logger } from "@/utils/logger";
@@ -180,6 +181,7 @@ export const deleteFiles = defineMutation(() => {
       invalidateFileListings(queryCache, directoryId ?? null);
       invalidateFolderSizes(queryCache);
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
 
       if (!hardDelete) {
         queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "search-files"] });
@@ -254,6 +256,7 @@ export const restoreFiles = defineMutation(() => {
       queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
       invalidateFolderSizes(queryCache);
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });
@@ -270,6 +273,7 @@ export const deleteVersion = defineMutation(() => {
       });
       // Deleting the only version moves the file to the trash.
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });
@@ -299,6 +303,7 @@ export const restoreFileVersion = defineMutation(() => {
       invalidateFolderSizes(queryCache);
       // Restoring a version also takes its file out of the trash.
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });
