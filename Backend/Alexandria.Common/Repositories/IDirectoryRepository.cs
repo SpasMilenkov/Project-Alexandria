@@ -2,6 +2,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Links;
+using Alexandria.Dto.Trash;
 using Directory = Alexandria.Data.Models.Directory;
 using File = Alexandria.Data.Models.File;
 
@@ -95,6 +96,19 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task<int> RestoreDirectoriesAsync(Guid[] ids, Guid userId, CancellationToken ct = default);
 
     Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The user's restorable files and folders, newest deletion first, or best match first in a search. See
+    /// <see cref="TrashQuery.NameContains"/> for when items inside a deleted folder are listed.
+    /// </summary>
+    Task<PaginatedResult<TrashItemDto>> GetTrashAsync(Guid userId, TrashQuery query, CancellationToken ct = default);
+
+    /// <summary>
+    /// What was deleted together with a folder, one level deep, folders first.
+    /// </summary>
+    /// <returns><c>null</c> when the folder isn't in the user's trash or can't be restored anymore.</returns>
+    Task<PaginatedResult<TrashItemDto>?> GetTrashContentsAsync(Guid directoryId, Guid userId, int page, int pageSize,
+        CancellationToken ct = default);
 
     Task<List<BulkDownloadEntry>> GetBulkDownloadEntriesAsync(
         Guid[] directoryIds,

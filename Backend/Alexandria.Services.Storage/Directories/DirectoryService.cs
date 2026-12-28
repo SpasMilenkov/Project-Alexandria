@@ -5,6 +5,7 @@ using Alexandria.Common.Validation;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.Trash;
 using Alexandria.Services.Storage.Directories.TreeBuilder;
 using Alexandria.Services.Storage.Directories.TreeBuilder.Extensions;
 
@@ -386,6 +387,21 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     public async Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default)
     {
         return await unitOfWork.Directories.RestoreDirectoriesAsync(directoryIds, userId, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task<PaginatedResult<TrashItemDto>> GetTrashAsync(Guid userId, TrashQuery query,
+        CancellationToken ct = default)
+    {
+        return await unitOfWork.Directories.GetTrashAsync(userId, query, ct);
+    }
+
+    /// <inheritdoc/>
+    public async Task<PaginatedResult<TrashItemDto>> GetTrashContentsAsync(Guid directoryId, Guid userId, int page,
+        int pageSize, CancellationToken ct = default)
+    {
+        return await unitOfWork.Directories.GetTrashContentsAsync(directoryId, userId, page, pageSize, ct)
+               ?? throw new DirectoryNotFoundException(directoryId);
     }
 
     // Private helper methods

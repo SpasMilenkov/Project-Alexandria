@@ -1,6 +1,7 @@
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.Trash;
 using Directory = Alexandria.Data.Models.Directory;
 
 namespace Alexandria.Common.Services;
@@ -288,4 +289,16 @@ public interface IDirectoryService
     /// or is past the 30-day retention window.
     /// </returns>
     Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// The user's restorable files and folders, newest deletion first, or best match first in a search.
+    /// </summary>
+    Task<PaginatedResult<TrashItemDto>> GetTrashAsync(Guid userId, TrashQuery query, CancellationToken ct = default);
+
+    /// <summary>What was deleted together with a folder, one level deep, folders first.</summary>
+    /// <exception cref="DirectoryNotFoundException">
+    /// Thrown when the folder isn't in the user's trash or can't be restored anymore.
+    /// </exception>
+    Task<PaginatedResult<TrashItemDto>> GetTrashContentsAsync(Guid directoryId, Guid userId, int page, int pageSize,
+        CancellationToken ct = default);
 }

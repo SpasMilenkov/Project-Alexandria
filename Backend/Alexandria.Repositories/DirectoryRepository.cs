@@ -17,7 +17,7 @@ using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.Dire
 
 namespace Alexandria.Repositories;
 
-public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryRepository
+public partial class DirectoryRepository(AlexandriaDbContext context) : IDirectoryRepository
 {
     public async Task<Directory?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
