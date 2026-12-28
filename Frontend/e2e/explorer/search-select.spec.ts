@@ -48,6 +48,18 @@ const listing = (items: unknown[], page = 1, totalPages = 1) => ({
   totalPages,
 });
 
+const trashItem = (name: string, isDirectory: boolean) => ({
+  deletedAt: "2026-10-02T12:00:00Z",
+  directoryCount: 0,
+  fileCount: isDirectory ? 1 : 0,
+  id: name,
+  isDirectory,
+  location: [],
+  name,
+  restorableUntil: "2026-11-01T12:00:00Z",
+  size: 1024,
+});
+
 const openExplorer = async (page: Page, result: ReturnType<typeof listedFile>) => {
   const requestedPages: number[] = [];
 
@@ -63,6 +75,15 @@ const openExplorer = async (page: Page, result: ReturnType<typeof listedFile>) =
 
     if (path === "/api/directories/search" && url.searchParams.get("isDeleted") === "true") {
       await route.fulfill({ json: listing([deletedFolder]) });
+
+      return true;
+    }
+
+    if (path === "/api/trash") {
+      const name = url.searchParams.get("nameContains");
+      const items = [trashItem(result.fileName, false), trashItem(deletedFolder.name, true)];
+
+      await route.fulfill({ json: listing(items.filter((item) => !name || item.name === name)) });
 
       return true;
     }
@@ -172,6 +193,7 @@ test("a deleted folder opens in the trash too", async ({ browserName, page }) =>
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(page).toHaveURL(/\/dashboard\/trash\?search=/u);
   await expect(page.getByLabel("Search deleted items")).toHaveValue(deletedFolder.name);
+  await expect(page.getByRole("checkbox", { name: deletedFolder.name })).toBeVisible();
 });
 
 // A phone gets a history step for the open search, and closing the search goes back over it.

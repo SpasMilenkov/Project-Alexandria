@@ -80,13 +80,13 @@
           leave-active-class="transition-all duration-150 ease-in"
           leave-to-class="opacity-0"
         >
-          <div v-if="selectedCount > 0" class="flex items-center gap-2">
+          <div v-if="hasSelection" class="flex shrink-0 items-center gap-2">
             <UButton
               size="sm"
               color="neutral"
               variant="ghost"
               :disabled="isRestoring"
-              @click="clearSelection"
+              @click="selection.clear"
             >
               Clear
             </UButton>
@@ -156,38 +156,27 @@
         </EmptyStatePanel>
 
         <template v-else>
-          <div v-if="directories.length > 0">
-            <h2 :class="GROUP_HEADING_CLASS">Folders · {{ directoryTotal }}</h2>
-            <ul class="divide-y divide-gray-200/70 dark:divide-gray-700/70">
-              <TrashRow
-                v-for="dir in directories"
-                :key="dir.id"
-                :name="dir.name"
-                icon="i-lucide-folder"
-                detail="Folder"
-                :is-selected="selectedDirectories.has(dir.id)"
-                :disabled="isRestoring"
-                @toggle="toggleIn(selectedDirectories, dir.id)"
-              />
-            </ul>
+          <div
+            aria-hidden="true"
+            class="hidden gap-4 border-b border-gray-200/70 px-4 py-2 text-xs font-medium text-gray-600 lg:grid dark:border-gray-700/70 dark:text-gray-400"
+            :class="TRASH_COLUMNS"
+          >
+            <span>Name</span>
+            <span>Was in</span>
+            <span class="text-right">Deleted</span>
+            <span class="text-right">Time left</span>
+            <span class="text-right">Size</span>
           </div>
 
-          <div v-if="files.length > 0">
-            <h2 :class="GROUP_HEADING_CLASS">Files · {{ fileTotal }}</h2>
-            <ul class="divide-y divide-gray-200/70 dark:divide-gray-700/70">
-              <TrashRow
-                v-for="file in files"
-                :key="file.fileId"
-                :name="file.fileName"
-                :icon="getFileIcon(file.fileName)"
-                :detail="formatBytes(file.currentVersion.size)"
-                :deleted-label="deletedLabel(file)"
-                :is-selected="selectedFiles.has(file.fileId)"
-                :disabled="isRestoring"
-                @toggle="toggleIn(selectedFiles, file.fileId)"
-              />
-            </ul>
-          </div>
+          <ul class="divide-y divide-gray-200/70 dark:divide-gray-700/70">
+            <TrashNode
+              v-for="item in rows"
+              :key="item.id"
+              :item="item"
+              :selection="selection"
+              :disabled="isRestoring"
+            />
+          </ul>
         </template>
       </div>
 
@@ -197,7 +186,7 @@
       >
         <UPagination
           v-model:page="currentPage"
-          :total="pagedTotal"
+          :total="totalCount"
           :items-per-page="PAGE_SIZE"
           :sibling-count="1"
           :disabled="isRestoring"
@@ -210,33 +199,42 @@
 
 <script setup lang="ts">
 import { getLocalTimeZone, today } from "@internationalized/date";
-import { useQuery } from "@pinia/colada";
+import { useQuery, useQueryCache } from "@pinia/colada";
 import { watchDebounced } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
-import type { FileResult } from "@/api/file";
+import type { TrashItem } from "@/api/trash";
 
 import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import EmptyStatePanel from "@/components/common/EmptyStatePanel.vue";
 import GlassEmptyState from "@/components/common/GlassEmptyState.vue";
 import TrashGhost from "@/components/dashboard/trash/TrashGhost.vue";
-import TrashRow from "@/components/dashboard/trash/TrashRow.vue";
-import { useAppToast } from "@/composables/useAppToast";
-import { SortBy } from "@/enums/SortBy";
-import { SortDirection } from "@/enums/SortDirection";
+import TrashNode from "@/components/dashboard/trash/TrashNode.vue";
+import { type AppToastOptions, useAppToast } from "@/composables/useAppToast";
+import { useTrashSelection } from "@/composables/useTrashSelection";
 import { describeExplorerItems } from "@/features/toast/format";
+import { TRASH_COLUMNS } from "@/features/trash/columns";
+import {
+  describeTrashItems,
+  describeWhereRestored,
+  folderToOpen,
+  hidingFolder,
+  isInsideAny,
+} from "@/features/trash/restored";
 import { restoreDirectories } from "@/mutations/directories";
 import { restoreFiles } from "@/mutations/files";
-import { searchDirectory } from "@/queries/directories";
-import { searchFile } from "@/queries/files";
-import { formatTimeAgo } from "@/utils/date-formatters";
-import { getFileIcon } from "@/utils/files/icons";
+import { invalidateTrash, trashList } from "@/queries/trash";
+import { useTabStore } from "@/stores/tab";
+import { logger } from "@/utils/logger";
 import { formatBytes } from "@/utils/size";
 
 const DEFAULT_DAYS = 30;
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 25;
+const NOTHING_RESTORED =
+  "There was nothing left to restore. It may be back already, or its 30 days are over.";
+const SOME_NOT_RESTORED = "The rest may be back already, or its 30 days are over.";
 
 const DAYS_FILTER_OPTIONS = [
   { label: "Last 7 days", value: 7 },
@@ -244,12 +242,12 @@ const DAYS_FILTER_OPTIONS = [
   { label: "Last 30 days", value: DEFAULT_DAYS },
 ];
 
-const GROUP_HEADING_CLASS =
-  "px-4 pb-2 pt-4 text-xs font-medium uppercase tracking-wider text-gray-600 dark:text-gray-400";
-
 const toast = useAppToast("trash");
+const queryCache = useQueryCache();
+const tabStore = useTabStore();
 
 const route = useRoute();
+const router = useRouter();
 
 // Opening a deleted item from the search brings its name along.
 const nameFromAddress = computed(() => {
@@ -264,98 +262,69 @@ const searchQuery = ref(nameFromAddress.value);
 const debouncedSearch = ref(nameFromAddress.value);
 const daysFilter = ref(DEFAULT_DAYS);
 const currentPage = ref(1);
-const selectedFiles = ref(new Set<string>());
-const selectedDirectories = ref(new Set<string>());
+const isRestoring = ref(false);
 
-const deletedAfter = computed(() =>
-  today(getLocalTimeZone()).subtract({ days: daysFilter.value }).toString(),
-);
+const selection = useTrashSelection();
 
-const nameContains = computed(() => debouncedSearch.value.trim() || null);
+// The server already stops at the 30 days an item stays restorable.
+const deletedAfter = computed(() => {
+  if (daysFilter.value === DEFAULT_DAYS) return undefined;
 
-// Both endpoints page independently with the same index, so page N shows the
-// Nth slice of folders and of files.
-const filesQuery = useQuery(() => ({
-  ...searchFile({
-    createdAfter: null,
-    createdBefore: null,
+  return today(getLocalTimeZone()).subtract({ days: daysFilter.value }).toString();
+});
+
+const nameContains = computed(() => debouncedSearch.value.trim() || undefined);
+
+const list = useQuery(() => ({
+  ...trashList({
     deletedAfter: deletedAfter.value,
-    deletedBefore: null,
-    isDeleted: true,
-    isStarred: false,
-    maxSize: null,
-    mimeType: null,
-    minSize: null,
-    nameContains: nameContains.value ?? undefined,
-    onlyDeleted: true,
-    page: currentPage.value,
-    pageSize: PAGE_SIZE,
-    parentDirectoryId: null,
-    sortBy: SortBy.UpdatedAt,
-    sortDirection: SortDirection.Desc,
-    updatedAfter: null,
-    updatedBefore: null,
-  }),
-  placeholderData: (prev) => prev,
-}));
-
-const directoriesQuery = useQuery(() => ({
-  ...searchDirectory({
-    deletedAfter: deletedAfter.value,
-    isDeleted: true,
     nameContains: nameContains.value,
     page: currentPage.value,
     pageSize: PAGE_SIZE,
-    sortBy: SortBy.UpdatedAt,
-    sortDirection: SortDirection.Desc,
   }),
   placeholderData: (prev) => prev,
 }));
 
-const { mutateAsync: restoreFilesAsync, isLoading: isRestoringFiles } = restoreFiles();
-const { mutateAsync: restoreDirectoriesAsync, isLoading: isRestoringDirectories } =
-  restoreDirectories();
+const { mutateAsync: restoreFilesAsync } = restoreFiles();
+const { mutateAsync: restoreDirectoriesAsync } = restoreDirectories();
 
-const files = computed(() => filesQuery.data.value?.items ?? []);
-const directories = computed(() => directoriesQuery.data.value?.items ?? []);
-const fileTotal = computed(() => filesQuery.data.value?.totalCount ?? 0);
-const directoryTotal = computed(() => directoriesQuery.data.value?.totalCount ?? 0);
-const totalCount = computed(() => fileTotal.value + directoryTotal.value);
+const rows = computed(() => list.data.value?.items ?? []);
+const totalCount = computed(() => list.data.value?.totalCount ?? 0);
+const pageCount = computed(() => list.data.value?.totalPages ?? 0);
 
-const pagedTotal = computed(() => Math.max(fileTotal.value, directoryTotal.value));
-const pageCount = computed(() => Math.ceil(pagedTotal.value / PAGE_SIZE));
+const hasResults = computed(() => rows.value.length > 0);
 
-const isPending = computed(() => filesQuery.isPending.value || directoriesQuery.isPending.value);
-const isFetching = computed(() => filesQuery.isLoading.value || directoriesQuery.isLoading.value);
-const isRestoring = computed(() => isRestoringFiles.value || isRestoringDirectories.value);
+// Restoring everything on the last page leaves it empty until the page before it has loaded.
+const isPastTheEnd = computed(() => !hasResults.value && totalCount.value > 0);
+const isPending = computed(() => list.isPending.value || isPastTheEnd.value);
+const isFetching = computed(() => list.isLoading.value);
 
 const visibleError = computed(() => {
-  const err = filesQuery.error.value ?? directoriesQuery.error.value;
+  const err = list.error.value;
 
   if (!err || isAuthError(err)) return null;
 
   return err;
 });
 
-const hasResults = computed(() => files.value.length > 0 || directories.value.length > 0);
-
 const isEmpty = computed(() => !isPending.value && !visibleError.value && !hasResults.value);
 
-const selectedCount = computed(() => selectedFiles.value.size + selectedDirectories.value.size);
-const visibleCount = computed(() => files.value.length + directories.value.length);
+const hasSelection = computed(() => selection.items.value.length > 0);
 
 const masterState = computed<boolean | "indeterminate">(() => {
-  if (selectedCount.value === 0) return false;
+  if (!hasSelection.value) return false;
 
-  if (selectedCount.value === visibleCount.value) return true;
+  if (rows.value.every((item) => selection.stateOf(item) === "checked")) return true;
 
   return "indeterminate";
 });
 
 const selectionLabel = computed(() => {
-  if (selectedCount.value > 0) return `${selectedCount.value} selected`;
+  if (!hasSelection.value) return "Select all";
 
-  return "Select all";
+  const { directories, files, size } = selection.totals.value;
+
+  return `${describeExplorerItems(files, directories)} selected · ${formatBytes(size)}`;
 });
 
 const emptyState = computed(() => {
@@ -397,75 +366,108 @@ const emptyState = computed(() => {
   };
 });
 
-const deletedLabel = (file: FileResult) => {
-  if (!file.deletedAt) return null;
-
-  return `Deleted ${formatTimeAgo(file.deletedAt)}`;
-};
-
-const toggleIn = (set: Set<string>, id: string) => {
-  if (set.has(id)) {
-    set.delete(id);
-  } else {
-    set.add(id);
-  }
-};
-
-const clearSelection = () => {
-  selectedFiles.value.clear();
-  selectedDirectories.value.clear();
-};
-
 const toggleSelectAll = () => {
-  if (selectedCount.value === visibleCount.value) {
-    clearSelection();
+  if (masterState.value === true) {
+    selection.clear();
     return;
   }
 
-  selectedDirectories.value = new Set(directories.value.map((d) => d.id));
-  selectedFiles.value = new Set(files.value.map((f) => f.fileId));
+  for (const item of rows.value) selection.select(item);
 };
 
-const refresh = () => Promise.all([filesQuery.refetch(), directoriesQuery.refetch()]);
+const refresh = () => {
+  invalidateTrash(queryCache);
+};
+
+interface RestoreOutcome {
+  count: number;
+  error: unknown;
+}
+
+const tryRestore = async (
+  items: TrashItem[],
+  restore: (ids: string[]) => Promise<number>,
+): Promise<RestoreOutcome> => {
+  if (items.length === 0) return { count: 0, error: null };
+
+  try {
+    return { count: await restore(items.map((item) => item.id)), error: null };
+  } catch (error) {
+    logger.error("Restoring from the trash failed", error);
+
+    return { count: 0, error };
+  }
+};
+
+// A new tab, so the explorer tabs already open stay where the user left them.
+const openFolder = (directoryId: string | null) => {
+  tabStore.createTab(directoryId);
+  void router.push({ name: "dashboard" });
+};
+
+const announceRestored = (restored: TrashItem[]) => {
+  const title = `Restored ${describeTrashItems(restored)}`;
+  const options: AppToastOptions = { description: describeWhereRestored(restored) };
+  const destination = folderToOpen(restored);
+
+  if (destination) {
+    options.actions = [
+      {
+        icon: "i-lucide-folder-open",
+        label: "Open folder",
+        onClick: () => {
+          openFolder(destination.directoryId);
+        },
+      },
+    ];
+  }
+
+  if (restored.some((item) => hidingFolder(item, restored) !== null)) {
+    toast.warning(title, options);
+    return;
+  }
+
+  toast.success(title, options);
+};
+
+// The server says how many came back but not which, so a partial result can't name them.
+const announceShortfall = (items: TrashItem[], { count, error }: RestoreOutcome) => {
+  if (count >= items.length) return;
+
+  if (count > 0) {
+    toast.warning(`Restored ${count} of ${describeTrashItems(items)}`, SOME_NOT_RESTORED);
+    return;
+  }
+
+  toast.error(`Couldn't restore ${describeTrashItems(items)}`, error ?? NOTHING_RESTORED);
+};
 
 const restoreSelected = async () => {
-  const fileIds = [...selectedFiles.value];
-  const directoryIds = [...selectedDirectories.value];
+  const items = selection.items.value;
+  const folders = items.filter((item) => item.isDirectory);
+  const files = items.filter((item) => !item.isDirectory);
 
-  const results = await Promise.allSettled([
-    fileIds.length > 0 ? restoreFilesAsync(fileIds) : Promise.resolve(),
-    directoryIds.length > 0 ? restoreDirectoriesAsync(directoryIds) : Promise.resolve(),
-  ]);
+  isRestoring.value = true;
 
-  const [filesResult, directoriesResult] = results;
-  const filesFailed = filesResult?.status === "rejected";
-  const directoriesFailed = directoriesResult?.status === "rejected";
-  const firstFailure = results.find((result) => result.status === "rejected");
+  // One after the other, because a chosen file can sit inside a chosen folder.
+  const folderOutcome = await tryRestore(folders, restoreDirectoriesAsync);
+  const fileOutcome = await tryRestore(files, restoreFilesAsync);
 
-  clearSelection();
+  const restoredFolders = folderOutcome.count >= folders.length ? folders : [];
+  // A folder may have brought the file back already, so the server had nothing left to count.
+  const broughtAlong = files.filter((file) => isInsideAny(file, restoredFolders));
+  const otherFiles = files.filter((file) => !broughtAlong.includes(file));
+  const restoredFiles = fileOutcome.count >= otherFiles.length ? files : broughtAlong;
+  const restored = [...restoredFolders, ...restoredFiles];
 
-  // Restoring a folder restores its files too, and each mutation only
-  // invalidates its own domain, so both lists refresh here.
-  await refresh();
+  selection.clear();
+  await list.refresh();
+  isRestoring.value = false;
 
-  const restored = describeExplorerItems(
-    filesFailed ? 0 : fileIds.length,
-    directoriesFailed ? 0 : directoryIds.length,
-  );
-  const notRestored = describeExplorerItems(
-    filesFailed ? fileIds.length : 0,
-    directoriesFailed ? directoryIds.length : 0,
-  );
-  const restoredAny =
-    (!filesFailed && fileIds.length > 0) || (!directoriesFailed && directoryIds.length > 0);
+  if (restored.length > 0) announceRestored(restored);
 
-  if (restoredAny) {
-    toast.success(`Restored ${restored}`, "They're back where they were before deletion.");
-  }
-
-  if (firstFailure) {
-    toast.error(`Couldn't restore ${notRestored}`, firstFailure.reason);
-  }
+  announceShortfall(folders, folderOutcome);
+  announceShortfall(otherFiles, fileOutcome);
 };
 
 // Choosing Trash in the sidebar afterwards shows everything again.
@@ -485,6 +487,10 @@ watch([debouncedSearch, daysFilter], () => {
   currentPage.value = 1;
 });
 
+watch(isPastTheEnd, (isPast) => {
+  if (isPast) currentPage.value = Math.max(1, pageCount.value);
+});
+
 // Selection is page-scoped: a restore must never reach rows the user can no longer see.
-watch([currentPage, debouncedSearch, daysFilter], clearSelection);
+watch([currentPage, debouncedSearch, daysFilter], selection.clear);
 </script>
