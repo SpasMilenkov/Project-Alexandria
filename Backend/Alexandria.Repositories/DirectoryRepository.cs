@@ -710,11 +710,9 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
                                                                                      AND "DeletedAt" > NOW() - INTERVAL '30 days'
                                                                                    RETURNING "Id"
                                                                                )
-                                                                               SELECT (
-                                                                                   (SELECT COUNT(*) FROM restored_directories) +
-                                                                                   (SELECT COUNT(*) FROM restored_files) +
-                                                                                   (SELECT COUNT(*) FROM restored_versions)
-                                                                               )::int AS "Value"
+                                                                               SELECT COUNT(*)::int AS "Value"
+                                                                               FROM restored_directories
+                                                                               WHERE "Id" = ANY({ids})
                                                                                """).ToListAsync(ct);
 
         return restored.Single();

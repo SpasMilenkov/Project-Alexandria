@@ -89,7 +89,11 @@ public interface IDirectoryRepository : IRepository<Directory>
         CancellationToken ct = default);
 
     Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>Restores folders with everything in them that is still within the retention window.</summary>
+    /// <returns>How many of <paramref name="ids"/> came back, not counting what is inside them.</returns>
     Task<int> RestoreDirectoriesAsync(Guid[] ids, Guid userId, CancellationToken ct = default);
+
     Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
 
     Task<List<BulkDownloadEntry>> GetBulkDownloadEntriesAsync(

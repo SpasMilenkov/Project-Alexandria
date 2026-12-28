@@ -283,9 +283,9 @@ public interface IDirectoryService
     /// <param name="userId">The ID of the user performing the restore.</param>
     /// <param name="ct">Token for cooperative cancellation.</param>
     /// <returns>
-    /// The total number of records restored (directories + files + file versions combined). Zero
-    /// when none of the directories is in the trash, owned by <paramref name="userId"/> and within
-    /// the 30-day retention window.
+    /// How many of <paramref name="directoryIds"/> came back, not counting what is inside them.
+    /// A directory is skipped when it isn't in the trash, isn't owned by <paramref name="userId"/>
+    /// or is past the 30-day retention window.
     /// </returns>
     Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default);
 }
