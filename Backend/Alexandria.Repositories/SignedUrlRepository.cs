@@ -51,6 +51,13 @@ public class SignedUrlRepository(AlexandriaDbContext context) : ISignedUrlReposi
         return true;
     }
 
+    public async Task DeletePinnedToContentAsync(Guid contentObjectId, CancellationToken ct = default)
+    {
+        await _signedUrls
+            .Where(s => s.PinnedVersion!.ContentObjectId == contentObjectId)
+            .ExecuteDeleteAsync(ct);
+    }
+
     public async Task<SignedUrl?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => await _signedUrls.FindAsync([id], ct);
 

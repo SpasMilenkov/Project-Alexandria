@@ -79,6 +79,12 @@ public interface IPlaylistRepository : IRepository<Playlist>
     Task<int> AddSongsAsync(Guid playlistId, IReadOnlyCollection<PlaylistSong> songs, Guid userId,
         CancellationToken ct = default);
 
+    /// <summary>
+    /// Removes the items that play a version with this content, for good. Items for other versions
+    /// of the same file stay.
+    /// </summary>
+    Task DeleteItemsForContentAsync(Guid contentObjectId, CancellationToken ct = default);
+
     /// <summary>Soft-deletes a single playlist item.</summary>
     Task RemoveItemAsync(Guid playlistId, Guid itemId, Guid userId, CancellationToken ct = default);
 

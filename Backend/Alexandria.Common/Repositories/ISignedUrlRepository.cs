@@ -26,6 +26,12 @@ public interface ISignedUrlRepository : IRepository<SignedUrl>
     Task<bool> RevokeAsync(Guid id, Guid userId, CancellationToken ct = default);
 
     /// <summary>
+    /// Removes the links that always open a version with this content, for good. Links that follow
+    /// the file's current version stay.
+    /// </summary>
+    Task DeletePinnedToContentAsync(Guid contentObjectId, CancellationToken ct = default);
+
+    /// <summary>
     /// Increments the access counter on a given signed URL link
     /// </summary>
     /// <param name="id">The id of the URL</param>

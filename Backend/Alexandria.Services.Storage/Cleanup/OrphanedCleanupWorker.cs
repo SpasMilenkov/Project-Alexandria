@@ -144,15 +144,7 @@ public partial class OrphanedCleanupWorker(
         var hash = Convert.ToHexStringLower(contentObject.Hash);
         var s3Key = $"content/{hash}";
 
-        // Atomic claim: hard-deletes the row only if it is still orphaned,
-        // past retention, and referenced by no live version. A concurrent
-        // revive either commits first (the claim sees the new version and
-        // skips) or commits after (its version insert fails loudly on the
-        // missing row instead of silently losing bytes).
-        var claimed = await unitOfWork.ContentObjects.TryClaimOrphanedDeleteAsync(
-            contentObject.Id, DateTime.UtcNow - _orphanedRetention, ct);
-
-        if (!claimed)
+        if (!await TryClaimAsync(contentObject.Id, unitOfWork, ct))
         {
             LogOrphanedDeleteSkipped(contentObject.Id);
             return false;
@@ -180,6 +172,38 @@ public partial class OrphanedCleanupWorker(
             contentObject.OrphanedAt);
 
         return true;
+    }
+
+    private async Task<bool> TryClaimAsync(Guid contentObjectId, IUnitOfWork unitOfWork, CancellationToken ct)
+    {
+        await unitOfWork.BeginTransactionAsync(ct);
+
+        try
+        {
+            // The database refuses to remove a version that a playlist or a share link points to.
+            await unitOfWork.Playlists.DeleteItemsForContentAsync(contentObjectId, ct);
+            await unitOfWork.SignedUrls.DeletePinnedToContentAsync(contentObjectId, ct);
+
+            // Atomic claim: hard-deletes the row only if it is still orphaned,
+            // past retention, and referenced by no live version. A concurrent
+            // revive either commits first (the claim sees the new version and
+            // skips) or commits after (its version insert fails loudly on the
+            // missing row instead of silently losing bytes).
+            var claimed = await unitOfWork.ContentObjects.TryClaimOrphanedDeleteAsync(
+                contentObjectId, DateTime.UtcNow - _orphanedRetention, ct);
+
+            if (claimed)
+                await unitOfWork.CommitAsync(ct);
+            else
+                await unitOfWork.RollbackAsync(ct);
+
+            return claimed;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     private Task AlertOrphanedDeletionFailureAsync(Guid contentObjectId, int attempts)

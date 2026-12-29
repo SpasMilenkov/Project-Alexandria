@@ -537,6 +537,13 @@ public class PlaylistRepository(AlexandriaDbContext context) : IPlaylistReposito
             .FirstAsync(ct);
     }
 
+    public async Task DeleteItemsForContentAsync(Guid contentObjectId, CancellationToken ct = default)
+    {
+        await _playlistItems
+            .Where(i => i.TranspilationJob!.FileVersion.ContentObjectId == contentObjectId)
+            .ExecuteDeleteAsync(ct);
+    }
+
     public async Task RemoveItemAsync(
         Guid playlistId, Guid itemId, Guid userId, CancellationToken ct = default)
     {
