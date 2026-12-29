@@ -14,7 +14,7 @@ public class SignedUrlRepository(AlexandriaDbContext context) : ISignedUrlReposi
     {
         return await _signedUrls
             .Include(s => s.FileInfo)
-            .Where(s => s.Token == token && s.DeletedAt == null)
+            .Where(s => s.Token == token && s.DeletedAt == null && s.FileInfo.Owner.DeletedAt == null)
             .FirstOrDefaultAsync(ct);
     }
 
