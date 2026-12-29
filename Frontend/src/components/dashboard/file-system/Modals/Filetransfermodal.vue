@@ -223,7 +223,7 @@ import {
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
-import { describeMoved } from "@/features/explorer/move";
+import { describeTransfer } from "@/features/explorer/move";
 import { describeExplorerItems, quoted } from "@/features/toast/format";
 import { copyDirectory, moveDirectories } from "@/mutations/directories";
 import { copyFiles, moveFiles } from "@/mutations/files";
@@ -635,15 +635,16 @@ const handleConfirm = async () => {
       }
     } else {
       if (files.length > 0) {
-        await copyFilesMutate({
+        const copied = await copyFilesMutate({
           destinationId,
           fileIds: files,
           originId: originDirId,
         });
+        renamed.push(...copied.renamed);
       }
 
       if (directories.length > 0) {
-        await Promise.all(
+        const copied = await Promise.all(
           directories.map((id) =>
             copyDirectoryMutate({
               destinationId,
@@ -652,22 +653,19 @@ const handleConfirm = async () => {
             }),
           ),
         );
+        renamed.push(...copied.flatMap((copy) => copy.renamed));
       }
     }
 
-    if (mode === "move") {
-      const { title, description } = describeMoved(
-        {
-          count: totalCount.value,
-          destination: transferDestination.value,
-          subject: transferSubject.value,
-        },
-        renamed,
-      );
-      appToast.success(title, { description });
-    } else {
-      appToast.success(`Copied ${transferSubject.value} to ${transferDestination.value}`);
-    }
+    const verb = mode === "move" ? "Moved" : "Copied";
+    const { title, description } = describeTransfer(
+      {
+        count: totalCount.value,
+        title: `${verb} ${transferSubject.value} to ${transferDestination.value}`,
+      },
+      renamed,
+    );
+    appToast.success(title, { description });
 
     emit("close", { destinationId });
   } catch (e) {

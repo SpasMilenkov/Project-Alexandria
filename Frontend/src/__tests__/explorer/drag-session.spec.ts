@@ -10,7 +10,12 @@ import {
   useExplorerDragSession,
 } from "@/composables/useExplorerDragSession";
 import { createDwellTimer } from "@/features/explorer/drag/dwell-timer";
-import { describeMove, executeExplorerMove, reverseMove } from "@/features/explorer/move";
+import {
+  describeMove,
+  describeTransfer,
+  executeExplorerMove,
+  reverseMove,
+} from "@/features/explorer/move";
 
 const record = (overrides: Partial<MoveRecord> = {}): MoveRecord => ({
   destinationId: "photos",
@@ -194,6 +199,15 @@ describe("explorer move execution", () => {
     ).toEqual({
       description: "The original name is already in use.",
       title: 'Moved "beach.jpg" to Photos as "beach (2)"',
+    });
+  });
+
+  it("says when a copy got another name", () => {
+    expect(
+      describeTransfer({ count: 1, title: "Pasted 1 file into Home" }, [renamed("f1", "beach")]),
+    ).toEqual({
+      description: "The original name is already in use.",
+      title: 'Pasted 1 file into Home as "beach (2)"',
     });
   });
 });

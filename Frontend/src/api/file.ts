@@ -11,7 +11,7 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { logger } from "@/utils/logger";
 
-import type { MoveNames, MoveResponse, PaginatedResponse, UserDto } from "./directory";
+import type { MoveNames, PaginatedResponse, TransferResponse, UserDto } from "./directory";
 import type { TagDto } from "./tag";
 
 import { api } from "./client";
@@ -299,11 +299,8 @@ export const fileApi = {
     await api.patch("files/versions", { fileId, versionId });
   },
 
-  copyFiles: async (fileIds: string[], destinationId: string | null) =>
-    await api.post(`/files/copy`, {
-      destinationId,
-      fileIds,
-    }),
+  copyFiles: (fileIds: string[], destinationId: string | null): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/files/copy", { destinationId, fileIds }),
 
   getCaptureMetadata: (fileId: string, versionId: string | null): Promise<CaptureMetadataDto> =>
     api.get<CaptureMetadataDto>(`/files/${fileId}/capture-metadata`, { params: { versionId } }),
@@ -447,8 +444,8 @@ export const fileApi = {
     fileIds: string[],
     destinationId: string | null,
     names?: MoveNames,
-  ): Promise<MoveResponse> =>
-    api.post<MoveResponse>("/files/move", { destinationId, fileIds, names }),
+  ): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/files/move", { destinationId, fileIds, names }),
 
   restoreVersion: async (id: string) => {
     await api.patch(`/files/versions/restore/${id}`, {});

@@ -1,4 +1,4 @@
-import type { MoveNames, MoveResponse, RenamedItem } from "@/api/directory";
+import type { MoveNames, RenamedItem, TransferResponse } from "@/api/directory";
 import type { MoveRecord } from "@/composables/useExplorerDragSession";
 
 import { ORIGINAL_NAME_TAKEN, describeRenamed, quoted } from "@/features/toast/format";
@@ -9,13 +9,13 @@ export interface ExplorerMoveDeps {
     destinationId: string | null;
     originId: string | null;
     names?: MoveNames;
-  }) => Promise<MoveResponse>;
+  }) => Promise<TransferResponse>;
   moveDirectories: (args: {
     directoryIds: string[];
     destinationId: string | null;
     originId: string | null;
     names?: MoveNames;
-  }) => Promise<MoveResponse>;
+  }) => Promise<TransferResponse>;
 }
 
 export interface ExplorerMoveOutcome {
@@ -24,7 +24,7 @@ export interface ExplorerMoveOutcome {
   renamed: RenamedItem[];
 }
 
-interface MoveToast {
+interface TransferToast {
   title: string;
   description?: string;
 }
@@ -34,7 +34,7 @@ export const executeExplorerMove = async (
   record: MoveRecord,
   deps: ExplorerMoveDeps,
 ): Promise<ExplorerMoveOutcome> => {
-  const tasks: Promise<MoveResponse>[] = [];
+  const tasks: Promise<TransferResponse>[] = [];
   const { destinationId, names, originId } = record;
 
   if (record.fileIds.length > 0) {
@@ -71,12 +71,11 @@ export const reverseMove = (record: MoveRecord, renamed: RenamedItem[]): MoveRec
   originName: record.destinationName,
 });
 
-/** What to say after a move, with the new names of items whose own was taken. */
-export const describeMoved = (
-  { subject, destination, count }: { subject: string; destination: string; count: number },
+/** Adds the new names of items whose own was taken to the message about a move or a copy. */
+export const describeTransfer = (
+  { title, count }: { title: string; count: number },
   renamed: RenamedItem[],
-): MoveToast => {
-  const title = `Moved ${subject} to ${destination}`;
+): TransferToast => {
   const [first] = renamed;
 
   if (!first) return { title };
@@ -88,9 +87,12 @@ export const describeMoved = (
   return { description: describeRenamed(renamed.length), title };
 };
 
-export const describeMove = (record: MoveRecord, renamed: RenamedItem[]): MoveToast => {
+export const describeMove = (record: MoveRecord, renamed: RenamedItem[]): TransferToast => {
   const count = record.fileIds.length + record.directoryIds.length;
   const subject = count === 1 ? quoted(record.leadName) : `${count} items`;
 
-  return describeMoved({ count, destination: record.destinationName, subject }, renamed);
+  return describeTransfer(
+    { count, title: `Moved ${subject} to ${record.destinationName}` },
+    renamed,
+  );
 };

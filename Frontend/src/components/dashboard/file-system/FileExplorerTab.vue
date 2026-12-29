@@ -735,7 +735,7 @@ import {
   isSystemFolder,
   resolveContextMenuTarget,
 } from "@/features/explorer/context-menu";
-import { describeMoved } from "@/features/explorer/move";
+import { describeTransfer } from "@/features/explorer/move";
 import { EXPLORER_PAGE_SIZES } from "@/features/explorer/preferences";
 import { type ExplorerTooltipTarget, isTooltipTargetFor } from "@/features/explorer/tooltip-target";
 import { type SongSelection, isSongFile } from "@/features/playlists/add-songs";
@@ -1745,8 +1745,8 @@ const handleCut = async () => {
   copyMode.value = true;
   if (isDisposed.value) return;
 
-  const { title, description } = describeMoved(
-    { count: fileIds.length + dirIds.length, destination, subject },
+  const { title, description } = describeTransfer(
+    { count: fileIds.length + dirIds.length, title: `Moved ${subject} to ${destination}` },
     renamed,
   );
 
@@ -1784,26 +1784,29 @@ const handlePaste = async () => {
 
   const subject = describeExplorerItems(fileIds.length, dirIds.length);
   const destination = currentFolderLabel();
+  const renamed: RenamedItem[] = [];
 
   try {
     if (fileIds.length > 0) {
-      await copyFilesMutate({
+      const copied = await copyFilesMutate({
         destinationId: currentDirId.value,
         fileIds,
         originId: fileStore.modificationOriginDirId,
       });
+      renamed.push(...copied.renamed);
       fileStore.modificationOriginDirId = null;
     }
     if (dirIds.length > 0) {
-      await Promise.all(
-        dirIds.map(async (dir) => {
-          await copyDirectoryMutate({
+      const copied = await Promise.all(
+        dirIds.map((dir) =>
+          copyDirectoryMutate({
             destinationId: currentDirId.value,
             directoryId: dir,
             originId: directoryStore.modificationOriginDirId,
-          });
-        }),
+          }),
+        ),
       );
+      renamed.push(...copied.flatMap((copy) => copy.renamed));
       directoryStore.modificationOriginDirId = null;
     }
   } catch (err) {
@@ -1815,7 +1818,12 @@ const handlePaste = async () => {
 
   if (isDisposed.value) return;
 
-  appToast.success(`Pasted ${subject} into ${destination}`, { source: "move" });
+  const { title, description } = describeTransfer(
+    { count: fileIds.length + dirIds.length, title: `Pasted ${subject} into ${destination}` },
+    renamed,
+  );
+
+  appToast.success(title, { description, source: "move" });
 };
 
 const handleFileUpload = async (type: "File" | "Directory" | "Archive") => {

@@ -17,7 +17,8 @@ export interface RenamedItem {
   name: string;
 }
 
-export interface MoveResponse {
+/** What a move or a copy answers with. */
+export interface TransferResponse {
   renamed: RenamedItem[];
 }
 
@@ -218,15 +219,11 @@ export const directoryApi = {
     directoryIds: string[],
     destinationId: string | null,
     names?: MoveNames,
-  ): Promise<MoveResponse> =>
-    api.post<MoveResponse>("/directories/move", { destinationId, directoryIds, names }),
+  ): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/directories/move", { destinationId, directoryIds, names }),
 
-  copyDirectory: async (dirId: string, destinationId: string | null) => {
-    await api.post("directories/copy", {
-      destinationId,
-      directoryId: dirId,
-    });
-  },
+  copyDirectory: (directoryId: string, destinationId: string | null): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/directories/copy", { destinationId, directoryId }),
 
   // Delete directory
   deleteDirectory: async (id: string, options: DeleteDirectorySchema): Promise<void> => {
