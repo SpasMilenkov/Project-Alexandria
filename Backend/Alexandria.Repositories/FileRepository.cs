@@ -109,14 +109,8 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
         return file;
     }
 
-    public async Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default)
-    {
-        // An advisory lock rather than a row lock, because the root folder has no row to lock.
-        var key = $"file-names:{ownerId}:{directoryId}";
-
-        await context.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({key}, 0))", ct);
-    }
+    public Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default) =>
+        context.LockFileNamesAsync(directoryId, ownerId, ct);
 
     public async Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
         CancellationToken ct = default)
@@ -632,28 +626,6 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
                 TotalSize = g.Sum(x => x.Size)
             })
             .ToDictionaryAsync(x => x.MimeType, x => x.TotalSize, ct);
-    }
-
-    public async Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default)
-    {
-        var thresholdDate = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
-
-        var files = await _files
-            .Where(f =>
-                fileIds.AsEnumerable().Contains(f.Id) &&
-                f.OwnerId == userId &&
-                f.DeletedAt != null &&
-                f.DeletedAt > thresholdDate)
-            .ToListAsync(ct);
-
-        foreach (var file in files)
-        {
-            file.DeletedAt = null;
-            file.UpdatedBy = userId;
-            file.UpdatedAt = DateTime.UtcNow;
-        }
-
-        return files.Count;
     }
 
     public async Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default)

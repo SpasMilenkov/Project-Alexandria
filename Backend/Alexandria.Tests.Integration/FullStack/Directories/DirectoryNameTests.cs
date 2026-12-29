@@ -99,16 +99,17 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
     }
 
     [Fact]
-    public async Task Restore_ontoATakenName_isRefusedAndStaysInTheTrash()
+    public async Task Restore_ontoATakenName_numbersTheRestoredFolder()
     {
         var trashed = await SeedDirectoryAsync(configure: b => b.WithName(Name).WithDeletedAt(DateTime.UtcNow));
         await SeedDirectoryAsync(configure: b => b.WithName(Name));
 
-        var response = await Auth.PostAsJsonAsync($"{Route}/restore",
+        var response = await Auth.PostAsJsonAsync("/api/trash/restore",
             new { directoryIds = new[] { trashed.Id } }, Ct);
 
-        await ShouldSayTheNameIsTakenAsync(response);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await LiveFoldersNamedAsync(Name)).Should().Be(1);
+        (await LiveFoldersNamedAsync($"{Name} (2)")).Should().Be(1);
     }
 
     [Fact]
@@ -120,7 +121,7 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
         var newer = await SeedDirectoryAsync(parent.Id, b => b.WithName(Name));
         (await Auth.DeleteAsync($"{Route}/{parent.Id}?force=true", Ct)).EnsureSuccessStatusCode();
 
-        var response = await Auth.PostAsJsonAsync($"{Route}/restore",
+        var response = await Auth.PostAsJsonAsync("/api/trash/restore",
             new { directoryIds = new[] { parent.Id } }, Ct);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);

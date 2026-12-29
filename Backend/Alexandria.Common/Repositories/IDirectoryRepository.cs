@@ -92,11 +92,24 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Restores folders that are still within the retention window, with the subfolders deleted
-    /// together with them. A subfolder deleted earlier on its own stays in the trash.
+    /// Brings chosen items back from the trash. A folder returns with everything deleted together
+    /// with it, while what was deleted earlier on its own stays. Deleted folders above an item come
+    /// back too, without their other contents, so nothing live is left inside a deleted folder. A
+    /// name that a live item has taken meanwhile is numbered. Runs inside the caller's transaction,
+    /// which other restores of the same user wait for.
     /// </summary>
-    /// <returns>How many of <paramref name="ids"/> came back, not counting what is inside them.</returns>
-    Task<int> RestoreDirectoriesAsync(Guid[] ids, Guid userId, CancellationToken ct = default);
+    /// <returns>
+    /// The chosen items that came back. One that isn't in the user's trash, or is past the
+    /// retention window, is left out.
+    /// </returns>
+    Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// Makes the user's restores and folder deletes go one at a time until the surrounding
+    /// transaction ends. Call it inside a transaction, before reading or changing anything.
+    /// </summary>
+    Task LockTrashAsync(Guid userId, CancellationToken ct = default);
 
     Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
 

@@ -306,6 +306,25 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     /// <inheritdoc/>
     public async Task DeleteDirectoryAsync(Guid id, Guid userId, bool force = false, CancellationToken ct = default)
     {
+        await unitOfWork.BeginTransactionAsync(ct);
+
+        try
+        {
+            // Otherwise a file restored into the folder at the same moment would be missed, and end
+            // up live inside a deleted folder.
+            await unitOfWork.Directories.LockTrashAsync(userId, ct);
+            await MoveToTrashAsync(id, userId, force, ct);
+            await unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
+    }
+
+    private async Task MoveToTrashAsync(Guid id, Guid userId, bool force, CancellationToken ct)
+    {
         var directory = await GetDirectoryByIdAsync(id, userId, ct);
 
         if (directory.SystemKind is { } kind)
@@ -384,9 +403,23 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     }
 
     /// <inheritdoc/>
-    public async Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default)
+    public async Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
+        CancellationToken ct = default)
     {
-        return await unitOfWork.Directories.RestoreDirectoriesAsync(directoryIds, userId, ct);
+        await unitOfWork.BeginTransactionAsync(ct);
+
+        try
+        {
+            var restored = await unitOfWork.Directories.RestoreFromTrashAsync(selection, userId, ct);
+            await unitOfWork.CommitAsync(ct);
+
+            return restored;
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(ct);
+            throw;
+        }
     }
 
     /// <inheritdoc/>

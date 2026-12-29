@@ -8,6 +8,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Trash;
 using Microsoft.Extensions.Logging;
 using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 using File = Alexandria.Data.Models.File;
@@ -472,25 +473,6 @@ public class FileService(
         if (updated == 0) throw new FileRecordNotFoundException(fileId);
     }
 
-    public async Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default)
-    {
-        await unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            var restoredFiles = await unitOfWork.Files.RestoreFilesAsync(fileIds, userId, ct);
-            await unitOfWork.FileVersions.RestoreFileVersionsAsync(fileIds, userId, ct);
-
-            await unitOfWork.CommitAsync(ct);
-
-            return restoredFiles;
-        }
-        catch
-        {
-            await unitOfWork.RollbackAsync(ct);
-            throw;
-        }
-    }
-
     public async Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default)
     {
         return await unitOfWork.Files.GetFileCountPerUserAsync(userId, deletedOnly, ct);
@@ -575,7 +557,15 @@ public class FileService(
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
-            await unitOfWork.FileVersions.RestoreFileVersionAsync(fileVersionId, userId, ct);
+            // Before anything changes, because a folder delete takes this lock first as well and the
+            // two would block each other.
+            await unitOfWork.Directories.LockTrashAsync(userId, ct);
+
+            var fileId = await unitOfWork.FileVersions.RestoreFileVersionAsync(fileVersionId, userId, ct);
+
+            // Finds nothing to do unless the file itself is in the trash.
+            await unitOfWork.Directories.RestoreFromTrashAsync(new TrashSelection { FileIds = [fileId] }, userId, ct);
+
             await unitOfWork.CommitAsync(ct);
         }
         catch

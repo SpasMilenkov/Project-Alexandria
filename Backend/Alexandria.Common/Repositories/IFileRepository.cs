@@ -127,7 +127,6 @@ public interface IFileRepository : IRepository<File>
     Task<long> GetTotalTrashSizeAsync(CancellationToken ct = default);
 
     Task<Dictionary<string, long>> GetSizeByTypeAsync(Guid userId, CancellationToken ct = default);
-    Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
     Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
     Task<long> GetStorageUsagePerUserAsync(Guid userId, bool onlyDeleted, CancellationToken ct = default);
     Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default);

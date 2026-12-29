@@ -538,9 +538,7 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
 
         // Several folders are pasted as one request each, all at once. Held until the caller's
         // transaction ends, so two of them can't pick the same free name.
-        var lockKey = $"directory-names:{userId}:{destinationId}";
-        await context.Database.ExecuteSqlInterpolatedAsync(
-            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+        await context.LockDirectoryNamesAsync(destinationId, userId, ct);
 
         var existingDirNames = await context.Directories
             .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
@@ -658,68 +656,6 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
 
         if (rowsAffected == 0)
             throw new DirectoryMoveException(ids, destinationId);
-    }
-
-    public async Task<int> RestoreDirectoriesAsync(
-        Guid[] ids,
-        Guid userId,
-        CancellationToken ct = default)
-    {
-        // Read as a query: executing it reports -1, because the outer statement is a SELECT
-        var restored = await context.Database.SqlQuery<int>($"""
-                                                                               WITH RECURSIVE subtree AS (
-                                                                                   -- Root directories (must be within 30 days)
-                                                                                   SELECT "Id", "DeletedAt"
-                                                                                   FROM "Directories"
-                                                                                   WHERE "Id" = ANY({ids})
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   UNION ALL
-                                                                                   -- Only subfolders deleted together with their parent, which share its exact time.
-                                                                                   -- One deleted earlier may have a newer namesake here, and both can't be live.
-                                                                                   SELECT d."Id", d."DeletedAt"
-                                                                                   FROM "Directories" d
-                                                                                   JOIN subtree s ON d."ParentId" = s."Id" AND d."DeletedAt" = s."DeletedAt"
-                                                                               ),
-                                                                               restored_directories AS (
-                                                                                   UPDATE "Directories"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "Id" IN (SELECT "Id" FROM subtree)
-                                                                                   RETURNING "Id"
-                                                                               ),
-                                                                               restored_files AS (
-                                                                                   UPDATE "Files"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "DirectoryId" IN (SELECT "Id" FROM subtree)
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   RETURNING "Id"
-                                                                               ),
-                                                                               restored_versions AS (
-                                                                                   UPDATE "FileVersions"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "FileId" IN (SELECT "Id" FROM restored_files)
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   RETURNING "Id"
-                                                                               )
-                                                                               SELECT COUNT(*)::int AS "Value"
-                                                                               FROM restored_directories
-                                                                               WHERE "Id" = ANY({ids})
-                                                                               """).ToListAsync(ct);
-
-        return restored.Single();
     }
 
     public async Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default)

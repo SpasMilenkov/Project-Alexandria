@@ -44,7 +44,7 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
         }
 
         // The database has the last word on folder names: two requests can pass the name check at
-        // the same moment, and moving, restoring and uploading folders don't check first.
+        // the same moment, and moving and uploading folders don't check first.
         if (IsTakenFolderName(exception))
         {
             LogFolderNameTaken(logger, httpContext.Request.Method, httpContext.Request.Path);

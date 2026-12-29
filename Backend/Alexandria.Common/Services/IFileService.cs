@@ -70,7 +70,6 @@ public interface IFileService
     Task<PaginatedResult<FileResult>> SearchFileAsync(FileSearchQuery query, Guid userId,
         CancellationToken ct = default);
 
-    Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
     Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
     Task<long> GetFileSizePerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
 

@@ -277,18 +277,16 @@ public interface IDirectoryService
         CancellationToken ct = default);
 
     /// <summary>
-    /// Restores one or more soft-deleted directories, along with all their descendant directories
-    /// and files, provided they were deleted within the 30-day retention window.
+    /// Brings chosen files and folders back from the trash, with the folders above them that are in
+    /// the trash too. See <see cref="Repositories.IDirectoryRepository.RestoreFromTrashAsync"/> for
+    /// what comes back and how taken names are numbered.
     /// </summary>
-    /// <param name="directoryIds">The IDs of the root directories to restore.</param>
-    /// <param name="userId">The ID of the user performing the restore.</param>
-    /// <param name="ct">Token for cooperative cancellation.</param>
     /// <returns>
-    /// How many of <paramref name="directoryIds"/> came back, not counting what is inside them.
-    /// A directory is skipped when it isn't in the trash, isn't owned by <paramref name="userId"/>
-    /// or is past the 30-day retention window.
+    /// The chosen items that came back, with their names and places as they are now. One that isn't
+    /// in the user's trash, or is past the 30-day retention window, is left out.
     /// </returns>
-    Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default);
+    Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
+        CancellationToken ct = default);
 
     /// <summary>
     /// The user's restorable files and folders, newest deletion first, or best match first in a search.
