@@ -161,6 +161,39 @@ public class RestoreTrashTests(AlexandriaFixture fixture) : FullStackTestBase(fi
             .Should().BeTrue();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Restore_afterTheCleanupMarkedTheContent_makesItUsableAtOnce(bool asSingleVersion)
+    {
+        var file = await FileAsync("plan.md", deletedAt: Now);
+        await FileAsync("still deleted.md", deletedAt: Now);
+        await DbAsync(async db =>
+        {
+            db.Add(new SignedUrl
+            {
+                Id = Guid.NewGuid(),
+                FileId = file.Id,
+                Token = "link",
+                CreatorId = UserId,
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
+                CreatedAt = DateTime.UtcNow,
+            });
+            await db.SaveChangesAsync(Ct);
+
+            return await db.ContentObjects.ExecuteUpdateAsync(s => s.SetProperty(c => c.OrphanedAt, Now), Ct);
+        });
+
+        if (asSingleVersion)
+            (await Auth.PatchAsync($"/api/files/versions/restore/{file.CurrentVersionId}", null, Ct))
+                .EnsureSuccessStatusCode();
+        else await RestoreAsync(files: [file.Id]);
+
+        (await Auth.GetAsync("/api/share/link", Ct)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await DbAsync(db => db.FileVersions.Where(v => v.ContentObject.OrphanedAt != null)
+            .Select(v => v.File.Name).ToListAsync(Ct))).Should().Equal("still deleted.md");
+    }
+
     [Fact]
     public async Task Restore_ontoTakenNames_numbersThemAndSaysSo()
     {

@@ -458,6 +458,9 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         try
         {
             var restored = await unitOfWork.Directories.RestoreFromTrashAsync(selection, userId, ct);
+
+            // Share links and transcodes refuse content that is still marked for the cleanup.
+            await unitOfWork.ContentObjects.ClearOrphaned(DateTime.UtcNow, ct);
             await unitOfWork.CommitAsync(ct);
 
             return restored;

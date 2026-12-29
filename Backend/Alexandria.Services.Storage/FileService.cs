@@ -603,6 +603,8 @@ public class FileService(
             // Finds nothing to do unless the file itself is in the trash.
             await unitOfWork.Directories.RestoreFromTrashAsync(new TrashSelection { FileIds = [fileId] }, userId, ct);
 
+            // Share links and transcodes refuse content that is still marked for the cleanup.
+            await unitOfWork.ContentObjects.ClearOrphaned(DateTime.UtcNow, ct);
             await unitOfWork.CommitAsync(ct);
         }
         catch
