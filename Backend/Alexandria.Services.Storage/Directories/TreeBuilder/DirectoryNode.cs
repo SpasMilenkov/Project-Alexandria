@@ -20,4 +20,13 @@ public class DirectoryNode
         ParentId = parentId;
         Children = [];
     }
+
+    /// <summary>Makes the node stand for a folder that already exists.</summary>
+    public void UseExisting(Guid id)
+    {
+        Id = id;
+
+        foreach (var child in Children.Values)
+            child.ParentId = id;
+    }
 }

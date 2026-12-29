@@ -9,9 +9,16 @@ namespace Alexandria.Common;
 public interface ITransactionLocks
 {
     /// <summary>
-    /// Makes the user's moves, renames, restores and folder deletes go one at a time.
+    /// Makes the user's moves, renames, restores, folder deletes and folder uploads go one at a time.
     /// </summary>
     Task LockTreeAsync(Guid ownerId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Keeps the user's folders where they are while a file is saved into one. Saves run side by
+    /// side, but they and anything that takes <see cref="LockTreeAsync"/> wait for each other. Don't
+    /// take that one later in the same transaction: two saves doing so would block each other.
+    /// </summary>
+    Task LockTreeSharedAsync(Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
     /// Makes requests that choose a name for a folder inside <paramref name="parentId"/>, or in Home

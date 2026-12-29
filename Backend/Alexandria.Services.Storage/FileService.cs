@@ -526,7 +526,15 @@ public class FileService(
 
     public async Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.Files.ChangeActiveVersionAsync(versionId, fileId, userId, ct);
+        // An open page can still offer a version that was deleted somewhere else. As the current
+        // version of a live file it would lose its content to the cleanup.
+        var isDeleted = await unitOfWork.FileVersions.ExistsAsync(
+            v => v.Id == versionId && v.FileId == fileId && v.File.OwnerId == userId && v.DeletedAt != null, ct);
+
+        if (isDeleted)
+            await RestoreFileVersionAsync(versionId, userId, ct);
+        else
+            await unitOfWork.Files.ChangeActiveVersionAsync(versionId, fileId, userId, ct);
     }
 
     public async Task RemoveFileVersionAsync(Guid fileVersionId, Guid userId, CancellationToken ct = default)

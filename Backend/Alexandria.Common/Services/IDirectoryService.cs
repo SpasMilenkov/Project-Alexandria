@@ -49,6 +49,8 @@ public interface IDirectoryService
     /// <summary>
     /// Creates a directory subtree from a flat list of file paths, reconstructing the implied
     /// folder hierarchy and returning a mapping from each path to the ID of its immediate parent directory.
+    /// A live directory that already has the name in its place is used as it is, so uploading a
+    /// folder again adds to it. A trashed one stays in the trash and a new one is created.
     /// </summary>
     /// <param name="paths">
     /// A list of relative file paths (e.g. <c>images/2024/photo.jpg</c>).
@@ -65,7 +67,7 @@ public interface IDirectoryService
     /// that should contain it, or <c>null</c> if the file belongs at the root.
     /// </returns>
     /// <exception cref="DirectoryNotFoundException">
-    /// Thrown when <paramref name="parentId"/> is specified but no directory with that ID exists.
+    /// Thrown when <paramref name="parentId"/> is specified but isn't a live directory of the user.
     /// </exception>
     Task<Dictionary<string, Guid?>> CreateDirectorySubTreeAsync(List<string> paths, Guid? parentId, Guid userId,
         CancellationToken ct = default);

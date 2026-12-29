@@ -28,9 +28,8 @@ public interface IFileRepository : IRepository<File>
     Task<File?> GetForUpdateAsync(Guid fileId, Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
-    /// Names of the owner's files directly in the folder that start with <paramref name="prefix"/>,
-    /// ignoring case. Trashed files count, because an upload with a trashed file's name adds a
-    /// version to it.
+    /// Names of the owner's live files directly in the folder that start with
+    /// <paramref name="prefix"/>, ignoring case. Trashed files don't hold their names.
     /// </summary>
     Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
         CancellationToken ct = default);
@@ -41,6 +40,15 @@ public interface IFileRepository : IRepository<File>
     /// </summary>
     Task<HashSet<string>> GetLiveNamesInFolderAsync(Guid? directoryId, Guid ownerId, Guid? exceptFileId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// What the owner's live files hold, for files that are directly in one of
+    /// <paramref name="directoryIds"/> (<c>null</c> is Home) and have one of <paramref name="names"/>.
+    /// A file whose content couldn't be stored is left out, because sending it again repairs it. An
+    /// encrypted one is always included, since only its owner can encrypt it again.
+    /// </summary>
+    Task<List<StoredFileContent>> GetStoredContentAsync(IReadOnlyCollection<Guid?> directoryIds,
+        IReadOnlyCollection<string> names, Guid ownerId, CancellationToken ct = default);
 
     Task<File> UpdateAsync(File file, CancellationToken ct = default);
 
@@ -139,6 +147,10 @@ public interface IFileRepository : IRepository<File>
     Task<Dictionary<string, long>> GetSizeByTypeAsync(Guid userId, CancellationToken ct = default);
     Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
     Task<long> GetStorageUsagePerUserAsync(Guid userId, bool onlyDeleted, CancellationToken ct = default);
+
+    /// <summary>Makes one of the file's versions the current one. A deleted version is refused.</summary>
+    /// <exception cref="Exceptions.FileVersions.FileVersionNotFoundException">Missing, deleted or not
+    /// owned.</exception>
     Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default);
     Task<FileResult?> GetFileWithOwnershipByIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);
     Task UpdateCurrentVersionAsync(Guid fileId, Guid versionId, CancellationToken ct = default);

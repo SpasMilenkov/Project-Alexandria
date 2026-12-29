@@ -28,12 +28,6 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
             d => d.Name == name && d.ParentId == parentId && d.OwnerId == UserId && d.DeletedAt == null, Ct);
     }
 
-    private static async Task ShouldSayTheNameIsTakenAsync(HttpResponseMessage response)
-    {
-        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await response.Content.ReadAsStringAsync(Ct)).Should().Contain("already exists");
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -159,14 +153,16 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
     }
 
     [Fact]
-    public async Task UploadFolder_ontoATakenName_isRefused()
+    public async Task UploadFolder_ontoATakenName_usesThatFolder()
     {
-        await SeedDirectoryAsync(configure: b => b.WithName(Name));
+        var folder = await SeedDirectoryAsync(configure: b => b.WithName(Name));
 
         var response = await Auth.PostAsJsonAsync($"{Route}/create-subtree",
             new { paths = new[] { $"{Name}/01.flac" } }, Ct);
 
-        await ShouldSayTheNameIsTakenAsync(response);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await response.Content.ReadFromJsonAsync<Dictionary<string, Guid?>>(Ct))
+            .Should().Equal(new Dictionary<string, Guid?> { [$"{Name}/01.flac"] = folder.Id });
         (await LiveFoldersNamedAsync(Name)).Should().Be(1);
     }
 }

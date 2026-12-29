@@ -557,9 +557,8 @@ public partial class ContentStorageService(
         if (config.Value.TempBucket is null)
             throw new InvalidOperationException("Temp bucket not configured");
 
-        await CheckStorageQuotaWarningAsync(userId, items.Sum(item => item.ContentLength), ct);
-
         var unavailableDirectories = await FindUnavailableDirectoriesAsync(items, userId, ct);
+        var skipped = await FindSkippedItemsAsync(items, unavailableDirectories, userId, ct);
 
         var uploads = new Upload?[items.Count];
 
@@ -568,6 +567,9 @@ public partial class ContentStorageService(
             var item = items[i];
 
             if (item.DirectoryId is { } directoryId && unavailableDirectories.Contains(directoryId))
+                continue;
+
+            if (skipped.ContainsKey(i))
                 continue;
 
             uploads[i] = new Upload
@@ -586,12 +588,21 @@ public partial class ContentStorageService(
         var accepted = uploads.OfType<Upload>().ToList();
 
         if (accepted.Count > 0)
+        {
+            await CheckStorageQuotaWarningAsync(userId, accepted.Sum(upload => upload.Size), ct);
             await AddUploadsAsync(accepted, ct);
+        }
 
         var results = new List<UploadInitResult>(items.Count);
 
         for (var i = 0; i < items.Count; i++)
         {
+            if (skipped.TryGetValue(i, out var reason))
+            {
+                results.Add(new UploadInitResult(null, null, null, reason));
+                continue;
+            }
+
             if (uploads[i] is not { } upload)
             {
                 results.Add(new UploadInitResult(null, null, UploadErrorMessages.DestinationNotFound));
@@ -630,6 +641,44 @@ public partial class ContentStorageService(
         }
 
         return unavailable;
+    }
+
+    // The items that must not be sent, by their position. Only items that give a file name are
+    // looked up, and a file left behind in a deleted folder doesn't count.
+    private async Task<Dictionary<int, UploadSkipReason>> FindSkippedItemsAsync(
+        IReadOnlyList<UploadInitItem> items,
+        HashSet<Guid> unavailableDirectories,
+        Guid userId,
+        CancellationToken ct)
+    {
+        var skipped = new Dictionary<int, UploadSkipReason>();
+
+        var named = Enumerable.Range(0, items.Count)
+            .Where(i => items[i].FileName is not null &&
+                        !(items[i].DirectoryId is { } id && unavailableDirectories.Contains(id)))
+            .ToList();
+
+        if (named.Count == 0) return skipped;
+
+        var stored = (await unitOfWork.Files.GetStoredContentAsync(
+                named.Select(i => items[i].DirectoryId).Distinct().ToList(),
+                named.Select(i => items[i].FileName!).Distinct().ToList(),
+                userId,
+                ct))
+            .ToLookup(file => (file.DirectoryId, file.Name));
+
+        foreach (var i in named)
+        {
+            var files = stored[(items[i].DirectoryId, items[i].FileName!)].ToList();
+            var hash = Convert.FromHexString(items[i].Hash);
+
+            if (files.Any(file => file.IsEncrypted))
+                skipped[i] = UploadSkipReason.Encrypted;
+            else if (files.Any(file => file.Hash.AsSpan().SequenceEqual(hash)))
+                skipped[i] = UploadSkipReason.Unchanged;
+        }
+
+        return skipped;
     }
 
     // Validated rows can't fail this insert individually, so a failure here is an infrastructure
@@ -814,8 +863,16 @@ public partial class ContentStorageService(
 
         try
         {
-            if (target is null && item.IfNameTaken == NameTakenAction.KeepBoth)
-                objectName = await ClaimFreeNameAsync(objectName, directoryId, uploadedBy, ct);
+            if (target is null)
+            {
+                // The folder may have been deleted since the upload was checked. The lock keeps a
+                // delete from slipping in before the commit.
+                await unitOfWork.Locks.LockTreeSharedAsync(uploadedBy, ct);
+                await fileService.FolderWithOwnershipExistsAsync(directoryId, uploadedBy, ct);
+
+                if (item.IfNameTaken == NameTakenAction.KeepBoth)
+                    objectName = await ClaimFreeNameAsync(objectName, directoryId, uploadedBy, ct);
+            }
 
             var upload = await unitOfWork.Uploads
                              .FirstOrDefaultAsync(u => u.Id == uploadId &&

@@ -134,6 +134,22 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
         return names.ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
+    public Task<List<StoredFileContent>> GetStoredContentAsync(IReadOnlyCollection<Guid?> directoryIds,
+        IReadOnlyCollection<string> names, Guid ownerId, CancellationToken ct = default) =>
+        _files
+            .AsNoTracking()
+            .Where(f => directoryIds.Contains(f.DirectoryId) &&
+                        names.Contains(f.Name) &&
+                        f.OwnerId == ownerId &&
+                        f.DeletedAt == null &&
+                        // A first try that is still running counts. Later ones follow a failure.
+                        (f.CurrentVersion.IsEncrypted ||
+                         f.CurrentVersion.ContentObject.IsPromoted ||
+                         f.CurrentVersion.ContentObject.PromotionAttempts <= 1))
+            .Select(f => new StoredFileContent(f.DirectoryId, f.Name, f.CurrentVersion.ContentHash,
+                f.CurrentVersion.IsEncrypted))
+            .ToListAsync(ct);
+
     internal static IQueryable<string> BuildNamesStartingWithQuery(AlexandriaDbContext context, Guid? directoryId,
         Guid ownerId, string prefix)
     {
@@ -143,6 +159,7 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
         return context.Files
             .Where(f => f.DirectoryId == directoryId &&
                         f.OwnerId == ownerId &&
+                        f.DeletedAt == null &&
                         f.Name.ToLower().StartsWith(lowered))
             .Select(f => f.Name);
     }
@@ -682,7 +699,8 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
     public async Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default)
     {
         _ = await _files.FirstOrDefaultAsync(
-                f => f.Id == fileId && f.OwnerId == userId && f.Versions.Any(v => v.Id == versionId), ct) ??
+                f => f.Id == fileId && f.OwnerId == userId &&
+                     f.Versions.Any(v => v.Id == versionId && v.DeletedAt == null), ct) ??
             throw new FileVersionNotFoundException(versionId);
         await _files.Where(f => f.Id == fileId)
             .ExecuteUpdateAsync(s => s

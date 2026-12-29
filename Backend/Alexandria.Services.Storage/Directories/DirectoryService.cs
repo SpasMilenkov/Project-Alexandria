@@ -80,38 +80,69 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     public async Task<Dictionary<string, Guid?>> CreateDirectorySubTreeAsync(List<string> paths, Guid? parentId,
         Guid userId, CancellationToken ct = default)
     {
-        Directory? root = null;
-
-        if (parentId is not null)
-        {
-            root = await unitOfWork.Directories
-                .FirstOrDefaultAsync(d => d.Id == (Guid)parentId && d.OwnerId == userId && d.DeletedAt == null, ct);
-
-            if (root is null) throw new DirectoryNotFoundException((Guid)parentId);
-        }
-
-        var tree = DirectoryTreeBuilder.BuildDirectoryTree(paths, root?.Name ?? "root", root?.Id,
-            isRoot: parentId == null);
-        var fileToParentMapping = DirectoryTreeBuilder.BuildFileToParentMapping(paths, tree);
-
-        // The root dir already exists, we should not insert it and it is always bubbling on top
-        var nodes = DirectoryTreeBuilder.GetAllDirectories(tree).Skip(1);
+        await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
-            await unitOfWork.BeginTransactionAsync(ct);
+            // Two uploads of the same folder at once would otherwise both try to create it.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
 
-            await unitOfWork.Directories.AddRangeAsync(nodes.Select(n => n.ToDirectory(userId)), ct);
+            if (parentId is { } id && !await DirectoryExistsWithOwnershipAsync(id, userId, ct))
+                throw new DirectoryNotFoundException(id);
+
+            var tree = DirectoryTreeBuilder.BuildDirectoryTree(paths, "root", parentId, isRoot: parentId is null);
+            var missing = await FindMissingFoldersAsync(tree, userId, ct);
+
+            await unitOfWork.Directories.AddRangeAsync(missing.Select(n => n.ToDirectory(userId)), ct);
             await unitOfWork.SaveChangesAsync(ct);
             await unitOfWork.CommitAsync(ct);
+
+            return DirectoryTreeBuilder.BuildFileToParentMapping(paths, tree);
         }
         catch
         {
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
 
-        return fileToParentMapping;
+    // Goes down one level at a time and points each node at the live folder that already has its
+    // name there. A folder that isn't there has nothing below it to look for either.
+    private async Task<List<DirectoryNode>> FindMissingFoldersAsync(DirectoryNode root, Guid userId,
+        CancellationToken ct)
+    {
+        var missing = new List<DirectoryNode>();
+        List<DirectoryNode> found = [root];
+
+        while (true)
+        {
+            var children = found.SelectMany(node => node.Children.Values).ToList();
+
+            if (children.Count == 0) return missing;
+
+            var parentIds = found.Select(node => node.Id).ToList();
+            var names = children.Select(node => node.Name).Distinct().ToList();
+
+            var existing = (await unitOfWork.Directories.FindAsync(
+                    d => parentIds.Contains(d.ParentId) && names.Contains(d.Name) &&
+                         d.OwnerId == userId && d.DeletedAt == null, ct))
+                .ToDictionary(d => (d.ParentId, d.Name), d => d.Id);
+
+            found = [];
+
+            foreach (var child in children)
+            {
+                if (existing.TryGetValue((child.ParentId, child.Name), out var id))
+                {
+                    child.UseExisting(id);
+                    found.Add(child);
+                }
+                else
+                {
+                    missing.AddRange(DirectoryTreeBuilder.GetAllDirectories(child));
+                }
+            }
+        }
     }
 
     /// <inheritdoc/>

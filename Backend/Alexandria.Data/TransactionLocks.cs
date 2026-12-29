@@ -11,7 +11,12 @@ public sealed class TransactionLocks(AlexandriaDbContext context) : ITransaction
 {
     /// <inheritdoc/>
     public Task LockTreeAsync(Guid ownerId, CancellationToken ct = default) =>
-        LockAsync($"tree:{ownerId}", ct);
+        LockAsync(TreeKey(ownerId), ct);
+
+    /// <inheritdoc/>
+    public Task LockTreeSharedAsync(Guid ownerId, CancellationToken ct = default) =>
+        context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock_shared(hashtextextended({TreeKey(ownerId)}, 0))", ct);
 
     /// <inheritdoc/>
     public Task LockDirectoryNamesAsync(Guid? parentId, Guid ownerId, CancellationToken ct = default) =>
@@ -20,6 +25,8 @@ public sealed class TransactionLocks(AlexandriaDbContext context) : ITransaction
     /// <inheritdoc/>
     public Task LockFileNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default) =>
         LockAsync($"file-names:{ownerId}:{directoryId}", ct);
+
+    private static string TreeKey(Guid ownerId) => $"tree:{ownerId}";
 
     private Task LockAsync(string key, CancellationToken ct) =>
         context.Database.ExecuteSqlInterpolatedAsync(

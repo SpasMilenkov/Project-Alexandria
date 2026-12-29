@@ -339,6 +339,36 @@ public class RestoreTrashTests(AlexandriaFixture fixture) : FullStackTestBase(fi
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData(-1)]
+    public async Task ActivateVersion_makesItCurrentAndLive(int? deletedDaysAgo)
+    {
+        var file = await FileAsync("plan.md");
+        DateTime? deletedAt = deletedDaysAgo is { } days ? Now.AddDays(days) : null;
+        var versionId = await AddVersionAsync(file.Id, number: 2, deletedAt);
+
+        var response = await Auth.PatchAsJsonAsync("/api/files/versions", new { fileId = file.Id, versionId }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await DbAsync(db => db.Files.Where(f => f.Id == file.Id)
+                .Select(f => new { f.CurrentVersionId, f.CurrentVersion.DeletedAt }).SingleAsync(Ct)))
+            .Should().BeEquivalentTo(new { CurrentVersionId = versionId, DeletedAt = (DateTime?)null });
+    }
+
+    [Fact]
+    public async Task ActivateVersion_deletedPastThe30Days_isNotFound()
+    {
+        var file = await FileAsync("plan.md");
+        var versionId = await AddVersionAsync(file.Id, number: 2, deletedAt: Now.AddDays(-31));
+
+        var response = await Auth.PatchAsJsonAsync("/api/files/versions", new { fileId = file.Id, versionId }, Ct);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await DbAsync(db => db.Files.Where(f => f.Id == file.Id).Select(f => f.CurrentVersionId).SingleAsync(Ct)))
+            .Should().Be(file.CurrentVersionId);
+    }
+
+    [Theory]
     [InlineData("""{"directoryIds":[],"fileIds":[]}""")]
     [InlineData("""{"directoryIds":null,"fileIds":null}""")]
     [InlineData("{}")]

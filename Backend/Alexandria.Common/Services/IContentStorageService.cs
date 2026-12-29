@@ -85,7 +85,9 @@ public interface IContentStorageService
 
     /// <summary>
     /// Creates upload rows and signed URLs for a batch. Results line up with
-    /// <paramref name="items"/>, and an unusable destination only fails its own items.
+    /// <paramref name="items"/>, and an unusable destination only fails its own items. An item that
+    /// gives a file name gets no upload when the folder already has that file with the same content,
+    /// or has an encrypted file under that name.
     /// </summary>
     Task<IReadOnlyList<UploadInitResult>> InitiateFileUploads(
         IReadOnlyList<UploadInitItem> items,
@@ -107,6 +109,8 @@ public interface IContentStorageService
     /// Records a verified upload in one short transaction. A failure leaves the sealed bytes
     /// in place so the caller can retry in a fresh scope or call <see cref="AbandonUploadAsync"/>.
     /// </summary>
+    /// <exception cref="Exceptions.Directories.DirectoryNotFoundException">The folder was deleted
+    /// since the upload was verified.</exception>
     Task<UploadResult> CommitUploadAsync(
         VerifiedUpload verified,
         UploadFinalizeItem item,

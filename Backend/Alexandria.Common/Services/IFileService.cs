@@ -101,6 +101,13 @@ public interface IFileService
         CancellationToken ct = default);
 
     Task<Guid?> GetCurrentVersionIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Makes one of the file's versions the current one. A deleted version is restored first, while
+    /// it still can be, together with its file when that is in the trash.
+    /// </summary>
+    /// <exception cref="Exceptions.FileVersions.FileVersionNotFoundException">Missing, not owned, or
+    /// deleted too long ago.</exception>
     Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default);
     Task RemoveFileVersionAsync(Guid fileVersionId, Guid userId, CancellationToken ct = default);
     Task RestoreFileVersionAsync(Guid fileVersionId, Guid userId, CancellationToken ct = default);
