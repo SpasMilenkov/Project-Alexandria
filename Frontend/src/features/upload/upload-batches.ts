@@ -1,3 +1,5 @@
+import type { UploadSkipReason } from "@/enums";
+
 import { isApiError } from "@/api/errors";
 import {
   type FinalizeFileUploadRequest,
@@ -35,7 +37,10 @@ export class UploadItemError extends Error {
   }
 }
 
-const initBatcher = createMicroBatcher<InitializeFileUploadRequest, InitializeFileUploadResponse>({
+const initBatcher = createMicroBatcher<
+  InitializeFileUploadRequest,
+  InitializeFileUploadResponse | UploadSkipReason
+>({
   lingerMs: LINGER_MS,
   maxInFlight: 1,
   maxItems: MAX_BATCH_ITEMS,
@@ -45,7 +50,8 @@ const initBatcher = createMicroBatcher<InitializeFileUploadRequest, InitializeFi
   send: async (items) => {
     const { results } = await fileApi.initializeUploadBatch(items);
 
-    return results.map(({ error, uploadId, uploadUrl }) => {
+    return results.map(({ error, skipped, uploadId, uploadUrl }) => {
+      if (skipped) return skipped;
       if (uploadId && uploadUrl) return { uploadId, uploadUrl };
 
       return new UploadItemError(error ?? "The upload could not be started");
@@ -129,44 +135,57 @@ export interface SendUploadRequest {
   contentType: string;
   onInitialized: () => void;
   onProgress: (percent: number) => void;
-  request: InitializeFileUploadRequest;
+  request: Omit<InitializeFileUploadRequest, "fileName">;
   signal: AbortSignal;
 }
 
 /**
- * Starts the upload and sends the bytes, returning the upload ID to finalize. Signed URLs wait
- * for a free slot and can expire on a slow link, so a rejected PUT asks for a new URL once.
+ * Starts the upload and sends the bytes, returning the upload ID to finalize. With a `fileName`,
+ * resolves with the reason instead, without sending anything, when the folder already has that
+ * file with the same content or as an encrypted file. Signed URLs wait for a free slot and can
+ * expire on a slow link, so a rejected PUT asks for a new URL once.
  */
-export const sendUpload = async ({
-  blob,
-  contentType,
-  onInitialized,
-  onProgress,
-  request,
-  signal,
-}: SendUploadRequest): Promise<string> => {
+export const sendUploadIfNeeded = async (
+  { blob, contentType, onInitialized, onProgress, request, signal }: SendUploadRequest,
+  fileName?: string,
+): Promise<string | UploadSkipReason> => {
+  const start = () => initBatcher.submit({ ...request, fileName }, { signal });
+
   const put = (uploadUrl: string) =>
     putWithSlot({ blob, contentType, onProgress, signal, uploadUrl });
 
-  const { uploadId, uploadUrl } = await initBatcher.submit(request, { signal });
+  const started = await start();
+
+  if (typeof started === "number") return started;
 
   onInitialized();
 
   try {
-    await put(uploadUrl);
+    await put(started.uploadUrl);
 
-    return uploadId;
+    return started.uploadId;
   } catch (err) {
     if (!isApiError(err) || err.status !== 403) throw err;
 
     logger.warn("A signed upload URL was rejected, requesting a new one", err);
   }
 
-  const renewed = await initBatcher.submit(request, { signal });
+  const renewed = await start();
+
+  if (typeof renewed === "number") return renewed;
 
   await put(renewed.uploadUrl);
 
   return renewed.uploadId;
+};
+
+/** Sends the bytes even when the folder already has the same file, so a new version can be made. */
+export const sendUpload = async (upload: SendUploadRequest): Promise<string> => {
+  const sent = await sendUploadIfNeeded(upload);
+
+  if (typeof sent !== "string") throw new UploadItemError("The upload could not be started");
+
+  return sent;
 };
 
 /**

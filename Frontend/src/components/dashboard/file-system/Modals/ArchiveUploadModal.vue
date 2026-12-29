@@ -21,6 +21,7 @@ import { useAppToast } from "@/composables/useAppToast";
 import { type FileEntry, useDirectoryUpload } from "@/composables/useDirectoryUpload";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { useReportUploadActivity } from "@/composables/useReportUploadActivity";
+import { describeFolderUpload } from "@/features/upload/upload-summary";
 import { formatCount } from "@/utils/count";
 
 // configure zip.js to use its own built-in workers for decompression
@@ -35,6 +36,9 @@ const {
   totalFiles,
   completedFiles,
   successfulFiles,
+  unchangedFiles,
+  encryptedFiles,
+  uploadedFiles,
   failedFiles,
   activeFiles,
   overallProgress,
@@ -314,8 +318,14 @@ const uploadSubject = computed(() => {
   return name ? `"${name}"` : "the archive";
 });
 
-const uploadSummary = (count: number, outcome: string) =>
-  `${formatCount(count, "file")} ${outcome} to ${destinationName.value}`;
+const describeResult = () =>
+  describeFolderUpload({
+    destination: destinationName.value,
+    encrypted: encryptedFiles.value,
+    subject: uploadSubject.value,
+    unchanged: unchangedFiles.value,
+    uploaded: uploadedFiles.value,
+  });
 
 // upload
 
@@ -332,26 +342,24 @@ const startUpload = async () => {
     await startUploadPipeline(extractedFiles.value, directoryMapping);
 
     if (cancelled.value) {
-      const finishedEarly = successfulFiles.value;
-
       appToast.info(
         "Upload cancelled",
-        finishedEarly > 0
-          ? uploadSummary(finishedEarly, "finished before you cancelled")
-          : undefined,
+        successfulFiles.value > 0 ? describeResult().description : undefined,
       );
       return;
     }
 
     const failed = failedFiles.value.length;
-    const success = successfulFiles.value;
+    const uploaded = uploadedFiles.value;
 
     if (failed === 0) {
-      appToast.success(`Uploaded ${uploadSubject.value}`, uploadSummary(success, "uploaded"));
+      const { description, title } = describeResult();
+
+      appToast.success(title, description);
       setTimeout(() => emit("close", true), 1000);
     } else {
       appToast.warning(
-        `Uploaded ${success} of ${success + failed} files from ${uploadSubject.value}`,
+        `Uploaded ${uploaded} of ${uploaded + failed} files from ${uploadSubject.value}`,
         `${formatCount(failed, "file")} failed. Use Retry in the upload window.`,
       );
     }
@@ -367,10 +375,11 @@ const handleRetry = async () => {
   await retryFailedUploads();
 
   const stillFailed = failedFiles.value.length;
-  const success = successfulFiles.value;
 
   if (stillFailed === 0) {
-    appToast.success(`Uploaded ${uploadSubject.value}`, uploadSummary(success, "uploaded"));
+    const { description, title } = describeResult();
+
+    appToast.success(title, description);
     setTimeout(() => emit("close", true), 1000);
   } else {
     appToast.warning(

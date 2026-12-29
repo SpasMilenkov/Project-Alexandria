@@ -3,6 +3,7 @@ import type {
   KeyDerivation,
   NameTakenAction,
   TextPreviewTruncation,
+  UploadSkipReason,
 } from "@/enums";
 import type { GenerateSignedUrlSchema, UpdateFileMetadataSchema } from "@/schemas/file";
 import type { FileSearchQuery } from "@/schemas/search";
@@ -154,6 +155,11 @@ export interface InitializeFileUploadRequest {
   hash: string;
   contentLength: number;
   directoryId?: string | null;
+  /**
+   * Leaves the file out when the folder already has one with this name that is encrypted or has the
+   * same content.
+   */
+  fileName?: string;
 }
 
 export interface InitializeFileUploadResponse {
@@ -195,6 +201,8 @@ export interface InitializeFileUploadBatchResult {
   uploadId: string | null;
   uploadUrl: string | null;
   error: string | null;
+  /** Why the file must not be sent. Null when it has an upload or an error. */
+  skipped: UploadSkipReason | null;
 }
 
 export interface InitializeFileUploadBatchResponse {

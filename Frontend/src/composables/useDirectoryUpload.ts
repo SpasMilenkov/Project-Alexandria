@@ -2,8 +2,13 @@ import type { TreeItem } from "@nuxt/ui";
 
 import { computed, ref } from "vue";
 
+import { UploadSkipReason } from "@/enums";
 import { hashFile } from "@/features/upload/hash-pool";
-import { finalizeUpload, runUploadWindow, sendUpload } from "@/features/upload/upload-batches";
+import {
+  finalizeUpload,
+  runUploadWindow,
+  sendUploadIfNeeded,
+} from "@/features/upload/upload-batches";
 import { formatBytes } from "@/utils/size";
 
 // types
@@ -18,6 +23,8 @@ export interface FileUploadStatus {
   progress: number;
   error?: string;
   directoryId?: string;
+  /** Set when it finished without being sent, because of the file its folder already has. */
+  skipped?: UploadSkipReason;
   abortController: AbortController;
 }
 
@@ -60,6 +67,17 @@ export const useDirectoryUpload = () => {
 
   const successfulFiles = computed(
     () => fileStatuses.value.filter((f) => f.status === "success").length,
+  );
+
+  const countSkipped = (reason: UploadSkipReason) =>
+    fileStatuses.value.filter((f) => f.skipped === reason).length;
+
+  const unchangedFiles = computed(() => countSkipped(UploadSkipReason.Unchanged));
+
+  const encryptedFiles = computed(() => countSkipped(UploadSkipReason.Encrypted));
+
+  const uploadedFiles = computed(
+    () => successfulFiles.value - unchangedFiles.value - encryptedFiles.value,
   );
 
   const failedFiles = computed(() => fileStatuses.value.filter((f) => f.status === "error"));
@@ -244,36 +262,43 @@ export const useDirectoryUpload = () => {
       );
 
       fileStatus.progress = 25;
-      const uploadId = await sendUpload({
-        blob: file,
-        contentType,
-        onInitialized: () => {
-          fileStatus.progress = 30;
-          fileStatus.status = "uploading";
-        },
-        onProgress: (pct) => {
-          fileStatus.progress = 30 + Math.round(pct * 0.65);
-        },
-        request: {
-          contentLength: file.size,
-          contentType,
-          directoryId: fileStatus.directoryId,
-          hash,
-        },
-        signal,
-      });
-
-      fileStatus.progress = 95;
-      await finalizeUpload(
+      const sent = await sendUploadIfNeeded(
         {
-          directoryId: fileStatus.directoryId || undefined,
-          fileName: file.name,
-          uploadId,
-          isEncrypted: false,
+          blob: file,
+          contentType,
+          onInitialized: () => {
+            fileStatus.progress = 30;
+            fileStatus.status = "uploading";
+          },
+          onProgress: (pct) => {
+            fileStatus.progress = 30 + Math.round(pct * 0.65);
+          },
+          request: {
+            contentLength: file.size,
+            contentType,
+            directoryId: fileStatus.directoryId,
+            hash,
+          },
+          signal,
         },
-        file.size,
-        signal,
+        file.name,
       );
+
+      if (typeof sent === "string") {
+        fileStatus.progress = 95;
+        await finalizeUpload(
+          {
+            directoryId: fileStatus.directoryId || undefined,
+            fileName: file.name,
+            uploadId: sent,
+            isEncrypted: false,
+          },
+          file.size,
+          signal,
+        );
+      } else {
+        fileStatus.skipped = sent;
+      }
 
       fileStatus.status = "success";
       fileStatus.progress = 100;
@@ -403,6 +428,9 @@ export const useDirectoryUpload = () => {
     totalFiles,
     completedFiles,
     successfulFiles,
+    unchangedFiles,
+    encryptedFiles,
+    uploadedFiles,
     failedFiles,
     activeFiles,
     overallProgress,

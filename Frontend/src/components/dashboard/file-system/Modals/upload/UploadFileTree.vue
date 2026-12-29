@@ -8,6 +8,7 @@ import type {
 
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import MiddleTruncatedName from "@/components/common/MiddleTruncatedName.vue";
+import { UploadSkipReason } from "@/enums";
 import { getFileIcon } from "@/utils/files/icons";
 
 const { statusMap } = defineProps<{
@@ -28,6 +29,17 @@ const TREE_UI = {
   linkLabel: "flex min-w-0 flex-1 items-center gap-2",
   linkTrailing: "ms-auto inline-flex shrink-0 items-center gap-1.5 ps-3",
   listWithChildren: "border-s border-gray-200/50 dark:border-gray-700/50",
+};
+
+const SKIP_NOTES: Record<UploadSkipReason, string> = {
+  [UploadSkipReason.Encrypted]: "Encrypted, left as it is",
+  [UploadSkipReason.Unchanged]: "Already there",
+};
+
+const skipNote = (item: DirectoryTreeItem) => {
+  const reason = statusMap.get(item.relativePath ?? "")?.skipped;
+
+  return reason ? SKIP_NOTES[reason] : undefined;
 };
 
 const labelClass = (item: DirectoryTreeItem) => {
@@ -124,6 +136,9 @@ const labelClass = (item: DirectoryTreeItem) => {
           :title="statusMap.get(item.relativePath ?? '')?.error"
         >
           {{ statusMap.get(item.relativePath ?? "")?.error }}
+        </span>
+        <span v-else-if="skipNote(item)" class="shrink-0 text-xs text-gray-600 dark:text-gray-400">
+          {{ skipNote(item) }}
         </span>
       </template>
     </UTree>
