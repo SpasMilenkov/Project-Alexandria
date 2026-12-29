@@ -7,6 +7,8 @@ namespace Alexandria.Services.Storage.Content;
 internal static class UploadErrorMessages
 {
     public const string DestinationNotFound = "The upload destination was not found.";
+    public const string EncryptedFileExists =
+        "An encrypted file with this name already exists here. Encrypt this one too, or rename it.";
     public const string FailedVerification = "The file failed verification. Upload it again.";
     public const string Generic = "The file could not be saved. Try uploading it again.";
 }

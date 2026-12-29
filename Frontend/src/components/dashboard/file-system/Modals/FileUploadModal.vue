@@ -236,6 +236,11 @@ useReportUploadActivity(
 
 // helpers
 
+// A failed file can still be encrypted before it is tried again. A cancelled one can't, because the
+// server may still be saving it the way it was sent.
+const canChangeEncryption = ({ errorMessage, stage }: FileUploadState) =>
+  stage === UploadStage.IDLE || (stage === UploadStage.ERROR && errorMessage !== "Cancelled");
+
 const canEncrypt = (file: File): boolean => file.size <= ENCRYPTION_MAX_FILE_SIZE;
 
 const updateProgress = (state: FileUploadState, stagePercent: number) => {
@@ -689,7 +694,7 @@ const onDrop = (e: DragEvent) => {
                     </UTooltip>
 
                     <UTooltip
-                      v-else-if="upload.stage === UploadStage.IDLE"
+                      v-else-if="canChangeEncryption(upload)"
                       :text="upload.isEncrypted ? 'Remove encryption' : 'Encrypt this file'"
                     >
                       <UButton
@@ -755,7 +760,7 @@ const onDrop = (e: DragEvent) => {
                   leave-from-class="grid-template-rows-[1fr] opacity-100"
                   leave-to-class="grid-template-rows-[0fr] opacity-0"
                 >
-                  <div v-if="upload.isEncrypted && upload.stage === UploadStage.IDLE" class="grid">
+                  <div v-if="upload.isEncrypted && canChangeEncryption(upload)" class="grid">
                     <div class="overflow-hidden">
                       <div
                         class="mt-3 space-y-3 border-t border-gray-200/70 pt-3 dark:border-gray-700/70"

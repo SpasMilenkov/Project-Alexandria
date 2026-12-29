@@ -293,6 +293,43 @@ public class UploadBatchTests(AlexandriaFixture fixture) : FullStackTestBase(fix
         version.KdfMemoryKiB.Should().Be(65_536);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Finalize_over_an_encrypted_file_only_accepts_an_encrypted_version(bool isEncrypted)
+    {
+        var secret = await SeedFileWithVersionAsync(f => f.WithName("secret.txt"), v => v
+            .WithIsEncrypted(true)
+            .WithEncryptionIv(new byte[12])
+            .WithEncryptionSalt(new byte[16])
+            .WithIntegrityTag(new byte[16]));
+        var (uploadId, _) = await InitAndPutAsync(UniqueBytes());
+        var item = FinalizeItem(uploadId, "secret.txt");
+
+        if (isEncrypted)
+        {
+            item.IsEncrypted = true;
+            item.EncryptionIv = new byte[12];
+            item.EncryptionSalt = new byte[16];
+            item.IntegrityTag = new byte[16];
+            item.KdfVersion = KeyDerivation.Argon2id;
+            item.IterationCount = 3;
+            item.KdfMemoryKiB = 65_536;
+        }
+
+        var result = (await FinalizeAsync(Auth, item)).Single();
+
+        result.Success.Should().Be(isEncrypted, result.Error);
+        if (!isEncrypted)
+            result.Error.Should().Contain("encrypted file with this name");
+
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AlexandriaDbContext>();
+        var versions = await db.FileVersions.AsNoTracking().Where(v => v.FileId == secret.Id).ToListAsync(Ct);
+
+        versions.Should().HaveCount(isEncrypted ? 2 : 1).And.OnlyContain(v => v.IsEncrypted);
+    }
+
     [Fact]
     public async Task Finalize_identical_files_share_one_content_object()
     {

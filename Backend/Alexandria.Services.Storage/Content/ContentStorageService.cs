@@ -993,6 +993,9 @@ public partial class ContentStorageService(
                                          file.CurrentVersionId ?? Guid.Empty, ct) ??
                                      throw new InvalidOperationException("Current version missing");
 
+                if (currentVersion.IsEncrypted && !isEncrypted)
+                    throw new EncryptedFileExistsException(objectName, directoryId);
+
                 var newVersion = await unitOfWork.FileVersions.AddAsync(
                     new FileVersion
                     {

@@ -111,6 +111,8 @@ public interface IContentStorageService
     /// </summary>
     /// <exception cref="Exceptions.Directories.DirectoryNotFoundException">The folder was deleted
     /// since the upload was verified.</exception>
+    /// <exception cref="Exceptions.Files.EncryptedFileExistsException">The folder has an encrypted file
+    /// with the name, and this upload isn't encrypted.</exception>
     Task<UploadResult> CommitUploadAsync(
         VerifiedUpload verified,
         UploadFinalizeItem item,
