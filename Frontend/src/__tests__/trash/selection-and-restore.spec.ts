@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import type { TrashItem, TrashPathPart } from "@/api/trash";
+import type { RestoredItem, TrashItem, TrashPathPart } from "@/api/trash";
 
 import { useTrashSelection } from "@/composables/useTrashSelection";
 import { shortLocation } from "@/features/trash/presentation";
-import { describeWhereRestored, folderToOpen } from "@/features/trash/restored";
+import {
+  type RestoredPair,
+  describeWhereRestored,
+  folderToOpen,
+  restoredTitle,
+  splitRestored,
+} from "@/features/trash/restored";
 
 const TOGETHER = "2026-12-27T10:00:00Z";
 const EARLIER = "2026-12-20T10:00:00Z";
@@ -59,29 +65,66 @@ describe("trash selection", () => {
 });
 
 describe("after restoring", () => {
+  const song = item("song.flac", { location: [part("Music"), part("ATLUS")] });
+
+  const cameBack = (before: TrashItem, overrides: Partial<RestoredItem> = {}): RestoredPair => ({
+    after: {
+      id: before.id,
+      isDirectory: before.isDirectory,
+      location: before.location.map(({ id, name }) => ({ id, name })),
+      name: before.name,
+      ...overrides,
+    },
+    before,
+  });
+
   it("names the place an item went back to and opens it", () => {
-    const song = item("song.flac", { location: [part("Music"), part("ATLUS")] });
+    const pairs = [cameBack(song)];
 
-    expect(describeWhereRestored([song])).toBe("It's back in Home / Music / ATLUS.");
-    expect(folderToOpen([song])).toEqual({ directoryId: "ATLUS" });
+    expect(restoredTitle(pairs)).toBe('Restored "song.flac"');
+    expect(describeWhereRestored(pairs)).toBe("Moved back to Home / Music / ATLUS.");
+    expect(folderToOpen(pairs)).toEqual({ directoryId: "ATLUS" });
   });
 
-  it("says when an item is still inside a deleted folder", () => {
-    expect(describeWhereRestored([cover])).toBe(
-      `It's inside "Album", which is still in the trash.`,
+  it("says when an item came back under another name", () => {
+    const pairs = [cameBack(song, { name: "song (2).flac" })];
+
+    expect(restoredTitle(pairs)).toBe('Restored "song.flac" as "song (2).flac"');
+    expect(describeWhereRestored(pairs)).toBe(
+      "The original name is already in use. Moved back to Home / Music / ATLUS.",
     );
-    expect(folderToOpen([cover])).toBeNull();
   });
 
-  it("doesn't warn about a folder that was restored in the same go", () => {
-    expect(describeWhereRestored([album, deletedEarlier])).toBe("Everything is back where it was.");
+  it("says when the folder above came back only to hold the item", () => {
+    const pairs = [cameBack(cover, { location: [{ id: "Album", name: "Album (2)" }] })];
+
+    expect(describeWhereRestored(pairs)).toBe(
+      "Moved back to Home / Album (2). Its folder was also restored, without its other contents.",
+    );
+    expect(folderToOpen(pairs)).toEqual({ directoryId: "Album" });
+  });
+
+  it("doesn't explain a folder that was chosen as well", () => {
+    const pairs = [cameBack(album), cameBack(deletedEarlier, { name: "old (2).txt" })];
+
+    expect(describeWhereRestored(pairs)).toBe(
+      "Moved back to their original folders. 1 item was renamed because its name is already in use.",
+    );
   });
 
   it("opens Home for items that share it, and nothing for items from different folders", () => {
-    const other = item("b.txt", { location: [part("Bills")] });
+    const home = [cameBack(item("a.txt")), cameBack(item("c.txt"))];
+    const other = cameBack(item("b.txt", { location: [part("Bills")] }));
 
-    expect(folderToOpen([item("a.txt"), item("c.txt")])).toEqual({ directoryId: null });
-    expect(folderToOpen([item("a.txt"), other])).toBeNull();
+    expect(folderToOpen(home)).toEqual({ directoryId: null });
+    expect(folderToOpen([home[0], other])).toBeNull();
+  });
+
+  it("tells what came back from what didn't", () => {
+    const { missing, pairs } = splitRestored([album, song], [cameBack(song).after]);
+
+    expect(pairs.map(({ before }) => before.id)).toEqual(["song.flac"]);
+    expect(missing).toEqual([album]);
   });
 });
 

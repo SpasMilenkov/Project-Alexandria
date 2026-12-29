@@ -220,9 +220,4 @@ export const directoryApi = {
       body: options,
     });
   },
-
-  restoreDirectories: (directoryIds: string[]) =>
-    api.post<number>("directories/restore", {
-      directoryIds,
-    }),
 };

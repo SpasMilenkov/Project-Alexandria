@@ -1,7 +1,8 @@
 import { defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
-import { directoryApi } from "@/api/directory";
 import { fileApi } from "@/api/file";
+import { type RestoreTrashRequest, type RestoredItem, trashApi } from "@/api/trash";
+import { NOTHING_RESTORED } from "@/features/trash/restored";
 import { invalidatePlaylistTracks } from "@/mutations/files";
 import { ACTIVITY_QUERY_KEYS } from "@/queries/activities";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
@@ -13,18 +14,24 @@ export type AuditRestoreTarget =
   | { kind: "directory"; directoryId: string }
   | { kind: "version"; fileId: string; versionId: string };
 
-const runRestore = async (target: AuditRestoreTarget): Promise<void> => {
-  if (target.kind === "file") {
-    await fileApi.restoreFiles([target.fileId]);
-    return;
-  }
+// The server leaves out what it can't bring back instead of failing.
+const restoreItem = async (request: RestoreTrashRequest): Promise<RestoredItem> => {
+  const [restored] = await trashApi.restore(request);
+  if (!restored) throw new Error(NOTHING_RESTORED);
 
-  if (target.kind === "directory") {
-    await directoryApi.restoreDirectories([target.directoryId]);
-    return;
-  }
+  return restored;
+};
+
+// Null for a version, because the server doesn't say what its file is called now.
+const runRestore = async (target: AuditRestoreTarget): Promise<RestoredItem | null> => {
+  if (target.kind === "file") return restoreItem({ directoryIds: [], fileIds: [target.fileId] });
+
+  if (target.kind === "directory")
+    return restoreItem({ directoryIds: [target.directoryId], fileIds: [] });
 
   await fileApi.restoreVersion(target.versionId);
+
+  return null;
 };
 
 // Restores from a history row. The restore writes its own audit row, so the history goes

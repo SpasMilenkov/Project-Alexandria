@@ -204,7 +204,7 @@ import { watchDebounced } from "@vueuse/core";
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
-import type { TrashItem } from "@/api/trash";
+import type { RestoredItem } from "@/api/trash";
 
 import { isAuthError } from "@/api/errors";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
@@ -217,14 +217,15 @@ import { useTrashSelection } from "@/composables/useTrashSelection";
 import { describeExplorerItems } from "@/features/toast/format";
 import { TRASH_COLUMNS } from "@/features/trash/columns";
 import {
+  NOTHING_RESTORED,
+  type RestoredPair,
   describeTrashItems,
   describeWhereRestored,
   folderToOpen,
-  hidingFolder,
-  isInsideAny,
+  restoredTitle,
+  splitRestored,
 } from "@/features/trash/restored";
-import { restoreDirectories } from "@/mutations/directories";
-import { restoreFiles } from "@/mutations/files";
+import { restoreTrash } from "@/mutations/trash";
 import { invalidateTrash, trashList } from "@/queries/trash";
 import { useTabStore } from "@/stores/tab";
 import { logger } from "@/utils/logger";
@@ -232,9 +233,6 @@ import { formatBytes } from "@/utils/size";
 
 const DEFAULT_DAYS = 30;
 const PAGE_SIZE = 25;
-const NOTHING_RESTORED =
-  "There was nothing left to restore. It may be back already, or its 30 days are over.";
-const SOME_NOT_RESTORED = "The rest may be back already, or its 30 days are over.";
 
 const DAYS_FILTER_OPTIONS = [
   { label: "Last 7 days", value: 7 },
@@ -285,8 +283,7 @@ const list = useQuery(() => ({
   placeholderData: (prev) => prev,
 }));
 
-const { mutateAsync: restoreFilesAsync } = restoreFiles();
-const { mutateAsync: restoreDirectoriesAsync } = restoreDirectories();
+const { mutateAsync: restoreAsync } = restoreTrash();
 
 const rows = computed(() => list.data.value?.items ?? []);
 const totalCount = computed(() => list.data.value?.totalCount ?? 0);
@@ -379,36 +376,15 @@ const refresh = () => {
   invalidateTrash(queryCache);
 };
 
-interface RestoreOutcome {
-  count: number;
-  error: unknown;
-}
-
-const tryRestore = async (
-  items: TrashItem[],
-  restore: (ids: string[]) => Promise<number>,
-): Promise<RestoreOutcome> => {
-  if (items.length === 0) return { count: 0, error: null };
-
-  try {
-    return { count: await restore(items.map((item) => item.id)), error: null };
-  } catch (error) {
-    logger.error("Restoring from the trash failed", error);
-
-    return { count: 0, error };
-  }
-};
-
 // A new tab, so the explorer tabs already open stay where the user left them.
 const openFolder = (directoryId: string | null) => {
   tabStore.createTab(directoryId);
   void router.push({ name: "dashboard" });
 };
 
-const announceRestored = (restored: TrashItem[]) => {
-  const title = `Restored ${describeTrashItems(restored)}`;
-  const options: AppToastOptions = { description: describeWhereRestored(restored) };
-  const destination = folderToOpen(restored);
+const announceRestored = (pairs: RestoredPair[]) => {
+  const options: AppToastOptions = { description: describeWhereRestored(pairs) };
+  const destination = folderToOpen(pairs);
 
   if (destination) {
     options.actions = [
@@ -422,52 +398,36 @@ const announceRestored = (restored: TrashItem[]) => {
     ];
   }
 
-  if (restored.some((item) => hidingFolder(item, restored) !== null)) {
-    toast.warning(title, options);
-    return;
-  }
-
-  toast.success(title, options);
-};
-
-// The server says how many came back but not which, so a partial result can't name them.
-const announceShortfall = (items: TrashItem[], { count, error }: RestoreOutcome) => {
-  if (count >= items.length) return;
-
-  if (count > 0) {
-    toast.warning(`Restored ${count} of ${describeTrashItems(items)}`, SOME_NOT_RESTORED);
-    return;
-  }
-
-  toast.error(`Couldn't restore ${describeTrashItems(items)}`, error ?? NOTHING_RESTORED);
+  toast.success(restoredTitle(pairs), options);
 };
 
 const restoreSelected = async () => {
   const items = selection.items.value;
-  const folders = items.filter((item) => item.isDirectory);
-  const files = items.filter((item) => !item.isDirectory);
+  let restored: RestoredItem[] = [];
+  let failure: unknown = null;
 
   isRestoring.value = true;
 
-  // One after the other, because a chosen file can sit inside a chosen folder.
-  const folderOutcome = await tryRestore(folders, restoreDirectoriesAsync);
-  const fileOutcome = await tryRestore(files, restoreFilesAsync);
-
-  const restoredFolders = folderOutcome.count >= folders.length ? folders : [];
-  // A folder may have brought the file back already, so the server had nothing left to count.
-  const broughtAlong = files.filter((file) => isInsideAny(file, restoredFolders));
-  const otherFiles = files.filter((file) => !broughtAlong.includes(file));
-  const restoredFiles = fileOutcome.count >= otherFiles.length ? files : broughtAlong;
-  const restored = [...restoredFolders, ...restoredFiles];
+  try {
+    restored = await restoreAsync({
+      directoryIds: items.filter((item) => item.isDirectory).map((item) => item.id),
+      fileIds: items.filter((item) => !item.isDirectory).map((item) => item.id),
+    });
+  } catch (error) {
+    logger.error("Restoring from the trash failed", error);
+    failure = error;
+  }
 
   selection.clear();
   await list.refresh();
   isRestoring.value = false;
 
-  if (restored.length > 0) announceRestored(restored);
+  const { missing, pairs } = splitRestored(items, restored);
 
-  announceShortfall(folders, folderOutcome);
-  announceShortfall(otherFiles, fileOutcome);
+  if (pairs.length > 0) announceRestored(pairs);
+
+  if (missing.length > 0)
+    toast.error(`Couldn't restore ${describeTrashItems(missing)}`, failure ?? NOTHING_RESTORED);
 };
 
 // Choosing Trash in the sidebar afterwards shows everything again.

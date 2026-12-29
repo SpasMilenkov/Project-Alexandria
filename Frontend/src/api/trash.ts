@@ -36,6 +36,20 @@ export interface TrashContentsRequest {
   pageSize: number;
 }
 
+export interface RestoreTrashRequest {
+  directoryIds: string[];
+  fileIds: string[];
+}
+
+export interface RestoredItem {
+  id: string;
+  isDirectory: boolean;
+  /** Numbered, as in "Ideas (2).md", when the old name was taken. */
+  name: string;
+  /** The folders above the item, outermost first. Empty for an item in Home. */
+  location: { id: string; name: string }[];
+}
+
 export const trashApi = {
   getContents: ({ directoryId, page, pageSize }: TrashContentsRequest) =>
     api.get<PaginatedResponse<TrashItem>>(`/trash/directories/${directoryId}/contents`, {
@@ -46,4 +60,8 @@ export const trashApi = {
     api.get<PaginatedResponse<TrashItem>>("/trash", {
       params: { deletedAfter, nameContains, page, pageSize },
     }),
+
+  /** Answers with the chosen items that came back; the others are left out. */
+  restore: ({ directoryIds, fileIds }: RestoreTrashRequest) =>
+    api.post<RestoredItem[]>("/trash/restore", { directoryIds, fileIds }),
 };

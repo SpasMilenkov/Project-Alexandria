@@ -442,11 +442,6 @@ export const fileApi = {
     });
   },
 
-  restoreFiles: (fileIds: string[]): Promise<number> =>
-    api.post<number>("/files/restore", {
-      fileIds,
-    }),
-
   restoreVersion: async (id: string) => {
     await api.patch(`/files/versions/restore/${id}`, {});
   },

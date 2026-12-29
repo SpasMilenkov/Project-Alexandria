@@ -54,8 +54,21 @@ const CONTENTS: Record<string, unknown[]> = {
   "/api/trash/directories/Disc%201/contents": [song],
 };
 
-const openTrash = async (page: Page) => {
-  const restored: { path: string; body: unknown }[] = [];
+interface RestoreBody {
+  directoryIds: string[];
+  fileIds: string[];
+}
+
+const cameBack = (item: ReturnType<typeof trashItem>, overrides: Record<string, unknown> = {}) => ({
+  id: item.id,
+  isDirectory: item.isDirectory,
+  location: item.location.map(({ id, name }) => ({ id, name })),
+  name: item.name,
+  ...overrides,
+});
+
+const openTrash = async (page: Page, answers: unknown[] = []) => {
+  const requests: RestoreBody[] = [];
 
   const answer = (route: Route, json: unknown) => route.fulfill({ json });
 
@@ -73,9 +86,9 @@ const openTrash = async (page: Page) => {
       return true;
     }
 
-    if (pathname === "/api/files/restore" || pathname === "/api/directories/restore") {
-      restored.push({ body: route.request().postDataJSON(), path: pathname });
-      await answer(route, 1);
+    if (pathname === "/api/trash/restore") {
+      requests.push(route.request().postDataJSON() as RestoreBody);
+      await answer(route, answers);
       return true;
     }
 
@@ -85,7 +98,7 @@ const openTrash = async (page: Page) => {
   await page.goto("/dashboard/trash");
   await expect(page.getByRole("checkbox", { name: "Album" })).toBeVisible();
 
-  return restored;
+  return requests;
 };
 
 test("a deleted folder is one row that expands level by level", async ({ page }) => {
@@ -122,13 +135,13 @@ test("ticking a folder covers its contents, and a single file inside can be chos
 });
 
 test("restoring says where an item went and opens the folder", async ({ page }) => {
-  const restored = await openTrash(page);
+  const requests = await openTrash(page, [cameBack(note)]);
 
   await page.getByRole("checkbox", { name: "note.txt" }).click();
   await page.getByRole("button", { exact: true, name: "Restore" }).click();
 
-  await expect(page.getByText("It's back in Home / Music.", { exact: true })).toBeVisible();
-  expect(restored).toEqual([{ body: { fileIds: ["note.txt"] }, path: "/api/files/restore" }]);
+  await expect(page.getByText("Moved back to Home / Music.", { exact: true })).toBeVisible();
+  expect(requests).toEqual([{ directoryIds: [], fileIds: ["note.txt"] }]);
 
   const folderRequest = page.waitForRequest(
     (request) => new URL(request.url()).pathname === "/api/files/directory/music",
@@ -138,27 +151,42 @@ test("restoring says where an item went and opens the folder", async ({ page }) 
   await expect(page).toHaveURL(/\/dashboard$/u);
 });
 
-test("a partial restore says how many came back", async ({ page }) => {
-  await openTrash(page);
+test("a partial restore names what came back and what didn't", async ({ page }) => {
+  await openTrash(page, [cameBack(note)]);
   await page.getByRole("button", { name: "Show what's in Album" }).click();
 
   await page.getByRole("checkbox", { name: "note.txt" }).click();
   await page.getByRole("checkbox", { name: "cover.jpg" }).click();
   await page.getByRole("button", { exact: true, name: "Restore" }).click();
 
-  await expect(page.getByText("Restored 1 of 2 files", { exact: true })).toBeVisible();
-  await expect(page.getByText("Restored 2 files", { exact: true })).toBeHidden();
+  await expect(page.getByText('Restored "note.txt"', { exact: true })).toBeVisible();
+  await expect(page.getByText(`Couldn't restore "cover.jpg"`, { exact: true })).toBeVisible();
 });
 
-test("restoring from inside a deleted folder says the folder still hides it", async ({ page }) => {
-  await openTrash(page);
+test("restoring from inside a deleted folder says what the folder came back as", async ({
+  page,
+}) => {
+  const renamed = cameBack(cover, {
+    location: [
+      { id: "music", name: "Music" },
+      { id: "Album", name: "Album (2)" },
+    ],
+    name: "cover (2).jpg",
+  });
+  await openTrash(page, [renamed]);
   await page.getByRole("button", { name: "Show what's in Album" }).click();
 
   await page.getByRole("checkbox", { name: "cover.jpg" }).click();
   await page.getByRole("button", { exact: true, name: "Restore" }).click();
 
   await expect(
-    page.getByText(`It's inside "Album", which is still in the trash.`, { exact: true }),
+    page.getByText('Restored "cover.jpg" as "cover (2).jpg"', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open folder" })).toBeHidden();
+  await expect(
+    page.getByText(
+      "The original name is already in use. Moved back to Home / Music / Album (2). Its folder was also restored, without its other contents.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open folder" })).toBeVisible();
 });

@@ -149,15 +149,3 @@ export const deleteDirectory = defineMutation(() => {
     },
   });
 });
-
-export const restoreDirectories = defineMutation(() => {
-  const queryCache = useQueryCache();
-  return useMutation({
-    mutation: (directoryIds: string[]) => directoryApi.restoreDirectories(directoryIds),
-    onSettled() {
-      queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
-      invalidatePlaylistTracks(queryCache);
-      invalidateTrash(queryCache);
-    },
-  });
-});

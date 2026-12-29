@@ -25,7 +25,7 @@ export const isExpiring = (item: TrashItem, now = Date.now()): boolean =>
   daysLeft(item, now) <= EXPIRING_DAYS;
 
 /** "Home / Music / ATLUS", for sentences and tooltips. */
-export const locationLabel = (location: TrashPathPart[]): string =>
+export const locationLabel = (location: { name: string }[]): string =>
   [HOME_LABEL, ...location.map((part) => part.name)].join(" / ");
 
 /** The same, naming the folders that are deleted as well. */

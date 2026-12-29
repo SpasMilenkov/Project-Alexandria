@@ -9,6 +9,7 @@ import { auditEntityName, collectGoneEntityIds } from "@/features/audit/links";
 import { auditIcon, auditIndicatorClass } from "@/features/audit/presentation";
 import { auditRestoreTarget, canRestoreFromAudit } from "@/features/audit/restore";
 import { quoted } from "@/features/toast/format";
+import { restoredOneTitle } from "@/features/trash/restored";
 import { restoreFromAudit } from "@/mutations/activity";
 import { formatCount } from "@/utils/count";
 import { formatDayLabel, localDayKey } from "@/utils/date-formatters";
@@ -132,8 +133,10 @@ const handleRestore = async (row: AuditLogResult) => {
 
   restoringId.value = row.id;
   try {
-    await restore(target);
-    appToast.success(`Restored ${label}`);
+    const restored = await restore(target);
+
+    if (restored) appToast.success(restoredOneTitle(name ?? restored.name, restored.name));
+    else appToast.success(`Restored ${label}`);
   } catch (error) {
     appToast.error(`Couldn't restore ${label}`, error);
   } finally {

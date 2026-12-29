@@ -246,21 +246,6 @@ export const moveFiles = defineMutation(() => {
   });
 });
 
-export const restoreFiles = defineMutation(() => {
-  const queryCache = useQueryCache();
-  return useMutation({
-    mutation: (fileIds: string[]) => fileApi.restoreFiles(fileIds),
-    onSettled() {
-      // We don't know which directories these files were restored to,
-      // so we must do a broad invalidation here.
-      queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
-      invalidateFolderSizes(queryCache);
-      invalidatePlaylistTracks(queryCache);
-      invalidateTrash(queryCache);
-    },
-  });
-});
-
 export const deleteVersion = defineMutation(() => {
   const queryCache = useQueryCache();
   return useMutation({
