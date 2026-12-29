@@ -4,6 +4,7 @@ using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
+using Alexandria.Dto.Files;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
@@ -96,6 +97,8 @@ public class FileServiceAuditTests
     public async Task CopyFilesAsync_recordsSourceAndDestination()
     {
         Guid[] ids = [Guid.NewGuid()];
+        _files.CopyFilesAsync(ids, null, _userId, Arg.Any<CancellationToken>())
+            .Returns(new CopiedFiles { Ids = [Guid.NewGuid()], Renamed = [] });
 
         await CreateSut().CopyFilesAsync(ids, null, _userId, TestContext.Current.CancellationToken);
 

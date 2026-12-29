@@ -543,7 +543,7 @@ public partial class DirectoryRepository(AlexandriaDbContext context, ITransacti
         // transaction ends, so two of them can't pick the same free name.
         await locks.LockDirectoryNamesAsync(destinationId, userId, ct);
 
-        var existingDirNames = await context.Directories
+        var taken = await context.Directories
             .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
             .Select(d => d.Name)
             .ToHashSetAsync(ct);
@@ -587,13 +587,14 @@ public partial class DirectoryRepository(AlexandriaDbContext context, ITransacti
             .ToListAsync(ct);
 
         var dirMap = directories.ToDictionary(d => d.Id, _ => Guid.NewGuid());
+        var placed = MovedNames.Claim([(dirMap[directoryId], dir.Name)], names: null, taken, keepExtension: false);
         var now = DateTime.UtcNow;
 
         var newDirectories = directories.Select(d => new Directory
         {
             Id = dirMap[d.Id],
             Name = d.Id == directoryId
-                ? CopyNames.FirstFree(d.Name, existingDirNames, keepExtension: false)
+                ? placed[0].Name
                 : d.Name,
             ParentId = d.Id == directoryId
                 ? destinationId
@@ -612,7 +613,12 @@ public partial class DirectoryRepository(AlexandriaDbContext context, ITransacti
 
         var fileIds = await FileCloner.CloneAsync(context, sources, userId, ct);
 
-        return new CopiedDirectory(dirMap[directoryId], fileIds);
+        return new CopiedDirectory
+        {
+            DirectoryId = dirMap[directoryId],
+            FileIds = fileIds,
+            Renamed = MovedNames.OnlyRenamed(placed)
+        };
     }
 
     public async Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default)

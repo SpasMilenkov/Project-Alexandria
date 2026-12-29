@@ -409,22 +409,27 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     }
 
     /// <inheritdoc/>
-    public async Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<RenamedItemDto>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId,
+        Guid userId, CancellationToken ct = default)
     {
-        if (destinationId is { } destination && !await DirectoryExistsWithOwnershipAsync(destination, userId, ct))
-            throw new DirectoryNotFoundException(destination);
-
         await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
+            // Taken before the destination is checked, so it can't be deleted while a folder is copied into it.
+            await unitOfWork.Locks.LockTreeSharedAsync(userId, ct);
+
+            if (destinationId is { } destination && !await DirectoryExistsWithOwnershipAsync(destination, userId, ct))
+                throw new DirectoryNotFoundException(destination);
+
             var copied = await unitOfWork.Directories.CopyDirectoryAsync(directoryId, destinationId, userId, ct);
 
             if (destinationId is { } target)
                 await EnqueueCopiedInBackfillAsync(target, copied.DirectoryId, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return copied.Renamed;
         }
         catch
         {

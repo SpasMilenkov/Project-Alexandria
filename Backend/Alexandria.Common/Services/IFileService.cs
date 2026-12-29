@@ -32,7 +32,17 @@ public interface IFileService
     Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
         IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
 
-    Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
+    /// <summary>
+    /// Copies files into a folder, or to Home when <paramref name="destinationId"/> is <c>null</c>. A
+    /// name that is taken there is numbered.
+    /// </summary>
+    /// <returns>The copies that got another name because their original's was taken.</returns>
+    /// <exception cref="Exceptions.Directories.DirectoryNotFoundException">The folder is missing, in the
+    /// trash, or not the user's.</exception>
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">One of the files is missing, in the
+    /// trash, not the user's, or never finished uploading. None is copied.</exception>
+    Task<IReadOnlyList<RenamedItemDto>> CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        CancellationToken ct = default);
 
     /// <summary>Adds a file to the user's favorites or takes it out.</summary>
     /// <exception cref="Exceptions.Files.FileRecordNotFoundException">The file is missing, trashed,

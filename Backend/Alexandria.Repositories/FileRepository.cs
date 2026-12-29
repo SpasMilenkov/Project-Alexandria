@@ -365,38 +365,34 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
         return MovedNames.OnlyRenamed(placed);
     }
 
-    public async Task<IReadOnlyList<Guid>> CopyFilesAsync(
+    /// <inheritdoc/>
+    public async Task<CopiedFiles> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
-        CancellationToken ct)
+        CancellationToken ct = default)
     {
         var names = await _files
-            .AsNoTracking()
-            .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId)
+            .Where(f => fileIds.AsEnumerable().Contains(f.Id) && f.OwnerId == userId && f.DeletedAt == null)
+            .Select(f => new { f.Id, f.Name })
             .ToDictionaryAsync(f => f.Id, f => f.Name, ct);
 
-        // Trashed names count, so restoring a file never lands next to a copy with its name
-        var taken = await _files
-            .AsNoTracking()
-            .Where(f => f.DirectoryId == destinationId && f.OwnerId == userId)
-            .Select(f => f.Name)
-            .ToHashSetAsync(ct);
+        if (names.Count != fileIds.Length)
+            throw new FilesNotFoundException(fileIds);
 
-        var sources = new List<FileCloneSource>(fileIds.Length);
+        await locks.LockFileNamesAsync(destinationId, userId, ct);
 
-        foreach (var fileId in fileIds)
+        var taken = await GetLiveNamesInFolderAsync(destinationId, userId, exceptFileId: null, ct);
+        var placed = MovedNames.Claim(fileIds.Select(id => (id, names[id])), names: null, taken, keepExtension: true);
+        var sources = placed.Select(p => new FileCloneSource(p.Id, destinationId, p.Name)).ToList();
+        var copyIds = await FileCloner.CloneAsync(context, sources, userId, ct);
+
+        return new CopiedFiles
         {
-            // A missing id is left to the cloner, which rejects the whole copy
-            var name = CopyNames.FirstFree(names.GetValueOrDefault(fileId, string.Empty), taken, keepExtension: true);
-
-            taken.Add(name);
-            sources.Add(new FileCloneSource(fileId, destinationId, name));
-        }
-
-        return await FileCloner.CloneAsync(context, sources, userId, ct);
+            Ids = copyIds,
+            Renamed = MovedNames.OnlyRenamed(placed.Zip(copyIds, (item, copyId) => item with { Id = copyId }))
+        };
     }
-
 
     public async Task<File?> FirstOrDefaultAsync(Expression<Func<File, bool>> predicate, CancellationToken ct = default)
     {

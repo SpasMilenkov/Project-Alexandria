@@ -275,7 +275,7 @@ public interface IDirectoryService
     /// <summary>
     /// Creates a full recursive copy of a directory tree, including all descendant directories
     /// and files. File content objects are shared (not duplicated in storage); only the metadata
-    /// records are copied. Name collisions at the destination are resolved automatically.
+    /// records are copied. A name that is taken at the destination is numbered.
     /// </summary>
     /// <param name="directoryId">The ID of the source directory to copy.</param>
     /// <param name="destinationId">
@@ -283,11 +283,12 @@ public interface IDirectoryService
     /// </param>
     /// <param name="userId">The ID of the user performing the copy.</param>
     /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The new folder, when its original's name was taken. Otherwise empty.</returns>
     /// <exception cref="DirectoryNotFoundException">
-    /// Thrown when no non-deleted directory with <paramref name="directoryId"/> exists
-    /// that is owned by <paramref name="userId"/>.
+    /// Thrown when the directory or the destination is missing, in the trash, or not owned by
+    /// <paramref name="userId"/>.
     /// </exception>
-    Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+    Task<IReadOnlyList<RenamedItemDto>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default);
 
     /// <summary>

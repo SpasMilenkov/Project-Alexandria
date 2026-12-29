@@ -121,17 +121,17 @@ public interface IFileRepository : IRepository<File>
         FindFilesAsync(FileSearchQuery query, Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Copies live files into <paramref name="destinationId"/>, numbering a name the folder
-    /// already uses (trash included). Runs inside the caller's transaction.
+    /// Copies live files into <paramref name="destinationId"/>, numbering a name that a live file
+    /// there already uses. Runs inside the caller's transaction, which copies to the same place
+    /// wait for.
     /// </summary>
-    /// <returns>The new file ids.</returns>
-    /// <exception cref="InvalidOperationException">A file is missing, trashed, not the user's,
-    /// or never finished uploading.</exception>
-    Task<IReadOnlyList<Guid>> CopyFilesAsync(
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">A file is missing, in the trash, not
+    /// the user's, or never finished uploading. None is copied.</exception>
+    Task<CopiedFiles> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
-        CancellationToken ct);
+        CancellationToken ct = default);
 
     Task<long> GetDeletedSizeAsync(Guid userId, CancellationToken ct = default);
 

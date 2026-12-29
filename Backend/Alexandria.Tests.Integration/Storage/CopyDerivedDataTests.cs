@@ -178,7 +178,7 @@ public class CopyDerivedDataTests(DatabaseFixture fixture) : IAsyncLifetime
         var copies = await new FileRepository(db, new TransactionLocks(db))
             .CopyFilesAsync([fileId], destinationId, _userId, Ct);
 
-        return copies.Single();
+        return copies.Ids.Single();
     }
 
     private static Preview Preview(Guid versionId, PreviewKind kind, string objectKey, bool isManual = false) => new()

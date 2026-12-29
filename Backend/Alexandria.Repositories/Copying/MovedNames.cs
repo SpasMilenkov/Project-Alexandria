@@ -2,12 +2,12 @@ using Alexandria.Dto.Moves;
 
 namespace Alexandria.Repositories.Copying;
 
-/// <summary>Names for files or folders that move into the same folder together.</summary>
+/// <summary>Names for files or folders that are moved or copied into the same folder together.</summary>
 internal static class MovedNames
 {
     /// <summary>
     /// Gives every item its own name, or the one <paramref name="names"/> asks for, numbered when
-    /// it's taken. The names are added to <paramref name="taken"/>, so two moved items never end up
+    /// it's taken. The names are added to <paramref name="taken"/>, so two of them never end up
     /// with the same one.
     /// </summary>
     public static List<RenamedItemDto> Claim(IEnumerable<(Guid Id, string Name)> items,

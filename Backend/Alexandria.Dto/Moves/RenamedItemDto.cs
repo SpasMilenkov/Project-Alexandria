@@ -1,6 +1,6 @@
 namespace Alexandria.Dto.Moves;
 
-/// <summary>A file or folder that got another name in the folder it was moved to.</summary>
+/// <summary>A file or folder that got another name in the folder it was moved or copied to.</summary>
 public sealed record RenamedItemDto
 {
     public required Guid Id { get; init; }

@@ -2,6 +2,7 @@ using Alexandria.Data;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
+using Alexandria.Dto.Files;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -38,21 +39,23 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
         await fixture.ResetAsync();
     }
 
-    [Fact]
-    public async Task CopyFiles_nameTakenByATrashedFile_numbersTheCopy()
+    [Theory]
+    [InlineData(false, "song (2).mp3")]
+    [InlineData(true, "song.mp3")]
+    public async Task CopyFiles_nameInUse_onlyALiveFileNumbersTheCopy(bool trashed, string expected)
     {
         var source = await SeedDirectoryAsync("Source", parentId: null);
         var destination = await SeedDirectoryAsync("Destination", parentId: null);
         var file = await SeedFileAsync(source.Id, "song.mp3");
-        await SeedFileAsync(destination.Id, "song.mp3", deletedAt: DateTime.UtcNow);
+        await SeedFileAsync(destination.Id, "song.mp3", deletedAt: trashed ? DateTime.UtcNow : null);
 
-        IReadOnlyList<Guid> copies;
+        CopiedFiles copies;
         await using (var db = fixture.CreateDbContext())
             copies = await new FileRepository(db, new TransactionLocks(db))
                 .CopyFilesAsync([file.Id], destination.Id, _userId, Ct);
 
-        var copy = await GetFileAsync(copies.Single());
-        copy.Name.Should().Be("song (2).mp3");
+        var copy = await GetFileAsync(copies.Ids.Single());
+        copy.Name.Should().Be(expected);
         copy.DirectoryId.Should().Be(destination.Id);
     }
 
@@ -65,14 +68,14 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
         var autoTag = await SeedTagAsync(file.Id, TagSource.Auto);
         var tombstone = await SeedTagAsync(file.Id, TagSource.Suppressed);
 
-        IReadOnlyList<Guid> copies;
+        CopiedFiles copies;
         await using (var db = fixture.CreateDbContext())
             copies = await new FileRepository(db, new TransactionLocks(db))
                 .CopyFilesAsync([file.Id], source.Id, _userId, Ct);
 
         await using var read = fixture.CreateDbContext();
         var copiedTags = await read.FileTags
-            .Where(ft => ft.FileId == copies.Single())
+            .Where(ft => ft.FileId == copies.Ids.Single())
             .Select(ft => new { ft.TagId, ft.Source })
             .ToListAsync(Ct);
 

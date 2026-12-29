@@ -126,23 +126,29 @@ public class FileService(
         return policy?.Id;
     }
 
-    public async Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RenamedItemDto>> CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        CancellationToken ct = default)
     {
-        await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
-
         await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
-            var copies = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
+            // Taken before the destination is checked, so it can't be deleted while files are copied into it.
+            await unitOfWork.Locks.LockTreeSharedAsync(userId, ct);
+            await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
+
+            var copied = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
 
             // The copies only show up as FileCreated rows, which do not say where they came from.
             await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
 
             if (destinationId is { } destination)
-                await EnqueueCopiedInBackfillAsync(copies, destination, ct);
+                await EnqueueCopiedInBackfillAsync(copied.Ids, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return copied.Renamed;
         }
         catch
         {
