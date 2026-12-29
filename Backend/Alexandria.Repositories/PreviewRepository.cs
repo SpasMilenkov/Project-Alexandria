@@ -248,6 +248,18 @@ public class PreviewRepository(AlexandriaDbContext context) : IPreviewRepository
             .ToListAsync(ct);
     }
 
+    public async Task<IReadOnlyList<string>> GetObjectKeysOfContentAsync(
+        Guid contentObjectId, CancellationToken ct = default)
+    {
+        return await _previews
+            .Where(p => p.Version!.ContentObjectId == contentObjectId
+                        && !_previews.Any(other => other.ObjectKey == p.ObjectKey
+                                                   && other.Version!.ContentObjectId != contentObjectId))
+            .Select(p => p.ObjectKey)
+            .Distinct()
+            .ToListAsync(ct);
+    }
+
     public async Task<bool> TryBackfillSizeAsync(
         Guid previewId, long size, CancellationToken ct = default)
     {

@@ -224,9 +224,10 @@ public class FinalizeReviveTests
             .TryClaimOrphanedDeleteAsync(contentObject.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(false);
 
-        var deleted = await worker.DeleteOrphanedContentObjectAsync(contentObject, _unitOfWork, ct);
+        var deleted = await worker.DeleteOrphanedContentObjectAsync(
+            contentObject, _unitOfWork, Substitute.For<IContentStorageService>(), ct);
 
-        deleted.Should().BeFalse();
+        deleted.Should().Be(OrphanedDeleteResult.Skipped);
         await _s3.DidNotReceive().DeleteObjectAsync(
             Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
@@ -258,9 +259,10 @@ public class FinalizeReviveTests
             .TryClaimOrphanedDeleteAsync(contentObject.Id, Arg.Any<DateTime>(), Arg.Any<CancellationToken>())
             .Returns(true);
 
-        var deleted = await worker.DeleteOrphanedContentObjectAsync(contentObject, _unitOfWork, ct);
+        var deleted = await worker.DeleteOrphanedContentObjectAsync(
+            contentObject, _unitOfWork, Substitute.For<IContentStorageService>(), ct);
 
-        deleted.Should().BeTrue();
+        deleted.Should().Be(OrphanedDeleteResult.Deleted);
 
         // The claim already removed the row; the worker must not delete twice.
         await _contentObjects.DidNotReceive().DeleteAsync(

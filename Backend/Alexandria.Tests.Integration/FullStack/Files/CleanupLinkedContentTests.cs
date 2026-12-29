@@ -1,4 +1,5 @@
 using Alexandria.Common.Config;
+using Alexandria.Common.Services;
 using Alexandria.Data.Context;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
@@ -6,6 +7,7 @@ using Alexandria.Services.Storage.Cleanup;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
 using Amazon.S3;
+using Amazon.S3.Model;
 using AwesomeAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,13 +18,17 @@ using Xunit;
 namespace Alexandria.Tests.Integration.FullStack.Files;
 
 /// <summary>
-/// The cleanup of deleted content that playlists and share links still point to.
+/// The cleanup of deleted content together with what hangs on it: playlist entries, share links,
+/// and the previews and stream files in storage.
 /// </summary>
 public class CleanupLinkedContentTests(AlexandriaFixture fixture) : FullStackTestBase(fixture)
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static DateTime PastRetention => DateTime.UtcNow.AddDays(-31);
+
+    private IAmazonS3 S3 => Factory.Services.GetRequiredService<IAmazonS3>();
+    private S3Config Buckets => Factory.Services.GetRequiredService<IOptions<S3Config>>().Value;
 
     private async Task<T> DbAsync<T>(Func<AlexandriaDbContext, Task<T>> query)
     {
@@ -96,11 +102,11 @@ public class CleanupLinkedContentTests(AlexandriaFixture fixture) : FullStackTes
         await ExpireVersionAsync(song.VersionId);
     }
 
-    private async Task CleanUpAsync()
+    private async Task CleanUpAsync(IAmazonS3? s3 = null)
     {
         var worker = new OrphanedCleanupWorker(
             Factory.Services,
-            Factory.Services.GetRequiredService<IAmazonS3>(),
+            s3 ?? S3,
             Factory.Services.GetRequiredService<IOptions<S3Config>>(),
             Factory.Services.GetRequiredService<ILogger<OrphanedCleanupWorker>>());
 
@@ -196,12 +202,149 @@ public class CleanupLinkedContentTests(AlexandriaFixture fixture) : FullStackTes
         using var scope = Factory.Services.CreateScope();
         var worker = ActivatorUtilities.CreateInstance<OrphanedCleanupWorker>(scope.ServiceProvider);
         var deleted = await worker.DeleteOrphanedContentObjectAsync(content,
-            scope.ServiceProvider.GetRequiredService<Alexandria.Common.IUnitOfWork>(), Ct);
+            scope.ServiceProvider.GetRequiredService<Alexandria.Common.IUnitOfWork>(),
+            scope.ServiceProvider.GetRequiredService<IContentStorageService>(), Ct);
 
-        deleted.Should().BeFalse();
+        deleted.Should().Be(OrphanedDeleteResult.Skipped);
         (await VersionExistsAsync(song.VersionId)).Should().BeTrue();
         (await ItemsAsync(playlistId)).Should().ContainSingle();
     }
+
+    [Fact]
+    public async Task Cleanup_removesTheStoredFilesOfThatContentOnly()
+    {
+        var song = await SeedSongAsync("song.mp3");
+        var other = await SeedSongAsync("other.mp3");
+        var expired = await StoreFilesAsync(song);
+        var kept = await StoreFilesAsync(other);
+        await ExpireFileAsync(song);
+
+        await CleanUpAsync();
+
+        (await StoredAsync(expired)).Should().BeEmpty();
+        (await StoredAsync(kept)).Should().BeEquivalentTo(kept);
+    }
+
+    [Fact]
+    public async Task Cleanup_keepsStoredFilesThatOtherContentUses()
+    {
+        var song = await SeedSongAsync("song.mp3");
+        var other = await SeedSongAsync("other.mp3");
+        var stored = await StoreFilesAsync(song);
+        await DbAsync(async db =>
+        {
+            var prefix = await db.TranspilationJobs.Where(j => j.Id == song.JobId)
+                .Select(j => j.SegmentPrefix).SingleAsync(Ct);
+            await db.TranspilationJobs.Where(j => j.Id == other.JobId)
+                .ExecuteUpdateAsync(s => s.SetProperty(j => j.SegmentPrefix, prefix), Ct);
+
+            return await db.Previews.Where(p => p.VersionId == song.VersionId && p.IsManual)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.VersionId, other.VersionId), Ct);
+        });
+        await ExpireFileAsync(song);
+
+        await CleanUpAsync();
+
+        (await VersionExistsAsync(song.VersionId)).Should().BeFalse();
+        (await StoredAsync(stored)).Select(o => o.Key.Split('/')[0])
+            .Should().BeEquivalentTo("track-covers", song.VersionId.ToString(), song.VersionId.ToString());
+    }
+
+    [Fact]
+    public async Task Cleanup_thatCantReachStorage_stopsAfterTheFirstOne()
+    {
+        var songs = new[] { await SeedSongAsync("a.mp3"), await SeedSongAsync("b.mp3") };
+        List<(string Bucket, string Key)> stored = [];
+        foreach (var song in songs)
+        {
+            stored.AddRange(await StoreFilesAsync(song));
+            await ExpireFileAsync(song);
+        }
+
+        using var unreachable = new AmazonS3Client("key", "secret",
+            new AmazonS3Config { ServiceURL = "http://127.0.0.1:1", MaxErrorRetry = 0 });
+
+        await CleanUpAsync(unreachable);
+
+        (await DbAsync(db => db.FileVersions.CountAsync(Ct))).Should().Be(1);
+        (await StoredAsync(stored)).Should().BeEquivalentTo(stored);
+
+        await CleanUpAsync();
+
+        (await DbAsync(db => db.FileVersions.CountAsync(Ct))).Should().Be(0);
+        (await StoredAsync(stored)).Should().HaveCount(stored.Count / 2);
+    }
+
+    /// <summary>
+    /// Stores the original, its previews, two segments and an uploaded cover, which leaves the
+    /// generated thumbnail without a row.
+    /// </summary>
+    private async Task<List<(string Bucket, string Key)>> StoreFilesAsync(StreamableFileSeed song)
+    {
+        var prefix = $"{song.VersionId}/a/opus";
+        var hash = await DbAsync(async db =>
+        {
+            var version = await db.FileVersions.Include(v => v.ContentObject).SingleAsync(v => v.Id == song.VersionId, Ct);
+            var contentHash = Convert.ToHexStringLower(version.ContentObject.Hash);
+            db.Previews.AddRange(
+                NewPreview(song.VersionId, PreviewKind.Preview, $"previews/{contentHash}"),
+                NewPreview(song.VersionId, PreviewKind.Thumbnail, $"track-covers/{song.VersionId}/cover"));
+            await db.SaveChangesAsync(Ct);
+            await db.TranspilationJobs.Where(j => j.Id == song.JobId)
+                .ExecuteUpdateAsync(s => s.SetProperty(j => j.SegmentPrefix, prefix), Ct);
+
+            return contentHash;
+        });
+
+        List<(string Bucket, string Key)> objects =
+        [
+            (Buckets.UploadBucket, $"content/{hash}"),
+            (Buckets.PreviewBucket, $"previews/{hash}"),
+            (Buckets.PreviewBucket, $"thumbnails/{hash}"),
+            (Buckets.PreviewBucket, $"track-covers/{song.VersionId}/cover"),
+            (Buckets.StreamingBucket, $"{prefix}/dash/manifest.mpd"),
+            (Buckets.StreamingBucket, $"{prefix}/dash/chunk-0-1.m4s"),
+        ];
+
+        foreach (var (bucket, key) in objects)
+        {
+            await S3.PutObjectAsync(new PutObjectRequest
+            {
+                BucketName = bucket,
+                Key = key,
+                ContentBody = "bytes",
+                DisableDefaultChecksumValidation = true,
+            }, Ct);
+        }
+
+        return objects;
+    }
+
+    private async Task<List<(string Bucket, string Key)>> StoredAsync(IEnumerable<(string Bucket, string Key)> objects)
+    {
+        List<(string Bucket, string Key)> stored = [];
+
+        foreach (var (bucket, key) in objects)
+        {
+            var listed = await S3.ListObjectsV2Async(
+                new ListObjectsV2Request { BucketName = bucket, Prefix = key }, Ct);
+            if (listed.S3Objects?.Count > 0) stored.Add((bucket, key));
+        }
+
+        return stored;
+    }
+
+    private static Preview NewPreview(Guid versionId, PreviewKind kind, string key) => new()
+    {
+        Id = Guid.NewGuid(),
+        VersionId = versionId,
+        Kind = kind,
+        ObjectKey = key,
+        MimeType = "image/webp",
+        Size = 5,
+        IsManual = kind == PreviewKind.Thumbnail,
+        CreatedAt = DateTime.UtcNow,
+    };
 
     private SignedUrl NewLink(string token, Guid fileId, Guid? versionId) => new()
     {
