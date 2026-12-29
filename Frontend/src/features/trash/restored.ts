@@ -1,6 +1,11 @@
 import type { RestoredItem, TrashItem } from "@/api/trash";
 
-import { describeExplorerItems, quoted } from "@/features/toast/format";
+import {
+  ORIGINAL_NAME_TAKEN,
+  describeExplorerItems,
+  describeRenamed,
+  quoted,
+} from "@/features/toast/format";
 import { locationLabel } from "@/features/trash/presentation";
 
 export const NOTHING_RESTORED = "Already restored, or deleted more than 30 days ago.";
@@ -67,15 +72,9 @@ export const restoredTitle = (pairs: RestoredPair[]): string => {
   return `Restored ${describeTrashItems(pairs.map((pair) => pair.before))}`;
 };
 
-export const describeRenamed = (count: number): string => {
-  if (count === 1) return "1 item was renamed because its name is already in use.";
-
-  return `${count} items were renamed because their names are already in use.`;
-};
-
 const describeOne = (pair: RestoredPair): string => {
   const place = `Moved back to ${locationLabel(pair.after.location)}.`;
-  const sentences = wasRenamed(pair) ? ["The original name is already in use.", place] : [place];
+  const sentences = wasRenamed(pair) ? [ORIGINAL_NAME_TAKEN, place] : [place];
 
   if (revivedFolder(pair, [pair]))
     sentences.push("Its folder was also restored, without its other contents.");

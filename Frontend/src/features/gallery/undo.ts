@@ -2,7 +2,8 @@ import type { GalleryPhoto } from "@/api/gallery";
 import type { RestoredItem } from "@/api/trash";
 
 import { photosSubject } from "@/features/gallery/selection";
-import { describeRenamed, restoredOneTitle } from "@/features/trash/restored";
+import { describeRenamed } from "@/features/toast/format";
+import { restoredOneTitle } from "@/features/trash/restored";
 
 interface UndoneTrash {
   /** Null when no photo came back. */

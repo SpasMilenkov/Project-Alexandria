@@ -689,7 +689,7 @@ import { breakpointsTailwind, useBreakpoints, useEventListener } from "@vueuse/c
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 
-import type { DirectorySummaryDto } from "@/api/directory";
+import type { DirectorySummaryDto, RenamedItem } from "@/api/directory";
 import type { ExplorerItemKind } from "@/features/explorer/drag/geometry";
 import type { NavItem } from "@/types/nav-item";
 import type { SearchPreviewTarget } from "@/types/search-preview-target";
@@ -735,6 +735,7 @@ import {
   isSystemFolder,
   resolveContextMenuTarget,
 } from "@/features/explorer/context-menu";
+import { describeMoved } from "@/features/explorer/move";
 import { EXPLORER_PAGE_SIZES } from "@/features/explorer/preferences";
 import { type ExplorerTooltipTarget, isTooltipTargetFor } from "@/features/explorer/tooltip-target";
 import { type SongSelection, isSongFile } from "@/features/playlists/add-songs";
@@ -1707,23 +1708,26 @@ const handleCut = async () => {
 
   const subject = describeExplorerItems(fileIds.length, dirIds.length);
   const destination = currentFolderLabel();
+  const renamed: RenamedItem[] = [];
 
   try {
     if (fileIds.length > 0) {
-      await moveFilesMutate({
+      const moved = await moveFilesMutate({
         destinationId: currentDirId.value,
         fileIds,
         originId: fileStore.modificationOriginDirId,
       });
+      renamed.push(...moved.renamed);
       fileStore.selectedFiles = [];
       fileStore.modificationOriginDirId = null;
     }
     if (dirIds.length > 0) {
-      await moveDirectoriesMutate({
+      const moved = await moveDirectoriesMutate({
         destinationId: currentDirId.value,
         directoryIds: dirIds,
         originId: directoryStore.modificationOriginDirId,
       });
+      renamed.push(...moved.renamed);
       directoryStore.selectedDirectories = [];
       directoryStore.modificationOriginDirId = null;
     }
@@ -1741,7 +1745,12 @@ const handleCut = async () => {
   copyMode.value = true;
   if (isDisposed.value) return;
 
-  appToast.success(`Moved ${subject} to ${destination}`, { source: "move" });
+  const { title, description } = describeMoved(
+    { count: fileIds.length + dirIds.length, destination, subject },
+    renamed,
+  );
+
+  appToast.success(title, { description, source: "move" });
 };
 
 const isCutFile = (id: string) => !copyMode.value && fileStore.selectedFiles.includes(id);

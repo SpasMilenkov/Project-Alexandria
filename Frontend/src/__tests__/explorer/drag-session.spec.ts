@@ -23,6 +23,8 @@ const record = (overrides: Partial<MoveRecord> = {}): MoveRecord => ({
   ...overrides,
 });
 
+const renamed = (id: string, oldName: string) => ({ id, name: `${oldName} (2)`, oldName });
+
 describe("explorer drag session", () => {
   afterEach(() => {
     useExplorerDragSession().end();
@@ -115,8 +117,8 @@ describe("explorer drag session", () => {
 
 describe("explorer move execution", () => {
   it("moves files and folders through their own endpoints in parallel", async () => {
-    const moveFiles = vi.fn().mockResolvedValue(undefined);
-    const moveDirectories = vi.fn().mockResolvedValue(undefined);
+    const moveFiles = vi.fn().mockResolvedValue({ renamed: [] });
+    const moveDirectories = vi.fn().mockResolvedValue({ renamed: [] });
 
     const outcome = await executeExplorerMove(record(), { moveDirectories, moveFiles });
 
@@ -147,19 +149,51 @@ describe("explorer move execution", () => {
     expect(outcome.errors).toEqual([failure]);
   });
 
+  it("collects the new names from both endpoints", async () => {
+    const outcome = await executeExplorerMove(record(), {
+      moveDirectories: vi.fn().mockResolvedValue({ renamed: [renamed("d1", "Trip")] }),
+      moveFiles: vi.fn().mockResolvedValue({ renamed: [renamed("f1", "beach")] }),
+    });
+
+    expect(outcome.renamed.map(({ id }) => id).toSorted()).toEqual(["d1", "f1"]);
+  });
+
   it("undoes a move by swapping origin and destination", () => {
-    const undo = reverseMove(record());
+    const undo = reverseMove(record(), []);
 
     expect(undo.originId).toBe("photos");
     expect(undo.destinationId).toBeNull();
     expect(undo.destinationName).toBe("Home");
     expect(undo.fileIds).toEqual(["f1", "f2"]);
+    expect(undo.names).toBeUndefined();
+  });
+
+  it("gives renamed items their old names back when a move is undone", async () => {
+    const moveFiles = vi.fn().mockResolvedValue({ renamed: [] });
+    const undo = reverseMove(record({ directoryIds: [] }), [renamed("f1", "beach")]);
+
+    await executeExplorerMove(undo, { moveDirectories: vi.fn(), moveFiles });
+
+    expect(moveFiles).toHaveBeenCalledWith(expect.objectContaining({ names: { f1: "beach" } }));
   });
 
   it("describes single and multi-item moves", () => {
-    expect(describeMove(record())).toBe("Moved 3 items to Photos");
-    expect(describeMove(record({ directoryIds: [], fileIds: ["f1"] }))).toBe(
-      'Moved "beach.jpg" to Photos',
-    );
+    expect(describeMove(record(), [])).toEqual({ title: "Moved 3 items to Photos" });
+    expect(describeMove(record({ directoryIds: [], fileIds: ["f1"] }), [])).toEqual({
+      title: 'Moved "beach.jpg" to Photos',
+    });
+  });
+
+  it("says when moved items got another name", () => {
+    expect(describeMove(record(), [renamed("d1", "Trip")])).toEqual({
+      description: "1 item was renamed because its name is already in use.",
+      title: "Moved 3 items to Photos",
+    });
+    expect(
+      describeMove(record({ directoryIds: [], fileIds: ["f1"] }), [renamed("f1", "beach")]),
+    ).toEqual({
+      description: "The original name is already in use.",
+      title: 'Moved "beach.jpg" to Photos as "beach (2)"',
+    });
   });
 });

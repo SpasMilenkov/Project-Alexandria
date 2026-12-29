@@ -10,6 +10,20 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { api } from "./client";
 
+/** A file or folder that was numbered, as in "Ideas (2).md", because its name was taken. */
+export interface RenamedItem {
+  id: string;
+  oldName: string;
+  name: string;
+}
+
+export interface MoveResponse {
+  renamed: RenamedItem[];
+}
+
+/** Names to give some of the moved items, by id. An undo sends back the ones the move changed. */
+export type MoveNames = Record<string, string>;
+
 // Response Types
 export interface UserDto {
   id: string;
@@ -200,12 +214,12 @@ export const directoryApi = {
     api.patch<UpdateDirectoryResponse>(`/directories/${data.directoryId}`, data),
 
   // Move directory
-  moveDirectories: async (directoryIds: string[], destinationId: string | null): Promise<void> => {
-    await api.post("directories/move", {
-      destinationId,
-      directoryIds,
-    });
-  },
+  moveDirectories: (
+    directoryIds: string[],
+    destinationId: string | null,
+    names?: MoveNames,
+  ): Promise<MoveResponse> =>
+    api.post<MoveResponse>("/directories/move", { destinationId, directoryIds, names }),
 
   copyDirectory: async (dirId: string, destinationId: string | null) => {
     await api.post("directories/copy", {

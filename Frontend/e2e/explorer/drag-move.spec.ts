@@ -100,8 +100,9 @@ const paginate = <T>(items: T[], url: URL) => {
   };
 };
 
-const explorerFixture = async (page: Page) => {
+const explorerFixture = async (page: Page, moreFiles: FakeFile[] = []) => {
   const tree = buildTree();
+  tree.files.push(...moreFiles);
   const moves: MoveCall[] = [];
 
   const foldersIn = (parentId: string | null) =>
@@ -138,18 +139,32 @@ const explorerFixture = async (page: Page) => {
     return null;
   };
 
-  const applyMove = (path: string, body: Record<string, unknown>): boolean => {
+  // Numbers a taken name and takes names back on an undo, like the server; null means "not a move".
+  const applyMove = (
+    path: string,
+    body: Record<string, unknown>,
+  ): { renamed: unknown[] } | null => {
     const destinationId = body.destinationId as string | null;
 
     if (path === "/api/files/move") {
       const ids = body.fileIds as string[];
+      const names = (body.names ?? {}) as Record<string, string>;
+      const taken = new Set(filesIn(destinationId).map((file) => file.fileName));
+      const renamed: unknown[] = [];
 
       moves.push({ destinationId, ids, kind: "files" });
       for (const file of tree.files) {
-        if (ids.includes(file.fileId)) file.directoryId = destinationId;
+        if (!ids.includes(file.fileId)) continue;
+
+        const oldName = names[file.fileId] ?? file.fileName;
+        const name = taken.has(oldName) ? oldName.replace(".", " (2).") : oldName;
+
+        file.directoryId = destinationId;
+        file.fileName = name;
+        if (name !== oldName) renamed.push({ id: file.fileId, name, oldName });
       }
 
-      return true;
+      return { renamed };
     }
 
     if (path === "/api/directories/move") {
@@ -160,10 +175,10 @@ const explorerFixture = async (page: Page) => {
         if (ids.includes(folder.id)) folder.parentId = destinationId;
       }
 
-      return true;
+      return { renamed: [] };
     }
 
-    return false;
+    return null;
   };
 
   const handler = async (route: Route) => {
@@ -172,9 +187,11 @@ const explorerFixture = async (page: Page) => {
     if (route.request().method() === "POST") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
 
-      if (!applyMove(url.pathname, body)) return false;
+      const moved = applyMove(url.pathname, body);
 
-      await route.fulfill({ body: "", status: 200 });
+      if (moved === null) return false;
+
+      await route.fulfill({ json: moved });
 
       return true;
     }
@@ -316,6 +333,29 @@ test.describe("explorer drag to move", () => {
     await expect.poll(() => moves.length).toBe(2);
     expect(moves[1]).toEqual({ destinationId: null, ids: [fileId(0)], kind: "files" });
     await expect(page.locator(`[data-file-id="${fileId(0)}"]`)).toBeVisible();
+  });
+
+  test("says when a dropped file is renamed, and gives its name back on undo", async ({ page }) => {
+    const { tree } = await explorerFixture(page, [
+      { directoryId: PHOTOS, fileId: fileId(901), fileName: "file-000.txt" },
+    ]);
+    const file = page.locator(`[data-file-id="${fileId(0)}"]`);
+    const dropped = () => tree.files.find((entry) => entry.fileId === fileId(0));
+
+    await pickUp(page, file);
+    await dragTo(page, page.locator(`[data-dir-id="${PHOTOS}"]`));
+    await page.mouse.up();
+
+    await expect(
+      page.getByText('Moved "file-000.txt" to Photos as "file-000 (2).txt"'),
+    ).toBeVisible();
+    await expect(page.getByText("The original name is already in use.")).toBeVisible();
+
+    await page.getByRole("button", { name: "Undo" }).click();
+
+    await expect(page.getByText("Move undone")).toBeVisible();
+    expect(dropped()).toMatchObject({ directoryId: null, fileName: "file-000.txt" });
+    await expect(file).toBeVisible();
   });
 
   test("spring-loaded preview drills into subfolders and drops there", async ({ page }) => {

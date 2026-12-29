@@ -10,7 +10,7 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { logger } from "@/utils/logger";
 
-import type { PaginatedResponse, UserDto } from "./directory";
+import type { MoveNames, MoveResponse, PaginatedResponse, UserDto } from "./directory";
 import type { TagDto } from "./tag";
 
 import { api } from "./client";
@@ -435,12 +435,12 @@ export const fileApi = {
   ): Promise<InitializeFileUploadBatchResponse> =>
     api.post<InitializeFileUploadBatchResponse>("/files/init-upload/batch", { items }),
 
-  moveFiles: async (fileIds: string[], destinationId: string | null) => {
-    await api.post("/files/move", {
-      destinationId,
-      fileIds,
-    });
-  },
+  moveFiles: (
+    fileIds: string[],
+    destinationId: string | null,
+    names?: MoveNames,
+  ): Promise<MoveResponse> =>
+    api.post<MoveResponse>("/files/move", { destinationId, fileIds, names }),
 
   restoreVersion: async (id: string) => {
     await api.patch(`/files/versions/restore/${id}`, {});

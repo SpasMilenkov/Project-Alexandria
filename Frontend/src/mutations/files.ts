@@ -1,5 +1,7 @@
 import { type QueryCache, defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
+import type { MoveNames } from "@/api/directory";
+
 import { type BulkUpdateFileMetadataRequest, type FileResult, fileApi } from "@/api/file";
 import { INTEGRATIONS_QUERY_KEYS } from "@/queries/audioAnalysis";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
@@ -223,13 +225,15 @@ export const moveFiles = defineMutation(() => {
       destinationId,
       // oxlint-disable-next-line no-unused-vars
       originId,
+      names,
     }: {
       fileIds: string[];
       destinationId: string | null;
       originId: string | null;
-    }) => fileApi.moveFiles(fileIds, destinationId),
+      names?: MoveNames;
+    }) => fileApi.moveFiles(fileIds, destinationId, names),
 
-    onSettled(_data, _error, { originId, destinationId }) {
+    onSettled(data, _error, { originId, destinationId, names }) {
       const originKey =
         originId === null
           ? [...FILES_QUERY_KEYS.root, "root-sub-files"]
@@ -242,6 +246,13 @@ export const moveFiles = defineMutation(() => {
       invalidateFileListings(queryCache, originId);
       invalidateFileListings(queryCache, destinationId);
       invalidateFolderSizes(queryCache);
+
+      // A new name also shows in the file's details, the player and playlists.
+      if (names || data?.renamed.length) {
+        queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
+        queryCache.invalidateQueries({ key: STREAMING_QUERY_KEYS.root });
+        invalidatePlaylistTracks(queryCache);
+      }
     },
   });
 });

@@ -100,7 +100,13 @@ import {
   placeFloatingPanel,
 } from "@/features/explorer/drag/geometry";
 import { suppressNextClick } from "@/features/explorer/drag/pointer-gesture";
-import { describeMove, executeExplorerMove, reverseMove } from "@/features/explorer/move";
+import {
+  type ExplorerMoveOutcome,
+  describeMove,
+  executeExplorerMove,
+  reverseMove,
+} from "@/features/explorer/move";
+import { describeRenamed } from "@/features/toast/format";
 import { moveDirectories } from "@/mutations/directories";
 import { moveFiles } from "@/mutations/files";
 import { useTabStore } from "@/stores/tab";
@@ -432,16 +438,18 @@ const runMove = async (record: MoveRecord, isUndo: boolean) => {
   dragSession.beginMove(count);
   dragSession.notifyMoved(record);
 
-  let errors: unknown[] = [];
+  let outcome: ExplorerMoveOutcome;
 
   try {
-    ({ errors } = await executeExplorerMove(record, {
+    outcome = await executeExplorerMove(record, {
       moveDirectories: moveDirectoriesMutate,
       moveFiles: moveFilesMutate,
-    }));
+    });
   } finally {
     dragSession.settleMove(count);
   }
+
+  const { errors, renamed } = outcome;
 
   if (errors.length > 0) {
     dragSession.notifyMoveFailed(record);
@@ -452,20 +460,25 @@ const runMove = async (record: MoveRecord, isUndo: boolean) => {
   }
 
   if (isUndo) {
-    appToast.success("Move undone");
+    appToast.success("Move undone", {
+      description: renamed.length > 0 ? describeRenamed(renamed.length) : undefined,
+    });
     return;
   }
 
-  appToast.success(describeMove(record), {
+  const { title, description } = describeMove(record, renamed);
+
+  appToast.success(title, {
     actions: [
       {
         icon: "i-lucide-undo-2",
         label: "Undo",
         onClick: () => {
-          void runMove(reverseMove(record), true);
+          void runMove(reverseMove(record, renamed), true);
         },
       },
     ],
+    description,
   });
 };
 

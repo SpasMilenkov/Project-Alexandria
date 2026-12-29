@@ -12,3 +12,12 @@ export const describeExplorerItems = (fileCount: number, folderCount: number): s
 };
 
 export const quoted = (name: string): string => `"${name}"`;
+
+/** Why the one item a toast is about got another name. */
+export const ORIGINAL_NAME_TAKEN = "The original name is already in use.";
+
+export const describeRenamed = (count: number): string => {
+  if (count === 1) return "1 item was renamed because its name is already in use.";
+
+  return `${count} items were renamed because their names are already in use.`;
+};

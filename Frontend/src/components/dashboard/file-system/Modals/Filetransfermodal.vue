@@ -216,12 +216,14 @@ import { computed, onMounted, ref } from "vue";
 
 import {
   type DirectorySummaryDto,
+  type RenamedItem,
   type SearchDirectoryRequest,
   directoryApi,
 } from "@/api/directory";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
+import { describeMoved } from "@/features/explorer/move";
 import { describeExplorerItems, quoted } from "@/features/toast/format";
 import { copyDirectory, moveDirectories } from "@/mutations/directories";
 import { copyFiles, moveFiles } from "@/mutations/files";
@@ -609,24 +611,27 @@ const handleConfirm = async () => {
   if (destinationDirId.value === undefined || isSameDirectory.value) return;
 
   const destinationId = destinationDirId.value;
+  const renamed: RenamedItem[] = [];
   isConfirming.value = true;
 
   try {
     if (mode === "move") {
       if (files.length > 0) {
-        await moveFilesMutate({
+        const moved = await moveFilesMutate({
           destinationId,
           fileIds: files,
           originId: originDirId,
         });
+        renamed.push(...moved.renamed);
       }
 
       if (directories.length > 0) {
-        await moveDirectoriesMutate({
+        const moved = await moveDirectoriesMutate({
           destinationId,
           directoryIds: directories,
           originId: originDirId,
         });
+        renamed.push(...moved.renamed);
       }
     } else {
       if (files.length > 0) {
@@ -650,9 +655,20 @@ const handleConfirm = async () => {
       }
     }
 
-    appToast.success(
-      `${mode === "move" ? "Moved" : "Copied"} ${transferSubject.value} to ${transferDestination.value}`,
-    );
+    if (mode === "move") {
+      const { title, description } = describeMoved(
+        {
+          count: totalCount.value,
+          destination: transferDestination.value,
+          subject: transferSubject.value,
+        },
+        renamed,
+      );
+      appToast.success(title, { description });
+    } else {
+      appToast.success(`Copied ${transferSubject.value} to ${transferDestination.value}`);
+    }
+
     emit("close", { destinationId });
   } catch (e) {
     logger.error("FileTransferModal: confirm failed", e);

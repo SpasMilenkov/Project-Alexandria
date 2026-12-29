@@ -1,5 +1,6 @@
 import { computed, getCurrentScope, onScopeDispose, readonly, ref, shallowRef } from "vue";
 
+import type { MoveNames } from "@/api/directory";
 import type { ExplorerItemKind, Point } from "@/features/explorer/drag/geometry";
 
 export interface DragItemChip {
@@ -43,6 +44,8 @@ export interface MoveRecord {
   destinationId: string | null;
   destinationName: string;
   leadName: string;
+  /** Set on an undo, to give items the names they had before the move. */
+  names?: MoveNames;
 }
 
 type MoveListener = (record: MoveRecord) => void;
