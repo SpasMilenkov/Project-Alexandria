@@ -1,5 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
+using Alexandria.Common.Exceptions;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Playlists;
@@ -8,6 +9,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Moves;
 using Alexandria.Dto.Trash;
 using Microsoft.Extensions.Logging;
 using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
@@ -31,14 +33,18 @@ public class FileService(
         if (!exists) throw new DirectoryNotFoundException((Guid)directoryId);
     }
 
-    public async Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default)
     {
-        await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
-
         await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
+            // Taken before the destination is checked, so it can't be deleted while files move into it.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+            await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
+
             // Read before the move: whether a file needs a sweep depends on the folder it leaves
             IReadOnlyList<File> moving = [];
             if (destinationId is not null)
@@ -47,7 +53,7 @@ public class FileService(
                         ct))
                     .ToList();
 
-            await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
+            var renamed = await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, names, ct);
 
             // Each file already gets a FileMoved row from the trigger; the summary lets the
             // history collapse the whole move into one line.
@@ -58,6 +64,8 @@ public class FileService(
                 await EnqueueMovedInBackfillAsync(moving, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return renamed;
         }
         catch
         {
@@ -214,8 +222,10 @@ public class FileService(
                 throw new FileRecordNotFoundException(fileId);
             }
 
-            if (!string.IsNullOrEmpty(newName))
+            if (!string.IsNullOrEmpty(newName) && newName != fileEntity.Name)
             {
+                await EnsureNameIsFreeAsync(fileEntity, newName, ct);
+
                 logger.LogDebug("Updating file name: FileId={FileId}, OldName={OldName}, NewName={NewName}",
                     fileId, fileEntity.Name, newName);
                 fileEntity.Name = newName;
@@ -299,13 +309,32 @@ public class FileService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex,
-                "File metadata update failed: FileId={FileId}",
-                fileId);
+            // A missing file or a taken name is an answer to the caller, not a fault.
+            if (ex is not DomainException)
+                logger.LogError(ex,
+                    "File metadata update failed: FileId={FileId}",
+                    fileId);
 
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
+
+    private async Task EnsureNameIsFreeAsync(File file, string name, CancellationToken ct)
+    {
+        await unitOfWork.Locks.LockTreeAsync(file.OwnerId, ct);
+
+        // Read again now that no move can change the folder anymore.
+        var current = await unitOfWork.Files.GetForUpdateAsync(file.Id, file.OwnerId, ct);
+
+        if (current is null || current.DeletedAt is not null)
+            throw new FileRecordNotFoundException(file.Id);
+
+        await unitOfWork.Locks.LockFileNamesAsync(current.DirectoryId, file.OwnerId, ct);
+
+        var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(current.DirectoryId, file.OwnerId, file.Id, ct);
+
+        if (taken.Contains(name)) throw new FileNameTakenException(name, current.DirectoryId);
     }
 
     public async Task<IReadOnlyList<FileMetadataUpdateResult>> BulkUpdateFileMetadataAsync(
@@ -559,7 +588,7 @@ public class FileService(
         {
             // Before anything changes, because a folder delete takes this lock first as well and the
             // two would block each other.
-            await unitOfWork.Directories.LockTrashAsync(userId, ct);
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
 
             var fileId = await unitOfWork.FileVersions.RestoreFileVersionAsync(fileVersionId, userId, ct);
 

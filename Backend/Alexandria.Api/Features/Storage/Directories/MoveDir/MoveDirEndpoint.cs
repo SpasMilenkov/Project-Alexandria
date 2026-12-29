@@ -4,7 +4,7 @@ using FastEndpoints;
 
 namespace Alexandria.Api.Features.Storage.Directories.MoveDir;
 
-public class MoveDirEndpoint(IDirectoryService dirService) : Endpoint<MoveDirRequest>
+public class MoveDirEndpoint(IDirectoryService dirService) : Endpoint<MoveDirRequest, MoveDirResponse>
 {
     public override void Configure()
     {
@@ -17,7 +17,8 @@ public class MoveDirEndpoint(IDirectoryService dirService) : Endpoint<MoveDirReq
     {
         var userId = User.GetUserId();
 
-        await dirService.MoveDirectoryAsync(req.DirectoryIds, req.DestinationId, userId, ct);
-        await Send.OkAsync(cancellation: ct);
+        var renamed = await dirService.MoveDirectoryAsync(req.DirectoryIds, req.DestinationId, userId, req.Names, ct);
+
+        await Send.OkAsync(new MoveDirResponse { Renamed = renamed }, ct);
     }
 }

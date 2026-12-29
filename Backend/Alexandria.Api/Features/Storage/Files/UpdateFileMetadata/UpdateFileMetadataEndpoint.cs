@@ -103,6 +103,7 @@ sealed class UpdateFileMetadataEndpoint(
             s.Responses[200] = "File metadata updated successfully";
             s.Responses[404] = "File not found or not the owner";
             s.Responses[400] = "Bad request - validation error";
+            s.Responses[409] = "Another file in the folder already has this name";
             s.Responses[500] = "Internal server error";
         });
     }

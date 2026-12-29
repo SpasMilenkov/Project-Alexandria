@@ -154,9 +154,13 @@ public sealed partial class FileDraftService(
         // The text is at hand, so the note's mentions show up elsewhere without waiting for the sweep.
         await linkIndex.IndexVersionAsync(saved.VersionId, content, ct);
 
-        var name = await noteService.NameUntitledNoteAsync(saved.FileId, content, userId, ct);
+        // Naming waits for the user's moves and deletes, so notes that have a name skip it.
+        if (NoteNames.IsUntitled(saved.FileName))
+        {
+            var name = await noteService.NameUntitledNoteAsync(saved.FileId, content, userId, ct);
 
-        if (name is not null) saved = saved with { FileName = name };
+            if (name is not null) saved = saved with { FileName = name };
+        }
 
         await DispatchFinalizedAsync(saved, userId, ct);
 

@@ -1,3 +1,4 @@
+using Alexandria.Data;
 using Alexandria.Data.Context;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Repositories;
@@ -20,7 +21,7 @@ public class ShuffleSourceQueryTests
     public void ShuffleLibraryCandidatesQuery_translates_without_connecting()
     {
         using var context = TranslationContext();
-        var repository = new FileRepository(context);
+        var repository = new FileRepository(context, new TransactionLocks(context));
         var viable = new HashSet<Guid> { Guid.NewGuid() };
 
         var sql = repository
@@ -36,7 +37,7 @@ public class ShuffleSourceQueryTests
     public void ShufflePlaylistCandidatesQuery_translates_without_connecting()
     {
         using var context = TranslationContext();
-        var repository = new FileRepository(context);
+        var repository = new FileRepository(context, new TransactionLocks(context));
 
         var sql = repository
             .ShufflePlaylistCandidatesQuery(Guid.NewGuid(), Guid.NewGuid(), false)

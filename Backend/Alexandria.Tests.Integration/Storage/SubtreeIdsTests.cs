@@ -1,3 +1,4 @@
+using Alexandria.Data;
 using Alexandria.Dto.Directories;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
@@ -72,7 +73,7 @@ public class SubtreeIdsTests(DatabaseFixture fixture) : IAsyncLifetime
     {
         await using var db = fixture.CreateDbContext();
 
-        return await new DirectoryRepository(db).GetSubtreeAsync(rootIds, Ct);
+        return await new DirectoryRepository(db, new TransactionLocks(db)).GetSubtreeAsync(rootIds, Ct);
     }
 
     private async Task<Directory> SeedAsync(string name, Guid? parentId, bool deleted = false)

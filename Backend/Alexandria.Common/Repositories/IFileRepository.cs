@@ -4,6 +4,7 @@ using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
+using Alexandria.Dto.Moves;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Common.Repositories;
@@ -25,12 +26,6 @@ public interface IFileRepository : IRepository<File>
     /// inside a transaction; trashed files are returned too, for the caller to reject.
     /// </summary>
     Task<File?> GetForUpdateAsync(Guid fileId, Guid ownerId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Holds the owner's folder (null for the root) until the surrounding transaction ends, so
-    /// uploads choosing a free name there go one at a time. Call it inside a transaction.
-    /// </summary>
-    Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
     /// Names of the owner's files directly in the folder that start with <paramref name="prefix"/>,
@@ -85,7 +80,22 @@ public interface IFileRepository : IRepository<File>
     Task<IReadOnlyList<AutoPlaylistGroupingRow>> GetAutoPlaylistGroupingRowsAsync(
         Guid ownerId, CancellationToken ct = default);
 
-    Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
+    /// <summary>
+    /// Moves live files into <paramref name="destinationId"/>, or to Home when it's <c>null</c>. A
+    /// name that a live file there already uses is numbered. Runs inside the caller's transaction,
+    /// after <see cref="ITransactionLocks.LockTreeAsync"/> and a check of the destination.
+    /// </summary>
+    /// <param name="fileIds">The files to move.</param>
+    /// <param name="destinationId">The folder to move them into.</param>
+    /// <param name="userId">Who owns the files.</param>
+    /// <param name="names">Names to give some of the files, by id. The others keep theirs.</param>
+    /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The files that got another name because theirs was taken.</returns>
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">One of the files is missing, in the
+    /// trash, or not the user's. None is moved.</exception>
+    Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
+
     Task<int> MarkAsDeletedAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
 
     /// <summary>

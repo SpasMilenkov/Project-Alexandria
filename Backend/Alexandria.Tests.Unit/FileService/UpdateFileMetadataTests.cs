@@ -47,6 +47,9 @@ public class UpdateFileMetadataTests
     {
         var ct = TestContext.Current.CancellationToken;
         _files.GetByIdAsync(_fileId, ct).Returns(file);
+        _files.GetForUpdateAsync(_fileId, _userId, ct).Returns(file);
+        _files.GetLiveNamesInFolderAsync(file.DirectoryId, _userId, _fileId, ct)
+            .Returns(new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "taken.mp3" });
         _files.UpdateAsync(Arg.Any<FileEntity>(), ct).Returns(file);
     }
 
@@ -117,6 +120,21 @@ public class UpdateFileMetadataTests
         await _metadata.DidNotReceiveWithAnyArgs().FirstOrDefaultAsync(default!, default);
         await _metadata.DidNotReceiveWithAnyArgs().CreateAsync(default!, default);
         await _metadata.DidNotReceiveWithAnyArgs().UpdateAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task UpdateFileMetadata_nameOfAnotherFileInTheFolder_isRefused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = OwnedFile();
+        var nameBefore = file.Name;
+        GivenFile(file);
+
+        var act = () => _sut.UpdateFileMetadataAsync(_fileId, _userId, newName: "Taken.mp3", ct: ct);
+
+        await act.Should().ThrowAsync<FileNameTakenException>();
+        file.Name.Should().Be(nameBefore);
+        await _unitOfWork.DidNotReceive().CommitAsync(ct);
     }
 
     [Fact]

@@ -10,15 +10,12 @@ namespace Alexandria.Repositories;
 public partial class DirectoryRepository
 {
     /// <inheritdoc/>
-    public Task LockTrashAsync(Guid userId, CancellationToken ct = default) => context.LockTrashAsync(userId, ct);
-
-    /// <inheritdoc/>
     public async Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
         CancellationToken ct = default)
     {
         // Two restores can bring back the same parent folder, so the second one waits and then
         // finds it live.
-        await context.LockTrashAsync(userId, ct);
+        await locks.LockTreeAsync(userId, ct);
 
         var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
         var files = await GetFilesToRestoreAsync(selection.FileIds, userId, restorableSince, ct);
@@ -129,7 +126,7 @@ public partial class DirectoryRepository
 
         // Always in the same order, so two requests never wait for each other.
         foreach (var parentId in parentIds)
-            await context.LockDirectoryNamesAsync(parentId, userId, ct);
+            await locks.LockDirectoryNamesAsync(parentId, userId, ct);
 
         var live = await context.Directories
             .Where(d => d.OwnerId == userId && d.DeletedAt == null && parentIds.Contains(d.ParentId))
@@ -164,7 +161,7 @@ public partial class DirectoryRepository
         var folderIds = placed.Select(f => f.DirectoryId).Distinct().Order().ToList();
 
         foreach (var folderId in folderIds)
-            await context.LockFileNamesAsync(folderId, userId, ct);
+            await locks.LockFileNamesAsync(folderId, userId, ct);
 
         var restoredWithContents = folderIds
             .OfType<Guid>()

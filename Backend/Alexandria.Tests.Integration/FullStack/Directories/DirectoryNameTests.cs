@@ -85,7 +85,7 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
     }
 
     [Fact]
-    public async Task Move_toHomeOntoATakenName_isRefused()
+    public async Task Move_toHomeOntoATakenName_numbersTheMovedFolder()
     {
         var parent = await SeedDirectoryAsync();
         var folder = await SeedDirectoryAsync(parent.Id, b => b.WithName(Name));
@@ -94,8 +94,9 @@ public class DirectoryNameTests(AlexandriaFixture fixture) : FullStackTestBase(f
         var response = await Auth.PostAsJsonAsync($"{Route}/move",
             new { directoryIds = new[] { folder.Id }, destinationId = (Guid?)null }, Ct);
 
-        await ShouldSayTheNameIsTakenAsync(response);
-        (await LiveFoldersNamedAsync(Name, parent.Id)).Should().Be(1);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await LiveFoldersNamedAsync(Name)).Should().Be(1);
+        (await LiveFoldersNamedAsync($"{Name} (2)")).Should().Be(1);
     }
 
     [Fact]

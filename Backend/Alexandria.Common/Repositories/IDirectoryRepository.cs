@@ -2,6 +2,7 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Links;
+using Alexandria.Dto.Moves;
 using Alexandria.Dto.Trash;
 using Directory = Alexandria.Data.Models.Directory;
 using File = Alexandria.Data.Models.File;
@@ -89,7 +90,25 @@ public interface IDirectoryRepository : IRepository<Directory>
     Task<CopiedDirectory> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default);
 
-    Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);
+    /// <summary>
+    /// Moves live folders with everything in them into <paramref name="destinationId"/>, or to Home
+    /// when it's <c>null</c>. A name that a live folder there already uses is numbered. A chosen
+    /// folder inside another chosen one keeps its place in it. Runs inside the caller's transaction,
+    /// after <see cref="ITransactionLocks.LockTreeAsync"/>.
+    /// </summary>
+    /// <param name="ids">The folders to move.</param>
+    /// <param name="destinationId">The folder to move them into.</param>
+    /// <param name="userId">Who owns the folders and the destination.</param>
+    /// <param name="names">Names to give some of the folders, by id. The others keep theirs.</param>
+    /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <exception cref="Exceptions.Directories.InvalidDirectoryDestinationException">The destination is
+    /// missing, in the trash, or not the user's.</exception>
+    /// <exception cref="Exceptions.Directories.DirectoriesNotFoundException">One of the folders is
+    /// missing, in the trash, or not the user's. None is moved.</exception>
+    /// <exception cref="Exceptions.Directories.DirectoryMoveException">The destination is one of the
+    /// folders, or inside one.</exception>
+    Task<MovedDirectories> MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
 
     /// <summary>
     /// Brings chosen items back from the trash. A folder returns with everything deleted together
@@ -104,12 +123,6 @@ public interface IDirectoryRepository : IRepository<Directory>
     /// </returns>
     Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
         CancellationToken ct = default);
-
-    /// <summary>
-    /// Makes the user's restores and folder deletes go one at a time until the surrounding
-    /// transaction ends. Call it inside a transaction, before reading or changing anything.
-    /// </summary>
-    Task LockTrashAsync(Guid userId, CancellationToken ct = default);
 
     Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default);
 

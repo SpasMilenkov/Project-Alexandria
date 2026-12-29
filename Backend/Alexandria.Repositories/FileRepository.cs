@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using Alexandria.Common;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Exceptions.Playlists;
@@ -13,6 +14,7 @@ using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
+using Alexandria.Dto.Moves;
 using Alexandria.Repositories.Copying;
 using Alexandria.Repositories.Projections;
 using Alexandria.Repositories.Search;
@@ -21,7 +23,7 @@ using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Repositories;
 
-public class FileRepository(AlexandriaDbContext context) : IFileRepository
+public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks) : IFileRepository
 {
     private readonly DbSet<FileVersion> _fileVersions = context.FileVersions;
     private readonly DbSet<File> _files = context.Files;
@@ -108,9 +110,6 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
 
         return file;
     }
-
-    public Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default) =>
-        context.LockFileNamesAsync(directoryId, ownerId, ct);
 
     public async Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
         CancellationToken ct = default)
@@ -293,23 +292,57 @@ public class FileRepository(AlexandriaDbContext context) : IFileRepository
             .ToList();
     }
 
-    public async Task MoveFilesAsync(
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null,
         CancellationToken ct = default)
     {
-        var affected = await _files
+        var files = await _files
             .Where(f =>
                 fileIds.AsEnumerable().Contains(f.Id) &&
                 f.OwnerId == userId &&
                 f.DeletedAt == null)
-            .ExecuteUpdateAsync(
-                s => s.SetProperty(f => f.DirectoryId, destinationId),
-                ct);
+            .Select(f => new { f.Id, f.Name, f.DirectoryId })
+            .ToDictionaryAsync(f => f.Id, ct);
 
-        if (affected != fileIds.Length)
+        if (files.Count != fileIds.Length)
             throw new FilesNotFoundException(fileIds);
+
+        var moving = fileIds
+            .Select(id => files[id])
+            .Where(f => f.DirectoryId != destinationId)
+            .Select(f => (f.Id, f.Name))
+            .ToList();
+
+        if (moving.Count == 0) return [];
+
+        await locks.LockFileNamesAsync(destinationId, userId, ct);
+
+        var taken = await GetLiveNamesInFolderAsync(destinationId, userId, exceptFileId: null, ct);
+        var placed = MovedNames.Claim(moving, names, taken, keepExtension: true);
+        var placedIds = placed.Select(p => p.Id).ToArray();
+        var placedNames = placed.Select(p => p.Name).ToArray();
+
+        // One statement, because each update of files locks the folders whose sizes change, and
+        // locking them one after another could block a request that needs the same ones.
+        var affected = await context.Database.ExecuteSqlInterpolatedAsync($"""
+                                                                           UPDATE "Files" f
+                                                                           SET
+                                                                               "DirectoryId" = {destinationId}::uuid,
+                                                                               "Name" = placed."Name"
+                                                                           FROM unnest({placedIds}, {placedNames}) AS placed("Id", "Name")
+                                                                           WHERE f."Id" = placed."Id"
+                                                                             AND f."DeletedAt" IS NULL
+                                                                           """, ct);
+
+        // One was deleted after it was read above.
+        if (affected != placed.Count)
+            throw new FilesNotFoundException(fileIds);
+
+        return MovedNames.OnlyRenamed(placed);
     }
 
     public async Task<IReadOnlyList<Guid>> CopyFilesAsync(

@@ -1,6 +1,7 @@
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Moves;
 using File = Alexandria.Data.Models.File;
 
 
@@ -12,7 +13,24 @@ public sealed record FileMetadataUpdateResult(Guid FileId, bool Success, string?
 public interface IFileService
 {
     Task FolderWithOwnershipExistsAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default);
-    Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Moves files into a folder, or to Home when <paramref name="destinationId"/> is <c>null</c>. A
+    /// name that is taken there is numbered.
+    /// </summary>
+    /// <param name="fileIds">The files to move.</param>
+    /// <param name="destinationId">The folder to move them into.</param>
+    /// <param name="userId">Who owns the files and the folder.</param>
+    /// <param name="names">Names to give some of the files, by id, so undoing a move can give an old
+    /// name back. The others keep theirs.</param>
+    /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The files that got another name because theirs was taken.</returns>
+    /// <exception cref="Exceptions.Directories.DirectoryNotFoundException">The folder is missing, in the
+    /// trash, or not the user's.</exception>
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">One of the files is missing, in the
+    /// trash, or not the user's. None is moved.</exception>
+    Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
 
     Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
 
@@ -26,6 +44,11 @@ public interface IFileService
     Task<FileResult> GetFileWithOwnershipByIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);
     Task DeleteFilesAsync(Guid[] fileIds, Guid userId, bool hardDelete = false, CancellationToken ct = default);
 
+    /// <summary>Renames a file or edits its media details. Null values stay as they are.</summary>
+    /// <exception cref="Exceptions.Files.FileRecordNotFoundException">The file is missing or
+    /// trashed.</exception>
+    /// <exception cref="Exceptions.Files.FileNameTakenException">Another live file in the folder has the
+    /// new name, in any letter case.</exception>
     Task<File> UpdateFileMetadataAsync(
         Guid fileId,
         Guid updatedBy,

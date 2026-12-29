@@ -1,5 +1,5 @@
 using System.Linq.Expressions;
-using Alexandria.Common.Exceptions.Directories;
+using Alexandria.Common;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Context.Functions;
@@ -17,7 +17,7 @@ using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.Dire
 
 namespace Alexandria.Repositories;
 
-public partial class DirectoryRepository(AlexandriaDbContext context) : IDirectoryRepository
+public partial class DirectoryRepository(AlexandriaDbContext context, ITransactionLocks locks) : IDirectoryRepository
 {
     public async Task<Directory?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -538,7 +538,7 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
 
         // Several folders are pasted as one request each, all at once. Held until the caller's
         // transaction ends, so two of them can't pick the same free name.
-        await context.LockDirectoryNamesAsync(destinationId, userId, ct);
+        await locks.LockDirectoryNamesAsync(destinationId, userId, ct);
 
         var existingDirNames = await context.Directories
             .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
@@ -610,52 +610,6 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
         var fileIds = await FileCloner.CloneAsync(context, sources, userId, ct);
 
         return new CopiedDirectory(dirMap[directoryId], fileIds);
-    }
-
-    public async Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default)
-    {
-        // 1. Validation: Only run if moving to a specific folder.
-        // If destinationId is null, we skip this as 'Root' always exists.
-        if (destinationId.HasValue)
-        {
-            _ = await context.Directories.AsNoTracking()
-                    .FirstOrDefaultAsync(d => d.Id == destinationId && d.OwnerId == userId, ct)
-                ?? throw new InvalidDirectoryDestinationException(destinationId.Value);
-        }
-
-        // 2. The Unified Query
-        var rowsAffected = await context.Database.ExecuteSqlInterpolatedAsync($"""
-                                                                               WITH RECURSIVE subtree AS (
-                                                                                   SELECT "Id"
-                                                                                   FROM "Directories"
-                                                                                   WHERE "Id" = ANY({ids})
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NULL
-
-                                                                                   UNION ALL
-
-                                                                                   SELECT d."Id"
-                                                                                   FROM "Directories" d
-                                                                                   JOIN subtree s ON d."ParentId" = s."Id"
-                                                                                   WHERE d."DeletedAt" IS NULL
-                                                                               )
-                                                                               UPDATE "Directories"
-                                                                               SET
-                                                                                   "ParentId" = {destinationId}::uuid,
-                                                                                   "UpdatedAt" = NOW(),
-                                                                                   "UpdatedBy" = {userId}
-                                                                               WHERE "Id" = ANY({ids})
-                                                                                 AND "OwnerId" = {userId}
-                                                                                 AND "DeletedAt" IS NULL
-                                                                                 AND (
-                                                                                     {destinationId}::uuid IS NULL
-                                                                                     OR
-                                                                                     NOT EXISTS (SELECT 1 FROM subtree WHERE "Id" = {destinationId}::uuid)
-                                                                                 )
-                                                                               """, ct);
-
-        if (rowsAffected == 0)
-            throw new DirectoryMoveException(ids, destinationId);
     }
 
     public async Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default)

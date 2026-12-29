@@ -1007,7 +1007,7 @@ public partial class ContentStorageService(
     private async Task<string> ClaimFreeNameAsync(string fileName, Guid? directoryId, Guid ownerId,
         CancellationToken ct)
     {
-        await unitOfWork.Files.LockFolderNamesAsync(directoryId, ownerId, ct);
+        await unitOfWork.Locks.LockFileNamesAsync(directoryId, ownerId, ct);
 
         var (stem, extension) = FileNameCounter.Split(fileName);
         var taken = await unitOfWork.Files.GetNamesStartingWithAsync(directoryId, ownerId, stem, ct);

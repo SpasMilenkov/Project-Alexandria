@@ -5,6 +5,7 @@ using Alexandria.Common.Validation;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.Moves;
 using Alexandria.Dto.Trash;
 using Alexandria.Services.Storage.Directories.TreeBuilder;
 using Alexandria.Services.Storage.Directories.TreeBuilder.Extensions;
@@ -174,28 +175,34 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     {
         ValidateDirectoryName(name);
 
-        var directory = await GetDirectoryByIdAsync(id, userId, ct);
-
-        if (directory.SystemKind is { } kind)
-            throw new SystemDirectoryProtectedException(directory.Id, kind, "renamed");
-
-        // Check if another directory with same name exists in same location
-        var nameTaken = await unitOfWork.Directories.ExistsAsync(
-            d => d.Name == name && d.ParentId == directory.ParentId &&
-                 d.OwnerId == userId && d.Id != id && d.DeletedAt == null, ct);
-
-        if (nameTaken)
-        {
-            throw new DirectoryAlreadyExistsException(name, directory.ParentId);
-        }
-
-        directory.Name = name;
-        directory.UpdatedAt = DateTime.UtcNow;
-        directory.UpdatedBy = userId;
-
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
+            // Taken before the folder is read, because saving writes its whole row: a move or delete
+            // that finished in between would be undone.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+
+            var directory = await GetDirectoryByIdAsync(id, userId, ct);
+
+            if (directory.SystemKind is { } kind)
+                throw new SystemDirectoryProtectedException(directory.Id, kind, "renamed");
+
+            await unitOfWork.Locks.LockDirectoryNamesAsync(directory.ParentId, userId, ct);
+
+            // Check if another directory with same name exists in same location
+            var nameTaken = await unitOfWork.Directories.ExistsAsync(
+                d => d.Name == name && d.ParentId == directory.ParentId &&
+                     d.OwnerId == userId && d.Id != id && d.DeletedAt == null, ct);
+
+            if (nameTaken)
+            {
+                throw new DirectoryAlreadyExistsException(name, directory.ParentId);
+            }
+
+            directory.Name = name;
+            directory.UpdatedAt = DateTime.UtcNow;
+            directory.UpdatedBy = userId;
+
             unitOfWork.Directories.Update(directory);
             await unitOfWork.SaveChangesAsync(ct);
             await unitOfWork.CommitAsync(ct);
@@ -213,10 +220,14 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     }
 
     /// <inheritdoc/>
-    public async Task MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
-        CancellationToken ct = default)
+    public async Task<IReadOnlyList<RenamedItemDto>> MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default)
     {
-        if (ids.Length == 0) return;
+        if (ids.Length == 0) return [];
+
+        // An undo sends the names of its files along, which follow other rules.
+        foreach (var (_, name) in names?.Where(n => ids.Contains(n.Key)) ?? [])
+            ValidateDirectoryName(name);
 
         var systemDirectory = await unitOfWork.Directories.FirstOrDefaultAsync(
             d => ids.Contains(d.Id) && d.OwnerId == userId && d.SystemKind != null, ct);
@@ -227,18 +238,24 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
+            // Taken before anything is read, so the destination can't be deleted while folders move
+            // into it, and two folders can't be moved into each other.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+
             // Read before the move: a folder only needs a sweep when the policy it inherits changes
             IReadOnlyDictionary<Guid, Guid?> inheritedBefore = new Dictionary<Guid, Guid?>();
             if (newParentId is not null)
                 inheritedBefore = await GetInheritedPolicyIdsAsync(ids, userId, ct);
 
-            await unitOfWork.Directories.MoveDirectoriesAsync(ids, newParentId, userId, ct);
+            var moved = await unitOfWork.Directories.MoveDirectoriesAsync(ids, newParentId, userId, names, ct);
             await unitOfWork.SaveChangesAsync(ct);
 
             if (newParentId is not null)
-                await EnqueueMovedInBackfillAsync(inheritedBefore, ct);
+                await EnqueueMovedInBackfillAsync(moved.Ids, inheritedBefore, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return moved.Renamed;
         }
         catch
         {
@@ -248,8 +265,8 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     }
 
     /// <summary>
-    /// The nearest inherited policy above each folder the user may move. The move skips ids it
-    /// may not touch instead of failing, so the others never enter the sweep.
+    /// The nearest inherited policy above each folder the user may move. The others are left out
+    /// here, and make the move itself fail.
     /// </summary>
     private async Task<IReadOnlyDictionary<Guid, Guid?>> GetInheritedPolicyIdsAsync(Guid[] requestedIds,
         Guid userId, CancellationToken ct)
@@ -279,16 +296,15 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
     /// trees and leaves out every folder another policy governs. All moved folders share one
     /// parent, so one lookup finds that policy for all of them.
     /// </summary>
-    private async Task EnqueueMovedInBackfillAsync(IReadOnlyDictionary<Guid, Guid?> inheritedBefore,
-        CancellationToken ct)
+    private async Task EnqueueMovedInBackfillAsync(IReadOnlyList<Guid> movedIds,
+        IReadOnlyDictionary<Guid, Guid?> inheritedBefore, CancellationToken ct)
     {
-        if (inheritedBefore.Count == 0) return;
+        if (movedIds.Count == 0) return;
 
-        var policy = await unitOfWork.DirectoryPolicies
-            .ResolveInheritedPolicyAboveAsync(inheritedBefore.Keys.First(), ct);
+        var policy = await unitOfWork.DirectoryPolicies.ResolveInheritedPolicyAboveAsync(movedIds[0], ct);
         if (policy is null) return;
 
-        var changed = inheritedBefore.Where(p => p.Value != policy.Id).Select(p => p.Key).ToList();
+        var changed = movedIds.Where(id => inheritedBefore.GetValueOrDefault(id) != policy.Id).ToList();
         if (changed.Count == 0) return;
 
         var ownPolicies = await unitOfWork.DirectoryPolicies.GetWithRulesByDirectoryIdsAsync(changed, ct);
@@ -312,7 +328,7 @@ public class DirectoryService(IUnitOfWork unitOfWork, IPolicyBackfillQueue backf
         {
             // Otherwise a file restored into the folder at the same moment would be missed, and end
             // up live inside a deleted folder.
-            await unitOfWork.Directories.LockTrashAsync(userId, ct);
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
             await MoveToTrashAsync(id, userId, force, ct);
             await unitOfWork.CommitAsync(ct);
         }

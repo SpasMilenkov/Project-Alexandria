@@ -311,6 +311,10 @@ public sealed partial class NoteService(
 
         try
         {
+            // A move writes the name it read, so one running at the same time would bring the old
+            // name back.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+
             var file = await unitOfWork.Files.GetForUpdateAsync(fileId, userId, ct);
 
             if (file is null || file.DeletedAt is not null)
@@ -352,6 +356,9 @@ public sealed partial class NoteService(
     {
         var cleanTitle = NoteNames.CleanTitle(title);
         var extension = NoteNames.ExtensionOf(file.Name);
+
+        await unitOfWork.Locks.LockFileNamesAsync(file.DirectoryId, userId, ct);
+
         var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(file.DirectoryId, userId, file.Id, ct);
 
         if (fromText) return NoteNames.FirstFreeName(cleanTitle, taken, extension);

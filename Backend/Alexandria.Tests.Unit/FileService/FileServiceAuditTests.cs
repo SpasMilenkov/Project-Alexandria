@@ -7,6 +7,7 @@ using Alexandria.Dto.Audit;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using NSubstitute;
+using NSubstitute.ExceptionExtensions;
 
 namespace Alexandria.Tests.Unit.FileService;
 
@@ -37,7 +38,7 @@ public class FileServiceAuditTests
     {
         Guid[] ids = [Guid.NewGuid(), Guid.NewGuid()];
 
-        await CreateSut().MoveFilesAsync(ids, null, _userId, TestContext.Current.CancellationToken);
+        await CreateSut().MoveFilesAsync(ids, null, _userId, ct: TestContext.Current.CancellationToken);
 
         _auditWriter.Received(1).Record(Arg.Is<AuditEntry>(e =>
             e.EventCode == AuditEventCode.FilesMovedBulk && e.OwnerId == _userId));
@@ -45,7 +46,7 @@ public class FileServiceAuditTests
         Received.InOrder(() =>
         {
             _unitOfWork.BeginTransactionAsync(Arg.Any<CancellationToken>());
-            _files.MoveFilesAsync(ids, null, _userId, Arg.Any<CancellationToken>());
+            _files.MoveFilesAsync(ids, null, _userId, null, Arg.Any<CancellationToken>());
             _auditWriter.Record(Arg.Any<AuditEntry>());
             _unitOfWork.CommitAsync(Arg.Any<CancellationToken>());
         });
@@ -54,7 +55,7 @@ public class FileServiceAuditTests
     [Fact]
     public async Task MoveFilesAsync_singleFile_leavesItToTheTrigger()
     {
-        await CreateSut().MoveFilesAsync([Guid.NewGuid()], null, _userId, TestContext.Current.CancellationToken);
+        await CreateSut().MoveFilesAsync([Guid.NewGuid()], null, _userId, ct: TestContext.Current.CancellationToken);
 
         _auditWriter.DidNotReceive().Record(Arg.Any<AuditEntry>());
         await _unitOfWork.Received(1).CommitAsync(Arg.Any<CancellationToken>());
@@ -63,11 +64,12 @@ public class FileServiceAuditTests
     [Fact]
     public async Task MoveFilesAsync_repositoryFails_rollsBack()
     {
-        _files.MoveFilesAsync(Arg.Any<Guid[]>(), Arg.Any<Guid?>(), _userId, Arg.Any<CancellationToken>())
-            .Returns<Task>(_ => throw new InvalidOperationException("not owned"));
+        _files.MoveFilesAsync(Arg.Any<Guid[]>(), Arg.Any<Guid?>(), _userId,
+                Arg.Any<IReadOnlyDictionary<Guid, string>?>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("not owned"));
 
         var act = () => CreateSut().MoveFilesAsync([Guid.NewGuid()], null, _userId,
-            TestContext.Current.CancellationToken);
+            ct: TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<InvalidOperationException>();
         await _unitOfWork.Received(1).RollbackAsync(Arg.Any<CancellationToken>());

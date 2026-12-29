@@ -4,6 +4,7 @@ using Alexandria.Common.Audit;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models;
+using Alexandria.Dto.Moves;
 using Alexandria.Dto.Policies;
 using Alexandria.Services.Storage.Directories;
 using AwesomeAssertions;
@@ -72,6 +73,14 @@ public class MoveBackfillTriggerTests
     {
         _directories.FindAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
             .Returns(ids.Select(id => new Directory { Id = id, Name = "moved", OwnerId = _userId }));
+        GivenTheMoveChanges(ids);
+    }
+
+    private void GivenTheMoveChanges(params Guid[] ids)
+    {
+        _directories.MoveDirectoriesAsync(Arg.Any<Guid[]>(), Arg.Any<Guid?>(), _userId,
+                Arg.Any<IReadOnlyDictionary<Guid, string>?>(), Arg.Any<CancellationToken>())
+            .Returns(new MovedDirectories { Ids = ids, Renamed = [] });
     }
 
     private void GivenInheritedPolicy(Guid folderId, DirectoryPolicyDto? before, DirectoryPolicyDto? after)
@@ -93,11 +102,11 @@ public class MoveBackfillTriggerTests
         _policies.ResolveEffectivePolicyAsync(_destinationId, Arg.Any<CancellationToken>()).Returns(_policy);
         _policies.ResolveEffectivePolicyAsync(source, Arg.Any<CancellationToken>()).Returns(_otherPolicy);
 
-        await CreateFileService().MoveFilesAsync([first.Id, second.Id], _destinationId, _userId, Ct);
+        await CreateFileService().MoveFilesAsync([first.Id, second.Id], _destinationId, _userId, ct: Ct);
 
         Received.InOrder(() =>
         {
-            _files.MoveFilesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, Arg.Any<CancellationToken>());
+            _files.MoveFilesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, null, Arg.Any<CancellationToken>());
             _backfillQueue.EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
                 Arg.Is<IReadOnlyList<Guid>?>(ids => ids == null),
                 Arg.Is<IReadOnlyList<Guid>?>(ids => IsExactly(ids, first.Id, second.Id)),
@@ -115,7 +124,7 @@ public class MoveBackfillTriggerTests
 
         _policies.ResolveEffectivePolicyAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(_policy);
 
-        await CreateFileService().MoveFilesAsync([file.Id], _destinationId, _userId, Ct);
+        await CreateFileService().MoveFilesAsync([file.Id], _destinationId, _userId, ct: Ct);
 
         await NothingQueued();
     }
@@ -131,7 +140,7 @@ public class MoveBackfillTriggerTests
         _policies.ResolveEffectivePolicyAsync(_destinationId, Arg.Any<CancellationToken>()).Returns(_policy);
         _policies.ResolveEffectivePolicyAsync(samePolicyFolder, Arg.Any<CancellationToken>()).Returns(_policy);
 
-        await CreateFileService().MoveFilesAsync([alreadyCovered.Id, fromRoot.Id], _destinationId, _userId, Ct);
+        await CreateFileService().MoveFilesAsync([alreadyCovered.Id, fromRoot.Id], _destinationId, _userId, ct: Ct);
 
         await _backfillQueue.Received(1).EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
             Arg.Any<IReadOnlyList<Guid>?>(),
@@ -144,7 +153,7 @@ public class MoveBackfillTriggerTests
     {
         GivenFilesBeingMoved(FileIn(Guid.NewGuid()));
 
-        await CreateFileService().MoveFilesAsync([Guid.NewGuid()], _destinationId, _userId, Ct);
+        await CreateFileService().MoveFilesAsync([Guid.NewGuid()], _destinationId, _userId, ct: Ct);
 
         await NothingQueued();
     }
@@ -152,7 +161,7 @@ public class MoveBackfillTriggerTests
     [Fact]
     public async Task MoveFiles_toTheRoot_doesNotLookForAPolicy()
     {
-        await CreateFileService().MoveFilesAsync([Guid.NewGuid()], null, _userId, Ct);
+        await CreateFileService().MoveFilesAsync([Guid.NewGuid()], null, _userId, ct: Ct);
 
         await _files.DidNotReceiveWithAnyArgs().FindAsync(default!, default);
         await _policies.DidNotReceiveWithAnyArgs().ResolveEffectivePolicyAsync(default, default);
@@ -166,11 +175,12 @@ public class MoveBackfillTriggerTests
         GivenMovableFolders(moved);
         GivenInheritedPolicy(moved, before: _otherPolicy, after: _policy);
 
-        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, ct: Ct);
 
         Received.InOrder(() =>
         {
-            _directories.MoveDirectoriesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, Arg.Any<CancellationToken>());
+            _directories.MoveDirectoriesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, null,
+                Arg.Any<CancellationToken>());
             _backfillQueue.EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
                 Arg.Is<IReadOnlyList<Guid>?>(ids => IsExactly(ids, moved)),
                 Arg.Is<IReadOnlyList<Guid>?>(ids => ids == null),
@@ -191,12 +201,13 @@ public class MoveBackfillTriggerTests
         var elsewhere = new Directory { Id = Guid.NewGuid(), Name = "c", OwnerId = _userId, ParentId = Guid.NewGuid() };
         _directories.FindAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
             .Returns([first, second, elsewhere]);
+        GivenTheMoveChanges(first.Id, second.Id, elsewhere.Id);
 
         _policies.ResolveInheritedPolicyAboveAsync(first.Id, Arg.Any<CancellationToken>()).Returns(_otherPolicy, _policy);
         _policies.ResolveInheritedPolicyAboveAsync(elsewhere.Id, Arg.Any<CancellationToken>()).Returns(_policy);
 
         await CreateDirectoryService().MoveDirectoryAsync([first.Id, second.Id, elsewhere.Id], _destinationId,
-            _userId, Ct);
+            _userId, ct: Ct);
 
         await _policies.DidNotReceive().ResolveInheritedPolicyAboveAsync(second.Id, Arg.Any<CancellationToken>());
         await _backfillQueue.Received(1).EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
@@ -212,7 +223,7 @@ public class MoveBackfillTriggerTests
         GivenMovableFolders(moved);
         GivenInheritedPolicy(moved, before: _policy, after: _policy);
 
-        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, ct: Ct);
 
         await NothingQueued();
     }
@@ -232,7 +243,7 @@ public class MoveBackfillTriggerTests
                 Rules = [new PolicyRule { Id = Guid.NewGuid() }],
             }]);
 
-        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, ct: Ct);
 
         await NothingQueued();
     }
@@ -252,7 +263,7 @@ public class MoveBackfillTriggerTests
         _policies.GetWithRulesByDirectoryIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
             .Returns([new DirectoryPolicy { DirectoryId = moved, InheritedByChildren = inherited, Rules = rules }]);
 
-        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, ct: Ct);
 
         await _backfillQueue.Received(1).EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
             Arg.Is<IReadOnlyList<Guid>?>(ids => IsExactly(ids, moved)),
@@ -261,18 +272,19 @@ public class MoveBackfillTriggerTests
     }
 
     [Fact]
-    public async Task MoveDirectory_idsTheUserCannotMove_areLeftOutOfTheSweep()
+    public async Task MoveDirectory_subfolderChosenWithItsParent_isLeftToTheParentsSweep()
     {
-        var moved = Guid.NewGuid();
-        var notMovable = Guid.NewGuid();
-        GivenMovableFolders(moved);
-        GivenInheritedPolicy(moved, before: null, after: _policy);
+        var moved = new Directory { Id = Guid.NewGuid(), Name = "album", OwnerId = _userId };
+        var inside = new Directory { Id = Guid.NewGuid(), Name = "disc 1", OwnerId = _userId, ParentId = moved.Id };
+        _directories.FindAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
+            .Returns([inside, moved]);
+        GivenTheMoveChanges(moved.Id);
+        GivenInheritedPolicy(moved.Id, before: null, after: _policy);
 
-        await CreateDirectoryService().MoveDirectoryAsync([notMovable, moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([inside.Id, moved.Id], _destinationId, _userId, ct: Ct);
 
-        await _policies.DidNotReceive().ResolveInheritedPolicyAboveAsync(notMovable, Arg.Any<CancellationToken>());
         await _backfillQueue.Received(1).EnqueuePolicyAsync(_policy, Arg.Any<DateTimeOffset>(),
-            Arg.Is<IReadOnlyList<Guid>?>(ids => IsExactly(ids, moved)),
+            Arg.Is<IReadOnlyList<Guid>?>(ids => IsExactly(ids, moved.Id)),
             Arg.Any<IReadOnlyList<Guid>?>(),
             Arg.Any<CancellationToken>());
     }
@@ -284,7 +296,7 @@ public class MoveBackfillTriggerTests
         GivenMovableFolders(moved);
         GivenInheritedPolicy(moved, before: _otherPolicy, after: null);
 
-        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, Ct);
+        await CreateDirectoryService().MoveDirectoryAsync([moved], _destinationId, _userId, ct: Ct);
 
         await NothingQueued();
     }
@@ -292,7 +304,10 @@ public class MoveBackfillTriggerTests
     [Fact]
     public async Task MoveDirectory_toTheRoot_queuesNothing()
     {
-        await CreateDirectoryService().MoveDirectoryAsync([Guid.NewGuid()], null, _userId, Ct);
+        var moved = Guid.NewGuid();
+        GivenTheMoveChanges(moved);
+
+        await CreateDirectoryService().MoveDirectoryAsync([moved], null, _userId, ct: Ct);
 
         await _directories.DidNotReceiveWithAnyArgs().FindAsync(default!, default);
         await NothingQueued();

@@ -1,6 +1,7 @@
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.Moves;
 using Alexandria.Dto.Trash;
 using Directory = Alexandria.Data.Models.Directory;
 
@@ -195,28 +196,39 @@ public interface IDirectoryService
 
     /// <summary>
     /// Moves one or more directories to a new parent, or to the root level if
-    /// <paramref name="newParentId"/> is <c>null</c>. The operation is rejected if it would
-    /// create a circular reference in the directory tree.
+    /// <paramref name="newParentId"/> is <c>null</c>. A name that is taken there is numbered, and a
+    /// directory chosen together with one above it keeps its place inside that one.
     /// </summary>
     /// <param name="ids">The IDs of the directories to move.</param>
     /// <param name="newParentId">
     /// The ID of the destination directory, or <c>null</c> to move to the root level.
     /// </param>
     /// <param name="userId">The ID of the user performing the move.</param>
+    /// <param name="names">
+    /// Names to give some of the directories, by ID, so undoing a move can give an old name back.
+    /// The others keep theirs, and names of anything else are ignored.
+    /// </param>
     /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The directories that got another name because theirs was taken.</returns>
     /// <exception cref="Exceptions.Directories.InvalidDirectoryDestinationException">
-    /// Thrown when <paramref name="newParentId"/> is specified but does not exist
+    /// Thrown when <paramref name="newParentId"/> is specified but does not exist, is in the trash,
     /// or is not owned by <paramref name="userId"/>.
     /// </exception>
+    /// <exception cref="Exceptions.Directories.DirectoriesNotFoundException">
+    /// Thrown when one of the directories does not exist, is in the trash, or is not owned by
+    /// <paramref name="userId"/>. None of them is moved.
+    /// </exception>
     /// <exception cref="Exceptions.Directories.DirectoryMoveException">
-    /// Thrown when the move would create a circular reference, or when none of
-    /// the specified directories could be moved.
+    /// Thrown when the move would create a circular reference.
+    /// </exception>
+    /// <exception cref="Exceptions.Directories.InvalidDirectoryNameException">
+    /// Thrown when one of <paramref name="names"/> fails validation.
     /// </exception>
     /// <exception cref="Exceptions.Directories.SystemDirectoryProtectedException">
     /// Thrown when one of the directories is a system folder such as Notes.
     /// </exception>
-    Task MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
-        CancellationToken ct = default);
+    Task<IReadOnlyList<RenamedItemDto>> MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
 
     /// <summary>
     /// Soft-deletes a directory. When <paramref name="force"/> is <c>false</c>, the directory
