@@ -8,6 +8,9 @@ namespace Alexandria.Data.Configurations;
 
 public class DirectoryConfiguration : IEntityTypeConfiguration<Directory>
 {
+    /// <summary>The unique index that rejects a second live folder with the same name in one place.</summary>
+    public const string LiveNameIndex = "IX_Directories_LiveName";
+
     public void Configure(EntityTypeBuilder<Directory> builder)
     {
         builder.Property(e => e.Name)
@@ -70,8 +73,16 @@ public class DirectoryConfiguration : IEntityTypeConfiguration<Directory>
         builder.HasOne(e => e.Parent).WithMany(e => e.Children).HasForeignKey(e => e.ParentId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        //Index to ensure that a parent can't have a child directory with the same name
-        builder.HasIndex(e => new { e.ParentId, e.Name }).IsUnique();
+        // Live folders in one place can't share a name. Trashed folders don't hold on to theirs, and
+        // Home has no parent id, so without the nulls setting every folder there would count as
+        // being in a different place.
+        builder.HasIndex(e => new { e.OwnerId, e.ParentId, e.Name }, LiveNameIndex)
+            .IsUnique()
+            .AreNullsDistinct(false)
+            .HasFilter("\"DeletedAt\" IS NULL");
+
+        // Walking a folder tree also has to find trashed children, which the name index leaves out.
+        builder.HasIndex(e => e.ParentId);
         builder.HasIndex(e => e.OwnerId);
 
         // One folder of each system kind per owner. Trashing is blocked for these folders, so

@@ -90,11 +90,10 @@ public sealed partial class NoteService(
     private async Task<Guid> AdoptOrCreateAttachmentsFolderAsync(Guid notesFolderId, Guid userId,
         CancellationToken ct)
     {
-        // Trashed folders keep their names, since the name index covers them too.
         var siblings = await unitOfWork.Directories.FindAsync(
-            d => d.ParentId == notesFolderId && d.OwnerId == userId, ct);
+            d => d.ParentId == notesFolderId && d.OwnerId == userId && d.DeletedAt == null, ct);
 
-        var existing = siblings.FirstOrDefault(d => d.Name == AttachmentsFolderName && d.DeletedAt == null);
+        var existing = siblings.FirstOrDefault(d => d.Name == AttachmentsFolderName);
 
         // The caller rolls back on failure.
         await unitOfWork.BeginTransactionAsync(ct);

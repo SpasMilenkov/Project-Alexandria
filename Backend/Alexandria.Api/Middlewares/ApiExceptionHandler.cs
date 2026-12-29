@@ -1,7 +1,10 @@
 using Alexandria.Common.Exceptions;
+using Alexandria.Data.Configurations;
 using FastEndpoints;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Alexandria.Api.Middlewares;
 
@@ -20,6 +23,7 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
     internal const string GeneralErrorsField = "GeneralErrors";
 
     private const string ServerFailureMessage = "Something went wrong on the server.";
+    private const string FolderNameTakenMessage = "A folder with this name already exists here.";
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
     {
@@ -36,6 +40,17 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
                 badRequest.Message);
 
             await SendErrorsAsync(httpContext, [new DomainError(null, badRequest.Message)], badRequest.StatusCode, ct);
+            return true;
+        }
+
+        // The database has the last word on folder names: two requests can pass the name check at
+        // the same moment, and moving, restoring and uploading folders don't check first.
+        if (IsTakenFolderName(exception))
+        {
+            LogFolderNameTaken(logger, httpContext.Request.Method, httpContext.Request.Path);
+
+            await SendErrorsAsync(httpContext, [new DomainError(null, FolderNameTakenMessage)],
+                StatusCodes.Status409Conflict, ct);
             return true;
         }
 
@@ -58,6 +73,18 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
         UnavailableException => StatusCodes.Status503ServiceUnavailable,
         _ => StatusCodes.Status500InternalServerError,
     };
+
+    private static bool IsTakenFolderName(Exception exception)
+    {
+        // Saving entities wraps the database error, running SQL directly doesn't.
+        var databaseError = exception is DbUpdateException ? exception.InnerException : exception;
+
+        return databaseError is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: DirectoryConfiguration.LiveNameIndex,
+        };
+    }
 
     private async Task WriteDomainErrorAsync(HttpContext httpContext, DomainException exception,
         CancellationToken ct)

@@ -536,9 +536,14 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
 
         if (dir is null) throw new DirectoryNotFoundException(directoryId);
 
-        // Trashed names count: the unique index on parent and name covers trashed folders too
+        // Several folders are pasted as one request each, all at once. Held until the caller's
+        // transaction ends, so two of them can't pick the same free name.
+        var lockKey = $"directory-names:{userId}:{destinationId}";
+        await context.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0))", ct);
+
         var existingDirNames = await context.Directories
-            .Where(d => d.ParentId == destinationId && d.OwnerId == userId)
+            .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
             .Select(d => d.Name)
             .ToHashSetAsync(ct);
 
@@ -664,19 +669,18 @@ public partial class DirectoryRepository(AlexandriaDbContext context) : IDirecto
         var restored = await context.Database.SqlQuery<int>($"""
                                                                                WITH RECURSIVE subtree AS (
                                                                                    -- Root directories (must be within 30 days)
-                                                                                   SELECT "Id"
+                                                                                   SELECT "Id", "DeletedAt"
                                                                                    FROM "Directories"
                                                                                    WHERE "Id" = ANY({ids})
                                                                                      AND "OwnerId" = {userId}
                                                                                      AND "DeletedAt" IS NOT NULL
                                                                                      AND "DeletedAt" > NOW() - INTERVAL '30 days'
                                                                                    UNION ALL
-                                                                                   -- All children recursively (also within 30 days)
-                                                                                   SELECT d."Id"
+                                                                                   -- Only subfolders deleted together with their parent, which share its exact time.
+                                                                                   -- One deleted earlier may have a newer namesake here, and both can't be live.
+                                                                                   SELECT d."Id", d."DeletedAt"
                                                                                    FROM "Directories" d
-                                                                                   JOIN subtree s ON d."ParentId" = s."Id"
-                                                                                   WHERE d."DeletedAt" IS NOT NULL
-                                                                                     AND d."DeletedAt" > NOW() - INTERVAL '30 days'
+                                                                                   JOIN subtree s ON d."ParentId" = s."Id" AND d."DeletedAt" = s."DeletedAt"
                                                                                ),
                                                                                restored_directories AS (
                                                                                    UPDATE "Directories"

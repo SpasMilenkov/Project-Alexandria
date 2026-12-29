@@ -82,8 +82,8 @@ public interface IDirectoryRepository : IRepository<Directory>
 
     /// <summary>
     /// Copies a live folder with its live subfolders and files into
-    /// <paramref name="destinationId"/>, numbering its name when the destination already uses it
-    /// (trash included). Runs inside the caller's transaction.
+    /// <paramref name="destinationId"/>, numbering its name when a live folder there already uses
+    /// it. Runs inside the caller's transaction, which copies to the same place wait for.
     /// </summary>
     /// <returns>The new folder at the destination and the ids of the copied files.</returns>
     Task<CopiedDirectory> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
@@ -91,7 +91,10 @@ public interface IDirectoryRepository : IRepository<Directory>
 
     Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default);
 
-    /// <summary>Restores folders with everything in them that is still within the retention window.</summary>
+    /// <summary>
+    /// Restores folders that are still within the retention window, with the subfolders deleted
+    /// together with them. A subfolder deleted earlier on its own stays in the trash.
+    /// </summary>
     /// <returns>How many of <paramref name="ids"/> came back, not counting what is inside them.</returns>
     Task<int> RestoreDirectoriesAsync(Guid[] ids, Guid userId, CancellationToken ct = default);
 
