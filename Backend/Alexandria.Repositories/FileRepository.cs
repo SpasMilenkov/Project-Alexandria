@@ -195,8 +195,11 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
 
         var dbQuery = _files.AsNoTracking().Where(f => f.OwnerId == userId);
 
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
+
+        // A file without a current version has no content left to bring back.
         if (query.IsDeleted)
-            dbQuery = dbQuery.Where(f => f.DeletedAt != null);
+            dbQuery = dbQuery.Where(f => f.DeletedAt > restorableSince && f.CurrentVersionId != null);
         else
             dbQuery = dbQuery.Where(f => f.DeletedAt == null);
 
@@ -680,19 +683,22 @@ public class FileRepository(AlexandriaDbContext context, ITransactionLocks locks
 
     public async Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default)
     {
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
         var query = _files.Where(f => f.OwnerId == userId);
 
         if (deletedOnly)
-            query = query.Where(f => f.DeletedAt != null);
+            query = query.Where(f => f.DeletedAt > restorableSince && f.CurrentVersionId != null);
 
         return await query.CountAsync(ct);
     }
 
     public async Task<long> GetStorageUsagePerUserAsync(Guid userId, bool onlyDeleted, CancellationToken ct = default)
     {
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
+
         return await _fileVersions
             .Where(v => v.File.OwnerId == userId)
-            .Where(v => onlyDeleted ? v.File.DeletedAt != null : v.File.DeletedAt == null)
+            .Where(v => onlyDeleted ? v.File.DeletedAt > restorableSince : v.File.DeletedAt == null)
             .SumAsync(v => v.Size, ct);
     }
 

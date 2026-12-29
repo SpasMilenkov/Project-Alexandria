@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Alexandria.Common;
+using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Context.Functions;
@@ -309,8 +310,10 @@ public partial class DirectoryRepository(AlexandriaDbContext context, ITransacti
         // Users only see their own directories until sharing between users exists.
         var dbQuery = context.Directories.AsNoTracking().Where(d => d.OwnerId == userId);
 
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
+
         if (query.IsDeleted)
-            dbQuery = dbQuery.Where(d => d.DeletedAt != null);
+            dbQuery = dbQuery.Where(d => d.DeletedAt > restorableSince);
         else
             dbQuery = dbQuery.Where(d => d.DeletedAt == null);
 
