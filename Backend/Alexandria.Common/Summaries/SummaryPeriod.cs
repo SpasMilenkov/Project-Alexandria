@@ -2,6 +2,10 @@ namespace Alexandria.Common.Summaries;
 
 public readonly record struct SummaryPeriod
 {
+    // A finalized summary is never generated again, so a finished period stays open a little
+    // longer. Twelve days puts a year's Wrapped on January 13.
+    private static readonly TimeSpan FinalizeDelay = TimeSpan.FromDays(12);
+
     public SummaryPeriod(DateTime start, DateTime end)
     {
         if (start.Kind != DateTimeKind.Utc || end.Kind != DateTimeKind.Utc)
@@ -22,9 +26,11 @@ public readonly record struct SummaryPeriod
 
     public DateTime End { get; }
 
+    public DateTime FinalizableFrom => End + FinalizeDelay;
+
     public static SummaryPeriod ForYear(int year) => new(
         new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc),
         new DateTime(year + 1, 1, 1, 0, 0, 0, DateTimeKind.Utc));
 
-    public bool IsClosedAt(DateTime utcNow) => End <= utcNow;
+    public bool CanFinalizeAt(DateTime utcNow) => FinalizableFrom <= utcNow;
 }

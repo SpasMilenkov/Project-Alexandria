@@ -30,8 +30,16 @@ public class OverviewSummaryServiceTests
         _generator.SchemaVersion.Returns(3);
     }
 
-    private OverviewSummaryService CreateSut() =>
-        new(_repository, [_generator], TimeProvider.System, _cache, NullLogger<OverviewSummaryService>.Instance);
+    private OverviewSummaryService CreateSut(TimeProvider? time = null) =>
+        new(_repository, [_generator], time ?? TimeProvider.System, _cache, NullLogger<OverviewSummaryService>.Instance);
+
+    private static TimeProvider ClockAt(DateTimeOffset now)
+    {
+        var time = Substitute.For<TimeProvider>();
+        time.GetUtcNow().Returns(now);
+
+        return time;
+    }
 
     private static WrappedPayload Payload() => new()
     {
@@ -138,6 +146,36 @@ public class OverviewSummaryServiceTests
             Owner, SummaryKind.Wrapped, open, TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<SummaryPeriodNotClosedException>();
+    }
+
+    [Fact]
+    public async Task FinalizeAsync_before_january_13_throws_without_generating()
+    {
+        var sut = CreateSut(ClockAt(new DateTimeOffset(2025, 1, 12, 23, 59, 59, TimeSpan.Zero)));
+
+        var act = () => sut.FinalizeAsync(
+            Owner, SummaryKind.Wrapped, Closed2024, TestContext.Current.CancellationToken);
+
+        await act.Should().ThrowAsync<SummaryPeriodNotClosedException>().WithMessage("*2025-01-13*");
+        await _generator.DidNotReceive().GenerateAsync(Arg.Any<Guid>(), Arg.Any<SummaryPeriod>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task FinalizeAsync_on_january_13_stores_the_final_summary()
+    {
+        _repository.GetByPeriodAsync(Owner, SummaryKind.Wrapped, Closed2024, Arg.Any<CancellationToken>())
+            .Returns((OverviewSummary?)null, Stored(finalized: true));
+
+        _generator.GenerateAsync(Owner, Closed2024, Arg.Any<CancellationToken>()).Returns(PayloadWithCards());
+
+        var sut = CreateSut(ClockAt(new DateTimeOffset(2025, 1, 13, 0, 0, 0, TimeSpan.Zero)));
+
+        var result = await sut.FinalizeAsync(
+            Owner, SummaryKind.Wrapped, Closed2024, TestContext.Current.CancellationToken);
+
+        result.IsFinal.Should().BeTrue();
+        await _repository.Received(1).UpsertAsync(
+            Arg.Is<OverviewSummary>(x => x.FinalizedAt != null), Arg.Any<CancellationToken>());
     }
 
     [Fact]

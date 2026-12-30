@@ -68,7 +68,7 @@ public sealed partial class OverviewSummaryService(
         var generator = GetGenerator(kind);
         var now = time.GetUtcNow().UtcDateTime;
 
-        if (!period.IsClosedAt(now))
+        if (!period.CanFinalizeAt(now))
         {
             throw new SummaryPeriodNotClosedException(kind, period);
         }

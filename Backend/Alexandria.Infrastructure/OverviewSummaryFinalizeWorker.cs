@@ -66,9 +66,16 @@ public partial class OverviewSummaryFinalizeWorker(
             {
                 for (var year = DateTime.UtcNow.Year - 1; year >= FirstWrappedYear; year--)
                 {
+                    var period = SummaryPeriod.ForYear(year);
+
+                    if (!period.CanFinalizeAt(DateTime.UtcNow))
+                    {
+                        continue;
+                    }
+
                     try
                     {
-                        await summaries.FinalizeAsync(user.Id, SummaryKind.Wrapped, SummaryPeriod.ForYear(year), ct);
+                        await summaries.FinalizeAsync(user.Id, SummaryKind.Wrapped, period, ct);
                     }
                     catch (Exception ex)
                     {
