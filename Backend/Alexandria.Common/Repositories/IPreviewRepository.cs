@@ -55,6 +55,12 @@ public interface IPreviewRepository : IRepository<Preview>
         Guid? afterId, int take, CancellationToken ct = default);
 
     /// <summary>
+    /// The stored objects of every preview and cover that belongs to this content, leaving out any
+    /// that a version with other content uses too. No tracking.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetObjectKeysOfContentAsync(Guid contentObjectId, CancellationToken ct = default);
+
+    /// <summary>
     /// Sets size only while none is recorded. Returns false when another writer won the race.
     /// </summary>
     Task<bool> TryBackfillSizeAsync(

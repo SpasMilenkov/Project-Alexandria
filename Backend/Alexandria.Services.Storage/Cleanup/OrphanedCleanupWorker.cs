@@ -2,6 +2,7 @@ using System.Net;
 using Alexandria.Common;
 using Alexandria.Common.Config;
 using Alexandria.Common.Policies;
+using Alexandria.Common.Services;
 using Alexandria.Data.Models;
 using Amazon.S3;
 using Microsoft.Extensions.DependencyInjection;
@@ -50,6 +51,7 @@ public partial class OrphanedCleanupWorker(
     {
         using var scope = serviceProvider.CreateScope();
         var unitOfWork = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var storage = scope.ServiceProvider.GetRequiredService<IContentStorageService>();
 
         var cutoffTime = DateTime.UtcNow - _orphanedRetention;
         var now = DateTime.UtcNow;
@@ -96,7 +98,16 @@ public partial class OrphanedCleanupWorker(
 
             try
             {
-                if (await DeleteOrphanedContentObjectAsync(contentObject, unitOfWork, ct))
+                var result = await DeleteOrphanedContentObjectAsync(contentObject, unitOfWork, storage, ct);
+
+                if (result == OrphanedDeleteResult.FilesLeftBehind)
+                {
+                    // Every further item would leave its files behind too.
+                    failedCount++;
+                    break;
+                }
+
+                if (result == OrphanedDeleteResult.Deleted)
                     deletedCount++;
                 else
                     skippedCount++;
@@ -136,50 +147,97 @@ public partial class OrphanedCleanupWorker(
         }
     }
 
-    internal async Task<bool> DeleteOrphanedContentObjectAsync(
+    internal async Task<OrphanedDeleteResult> DeleteOrphanedContentObjectAsync(
         ContentObject contentObject,
         IUnitOfWork unitOfWork,
+        IContentStorageService storage,
         CancellationToken ct)
     {
         var hash = Convert.ToHexStringLower(contentObject.Hash);
         var s3Key = $"content/{hash}";
+        List<string> previewKeys;
+        IReadOnlyList<string> segmentPrefixes;
 
-        // Atomic claim: hard-deletes the row only if it is still orphaned,
-        // past retention, and referenced by no live version. A concurrent
-        // revive either commits first (the claim sees the new version and
-        // skips) or commits after (its version insert fails loudly on the
-        // missing row instead of silently losing bytes).
-        var claimed = await unitOfWork.ContentObjects.TryClaimOrphanedDeleteAsync(
-            contentObject.Id, DateTime.UtcNow - _orphanedRetention, ct);
-
-        if (!claimed)
-        {
-            LogOrphanedDeleteSkipped(contentObject.Id);
-            return false;
-        }
-
-        LogDeletingOrphanedContentObjectIdFromS3Key(contentObject.Id, s3Key);
+        await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
-            await s3.DeleteObjectAsync(
-                config.Value.UploadBucket,
-                s3Key,
-                ct);
+            // Read first, because the claim deletes the rows that name them.
+            // An uploaded cover takes over the row of the generated thumbnail, whose file stays
+            // behind, so the generated ones go by the hash.
+            previewKeys = (await unitOfWork.Previews.GetObjectKeysOfContentAsync(contentObject.Id, ct))
+                .Union([$"previews/{hash}", $"thumbnails/{hash}"])
+                .ToList();
+            segmentPrefixes = await unitOfWork.TranspilationJobs.GetSegmentPrefixesOfContentAsync(contentObject.Id, ct);
 
-            LogSuccessfullyDeletedS3ObjectKey(s3Key);
+            // The database refuses to remove a version that a playlist or a share link points to.
+            await unitOfWork.Playlists.DeleteItemsForContentAsync(contentObject.Id, ct);
+            await unitOfWork.SignedUrls.DeletePinnedToContentAsync(contentObject.Id, ct);
+
+            // Atomic claim: hard-deletes the row only if it is still orphaned,
+            // past retention, and referenced by no live version. A concurrent
+            // revive either commits first (the claim sees the new version and
+            // skips) or commits after (its version insert fails loudly on the
+            // missing row instead of silently losing bytes).
+            var claimed = await unitOfWork.ContentObjects.TryClaimOrphanedDeleteAsync(
+                contentObject.Id, DateTime.UtcNow - _orphanedRetention, ct);
+
+            if (!claimed)
+            {
+                await unitOfWork.RollbackAsync(ct);
+                LogOrphanedDeleteSkipped(contentObject.Id);
+                return OrphanedDeleteResult.Skipped;
+            }
+
+            // Before the storage deletes, because the claim locks the folder the file was in and
+            // those can take a while.
+            await unitOfWork.CommitAsync(ct);
         }
-        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        catch
         {
-            logger.LogWarning(ex,
-                "S3 object not found (already deleted?): {Key}",
-                s3Key);
+            await unitOfWork.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+
+        LogDeletingStoredFiles(contentObject.Id, s3Key, previewKeys.Count, segmentPrefixes.Count);
+
+        try
+        {
+            // Not cancelled by a shutdown, because no row names these files any more. The original
+            // goes first: an upload of the same bytes would reuse it for as long as it is there.
+            await DeleteObjectAsync(config.Value.UploadBucket, s3Key, CancellationToken.None);
+
+            foreach (var key in previewKeys)
+                await DeleteObjectAsync(config.Value.PreviewBucket, key, CancellationToken.None);
+
+            foreach (var prefix in segmentPrefixes)
+                await storage.DeleteStreamingOutputByPrefixAsync(prefix, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            LogStoredFilesLeftBehind(ex, contentObject.Id, s3Key, string.Join(", ", previewKeys),
+                string.Join(", ", segmentPrefixes));
+            return OrphanedDeleteResult.FilesLeftBehind;
         }
 
         LogDeletedOrphanedContentObjectIdHashHashOrphanedSinceOrphanedAt(contentObject.Id, hash,
             contentObject.OrphanedAt);
 
-        return true;
+        return OrphanedDeleteResult.Deleted;
+    }
+
+    private async Task DeleteObjectAsync(string bucket, string key, CancellationToken ct)
+    {
+        try
+        {
+            await s3.DeleteObjectAsync(bucket, key, ct);
+
+            LogSuccessfullyDeletedS3ObjectKey(key);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            logger.LogWarning(ex, "S3 object not found (already deleted?): {Key}", key);
+        }
     }
 
     private Task AlertOrphanedDeletionFailureAsync(Guid contentObjectId, int attempts)
@@ -219,8 +277,13 @@ public partial class OrphanedCleanupWorker(
     [LoggerMessage(LogLevel.Information, "Successfully deleted S3 object: {Key}")]
     partial void LogSuccessfullyDeletedS3ObjectKey(string key);
 
-    [LoggerMessage(LogLevel.Information, "Deleting orphaned ContentObject {Id} from S3: {Key}")]
-    partial void LogDeletingOrphanedContentObjectIdFromS3Key(Guid id, string key);
+    [LoggerMessage(LogLevel.Information,
+        "Deleting orphaned ContentObject {Id} from S3: {Key}, {PreviewCount} preview files, {TranscodeCount} transcodes")]
+    partial void LogDeletingStoredFiles(Guid id, string key, int previewCount, int transcodeCount);
+
+    [LoggerMessage(LogLevel.Error,
+        "Storage failed while deleting the files of removed ContentObject {Id}, so some may be left: {Key}, previews: {PreviewKeys}, transcodes: {SegmentPrefixes}")]
+    partial void LogStoredFilesLeftBehind(Exception ex, Guid id, string key, string previewKeys, string segmentPrefixes);
 
     [LoggerMessage(LogLevel.Information,
         "Orphaned cleanup completed: {DeletedCount} deleted, {SkippedCount} skipped, {FailedCount} failed")]

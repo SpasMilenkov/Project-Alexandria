@@ -7,7 +7,7 @@ public interface ISignedUrlRepository : IRepository<SignedUrl>
 {
     /// <summary>
     /// Finds a non-deleted signed URL by its token, including the related file info.
-    /// Returns null if no match or already soft-deleted.
+    /// Returns null if no match or already soft-deleted, or if the file owner's account is deleted.
     /// </summary>
     Task<SignedUrl?> GetByTokenAsync(string token, CancellationToken ct = default);
 
@@ -24,6 +24,12 @@ public interface ISignedUrlRepository : IRepository<SignedUrl>
     /// Returns false if not found or not owned by the user.
     /// </summary>
     Task<bool> RevokeAsync(Guid id, Guid userId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Removes the links that always open a version with this content, for good. Links that follow
+    /// the file's current version stay.
+    /// </summary>
+    Task DeletePinnedToContentAsync(Guid contentObjectId, CancellationToken ct = default);
 
     /// <summary>
     /// Increments the access counter on a given signed URL link

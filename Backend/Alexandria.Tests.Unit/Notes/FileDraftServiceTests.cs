@@ -307,6 +307,21 @@ public class FileDraftServiceTests
     }
 
     [Fact]
+    public async Task Checkpoint_noteWithAName_doesNotAskForAnother()
+    {
+        _contentStorage.SaveTextContentAsync(_file.Id, _base.Id, null, "# Paris", _userId,
+                Arg.Any<CancellationToken>())
+            .Returns(_saved with { FileName = "Trip.md" });
+
+        var result = await CreateSut().CheckpointAsync(_file.Id, _base.Id, null, "# Paris", _userId,
+            TestContext.Current.CancellationToken);
+
+        result.FileName.Should().Be("Trip.md");
+        await _noteService.DidNotReceive().NameUntitledNoteAsync(Arg.Any<Guid>(), Arg.Any<string>(),
+            Arg.Any<Guid>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Checkpoint_unchangedText_startsNothing()
     {
         _contentStorage.SaveTextContentAsync(_file.Id, _base.Id, null, "stored text", _userId,

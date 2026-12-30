@@ -1,5 +1,7 @@
 import { type QueryCache, defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
+import type { MoveNames } from "@/api/directory";
+
 import { type BulkUpdateFileMetadataRequest, type FileResult, fileApi } from "@/api/file";
 import { INTEGRATIONS_QUERY_KEYS } from "@/queries/audioAnalysis";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
@@ -8,6 +10,7 @@ import { PLAYLIST_QUERY_KEYS } from "@/queries/playlist";
 import { STATS_QUERY_KEYS } from "@/queries/stats";
 import { STREAMING_QUERY_KEYS } from "@/queries/streaming";
 import { TAGS_QUERY_KEYS } from "@/queries/tags";
+import { invalidateTrash } from "@/queries/trash";
 import { type UpdateFileMetadataSchema } from "@/schemas/file";
 import { usePlayerStore } from "@/stores/stream-player";
 import { logger } from "@/utils/logger";
@@ -180,6 +183,7 @@ export const deleteFiles = defineMutation(() => {
       invalidateFileListings(queryCache, directoryId ?? null);
       invalidateFolderSizes(queryCache);
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
 
       if (!hardDelete) {
         queryCache.invalidateQueries({ key: [...FILES_QUERY_KEYS.root, "search-files"] });
@@ -221,13 +225,15 @@ export const moveFiles = defineMutation(() => {
       destinationId,
       // oxlint-disable-next-line no-unused-vars
       originId,
+      names,
     }: {
       fileIds: string[];
       destinationId: string | null;
       originId: string | null;
-    }) => fileApi.moveFiles(fileIds, destinationId),
+      names?: MoveNames;
+    }) => fileApi.moveFiles(fileIds, destinationId, names),
 
-    onSettled(_data, _error, { originId, destinationId }) {
+    onSettled(data, _error, { originId, destinationId, names }) {
       const originKey =
         originId === null
           ? [...FILES_QUERY_KEYS.root, "root-sub-files"]
@@ -240,20 +246,13 @@ export const moveFiles = defineMutation(() => {
       invalidateFileListings(queryCache, originId);
       invalidateFileListings(queryCache, destinationId);
       invalidateFolderSizes(queryCache);
-    },
-  });
-});
 
-export const restoreFiles = defineMutation(() => {
-  const queryCache = useQueryCache();
-  return useMutation({
-    mutation: (fileIds: string[]) => fileApi.restoreFiles(fileIds),
-    onSettled() {
-      // We don't know which directories these files were restored to,
-      // so we must do a broad invalidation here.
-      queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
-      invalidateFolderSizes(queryCache);
-      invalidatePlaylistTracks(queryCache);
+      // A new name also shows in the file's details, the player and playlists.
+      if (names || data?.renamed.length) {
+        queryCache.invalidateQueries({ key: FILES_QUERY_KEYS.root });
+        queryCache.invalidateQueries({ key: STREAMING_QUERY_KEYS.root });
+        invalidatePlaylistTracks(queryCache);
+      }
     },
   });
 });
@@ -270,6 +269,7 @@ export const deleteVersion = defineMutation(() => {
       });
       // Deleting the only version moves the file to the trash.
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });
@@ -299,6 +299,7 @@ export const restoreFileVersion = defineMutation(() => {
       invalidateFolderSizes(queryCache);
       // Restoring a version also takes its file out of the trash.
       invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });

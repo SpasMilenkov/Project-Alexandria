@@ -42,4 +42,17 @@ public class CopyNamesTests
 
         copy.Should().HaveLength(255).And.EndWith(" (2).mp3");
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(9)]
+    public void FirstFree_takenLongNameWithAnEarlyDot_staysWithinTheLimit(int stemLength)
+    {
+        var name = new string('a', stemLength) + "." + new string('b', 254 - stemLength);
+
+        var copy = CopyNames.FirstFree(name, new HashSet<string> { name }, keepExtension: true);
+
+        copy.Should().HaveLength(255).And.Contain(" (2)").And.NotBe(name);
+    }
 }

@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using Alexandria.Api.Features.Storage.Directories.CopyDirectory;
 using Alexandria.Api.Features.Storage.Directories.MoveDir;
-using Alexandria.Api.Features.Storage.Directories.RestoreDirectories;
 using Alexandria.Api.Features.Storage.Directories.UpdateDir;
 using Alexandria.Data.Context;
 using Alexandria.Dto.Directories;
@@ -145,8 +144,8 @@ public class DirectoryFavoritesTests(AlexandriaFixture fixture) : FullStackTestB
             "/api/directories/search?isStarred=true", TestContext.Current.CancellationToken);
         trashed!.Items.Should().BeEmpty();
 
-        var restore = await Auth.PostAsJsonAsync("/api/directories/restore",
-            new RestoreDirectoriesRequest { DirectoryIds = [directory.Id] }, TestContext.Current.CancellationToken);
+        var restore = await Auth.PostAsJsonAsync("/api/trash/restore",
+            new { directoryIds = new[] { directory.Id } }, TestContext.Current.CancellationToken);
         restore.StatusCode.Should().Be(HttpStatusCode.OK);
         var restored = await Auth.GetFromJsonAsync<PaginatedResult<DirectorySummaryDto>>(
             "/api/directories/search?isStarred=true", TestContext.Current.CancellationToken);

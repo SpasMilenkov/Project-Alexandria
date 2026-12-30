@@ -57,6 +57,7 @@ import { ServiceType } from "./service-type";
 import { StatsBucket } from "./stats-bucket";
 import { TextPreviewTruncation } from "./text-preview-truncation";
 import { ToastLevel } from "./toast-level";
+import { UploadSkipReason } from "./upload-skip-reason";
 import { WrappedCardType } from "./wrapped-card-type";
 
 export type { SortBy, SortDirection, PreviewKind, UserRole };
@@ -113,5 +114,6 @@ export {
   StatsBucket,
   TextPreviewTruncation,
   ToastLevel,
+  UploadSkipReason,
   WrappedCardType,
 };

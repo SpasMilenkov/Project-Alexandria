@@ -1,5 +1,6 @@
 import { type QueryCache, defineMutation, useMutation, useQueryCache } from "@pinia/colada";
 
+import type { MoveNames } from "@/api/directory";
 import type {
   CreateDirectorySchema,
   DeleteDirectorySchema,
@@ -9,6 +10,7 @@ import type {
 import { directoryApi } from "@/api/directory";
 import { invalidatePlaylistTracks } from "@/mutations/files";
 import { DIRECTORY_QUERY_KEYS } from "@/queries/directories";
+import { invalidateTrash } from "@/queries/trash";
 
 /**
  * Invalidates directory listings for a specific parent.
@@ -71,20 +73,14 @@ export const moveDirectories = defineMutation(() => {
     mutation: ({
       directoryIds,
       destinationId,
+      names,
     }: {
       directoryIds: string[];
       destinationId: string | null;
       originId: string | null;
-    }) => directoryApi.moveDirectories(directoryIds, destinationId),
-    onSettled(
-      _: any,
-      __: any,
-      {
-        directoryIds,
-        destinationId,
-        originId,
-      }: { directoryIds: string[]; destinationId: string | null; originId: string | null },
-    ) {
+      names?: MoveNames;
+    }) => directoryApi.moveDirectories(directoryIds, destinationId, names),
+    onSettled(data, _error, { directoryIds, destinationId, originId, names }) {
       invalidateDirectoryListings(queryCache, originId);
       invalidateDirectoryListings(queryCache, destinationId);
 
@@ -94,6 +90,11 @@ export const moveDirectories = defineMutation(() => {
       for (const id of directoryIds) {
         queryCache.invalidateQueries({ exact: true, key: DIRECTORY_QUERY_KEYS.byId(id) });
         queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.directoryPath(id) });
+      }
+
+      // A new name also shows in the path of everything inside the folder.
+      if (names || data?.renamed.length) {
+        queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
       }
     },
   });
@@ -144,17 +145,7 @@ export const deleteDirectory = defineMutation(() => {
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "favorites"] });
       queryCache.invalidateQueries({ key: [...DIRECTORY_QUERY_KEYS.root, "search"] });
       invalidatePlaylistTracks(queryCache);
-    },
-  });
-});
-
-export const restoreDirectories = defineMutation(() => {
-  const queryCache = useQueryCache();
-  return useMutation({
-    mutation: (directoryIds: string[]) => directoryApi.restoreDirectories(directoryIds),
-    onSettled() {
-      queryCache.invalidateQueries({ key: DIRECTORY_QUERY_KEYS.root });
-      invalidatePlaylistTracks(queryCache);
+      invalidateTrash(queryCache);
     },
   });
 });

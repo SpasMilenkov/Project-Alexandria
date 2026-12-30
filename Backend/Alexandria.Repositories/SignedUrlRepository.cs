@@ -14,7 +14,7 @@ public class SignedUrlRepository(AlexandriaDbContext context) : ISignedUrlReposi
     {
         return await _signedUrls
             .Include(s => s.FileInfo)
-            .Where(s => s.Token == token && s.DeletedAt == null)
+            .Where(s => s.Token == token && s.DeletedAt == null && s.FileInfo.Owner.DeletedAt == null)
             .FirstOrDefaultAsync(ct);
     }
 
@@ -49,6 +49,13 @@ public class SignedUrlRepository(AlexandriaDbContext context) : ISignedUrlReposi
         entity.DeletedAt = DateTime.UtcNow;
         await context.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task DeletePinnedToContentAsync(Guid contentObjectId, CancellationToken ct = default)
+    {
+        await _signedUrls
+            .Where(s => s.PinnedVersion!.ContentObjectId == contentObjectId)
+            .ExecuteDeleteAsync(ct);
     }
 
     public async Task<SignedUrl?> GetByIdAsync(Guid id, CancellationToken ct = default)

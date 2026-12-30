@@ -1,3 +1,4 @@
+using Alexandria.Data;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.TranspilationStats;
@@ -174,7 +175,10 @@ public class CopyDerivedDataTests(DatabaseFixture fixture) : IAsyncLifetime
     {
         await using var db = fixture.CreateDbContext();
 
-        return (await new FileRepository(db).CopyFilesAsync([fileId], destinationId, _userId, Ct)).Single();
+        var copies = await new FileRepository(db, new TransactionLocks(db))
+            .CopyFilesAsync([fileId], destinationId, _userId, Ct);
+
+        return copies.Ids.Single();
     }
 
     private static Preview Preview(Guid versionId, PreviewKind kind, string objectKey, bool isManual = false) => new()

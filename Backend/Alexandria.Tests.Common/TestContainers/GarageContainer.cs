@@ -26,7 +26,8 @@ public sealed class GarageContainer : IAsyncDisposable
         "alexandria-files",
         "alexandria-previews",
         "alexandria-temp",
-        "alexandria-images"
+        "alexandria-images",
+        "alexandria-streaming"
     ];
 
     public async Task StartAsync(CancellationToken ct = default)

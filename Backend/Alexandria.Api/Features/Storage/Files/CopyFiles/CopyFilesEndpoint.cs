@@ -1,5 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Services;
+using Alexandria.Dto.Moves;
 using FastEndpoints;
 using FluentValidation;
 
@@ -9,6 +10,12 @@ internal sealed class CopyFilesRequest
 {
     public required Guid[] FileIds { get; set; }
     public Guid? DestinationId { get; set; }
+}
+
+internal sealed class CopyFilesResponse
+{
+    /// <summary>The copies that got another name because their original's was taken.</summary>
+    public required IReadOnlyList<RenamedItemDto> Renamed { get; init; }
 }
 
 sealed class CopyFilesRequestValidator : Validator<CopyFilesRequest>
@@ -30,7 +37,7 @@ sealed class CopyFilesRequestValidator : Validator<CopyFilesRequest>
     }
 }
 
-sealed class CopyDirectoryEndpoint(IFileService fileService) : Endpoint<CopyFilesRequest>
+sealed class CopyDirectoryEndpoint(IFileService fileService) : Endpoint<CopyFilesRequest, CopyFilesResponse>
 {
     public override void Configure()
     {
@@ -42,7 +49,8 @@ sealed class CopyDirectoryEndpoint(IFileService fileService) : Endpoint<CopyFile
     {
         var userId = User.GetUserId();
 
-        await fileService.CopyFilesAsync(req.FileIds, req.DestinationId, userId, ct);
-        await Send.OkAsync(cancellation: ct);
+        var renamed = await fileService.CopyFilesAsync(req.FileIds, req.DestinationId, userId, ct);
+
+        await Send.OkAsync(new CopyFilesResponse { Renamed = renamed }, ct);
     }
 }

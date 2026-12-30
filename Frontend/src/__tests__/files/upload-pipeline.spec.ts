@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FinalizeFileUploadRequest, InitializeFileUploadRequest } from "@/api/file";
 
+import { UploadSkipReason } from "@/enums";
+
 const FakeWorker = function FakeWorker() {
   return {
     onmessage: null as ((event: MessageEvent) => void) | null,
@@ -59,7 +61,7 @@ const loadPipeline = async () => {
 
   const put = vi.spyOn(fileApi, "uploadToS3").mockResolvedValue();
 
-  return { finalize, finalizeSends, initSends, put, useDirectoryUpload };
+  return { finalize, finalizeSends, init, initSends, put, useDirectoryUpload };
 };
 
 const entries = (count: number) =>
@@ -114,6 +116,50 @@ describe("directory upload pipeline", () => {
     expect(initSends.length + finalizeSends.length).toBeLessThanOrEqual(40);
     expect(shortestGap(initSends)).toBeGreaterThanOrEqual(1000);
     expect(shortestGap(finalizeSends)).toBeGreaterThanOrEqual(1000);
+  });
+
+  it("finishes files the server skips without sending them", async () => {
+    const { finalize, init, put, useDirectoryUpload } = await loadPipeline();
+    const {
+      encryptedFiles,
+      overallProgress,
+      startUploadPipeline,
+      successfulFiles,
+      unchangedFiles,
+      uploadedFiles,
+    } = useDirectoryUpload();
+
+    init.mockImplementation((items: InitializeFileUploadRequest[]) =>
+      Promise.resolve({
+        results: items.map(({ fileName }) => {
+          if (fileName === "file-0.txt") {
+            return {
+              error: null,
+              skipped: null,
+              uploadId: "changed",
+              uploadUrl: "https://example.test/changed",
+            };
+          }
+
+          const skipped =
+            fileName === "file-1.txt" ? UploadSkipReason.Encrypted : UploadSkipReason.Unchanged;
+
+          return { error: null, skipped, uploadId: null, uploadUrl: null };
+        }),
+      }),
+    );
+
+    await runToCompletion(startUploadPipeline(entries(4), {}));
+
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(finalize.mock.calls.flatMap(([items]) => items)).toEqual([
+      expect.objectContaining({ fileName: "file-0.txt", uploadId: "changed" }),
+    ]);
+    expect(successfulFiles.value).toBe(4);
+    expect(uploadedFiles.value).toBe(1);
+    expect(unchangedFiles.value).toBe(2);
+    expect(encryptedFiles.value).toBe(1);
+    expect(overallProgress.value).toBe(100);
   });
 
   it("keeps uploading the rest when one file is refused", async () => {

@@ -11,6 +11,12 @@ internal sealed class InitializeFileUploadRequest
     public required string Hash { get; set; }
     public required long ContentLength { get; set; }
     public Guid? DirectoryId { get; set; }
+
+    /// <summary>
+    /// Only read by the batch endpoint, which then leaves out a file its folder already has with the
+    /// same content, or as an encrypted file.
+    /// </summary>
+    public string? FileName { get; set; }
 }
 
 internal sealed class InitializeFileUploadResponse
@@ -39,6 +45,11 @@ sealed class InitializeFileUploadRequestValidator : Validator<InitializeFileUplo
             .NotEqual(Guid.Empty)
             .When(x => x.DirectoryId.HasValue)
             .WithMessage("DirectoryId cannot be an empty GUID.");
+
+        // Archives can carry such a name. Postgres refuses it, which would fail the whole batch.
+        RuleFor(x => x.FileName)
+            .Must(name => name is null || !name.Contains('\0'))
+            .WithMessage("The file name contains a character that can't be used.");
     }
 }
 

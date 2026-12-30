@@ -4,6 +4,7 @@ using Alexandria.Common.Exceptions.Directories;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Data.Models.Enumerators;
+using Alexandria.Dto.Moves;
 using Alexandria.Services.Storage.Directories;
 using AwesomeAssertions;
 using NSubstitute;
@@ -69,20 +70,22 @@ public class DirectoryServiceSystemFolderTests
             .Returns(call => call.Arg<Expression<Func<Directory, bool>>>().Compile()(_notes) ? _notes : null);
 
         var act = () => CreateSut().MoveDirectoryAsync([Guid.NewGuid(), _notes.Id], Guid.NewGuid(), _userId,
-            TestContext.Current.CancellationToken);
+            ct: TestContext.Current.CancellationToken);
 
         await act.Should().ThrowAsync<SystemDirectoryProtectedException>();
         await _directories.DidNotReceive().MoveDirectoriesAsync(Arg.Any<Guid[]>(), Arg.Any<Guid?>(), Arg.Any<Guid>(),
-            Arg.Any<CancellationToken>());
+            Arg.Any<IReadOnlyDictionary<Guid, string>?>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task MoveDirectory_ordinaryFolders_moveAsBefore()
     {
         var ids = new[] { Guid.NewGuid() };
+        _directories.MoveDirectoriesAsync(ids, null, _userId, null, Arg.Any<CancellationToken>())
+            .Returns(new MovedDirectories { Ids = ids, Renamed = [] });
 
-        await CreateSut().MoveDirectoryAsync(ids, null, _userId, TestContext.Current.CancellationToken);
+        await CreateSut().MoveDirectoryAsync(ids, null, _userId, ct: TestContext.Current.CancellationToken);
 
-        await _directories.Received(1).MoveDirectoriesAsync(ids, null, _userId, Arg.Any<CancellationToken>());
+        await _directories.Received(1).MoveDirectoriesAsync(ids, null, _userId, null, Arg.Any<CancellationToken>());
     }
 }

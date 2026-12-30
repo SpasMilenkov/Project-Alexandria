@@ -3,6 +3,7 @@ import type {
   KeyDerivation,
   NameTakenAction,
   TextPreviewTruncation,
+  UploadSkipReason,
 } from "@/enums";
 import type { GenerateSignedUrlSchema, UpdateFileMetadataSchema } from "@/schemas/file";
 import type { FileSearchQuery } from "@/schemas/search";
@@ -10,7 +11,7 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { logger } from "@/utils/logger";
 
-import type { PaginatedResponse, UserDto } from "./directory";
+import type { MoveNames, PaginatedResponse, TransferResponse, UserDto } from "./directory";
 import type { TagDto } from "./tag";
 
 import { api } from "./client";
@@ -154,6 +155,11 @@ export interface InitializeFileUploadRequest {
   hash: string;
   contentLength: number;
   directoryId?: string | null;
+  /**
+   * Leaves the file out when the folder already has one with this name that is encrypted or has the
+   * same content.
+   */
+  fileName?: string;
 }
 
 export interface InitializeFileUploadResponse {
@@ -195,6 +201,8 @@ export interface InitializeFileUploadBatchResult {
   uploadId: string | null;
   uploadUrl: string | null;
   error: string | null;
+  /** Why the file must not be sent. Null when it has an upload or an error. */
+  skipped: UploadSkipReason | null;
 }
 
 export interface InitializeFileUploadBatchResponse {
@@ -291,11 +299,8 @@ export const fileApi = {
     await api.patch("files/versions", { fileId, versionId });
   },
 
-  copyFiles: async (fileIds: string[], destinationId: string | null) =>
-    await api.post(`/files/copy`, {
-      destinationId,
-      fileIds,
-    }),
+  copyFiles: (fileIds: string[], destinationId: string | null): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/files/copy", { destinationId, fileIds }),
 
   getCaptureMetadata: (fileId: string, versionId: string | null): Promise<CaptureMetadataDto> =>
     api.get<CaptureMetadataDto>(`/files/${fileId}/capture-metadata`, { params: { versionId } }),
@@ -435,17 +440,12 @@ export const fileApi = {
   ): Promise<InitializeFileUploadBatchResponse> =>
     api.post<InitializeFileUploadBatchResponse>("/files/init-upload/batch", { items }),
 
-  moveFiles: async (fileIds: string[], destinationId: string | null) => {
-    await api.post("/files/move", {
-      destinationId,
-      fileIds,
-    });
-  },
-
-  restoreFiles: (fileIds: string[]): Promise<number> =>
-    api.post<number>("/files/restore", {
-      fileIds,
-    }),
+  moveFiles: (
+    fileIds: string[],
+    destinationId: string | null,
+    names?: MoveNames,
+  ): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/files/move", { destinationId, fileIds, names }),
 
   restoreVersion: async (id: string) => {
     await api.patch(`/files/versions/restore/${id}`, {});

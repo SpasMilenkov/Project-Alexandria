@@ -34,6 +34,17 @@ public class TranspilationJobRepository(AlexandriaDbContext context) : ITranspil
     public async Task<TranspilationJob?> GetByJobIdAsync(Guid jobId, CancellationToken ct = default)
         => await _jobs.FirstOrDefaultAsync(j => j.JobId == jobId, ct);
 
+    public async Task<IReadOnlyList<string>> GetSegmentPrefixesOfContentAsync(
+        Guid contentObjectId, CancellationToken ct = default)
+        => await _jobs
+            .Where(j => j.FileVersion.ContentObjectId == contentObjectId
+                        && !string.IsNullOrEmpty(j.SegmentPrefix)
+                        && !_jobs.Any(other => other.SegmentPrefix == j.SegmentPrefix
+                                               && other.FileVersion.ContentObjectId != contentObjectId))
+            .Select(j => j.SegmentPrefix!)
+            .Distinct()
+            .ToListAsync(ct);
+
     // Deleted rows count too: losing segments a restored row expects is worse than keeping
     // a few that nothing plays any more
     public async Task<bool> IsSegmentPrefixUsedByOthersAsync(string segmentPrefix, Guid transpilationJobId,

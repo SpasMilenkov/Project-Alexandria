@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
-using Alexandria.Common.Exceptions.Directories;
+using Alexandria.Common;
+using Alexandria.Common.Policies;
 using Alexandria.Common.Repositories;
 using Alexandria.Data.Context;
 using Alexandria.Data.Context.Functions;
@@ -17,7 +18,7 @@ using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.Dire
 
 namespace Alexandria.Repositories;
 
-public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryRepository
+public partial class DirectoryRepository(AlexandriaDbContext context, ITransactionLocks locks) : IDirectoryRepository
 {
     public async Task<Directory?> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
@@ -309,8 +310,10 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
         // Users only see their own directories until sharing between users exists.
         var dbQuery = context.Directories.AsNoTracking().Where(d => d.OwnerId == userId);
 
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
+
         if (query.IsDeleted)
-            dbQuery = dbQuery.Where(d => d.DeletedAt != null);
+            dbQuery = dbQuery.Where(d => d.DeletedAt > restorableSince);
         else
             dbQuery = dbQuery.Where(d => d.DeletedAt == null);
 
@@ -536,9 +539,12 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
 
         if (dir is null) throw new DirectoryNotFoundException(directoryId);
 
-        // Trashed names count: the unique index on parent and name covers trashed folders too
-        var existingDirNames = await context.Directories
-            .Where(d => d.ParentId == destinationId && d.OwnerId == userId)
+        // Several folders are pasted as one request each, all at once. Held until the caller's
+        // transaction ends, so two of them can't pick the same free name.
+        await locks.LockDirectoryNamesAsync(destinationId, userId, ct);
+
+        var taken = await context.Directories
+            .Where(d => d.ParentId == destinationId && d.OwnerId == userId && d.DeletedAt == null)
             .Select(d => d.Name)
             .ToHashSetAsync(ct);
 
@@ -581,13 +587,14 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
             .ToListAsync(ct);
 
         var dirMap = directories.ToDictionary(d => d.Id, _ => Guid.NewGuid());
+        var placed = MovedNames.Claim([(dirMap[directoryId], dir.Name)], names: null, taken, keepExtension: false);
         var now = DateTime.UtcNow;
 
         var newDirectories = directories.Select(d => new Directory
         {
             Id = dirMap[d.Id],
             Name = d.Id == directoryId
-                ? CopyNames.FirstFree(d.Name, existingDirNames, keepExtension: false)
+                ? placed[0].Name
                 : d.Name,
             ParentId = d.Id == directoryId
                 ? destinationId
@@ -606,118 +613,12 @@ public class DirectoryRepository(AlexandriaDbContext context) : IDirectoryReposi
 
         var fileIds = await FileCloner.CloneAsync(context, sources, userId, ct);
 
-        return new CopiedDirectory(dirMap[directoryId], fileIds);
-    }
-
-    public async Task MoveDirectoriesAsync(Guid[] ids, Guid? destinationId, Guid userId, CancellationToken ct = default)
-    {
-        // 1. Validation: Only run if moving to a specific folder.
-        // If destinationId is null, we skip this as 'Root' always exists.
-        if (destinationId.HasValue)
+        return new CopiedDirectory
         {
-            _ = await context.Directories.AsNoTracking()
-                    .FirstOrDefaultAsync(d => d.Id == destinationId && d.OwnerId == userId, ct)
-                ?? throw new InvalidDirectoryDestinationException(destinationId.Value);
-        }
-
-        // 2. The Unified Query
-        var rowsAffected = await context.Database.ExecuteSqlInterpolatedAsync($"""
-                                                                               WITH RECURSIVE subtree AS (
-                                                                                   SELECT "Id"
-                                                                                   FROM "Directories"
-                                                                                   WHERE "Id" = ANY({ids})
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NULL
-
-                                                                                   UNION ALL
-
-                                                                                   SELECT d."Id"
-                                                                                   FROM "Directories" d
-                                                                                   JOIN subtree s ON d."ParentId" = s."Id"
-                                                                                   WHERE d."DeletedAt" IS NULL
-                                                                               )
-                                                                               UPDATE "Directories"
-                                                                               SET
-                                                                                   "ParentId" = {destinationId}::uuid,
-                                                                                   "UpdatedAt" = NOW(),
-                                                                                   "UpdatedBy" = {userId}
-                                                                               WHERE "Id" = ANY({ids})
-                                                                                 AND "OwnerId" = {userId}
-                                                                                 AND "DeletedAt" IS NULL
-                                                                                 AND (
-                                                                                     {destinationId}::uuid IS NULL
-                                                                                     OR
-                                                                                     NOT EXISTS (SELECT 1 FROM subtree WHERE "Id" = {destinationId}::uuid)
-                                                                                 )
-                                                                               """, ct);
-
-        if (rowsAffected == 0)
-            throw new DirectoryMoveException(ids, destinationId);
-    }
-
-    public async Task<int> RestoreDirectoriesAsync(
-        Guid[] ids,
-        Guid userId,
-        CancellationToken ct = default)
-    {
-        // Read as a query: executing it reports -1, because the outer statement is a SELECT
-        var restored = await context.Database.SqlQuery<int>($"""
-                                                                               WITH RECURSIVE subtree AS (
-                                                                                   -- Root directories (must be within 30 days)
-                                                                                   SELECT "Id"
-                                                                                   FROM "Directories"
-                                                                                   WHERE "Id" = ANY({ids})
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   UNION ALL
-                                                                                   -- All children recursively (also within 30 days)
-                                                                                   SELECT d."Id"
-                                                                                   FROM "Directories" d
-                                                                                   JOIN subtree s ON d."ParentId" = s."Id"
-                                                                                   WHERE d."DeletedAt" IS NOT NULL
-                                                                                     AND d."DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                               ),
-                                                                               restored_directories AS (
-                                                                                   UPDATE "Directories"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "Id" IN (SELECT "Id" FROM subtree)
-                                                                                   RETURNING "Id"
-                                                                               ),
-                                                                               restored_files AS (
-                                                                                   UPDATE "Files"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "DirectoryId" IN (SELECT "Id" FROM subtree)
-                                                                                     AND "OwnerId" = {userId}
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   RETURNING "Id"
-                                                                               ),
-                                                                               restored_versions AS (
-                                                                                   UPDATE "FileVersions"
-                                                                                   SET
-                                                                                       "DeletedAt" = NULL,
-                                                                                       "UpdatedAt" = NOW(),
-                                                                                       "UpdatedBy" = {userId}
-                                                                                   WHERE "FileId" IN (SELECT "Id" FROM restored_files)
-                                                                                     AND "DeletedAt" IS NOT NULL
-                                                                                     AND "DeletedAt" > NOW() - INTERVAL '30 days'
-                                                                                   RETURNING "Id"
-                                                                               )
-                                                                               SELECT (
-                                                                                   (SELECT COUNT(*) FROM restored_directories) +
-                                                                                   (SELECT COUNT(*) FROM restored_files) +
-                                                                                   (SELECT COUNT(*) FROM restored_versions)
-                                                                               )::int AS "Value"
-                                                                               """).ToListAsync(ct);
-
-        return restored.Single();
+            DirectoryId = dirMap[directoryId],
+            FileIds = fileIds,
+            Renamed = MovedNames.OnlyRenamed(placed)
+        };
     }
 
     public async Task<int> DeleteDirectoryTreeAsync(Guid directoryId, Guid userId, CancellationToken ct = default)

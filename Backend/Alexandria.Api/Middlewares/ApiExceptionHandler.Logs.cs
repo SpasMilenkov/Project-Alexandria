@@ -14,4 +14,7 @@ public sealed partial class ApiExceptionHandler
     [LoggerMessage(31002, LogLevel.Error, "{Method} {Path} failed with an unhandled exception (trace {TraceId})")]
     private static partial void LogUnhandled(ILogger logger, Exception exception, string method, string path,
         string traceId);
+
+    [LoggerMessage(31003, LogLevel.Information, "{Method} {Path} was refused: the folder name is taken")]
+    private static partial void LogFolderNameTaken(ILogger logger, string method, string path);
 }

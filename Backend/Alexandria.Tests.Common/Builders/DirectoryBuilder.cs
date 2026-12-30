@@ -8,7 +8,8 @@ public class DirectoryBuilder
     private static readonly Faker Faker = new();
 
     private Guid _id = Guid.NewGuid();
-    private string _name = Faker.Lorem.Word();
+    // A plain random word repeats now and then, and two live folders in one place can't share a name.
+    private string _name = $"{Faker.Lorem.Word()}-{Guid.NewGuid():N}";
     private Guid _ownerId = Guid.NewGuid();
     private Guid? _parentId = null;
     private DateTime _createdAt = DateTime.UtcNow;

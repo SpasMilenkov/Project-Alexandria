@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Alexandria.Common;
+using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.Uploads;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Files;
@@ -254,6 +255,7 @@ public sealed partial class UploadBatchService(
     {
         UploadVerificationException => UploadErrorMessages.FailedVerification,
         DirectoryNotFoundException => UploadErrorMessages.DestinationNotFound,
+        EncryptedFileExistsException => UploadErrorMessages.EncryptedFileExists,
         _ => UploadErrorMessages.Generic
     };
 }

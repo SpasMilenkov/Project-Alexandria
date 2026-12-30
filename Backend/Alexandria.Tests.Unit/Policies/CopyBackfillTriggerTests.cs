@@ -4,6 +4,7 @@ using Alexandria.Common.Audit;
 using Alexandria.Common.Repositories;
 using Alexandria.Common.Services;
 using Alexandria.Dto.Directories;
+using Alexandria.Dto.Files;
 using Alexandria.Dto.Policies;
 using Alexandria.Services.Storage.Directories;
 using Microsoft.Extensions.Logging;
@@ -61,7 +62,7 @@ public class CopyBackfillTriggerTests
     {
         var copies = new[] { Guid.NewGuid(), Guid.NewGuid() };
         _files.CopyFilesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, Arg.Any<CancellationToken>())
-            .Returns(copies);
+            .Returns(new CopiedFiles { Ids = copies, Renamed = [] });
         GivenDestinationPolicy(_policy);
 
         await CreateFileService().CopyFilesAsync([Guid.NewGuid(), Guid.NewGuid()], _destinationId, _userId, Ct);
@@ -80,7 +81,7 @@ public class CopyBackfillTriggerTests
     public async Task CopyFiles_intoAFolderWithoutAPolicy_queuesNothing()
     {
         _files.CopyFilesAsync(Arg.Any<Guid[]>(), _destinationId, _userId, Arg.Any<CancellationToken>())
-            .Returns([Guid.NewGuid()]);
+            .Returns(new CopiedFiles { Ids = [Guid.NewGuid()], Renamed = [] });
         GivenDestinationPolicy(null);
 
         await CreateFileService().CopyFilesAsync([Guid.NewGuid()], _destinationId, _userId, Ct);
@@ -92,7 +93,7 @@ public class CopyBackfillTriggerTests
     public async Task CopyFiles_toTheRoot_queuesNothing()
     {
         _files.CopyFilesAsync(Arg.Any<Guid[]>(), null, _userId, Arg.Any<CancellationToken>())
-            .Returns([Guid.NewGuid()]);
+            .Returns(new CopiedFiles { Ids = [Guid.NewGuid()], Renamed = [] });
 
         await CreateFileService().CopyFilesAsync([Guid.NewGuid()], null, _userId, Ct);
 
@@ -104,7 +105,7 @@ public class CopyBackfillTriggerTests
     {
         var copiedFolder = Guid.NewGuid();
         _directories.CopyDirectoryAsync(Arg.Any<Guid>(), _destinationId, _userId, Arg.Any<CancellationToken>())
-            .Returns(new CopiedDirectory(copiedFolder, [Guid.NewGuid()]));
+            .Returns(new CopiedDirectory { DirectoryId = copiedFolder, FileIds = [Guid.NewGuid()], Renamed = [] });
         GivenDestinationPolicy(_policy);
 
         await CreateDirectoryService().CopyDirectoryAsync(Guid.NewGuid(), _destinationId, _userId, Ct);
@@ -122,7 +123,7 @@ public class CopyBackfillTriggerTests
     public async Task CopyDirectory_toTheRoot_queuesNothing()
     {
         _directories.CopyDirectoryAsync(Arg.Any<Guid>(), null, _userId, Arg.Any<CancellationToken>())
-            .Returns(new CopiedDirectory(Guid.NewGuid(), []));
+            .Returns(new CopiedDirectory { DirectoryId = Guid.NewGuid(), FileIds = [], Renamed = [] });
 
         await CreateDirectoryService().CopyDirectoryAsync(Guid.NewGuid(), null, _userId, Ct);
 

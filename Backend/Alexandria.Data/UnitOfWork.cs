@@ -41,6 +41,7 @@ public sealed class UnitOfWork(
     IJobRepository jobs,
     IOverviewSummaryRepository overviewSummaries,
     IOutboxMessageRepository outboxMessages,
+    ITransactionLocks locks,
     AlexandriaDbContext dbContext) : IUnitOfWork
 {
     public IFileRepository Files { get; } = files;
@@ -78,6 +79,7 @@ public sealed class UnitOfWork(
     public IJobRepository Jobs { get; } = jobs;
     public IOverviewSummaryRepository OverviewSummaries { get; } = overviewSummaries;
     public IOutboxMessageRepository OutboxMessages { get; } = outboxMessages;
+    public ITransactionLocks Locks { get; } = locks;
     private IDbContextTransaction? _transaction;
     private readonly List<Action> _afterCommit = [];
 

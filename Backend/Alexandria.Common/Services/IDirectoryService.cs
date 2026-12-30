@@ -1,6 +1,8 @@
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
 using Alexandria.Dto.Files;
+using Alexandria.Dto.Moves;
+using Alexandria.Dto.Trash;
 using Directory = Alexandria.Data.Models.Directory;
 
 namespace Alexandria.Common.Services;
@@ -47,6 +49,8 @@ public interface IDirectoryService
     /// <summary>
     /// Creates a directory subtree from a flat list of file paths, reconstructing the implied
     /// folder hierarchy and returning a mapping from each path to the ID of its immediate parent directory.
+    /// A live directory that already has the name in its place is used as it is, so uploading a
+    /// folder again adds to it. A trashed one stays in the trash and a new one is created.
     /// </summary>
     /// <param name="paths">
     /// A list of relative file paths (e.g. <c>images/2024/photo.jpg</c>).
@@ -63,7 +67,7 @@ public interface IDirectoryService
     /// that should contain it, or <c>null</c> if the file belongs at the root.
     /// </returns>
     /// <exception cref="DirectoryNotFoundException">
-    /// Thrown when <paramref name="parentId"/> is specified but no directory with that ID exists.
+    /// Thrown when <paramref name="parentId"/> is specified but isn't a live directory of the user.
     /// </exception>
     Task<Dictionary<string, Guid?>> CreateDirectorySubTreeAsync(List<string> paths, Guid? parentId, Guid userId,
         CancellationToken ct = default);
@@ -194,28 +198,39 @@ public interface IDirectoryService
 
     /// <summary>
     /// Moves one or more directories to a new parent, or to the root level if
-    /// <paramref name="newParentId"/> is <c>null</c>. The operation is rejected if it would
-    /// create a circular reference in the directory tree.
+    /// <paramref name="newParentId"/> is <c>null</c>. A name that is taken there is numbered, and a
+    /// directory chosen together with one above it keeps its place inside that one.
     /// </summary>
     /// <param name="ids">The IDs of the directories to move.</param>
     /// <param name="newParentId">
     /// The ID of the destination directory, or <c>null</c> to move to the root level.
     /// </param>
     /// <param name="userId">The ID of the user performing the move.</param>
+    /// <param name="names">
+    /// Names to give some of the directories, by ID, so undoing a move can give an old name back.
+    /// The others keep theirs, and names of anything else are ignored.
+    /// </param>
     /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The directories that got another name because theirs was taken.</returns>
     /// <exception cref="Exceptions.Directories.InvalidDirectoryDestinationException">
-    /// Thrown when <paramref name="newParentId"/> is specified but does not exist
+    /// Thrown when <paramref name="newParentId"/> is specified but does not exist, is in the trash,
     /// or is not owned by <paramref name="userId"/>.
     /// </exception>
+    /// <exception cref="Exceptions.Directories.DirectoriesNotFoundException">
+    /// Thrown when one of the directories does not exist, is in the trash, or is not owned by
+    /// <paramref name="userId"/>. None of them is moved.
+    /// </exception>
     /// <exception cref="Exceptions.Directories.DirectoryMoveException">
-    /// Thrown when the move would create a circular reference, or when none of
-    /// the specified directories could be moved.
+    /// Thrown when the move would create a circular reference.
+    /// </exception>
+    /// <exception cref="Exceptions.Directories.InvalidDirectoryNameException">
+    /// Thrown when one of <paramref name="names"/> fails validation.
     /// </exception>
     /// <exception cref="Exceptions.Directories.SystemDirectoryProtectedException">
     /// Thrown when one of the directories is a system folder such as Notes.
     /// </exception>
-    Task MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
-        CancellationToken ct = default);
+    Task<IReadOnlyList<RenamedItemDto>> MoveDirectoryAsync(Guid[] ids, Guid? newParentId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
 
     /// <summary>
     /// Soft-deletes a directory. When <paramref name="force"/> is <c>false</c>, the directory
@@ -260,7 +275,7 @@ public interface IDirectoryService
     /// <summary>
     /// Creates a full recursive copy of a directory tree, including all descendant directories
     /// and files. File content objects are shared (not duplicated in storage); only the metadata
-    /// records are copied. Name collisions at the destination are resolved automatically.
+    /// records are copied. A name that is taken at the destination is numbered.
     /// </summary>
     /// <param name="directoryId">The ID of the source directory to copy.</param>
     /// <param name="destinationId">
@@ -268,24 +283,35 @@ public interface IDirectoryService
     /// </param>
     /// <param name="userId">The ID of the user performing the copy.</param>
     /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The new folder, when its original's name was taken. Otherwise empty.</returns>
     /// <exception cref="DirectoryNotFoundException">
-    /// Thrown when no non-deleted directory with <paramref name="directoryId"/> exists
-    /// that is owned by <paramref name="userId"/>.
+    /// Thrown when the directory or the destination is missing, in the trash, or not owned by
+    /// <paramref name="userId"/>.
     /// </exception>
-    Task CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
+    Task<IReadOnlyList<RenamedItemDto>> CopyDirectoryAsync(Guid directoryId, Guid? destinationId, Guid userId,
         CancellationToken ct = default);
 
     /// <summary>
-    /// Restores one or more soft-deleted directories, along with all their descendant directories
-    /// and files, provided they were deleted within the 30-day retention window.
+    /// Brings chosen files and folders back from the trash, with the folders above them that are in
+    /// the trash too. See <see cref="Repositories.IDirectoryRepository.RestoreFromTrashAsync"/> for
+    /// what comes back and how taken names are numbered.
     /// </summary>
-    /// <param name="directoryIds">The IDs of the root directories to restore.</param>
-    /// <param name="userId">The ID of the user performing the restore.</param>
-    /// <param name="ct">Token for cooperative cancellation.</param>
     /// <returns>
-    /// The total number of records restored (directories + files + file versions combined). Zero
-    /// when none of the directories is in the trash, owned by <paramref name="userId"/> and within
-    /// the 30-day retention window.
+    /// The chosen items that came back, with their names and places as they are now. One that isn't
+    /// in the user's trash, or is past the 30-day retention window, is left out.
     /// </returns>
-    Task<int> RestoreDirectories(Guid[] directoryIds, Guid userId, CancellationToken ct = default);
+    Task<IReadOnlyList<RestoredItemDto>> RestoreFromTrashAsync(TrashSelection selection, Guid userId,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// The user's restorable files and folders, newest deletion first, or best match first in a search.
+    /// </summary>
+    Task<PaginatedResult<TrashItemDto>> GetTrashAsync(Guid userId, TrashQuery query, CancellationToken ct = default);
+
+    /// <summary>What was deleted together with a folder, one level deep, folders first.</summary>
+    /// <exception cref="DirectoryNotFoundException">
+    /// Thrown when the folder isn't in the user's trash or can't be restored anymore.
+    /// </exception>
+    Task<PaginatedResult<TrashItemDto>> GetTrashContentsAsync(Guid directoryId, Guid userId, int page, int pageSize,
+        CancellationToken ct = default);
 }

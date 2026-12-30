@@ -1,6 +1,7 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Api.Features.Storage.Files.InitiateFileUpload;
 using Alexandria.Common.Services;
+using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Files;
 using FastEndpoints;
 using FluentValidation;
@@ -17,6 +18,9 @@ internal sealed class InitializeFileUploadBatchResult
     public Guid? UploadId { get; set; }
     public string? UploadUrl { get; set; }
     public string? Error { get; set; }
+
+    /// <summary>Why the file must not be sent. Null when it has an upload or an error.</summary>
+    public UploadSkipReason? Skipped { get; set; }
 }
 
 internal sealed class InitializeFileUploadBatchResponse
@@ -60,8 +64,10 @@ sealed class InitializeFileUploadBatchEndpoint(IContentStorageService storage)
         {
             s.Summary = "Start several uploads";
             s.Description = "Creates an upload and a signed URL for each item. An invalid item is "
-                            + "reported in its own result and doesn't affect the others. Results are "
-                            + "in the same order as the items.";
+                            + "reported in its own result and doesn't affect the others. An item with a "
+                            + "file name is skipped, without an upload, when the folder already has that "
+                            + "file with the same content (1) or an encrypted file with that name (2). "
+                            + "Results are in the same order as the items.";
             s.Responses[200] = "Batch processed, see per-item results";
             s.Responses[400] = "Bad request - no items, too many items, or malformed JSON";
         });
@@ -95,7 +101,8 @@ sealed class InitializeFileUploadBatchEndpoint(IContentStorageService storage)
                 {
                     UploadId = created[i].UploadId,
                     UploadUrl = created[i].UploadUrl,
-                    Error = created[i].Error
+                    Error = created[i].Error,
+                    Skipped = created[i].Skipped
                 };
             }
         }
@@ -108,6 +115,7 @@ sealed class InitializeFileUploadBatchEndpoint(IContentStorageService storage)
         ContentType = item.ContentType,
         Hash = item.Hash,
         ContentLength = item.ContentLength,
-        DirectoryId = item.DirectoryId
+        DirectoryId = item.DirectoryId,
+        FileName = item.FileName
     };
 }

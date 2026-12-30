@@ -1,3 +1,4 @@
+using Alexandria.Data;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -78,7 +79,8 @@ public class LiveNamesInFolderTests(DatabaseFixture fixture) : IAsyncLifetime
     {
         await using var db = fixture.CreateDbContext();
 
-        return await new FileRepository(db).GetLiveNamesInFolderAsync(directoryId, _userId, exceptFileId, Ct);
+        return await new FileRepository(db, new TransactionLocks(db))
+            .GetLiveNamesInFolderAsync(directoryId, _userId, exceptFileId, Ct);
     }
 
     private async Task<Guid> SeedFolderAsync(string name)

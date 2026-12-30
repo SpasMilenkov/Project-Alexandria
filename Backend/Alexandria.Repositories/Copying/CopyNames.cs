@@ -3,12 +3,15 @@ using Alexandria.Data.Models;
 namespace Alexandria.Repositories.Copying;
 
 /// <summary>
-/// Names for copies landing in a folder: the original name when it's free, otherwise
+/// Names for copied or restored items landing in a folder: the original name when it's free, otherwise
 /// "Name (2)", "Name (3)" and so on, with a file's extension kept at the end.
 /// </summary>
 internal static class CopyNames
 {
     private const int MaxLength = ValidationConstants.StringLengths.MediumString;
+
+    // Leaves room for one character of the stem and a number up to " (9999)"
+    private const int LongestExtension = MaxLength - 8;
 
     public static string FirstFree(string name, IReadOnlySet<string> takenNames, bool keepExtension)
     {
@@ -36,6 +39,9 @@ internal static class CopyNames
 
         // A dotfile such as ".env" is all extension; numbering its stem would give " (2).env"
         if (extension.Length == 0 || extension.Length == name.Length) return (name, string.Empty);
+
+        // In a long name with a single early dot, what follows the dot is text, not an extension
+        if (extension.Length > LongestExtension) return (name, string.Empty);
 
         return (name[..^extension.Length], extension);
     }

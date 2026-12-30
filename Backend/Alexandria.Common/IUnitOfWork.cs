@@ -39,6 +39,7 @@ public interface IUnitOfWork : IDisposable
     IJobRepository Jobs { get; }
     IOverviewSummaryRepository OverviewSummaries { get; }
     IOutboxMessageRepository OutboxMessages { get; }
+    ITransactionLocks Locks { get; }
 
     /// <summary>True between <see cref="BeginTransactionAsync"/> and the matching commit or rollback.</summary>
     bool HasActiveTransaction { get; }

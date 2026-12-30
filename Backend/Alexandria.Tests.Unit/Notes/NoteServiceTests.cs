@@ -380,7 +380,7 @@ public class NoteServiceTests
     private void GivenNotesSubfolders(params Directory[] subfolders)
     {
         _directories.FindAsync(Arg.Any<Expression<Func<Directory, bool>>>(), Arg.Any<CancellationToken>())
-            .Returns(subfolders);
+            .Returns(call => subfolders.Where(call.Arg<Expression<Func<Directory, bool>>>().Compile()));
     }
 
     private Task<DirectorySummaryDto> EnsureAttachmentsFolder() =>
@@ -444,7 +444,7 @@ public class NoteServiceTests
     }
 
     [Fact]
-    public async Task EnsureAttachmentsFolder_nameHeldByATrashedFolder_createsTheNextName()
+    public async Task EnsureAttachmentsFolder_oldOneInTheTrash_createsANewOneWithTheSameName()
     {
         var notes = GivenNotesFolder();
         var trashed = new Directory
@@ -460,7 +460,7 @@ public class NoteServiceTests
 
         await EnsureAttachmentsFolder();
 
-        _addedDirectories.Should().ContainSingle().Which.Name.Should().Be("Attachments 2");
+        _addedDirectories.Should().ContainSingle().Which.Name.Should().Be(NoteService.AttachmentsFolderName);
     }
 
     [Fact]

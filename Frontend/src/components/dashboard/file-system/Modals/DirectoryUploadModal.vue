@@ -12,6 +12,7 @@ import { useAppToast } from "@/composables/useAppToast";
 import { type FileEntry, useDirectoryUpload } from "@/composables/useDirectoryUpload";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
 import { useReportUploadActivity } from "@/composables/useReportUploadActivity";
+import { describeFolderUpload } from "@/features/upload/upload-summary";
 import { formatCount } from "@/utils/count";
 
 const appToast = useAppToast("upload");
@@ -23,6 +24,9 @@ const {
   totalFiles,
   completedFiles,
   successfulFiles,
+  unchangedFiles,
+  encryptedFiles,
+  uploadedFiles,
   failedFiles,
   activeFiles,
   overallProgress,
@@ -70,8 +74,14 @@ const uploadSubject = computed(() =>
 
 const totalSize = computed(() => files.value.reduce((sum, entry) => sum + entry.file.size, 0));
 
-const uploadSummary = (count: number, outcome: string) =>
-  `${formatCount(count, "file")} ${outcome} to ${destinationName.value}`;
+const describeResult = () =>
+  describeFolderUpload({
+    destination: destinationName.value,
+    encrypted: encryptedFiles.value,
+    subject: uploadSubject.value,
+    unchanged: unchangedFiles.value,
+    uploaded: uploadedFiles.value,
+  });
 
 const directoryInputRef = ref<HTMLInputElement | null>(null);
 
@@ -141,26 +151,24 @@ const uploadDirectoryStructure = async () => {
     await startUploadPipeline(files.value, directoryMapping);
 
     if (cancelled.value) {
-      const finishedEarly = successfulFiles.value;
-
       appToast.info(
         "Upload cancelled",
-        finishedEarly > 0
-          ? uploadSummary(finishedEarly, "finished before you cancelled")
-          : undefined,
+        successfulFiles.value > 0 ? describeResult().description : undefined,
       );
       return;
     }
 
     const failed = failedFiles.value.length;
-    const success = successfulFiles.value;
+    const uploaded = uploadedFiles.value;
 
     if (failed === 0) {
-      appToast.success(`Uploaded ${uploadSubject.value}`, uploadSummary(success, "uploaded"));
+      const { description, title } = describeResult();
+
+      appToast.success(title, description);
       setTimeout(() => emit("close", true), 1000);
     } else {
       appToast.warning(
-        `Uploaded ${success} of ${success + failed} files from ${uploadSubject.value}`,
+        `Uploaded ${uploaded} of ${uploaded + failed} files from ${uploadSubject.value}`,
         `${formatCount(failed, "file")} failed. Use Retry in the upload window.`,
       );
     }
@@ -178,10 +186,11 @@ const handleRetry = async () => {
   await retryFailedUploads();
 
   const stillFailed = failedFiles.value.length;
-  const success = successfulFiles.value;
 
   if (stillFailed === 0) {
-    appToast.success(`Uploaded ${uploadSubject.value}`, uploadSummary(success, "uploaded"));
+    const { description, title } = describeResult();
+
+    appToast.success(title, description);
     setTimeout(() => emit("close", true), 1000);
   } else {
     appToast.warning(
@@ -213,7 +222,7 @@ const clearFiles = () => {
       v-if="files.length === 0"
       icon="i-lucide-folder-up"
       title="Choose a folder"
-      subtitle="Its files and subfolders are recreated at the destination."
+      subtitle="Its files and subfolders are added to the destination. Unchanged files are skipped."
       button-label="Choose folder"
       button-icon="i-lucide-folder-open"
       hint="You can also drop a folder onto the file explorer."

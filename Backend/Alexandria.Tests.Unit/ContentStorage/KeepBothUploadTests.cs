@@ -27,6 +27,7 @@ public class KeepBothUploadTests
     private readonly IFileRepository _files = Substitute.For<IFileRepository>();
     private readonly IFileVersionRepository _versions = Substitute.For<IFileVersionRepository>();
     private readonly IUploadRepository _uploads = Substitute.For<IUploadRepository>();
+    private readonly ITransactionLocks _locks = Substitute.For<ITransactionLocks>();
     private readonly IAmazonS3 _s3 = Substitute.For<IAmazonS3>();
     private readonly ContentStorageService _sut;
     private readonly Guid _userId = Guid.NewGuid();
@@ -40,6 +41,7 @@ public class KeepBothUploadTests
         _unitOfWork.FileVersions.Returns(_versions);
         _unitOfWork.ContentObjects.Returns(Substitute.For<IContentObjectRepository>());
         _unitOfWork.Uploads.Returns(_uploads);
+        _unitOfWork.Locks.Returns(_locks);
 
         var config = Substitute.For<IOptions<S3Config>>();
         config.Value.Returns(new S3Config());
@@ -150,7 +152,7 @@ public class KeepBothUploadTests
 
         Received.InOrder(() =>
         {
-            _files.LockFolderNamesAsync(_folderId, _userId, Arg.Any<CancellationToken>());
+            _locks.LockFileNamesAsync(_folderId, _userId, Arg.Any<CancellationToken>());
             _files.GetNamesStartingWithAsync(_folderId, _userId, "image", Arg.Any<CancellationToken>());
         });
     }
@@ -205,7 +207,7 @@ public class KeepBothUploadTests
 
         result.IsNewVersion.Should().BeTrue();
         result.FileId.Should().Be(existing.Id);
-        await _files.DidNotReceive().LockFolderNamesAsync(Arg.Any<Guid?>(), Arg.Any<Guid>(),
+        await _locks.DidNotReceive().LockFileNamesAsync(Arg.Any<Guid?>(), Arg.Any<Guid>(),
             Arg.Any<CancellationToken>());
     }
 }

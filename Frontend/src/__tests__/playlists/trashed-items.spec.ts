@@ -11,11 +11,13 @@ import { ApiError } from "@/api/errors";
 import { fileApi } from "@/api/file";
 import { playlistApi } from "@/api/playlist";
 import { streamingApi } from "@/api/streaming";
+import { trashApi } from "@/api/trash";
 import PlaylistItemRow from "@/components/streaming/playlist/PlaylistItemRow.vue";
 import PlaylistSearchResults from "@/components/streaming/playlist/PlaylistSearchResults.vue";
 import { restoreFromAudit } from "@/mutations/activity";
-import { deleteDirectory, restoreDirectories } from "@/mutations/directories";
-import { deleteFiles, deleteVersion, restoreFileVersion, restoreFiles } from "@/mutations/files";
+import { deleteDirectory } from "@/mutations/directories";
+import { deleteFiles, deleteVersion, restoreFileVersion } from "@/mutations/files";
+import { restoreTrash } from "@/mutations/trash";
 import { PLAYLIST_QUERY_KEYS } from "@/queries/playlist";
 import PlaylistDetailsView from "@/views/dashboard/streaming/PlaylistDetailsView.vue";
 
@@ -156,11 +158,12 @@ describe("playlist songs in the trash", () => {
 
   it("refreshes open playlists after files are trashed or restored", async () => {
     vi.spyOn(fileApi, "deleteFiles").mockResolvedValue(undefined);
-    vi.spyOn(fileApi, "restoreFiles").mockResolvedValue(1);
     vi.spyOn(fileApi, "deleteFileVersion").mockResolvedValue(undefined as never);
     vi.spyOn(fileApi, "restoreVersion").mockResolvedValue(undefined as never);
     vi.spyOn(directoryApi, "deleteDirectory").mockResolvedValue(undefined);
-    vi.spyOn(directoryApi, "restoreDirectories").mockResolvedValue(undefined as never);
+    vi.spyOn(trashApi, "restore").mockResolvedValue([
+      { id: "f1", isDirectory: false, location: [], name: "f1.mp3" },
+    ]);
 
     const app = createApp(defineComponent({ render: () => null }));
     app.use(createPinia());
@@ -175,15 +178,13 @@ describe("playlist songs in the trash", () => {
       deleteDirectory: deleteDirectory(),
       deleteFiles: deleteFiles(),
       deleteVersion: deleteVersion(),
-      restoreDirectories: restoreDirectories(),
-      restoreFiles: restoreFiles(),
       restoreFileVersion: restoreFileVersion(),
       restoreFromAudit: restoreFromAudit(),
+      restoreTrash: restoreTrash(),
     }));
 
     const runs = [
       () => mutations.deleteFiles.mutateAsync({ ids: ["f1"] }),
-      () => mutations.restoreFiles.mutateAsync(["f1"]),
       () => mutations.deleteVersion.mutateAsync({ fileId: "f1", versionId: "v1" }),
       () => mutations.restoreFileVersion.mutateAsync({ fileId: "f1", versionId: "v1" }),
       () =>
@@ -192,7 +193,7 @@ describe("playlist songs in the trash", () => {
           options: { force: true },
           originId: null,
         }),
-      () => mutations.restoreDirectories.mutateAsync(["d1"]),
+      () => mutations.restoreTrash.mutateAsync({ directoryIds: ["d1"], fileIds: [] }),
       () => mutations.restoreFromAudit.mutateAsync({ fileId: "f1", kind: "file" }),
     ];
 

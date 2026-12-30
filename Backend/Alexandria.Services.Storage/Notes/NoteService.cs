@@ -90,11 +90,10 @@ public sealed partial class NoteService(
     private async Task<Guid> AdoptOrCreateAttachmentsFolderAsync(Guid notesFolderId, Guid userId,
         CancellationToken ct)
     {
-        // Trashed folders keep their names, since the name index covers them too.
         var siblings = await unitOfWork.Directories.FindAsync(
-            d => d.ParentId == notesFolderId && d.OwnerId == userId, ct);
+            d => d.ParentId == notesFolderId && d.OwnerId == userId && d.DeletedAt == null, ct);
 
-        var existing = siblings.FirstOrDefault(d => d.Name == AttachmentsFolderName && d.DeletedAt == null);
+        var existing = siblings.FirstOrDefault(d => d.Name == AttachmentsFolderName);
 
         // The caller rolls back on failure.
         await unitOfWork.BeginTransactionAsync(ct);
@@ -312,6 +311,10 @@ public sealed partial class NoteService(
 
         try
         {
+            // A move writes the name it read, so one running at the same time would bring the old
+            // name back.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+
             var file = await unitOfWork.Files.GetForUpdateAsync(fileId, userId, ct);
 
             if (file is null || file.DeletedAt is not null)
@@ -353,6 +356,9 @@ public sealed partial class NoteService(
     {
         var cleanTitle = NoteNames.CleanTitle(title);
         var extension = NoteNames.ExtensionOf(file.Name);
+
+        await unitOfWork.Locks.LockFileNamesAsync(file.DirectoryId, userId, ct);
+
         var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(file.DirectoryId, userId, file.Id, ct);
 
         if (fromText) return NoteNames.FirstFreeName(cleanTitle, taken, extension);

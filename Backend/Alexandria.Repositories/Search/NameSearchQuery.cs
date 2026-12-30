@@ -44,6 +44,16 @@ internal static class NameSearchQuery
     internal static IOrderedQueryable<T> OrderByNameRelevance<T>(this IQueryable<T> query, SearchTerms terms)
         where T : class, ISearchableByName
     {
+        return query
+            .OrderByNameScore(terms)
+            .ThenBy(e => e.Name)
+            .ThenBy(e => e.Id);
+    }
+
+    /// <summary>Best match first, leaving the order of equally good matches to the caller.</summary>
+    internal static IOrderedQueryable<T> OrderByNameScore<T>(this IQueryable<T> query, SearchTerms terms)
+        where T : class, ISearchableByName
+    {
         var trigramText = terms.TrigramText;
         var tsQuery = terms.PrefixTsQuery;
 
@@ -51,8 +61,6 @@ internal static class NameSearchQuery
             .OrderByDescending(e =>
                 EF.Functions.TrigramsSimilarity(e.NormalizedName, trigramText) * SimilarityWeight
                 + e.SearchVector.Rank(EF.Functions.ToTsQuery("simple", tsQuery))
-                + (e.SearchVector.Matches(EF.Functions.ToTsQuery("simple", tsQuery)) ? NameWordMatchBoost : 0.0))
-            .ThenBy(e => e.Name)
-            .ThenBy(e => e.Id);
+                + (e.SearchVector.Matches(EF.Functions.ToTsQuery("simple", tsQuery)) ? NameWordMatchBoost : 0.0));
     }
 }

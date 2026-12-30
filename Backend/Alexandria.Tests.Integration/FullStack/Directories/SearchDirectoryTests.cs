@@ -57,6 +57,7 @@ public class SearchDirectoryTests(AlexandriaFixture fixture) : FullStackTestBase
     public async Task IsDeleted_ShowsDeletedDirectories()
     {
         await SeedDirectoryAsync(configure: b => b.WithDeletedAt(DateTime.UtcNow)); // deleted
+        await SeedDirectoryAsync(configure: b => b.WithDeletedAt(DateTime.UtcNow.AddDays(-31))); // too old to restore
         await SeedDirectoryAsync(); // active
 
         var activeResponse = await Auth.GetAsync($"{BaseRoute}?isDeleted=false", TestContext.Current.CancellationToken);

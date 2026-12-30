@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fileApi } from "@/api/file";
+import { UploadSkipReason } from "@/enums";
 
 // The batchers are module singletons and remember when they last sent, so each test gets a
 // fresh copy and its first send isn't held back by the previous test.
@@ -57,6 +58,34 @@ describe("sendUpload", () => {
     await expect(uploadId).resolves.toBe("first");
     expect(onInitialized).toHaveBeenCalledOnce();
     expect(put.mock.calls[0][0]).toBe("https://example.test/first");
+  });
+
+  it("only gives the file name when files may be skipped", async () => {
+    const { api, sendUpload, sendUploadIfNeeded } = await loadBatches();
+
+    const init = vi.spyOn(api, "initializeUploadBatch").mockImplementation((items) =>
+      Promise.resolve({
+        results: items.map(({ fileName }) => ({
+          error: null,
+          skipped: fileName ? UploadSkipReason.Encrypted : null,
+          uploadId: fileName ? null : "sent",
+          uploadUrl: fileName ? null : "https://example.test/sent",
+        })),
+      }),
+    );
+    const put = vi.spyOn(api, "uploadToS3").mockResolvedValue();
+    const { signal } = new AbortController();
+
+    const uploads = Promise.all([
+      sendUpload(sendArgs(signal)),
+      sendUploadIfNeeded(sendArgs(signal), "plan.md"),
+    ]);
+
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(await uploads).toEqual(["sent", UploadSkipReason.Encrypted]);
+    expect(init.mock.calls[0][0].map(({ fileName }) => fileName)).toEqual([undefined, "plan.md"]);
+    expect(put).toHaveBeenCalledOnce();
   });
 
   it("requests a new URL once when the PUT is rejected with a 403", async () => {

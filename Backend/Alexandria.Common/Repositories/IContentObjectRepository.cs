@@ -30,6 +30,11 @@ public interface IContentObjectRepository : IRepository<ContentObject>
 
     Task DeleteAsync(Guid id, CancellationToken ct = default);
     Task<int> MarkOrphaned(DateTime time, CancellationToken ct = default);
+
+    /// <summary>
+    /// Takes the cleanup mark off content that a live version uses again, so a later delete starts
+    /// a new retention period.
+    /// </summary>
     Task<int> ClearOrphaned(DateTime time, CancellationToken ct = default);
 
     Task<bool> IsVideo(

@@ -1,5 +1,6 @@
 using Alexandria.Common;
 using Alexandria.Common.Audit;
+using Alexandria.Common.Exceptions;
 using Alexandria.Common.Exceptions.Files;
 using Alexandria.Common.Exceptions.FileVersions;
 using Alexandria.Common.Playlists;
@@ -8,6 +9,8 @@ using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Audit;
 using Alexandria.Dto.Files;
 using Alexandria.Dto.Files.Streaming;
+using Alexandria.Dto.Moves;
+using Alexandria.Dto.Trash;
 using Microsoft.Extensions.Logging;
 using DirectoryNotFoundException = Alexandria.Common.Exceptions.Directories.DirectoryNotFoundException;
 using File = Alexandria.Data.Models.File;
@@ -30,14 +33,18 @@ public class FileService(
         if (!exists) throw new DirectoryNotFoundException((Guid)directoryId);
     }
 
-    public async Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default)
     {
-        await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
-
         await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
+            // Taken before the destination is checked, so it can't be deleted while files move into it.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+            await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
+
             // Read before the move: whether a file needs a sweep depends on the folder it leaves
             IReadOnlyList<File> moving = [];
             if (destinationId is not null)
@@ -46,7 +53,7 @@ public class FileService(
                         ct))
                     .ToList();
 
-            await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, ct);
+            var renamed = await unitOfWork.Files.MoveFilesAsync(fileIds, destinationId, userId, names, ct);
 
             // Each file already gets a FileMoved row from the trigger; the summary lets the
             // history collapse the whole move into one line.
@@ -57,6 +64,8 @@ public class FileService(
                 await EnqueueMovedInBackfillAsync(moving, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return renamed;
         }
         catch
         {
@@ -117,23 +126,29 @@ public class FileService(
         return policy?.Id;
     }
 
-    public async Task CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default)
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<RenamedItemDto>> CopyFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        CancellationToken ct = default)
     {
-        await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
-
         await unitOfWork.BeginTransactionAsync(ct);
 
         try
         {
-            var copies = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
+            // Taken before the destination is checked, so it can't be deleted while files are copied into it.
+            await unitOfWork.Locks.LockTreeSharedAsync(userId, ct);
+            await FolderWithOwnershipExistsAsync(destinationId, userId, ct);
+
+            var copied = await unitOfWork.Files.CopyFilesAsync(fileIds, destinationId, userId, ct);
 
             // The copies only show up as FileCreated rows, which do not say where they came from.
             await RecordBulkAsync(AuditEventCode.FilesCopied, fileIds, destinationId, userId, ct);
 
             if (destinationId is { } destination)
-                await EnqueueCopiedInBackfillAsync(copies, destination, ct);
+                await EnqueueCopiedInBackfillAsync(copied.Ids, destination, ct);
 
             await unitOfWork.CommitAsync(ct);
+
+            return copied.Renamed;
         }
         catch
         {
@@ -213,8 +228,10 @@ public class FileService(
                 throw new FileRecordNotFoundException(fileId);
             }
 
-            if (!string.IsNullOrEmpty(newName))
+            if (!string.IsNullOrEmpty(newName) && newName != fileEntity.Name)
             {
+                await EnsureNameIsFreeAsync(fileEntity, newName, ct);
+
                 logger.LogDebug("Updating file name: FileId={FileId}, OldName={OldName}, NewName={NewName}",
                     fileId, fileEntity.Name, newName);
                 fileEntity.Name = newName;
@@ -298,13 +315,32 @@ public class FileService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex,
-                "File metadata update failed: FileId={FileId}",
-                fileId);
+            // A missing file or a taken name is an answer to the caller, not a fault.
+            if (ex is not DomainException)
+                logger.LogError(ex,
+                    "File metadata update failed: FileId={FileId}",
+                    fileId);
 
             await unitOfWork.RollbackAsync(ct);
             throw;
         }
+    }
+
+    private async Task EnsureNameIsFreeAsync(File file, string name, CancellationToken ct)
+    {
+        await unitOfWork.Locks.LockTreeAsync(file.OwnerId, ct);
+
+        // Read again now that no move can change the folder anymore.
+        var current = await unitOfWork.Files.GetForUpdateAsync(file.Id, file.OwnerId, ct);
+
+        if (current is null || current.DeletedAt is not null)
+            throw new FileRecordNotFoundException(file.Id);
+
+        await unitOfWork.Locks.LockFileNamesAsync(current.DirectoryId, file.OwnerId, ct);
+
+        var taken = await unitOfWork.Files.GetLiveNamesInFolderAsync(current.DirectoryId, file.OwnerId, file.Id, ct);
+
+        if (taken.Contains(name)) throw new FileNameTakenException(name, current.DirectoryId);
     }
 
     public async Task<IReadOnlyList<FileMetadataUpdateResult>> BulkUpdateFileMetadataAsync(
@@ -472,25 +508,6 @@ public class FileService(
         if (updated == 0) throw new FileRecordNotFoundException(fileId);
     }
 
-    public async Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default)
-    {
-        await unitOfWork.BeginTransactionAsync(ct);
-        try
-        {
-            var restoredFiles = await unitOfWork.Files.RestoreFilesAsync(fileIds, userId, ct);
-            await unitOfWork.FileVersions.RestoreFileVersionsAsync(fileIds, userId, ct);
-
-            await unitOfWork.CommitAsync(ct);
-
-            return restoredFiles;
-        }
-        catch
-        {
-            await unitOfWork.RollbackAsync(ct);
-            throw;
-        }
-    }
-
     public async Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default)
     {
         return await unitOfWork.Files.GetFileCountPerUserAsync(userId, deletedOnly, ct);
@@ -515,7 +532,15 @@ public class FileService(
 
     public async Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default)
     {
-        await unitOfWork.Files.ChangeActiveVersionAsync(versionId, fileId, userId, ct);
+        // An open page can still offer a version that was deleted somewhere else. As the current
+        // version of a live file it would lose its content to the cleanup.
+        var isDeleted = await unitOfWork.FileVersions.ExistsAsync(
+            v => v.Id == versionId && v.FileId == fileId && v.File.OwnerId == userId && v.DeletedAt != null, ct);
+
+        if (isDeleted)
+            await RestoreFileVersionAsync(versionId, userId, ct);
+        else
+            await unitOfWork.Files.ChangeActiveVersionAsync(versionId, fileId, userId, ct);
     }
 
     public async Task RemoveFileVersionAsync(Guid fileVersionId, Guid userId, CancellationToken ct = default)
@@ -575,7 +600,17 @@ public class FileService(
         await unitOfWork.BeginTransactionAsync(ct);
         try
         {
-            await unitOfWork.FileVersions.RestoreFileVersionAsync(fileVersionId, userId, ct);
+            // Before anything changes, because a folder delete takes this lock first as well and the
+            // two would block each other.
+            await unitOfWork.Locks.LockTreeAsync(userId, ct);
+
+            var fileId = await unitOfWork.FileVersions.RestoreFileVersionAsync(fileVersionId, userId, ct);
+
+            // Finds nothing to do unless the file itself is in the trash.
+            await unitOfWork.Directories.RestoreFromTrashAsync(new TrashSelection { FileIds = [fileId] }, userId, ct);
+
+            // Share links and transcodes refuse content that is still marked for the cleanup.
+            await unitOfWork.ContentObjects.ClearOrphaned(DateTime.UtcNow, ct);
             await unitOfWork.CommitAsync(ct);
         }
         catch

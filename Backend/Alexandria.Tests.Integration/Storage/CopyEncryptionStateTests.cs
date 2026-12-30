@@ -1,3 +1,4 @@
+using Alexandria.Data;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Repositories;
@@ -47,7 +48,7 @@ public class CopyEncryptionStateTests(DatabaseFixture fixture) : IAsyncLifetime
         var file = await SeedEncryptedFileAsync(source.Id);
 
         await using (var db = fixture.CreateDbContext())
-            await new FileRepository(db).CopyFilesAsync([file.Id], destination.Id, _userId, Ct);
+            await new FileRepository(db, new TransactionLocks(db)).CopyFilesAsync([file.Id], destination.Id, _userId, Ct);
 
         var copy = await GetCurrentVersionInAsync(destination.Id);
 
@@ -63,7 +64,7 @@ public class CopyEncryptionStateTests(DatabaseFixture fixture) : IAsyncLifetime
         await SeedEncryptedFileAsync(nested.Id);
 
         await using (var db = fixture.CreateDbContext())
-            await new DirectoryRepository(db).CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
+            await new DirectoryRepository(db, new TransactionLocks(db)).CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
 
         Guid copiedNestedId;
         await using (var db = fixture.CreateDbContext())

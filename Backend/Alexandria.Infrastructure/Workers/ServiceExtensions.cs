@@ -40,6 +40,7 @@ public static class ServiceExtensions
         services.AddScoped<IUploadRepository, UploadRepository>();
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IPolicyBackfillQueue, PolicyBackfillQueue>();
+        services.AddScoped<ITransactionLocks, TransactionLocks>();
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IUserSettingsRepository, UserSettingsRepository>();

@@ -1,6 +1,8 @@
+using Alexandria.Data;
 using Alexandria.Data.Models;
 using Alexandria.Data.Models.Enumerators;
 using Alexandria.Dto.Directories;
+using Alexandria.Dto.Files;
 using Alexandria.Repositories;
 using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
@@ -37,20 +39,23 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
         await fixture.ResetAsync();
     }
 
-    [Fact]
-    public async Task CopyFiles_nameTakenByATrashedFile_numbersTheCopy()
+    [Theory]
+    [InlineData(false, "song (2).mp3")]
+    [InlineData(true, "song.mp3")]
+    public async Task CopyFiles_nameInUse_onlyALiveFileNumbersTheCopy(bool trashed, string expected)
     {
         var source = await SeedDirectoryAsync("Source", parentId: null);
         var destination = await SeedDirectoryAsync("Destination", parentId: null);
         var file = await SeedFileAsync(source.Id, "song.mp3");
-        await SeedFileAsync(destination.Id, "song.mp3", deletedAt: DateTime.UtcNow);
+        await SeedFileAsync(destination.Id, "song.mp3", deletedAt: trashed ? DateTime.UtcNow : null);
 
-        IReadOnlyList<Guid> copies;
+        CopiedFiles copies;
         await using (var db = fixture.CreateDbContext())
-            copies = await new FileRepository(db).CopyFilesAsync([file.Id], destination.Id, _userId, Ct);
+            copies = await new FileRepository(db, new TransactionLocks(db))
+                .CopyFilesAsync([file.Id], destination.Id, _userId, Ct);
 
-        var copy = await GetFileAsync(copies.Single());
-        copy.Name.Should().Be("song (2).mp3");
+        var copy = await GetFileAsync(copies.Ids.Single());
+        copy.Name.Should().Be(expected);
         copy.DirectoryId.Should().Be(destination.Id);
     }
 
@@ -63,13 +68,14 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
         var autoTag = await SeedTagAsync(file.Id, TagSource.Auto);
         var tombstone = await SeedTagAsync(file.Id, TagSource.Suppressed);
 
-        IReadOnlyList<Guid> copies;
+        CopiedFiles copies;
         await using (var db = fixture.CreateDbContext())
-            copies = await new FileRepository(db).CopyFilesAsync([file.Id], source.Id, _userId, Ct);
+            copies = await new FileRepository(db, new TransactionLocks(db))
+                .CopyFilesAsync([file.Id], source.Id, _userId, Ct);
 
         await using var read = fixture.CreateDbContext();
         var copiedTags = await read.FileTags
-            .Where(ft => ft.FileId == copies.Single())
+            .Where(ft => ft.FileId == copies.Ids.Single())
             .Select(ft => new { ft.TagId, ft.Source })
             .ToListAsync(Ct);
 
@@ -80,23 +86,24 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
         ]);
     }
 
-    [Fact]
-    public async Task CopyDirectory_nameTakenByATrashedFolder_numbersTheCopy()
+    [Theory]
+    [InlineData(false, "Photos (2)")]
+    [InlineData(true, "Photos")]
+    public async Task CopyDirectory_nameInUse_onlyALiveFolderNumbersTheCopy(bool trashed, string expected)
     {
         var destination = await SeedDirectoryAsync("Destination", parentId: null);
         var source = await SeedDirectoryAsync("Photos", parentId: null);
-        await SeedDirectoryAsync("Photos", parentId: destination.Id, deletedAt: DateTime.UtcNow);
+        await SeedDirectoryAsync("Photos", parentId: destination.Id, deletedAt: trashed ? DateTime.UtcNow : null);
 
+        CopiedDirectory copied;
         await using (var db = fixture.CreateDbContext())
-            await new DirectoryRepository(db).CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
+            copied = await new DirectoryRepository(db, new TransactionLocks(db))
+                .CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
 
         await using var read = fixture.CreateDbContext();
-        var names = await read.Directories
-            .Where(d => d.ParentId == destination.Id && d.DeletedAt == null)
-            .Select(d => d.Name)
-            .ToListAsync(Ct);
+        var copy = await read.Directories.SingleAsync(d => d.Id == copied.DirectoryId, Ct);
 
-        names.Should().Equal("Photos (2)");
+        copy.Name.Should().Be(expected);
     }
 
     [Fact]
@@ -108,7 +115,8 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
 
         CopiedDirectory result;
         await using (var db = fixture.CreateDbContext())
-            result = await new DirectoryRepository(db).CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
+            result = await new DirectoryRepository(db, new TransactionLocks(db))
+                .CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
 
         await using var read = fixture.CreateDbContext();
         var copied = await read.Directories.SingleAsync(d => d.ParentId == destination.Id, Ct);
@@ -131,7 +139,8 @@ public class CopyParityTests(DatabaseFixture fixture) : IAsyncLifetime
 
         CopiedDirectory result;
         await using (var db = fixture.CreateDbContext())
-            result = await new DirectoryRepository(db).CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
+            result = await new DirectoryRepository(db, new TransactionLocks(db))
+                .CopyDirectoryAsync(source.Id, destination.Id, _userId, Ct);
 
         (await GetFileAsync(result.FileIds.Single())).Name.Should().Be(kept.Name);
 

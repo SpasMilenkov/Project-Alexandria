@@ -18,7 +18,7 @@ namespace Alexandria.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -496,8 +496,13 @@ namespace Alexandria.Data.Migrations
 
                     b.HasIndex("OwnerId");
 
-                    b.HasIndex("ParentId", "Name")
-                        .IsUnique();
+                    b.HasIndex("ParentId");
+
+                    b.HasIndex(new[] { "OwnerId", "ParentId", "Name" }, "IX_Directories_LiveName")
+                        .IsUnique()
+                        .HasFilter("\"DeletedAt\" IS NULL");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex(new[] { "OwnerId", "ParentId", "Name" }, "IX_Directories_LiveName"), false);
 
                     b.HasIndex(new[] { "OwnerId", "SystemKind" }, "IX_Directories_Owner_SystemKind")
                         .IsUnique()

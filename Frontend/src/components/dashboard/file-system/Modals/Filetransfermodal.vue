@@ -216,12 +216,14 @@ import { computed, onMounted, ref } from "vue";
 
 import {
   type DirectorySummaryDto,
+  type RenamedItem,
   type SearchDirectoryRequest,
   directoryApi,
 } from "@/api/directory";
 import BlockSpinner from "@/components/common/BlockSpinner.vue";
 import { useAppToast } from "@/composables/useAppToast";
 import { useModalBackGuard } from "@/composables/useModalBackGuard";
+import { describeTransfer } from "@/features/explorer/move";
 import { describeExplorerItems, quoted } from "@/features/toast/format";
 import { copyDirectory, moveDirectories } from "@/mutations/directories";
 import { copyFiles, moveFiles } from "@/mutations/files";
@@ -609,36 +611,40 @@ const handleConfirm = async () => {
   if (destinationDirId.value === undefined || isSameDirectory.value) return;
 
   const destinationId = destinationDirId.value;
+  const renamed: RenamedItem[] = [];
   isConfirming.value = true;
 
   try {
     if (mode === "move") {
       if (files.length > 0) {
-        await moveFilesMutate({
+        const moved = await moveFilesMutate({
           destinationId,
           fileIds: files,
           originId: originDirId,
         });
+        renamed.push(...moved.renamed);
       }
 
       if (directories.length > 0) {
-        await moveDirectoriesMutate({
+        const moved = await moveDirectoriesMutate({
           destinationId,
           directoryIds: directories,
           originId: originDirId,
         });
+        renamed.push(...moved.renamed);
       }
     } else {
       if (files.length > 0) {
-        await copyFilesMutate({
+        const copied = await copyFilesMutate({
           destinationId,
           fileIds: files,
           originId: originDirId,
         });
+        renamed.push(...copied.renamed);
       }
 
       if (directories.length > 0) {
-        await Promise.all(
+        const copied = await Promise.all(
           directories.map((id) =>
             copyDirectoryMutate({
               destinationId,
@@ -647,12 +653,20 @@ const handleConfirm = async () => {
             }),
           ),
         );
+        renamed.push(...copied.flatMap((copy) => copy.renamed));
       }
     }
 
-    appToast.success(
-      `${mode === "move" ? "Moved" : "Copied"} ${transferSubject.value} to ${transferDestination.value}`,
+    const verb = mode === "move" ? "Moved" : "Copied";
+    const { title, description } = describeTransfer(
+      {
+        count: totalCount.value,
+        title: `${verb} ${transferSubject.value} to ${transferDestination.value}`,
+      },
+      renamed,
     );
+    appToast.success(title, { description });
+
     emit("close", { destinationId });
   } catch (e) {
     logger.error("FileTransferModal: confirm failed", e);

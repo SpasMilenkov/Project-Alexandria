@@ -136,33 +136,6 @@ public class FileVersionRepository : IFileVersionRepository
                 ct);
     }
 
-    public async Task<int> RestoreFileVersionsAsync(
-        Guid[] fileIds,
-        Guid ownerId,
-        CancellationToken ct = default)
-    {
-        var thresholdDate = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
-
-        var versions = await _context.FileVersions
-            .Where(v =>
-                fileIds.Contains(v.FileId) &&
-                v.File.OwnerId == ownerId &&
-                v.DeletedAt != null &&
-                v.DeletedAt > thresholdDate)
-            .ToListAsync(ct);
-
-        var now = DateTime.UtcNow;
-
-        foreach (var version in versions)
-        {
-            version.DeletedAt = null;
-            version.UpdatedAt = now;
-            version.UpdatedBy = ownerId;
-        }
-
-        return versions.Count;
-    }
-
     public async Task<PaginatedResult<FileVersionDto>> GetVersionsForFileAsync(Guid fileId, Guid ownerId, int page = 1,
         int pageSize = 10, CancellationToken ct = default)
     {
@@ -223,11 +196,12 @@ public class FileVersionRepository : IFileVersionRepository
             .FirstOrDefaultAsync(ct);
     }
 
-    public async Task RestoreFileVersionAsync(Guid versionId, Guid userId, CancellationToken ct = default)
+    public async Task<Guid> RestoreFileVersionAsync(Guid versionId, Guid userId, CancellationToken ct = default)
     {
-        // Restore the version
+        var restorableSince = TrashRetentionPolicy.RestorableSince(DateTime.UtcNow);
+
         var updated = await _dbSet
-            .Where(v => v.Id == versionId && v.File.OwnerId == userId && v.DeletedAt != null)
+            .Where(v => v.Id == versionId && v.File.OwnerId == userId && v.DeletedAt > restorableSince)
             .ExecuteUpdateAsync(v => v
                 .SetProperty(v => v.UpdatedAt, DateTime.UtcNow)
                 .SetProperty(v => v.DeletedAt, (DateTime?)null), ct);
@@ -235,27 +209,18 @@ public class FileVersionRepository : IFileVersionRepository
         if (updated == 0)
             throw new FileVersionNotFoundException(versionId);
 
-        // Get the file ID and its current state
-        var version = await _dbSet
+        var fileId = await _dbSet
             .Where(v => v.Id == versionId)
-            .Select(v => new { v.FileId, FileDeletedAt = v.File.DeletedAt })
+            .Select(v => v.FileId)
             .FirstAsync(ct);
 
-        // Always set this version as active
         await _context.Files
-            .Where(f => f.Id == version.FileId)
+            .Where(f => f.Id == fileId)
             .ExecuteUpdateAsync(f => f
                 .SetProperty(f => f.CurrentVersionId, versionId)
                 .SetProperty(f => f.UpdatedAt, DateTime.UtcNow), ct);
 
-        // If the file itself was soft-deleted, restore it too
-        if (version.FileDeletedAt != null)
-        {
-            await _context.Files
-                .Where(f => f.Id == version.FileId)
-                .ExecuteUpdateAsync(f => f
-                    .SetProperty(f => f.DeletedAt, (DateTime?)null), ct);
-        }
+        return fileId;
     }
 
     public async Task RemoveAsync(Guid versionId, Guid ownerId, CancellationToken ct = default)

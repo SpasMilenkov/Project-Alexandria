@@ -79,6 +79,12 @@ public interface ITranspilationJobRepository : IRepository<TranspilationJob>
         CancellationToken ct = default);
 
     /// <summary>
+    /// The folders in the streaming bucket that hold the transcodes of this content, leaving out
+    /// any that a version with other content plays from. No tracking.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetSegmentPrefixesOfContentAsync(Guid contentObjectId, CancellationToken ct = default);
+
+    /// <summary>
     /// Whether a transcode other than <paramref name="transpilationJobId"/> plays from
     /// <paramref name="segmentPrefix"/>. Copies share the source's segments, so these have to stay
     /// in place while any such transcode exists. No tracking.

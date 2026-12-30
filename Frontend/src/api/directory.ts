@@ -10,6 +10,21 @@ import type { PaginationParams } from "@/types/pagination-params";
 
 import { api } from "./client";
 
+/** A file or folder that was numbered, as in "Ideas (2).md", because its name was taken. */
+export interface RenamedItem {
+  id: string;
+  oldName: string;
+  name: string;
+}
+
+/** What a move or a copy answers with. */
+export interface TransferResponse {
+  renamed: RenamedItem[];
+}
+
+/** Names to give some of the moved items, by id. An undo sends back the ones the move changed. */
+export type MoveNames = Record<string, string>;
+
 // Response Types
 export interface UserDto {
   id: string;
@@ -200,19 +215,15 @@ export const directoryApi = {
     api.patch<UpdateDirectoryResponse>(`/directories/${data.directoryId}`, data),
 
   // Move directory
-  moveDirectories: async (directoryIds: string[], destinationId: string | null): Promise<void> => {
-    await api.post("directories/move", {
-      destinationId,
-      directoryIds,
-    });
-  },
+  moveDirectories: (
+    directoryIds: string[],
+    destinationId: string | null,
+    names?: MoveNames,
+  ): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/directories/move", { destinationId, directoryIds, names }),
 
-  copyDirectory: async (dirId: string, destinationId: string | null) => {
-    await api.post("directories/copy", {
-      destinationId,
-      directoryId: dirId,
-    });
-  },
+  copyDirectory: (directoryId: string, destinationId: string | null): Promise<TransferResponse> =>
+    api.post<TransferResponse>("/directories/copy", { destinationId, directoryId }),
 
   // Delete directory
   deleteDirectory: async (id: string, options: DeleteDirectorySchema): Promise<void> => {
@@ -220,9 +231,4 @@ export const directoryApi = {
       body: options,
     });
   },
-
-  restoreDirectories: (directoryIds: string[]) =>
-    api.post<number>("directories/restore", {
-      directoryIds,
-    }),
 };

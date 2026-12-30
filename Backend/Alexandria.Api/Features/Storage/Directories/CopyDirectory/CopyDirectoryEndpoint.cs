@@ -1,5 +1,6 @@
 using Alexandria.Api.Features.Auth.Extensions;
 using Alexandria.Common.Services;
+using Alexandria.Dto.Moves;
 using FastEndpoints;
 
 namespace Alexandria.Api.Features.Storage.Directories.CopyDirectory;
@@ -10,7 +11,14 @@ public sealed class CopyDirectoryRequest
     public Guid? DestinationId { get; set; }
 }
 
-sealed class CopyDirectoryEndpoint(IDirectoryService directoryService) : Endpoint<CopyDirectoryRequest>
+public sealed class CopyDirectoryResponse
+{
+    /// <summary>The new folder, when its original's name was taken. Otherwise empty.</summary>
+    public required IReadOnlyList<RenamedItemDto> Renamed { get; init; }
+}
+
+sealed class CopyDirectoryEndpoint(IDirectoryService directoryService)
+    : Endpoint<CopyDirectoryRequest, CopyDirectoryResponse>
 {
     public override void Configure()
     {
@@ -22,7 +30,8 @@ sealed class CopyDirectoryEndpoint(IDirectoryService directoryService) : Endpoin
     {
         var userId = User.GetUserId();
 
-        await directoryService.CopyDirectoryAsync(req.DirectoryId, req.DestinationId, userId, ct);
-        await Send.OkAsync(cancellation: ct);
+        var renamed = await directoryService.CopyDirectoryAsync(req.DirectoryId, req.DestinationId, userId, ct);
+
+        await Send.OkAsync(new CopyDirectoryResponse { Renamed = renamed }, ct);
     }
 }

@@ -29,7 +29,7 @@ CreateUser, DeleteUser, UpdateUser, RestrictUser, LiftRestriction · GetUserProf
 |---|---|
 | CRUD | GetFileById, GetFilesByDirectoryId, GetRootFiles, SearchFile, UpdateFileMetadata |
 | Search | GetContentMatches: excerpts around a search's words in the file's document text, owner only, trashed files included (`SearchFile` sets `matchedInContent` on text matches) |
-| Lifecycle | DeleteFile, RestoreFiles, ChangeActiveVersion |
+| Lifecycle | DeleteFile, ChangeActiveVersion (restoring is under `Trash/`) |
 | Versions | GetVersionsForFile, DownloadVersionById, DeleteFileVersion, RestoreFileVersion |
 | Upload | InitiateFileUpload, FinalizeFileUpload ([pipeline](/development/upload-pipeline/)) |
 | Download | DownloadFileById, BulkDownloadInit + BulkDownload (ZIP streaming) |
@@ -41,6 +41,7 @@ CreateUser, DeleteUser, UpdateUser, RestrictUser, LiftRestriction · GetUserProf
 
 - `Directories/` — subdirectory listing + search
 - `Metrics/` — storage totals and breakdown
+- `Trash/` — GetTrash, GetTrashContents (a deleted folder's contents), RestoreTrash (files and folders in one request; answers with their final names and places)
 - `SignedUrls/` — share links: create, public get/download, list for file, revoke (see [Sharing](/development/sharing-signed-urls/))
 
 ## Streaming — `Features/Streaming/`

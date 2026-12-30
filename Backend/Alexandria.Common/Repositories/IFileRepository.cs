@@ -4,6 +4,7 @@ using Alexandria.Dto.Files.Streaming;
 using Alexandria.Dto.Files.Streaming.Playlist;
 using Alexandria.Dto.Files.Streaming.Shuffle;
 using Alexandria.Dto.Links;
+using Alexandria.Dto.Moves;
 using File = Alexandria.Data.Models.File;
 
 namespace Alexandria.Common.Repositories;
@@ -27,15 +28,8 @@ public interface IFileRepository : IRepository<File>
     Task<File?> GetForUpdateAsync(Guid fileId, Guid ownerId, CancellationToken ct = default);
 
     /// <summary>
-    /// Holds the owner's folder (null for the root) until the surrounding transaction ends, so
-    /// uploads choosing a free name there go one at a time. Call it inside a transaction.
-    /// </summary>
-    Task LockFolderNamesAsync(Guid? directoryId, Guid ownerId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Names of the owner's files directly in the folder that start with <paramref name="prefix"/>,
-    /// ignoring case. Trashed files count, because an upload with a trashed file's name adds a
-    /// version to it.
+    /// Names of the owner's live files directly in the folder that start with
+    /// <paramref name="prefix"/>, ignoring case. Trashed files don't hold their names.
     /// </summary>
     Task<HashSet<string>> GetNamesStartingWithAsync(Guid? directoryId, Guid ownerId, string prefix,
         CancellationToken ct = default);
@@ -46,6 +40,15 @@ public interface IFileRepository : IRepository<File>
     /// </summary>
     Task<HashSet<string>> GetLiveNamesInFolderAsync(Guid? directoryId, Guid ownerId, Guid? exceptFileId,
         CancellationToken ct = default);
+
+    /// <summary>
+    /// What the owner's live files hold, for files that are directly in one of
+    /// <paramref name="directoryIds"/> (<c>null</c> is Home) and have one of <paramref name="names"/>.
+    /// A file whose content couldn't be stored is left out, because sending it again repairs it. An
+    /// encrypted one is always included, since only its owner can encrypt it again.
+    /// </summary>
+    Task<List<StoredFileContent>> GetStoredContentAsync(IReadOnlyCollection<Guid?> directoryIds,
+        IReadOnlyCollection<string> names, Guid ownerId, CancellationToken ct = default);
 
     Task<File> UpdateAsync(File file, CancellationToken ct = default);
 
@@ -85,7 +88,22 @@ public interface IFileRepository : IRepository<File>
     Task<IReadOnlyList<AutoPlaylistGroupingRow>> GetAutoPlaylistGroupingRowsAsync(
         Guid ownerId, CancellationToken ct = default);
 
-    Task MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId, CancellationToken ct = default);
+    /// <summary>
+    /// Moves live files into <paramref name="destinationId"/>, or to Home when it's <c>null</c>. A
+    /// name that a live file there already uses is numbered. Runs inside the caller's transaction,
+    /// after <see cref="ITransactionLocks.LockTreeAsync"/> and a check of the destination.
+    /// </summary>
+    /// <param name="fileIds">The files to move.</param>
+    /// <param name="destinationId">The folder to move them into.</param>
+    /// <param name="userId">Who owns the files.</param>
+    /// <param name="names">Names to give some of the files, by id. The others keep theirs.</param>
+    /// <param name="ct">Token for cooperative cancellation.</param>
+    /// <returns>The files that got another name because theirs was taken.</returns>
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">One of the files is missing, in the
+    /// trash, or not the user's. None is moved.</exception>
+    Task<IReadOnlyList<RenamedItemDto>> MoveFilesAsync(Guid[] fileIds, Guid? destinationId, Guid userId,
+        IReadOnlyDictionary<Guid, string>? names = null, CancellationToken ct = default);
+
     Task<int> MarkAsDeletedAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
 
     /// <summary>
@@ -103,17 +121,17 @@ public interface IFileRepository : IRepository<File>
         FindFilesAsync(FileSearchQuery query, Guid userId, CancellationToken ct = default);
 
     /// <summary>
-    /// Copies live files into <paramref name="destinationId"/>, numbering a name the folder
-    /// already uses (trash included). Runs inside the caller's transaction.
+    /// Copies live files into <paramref name="destinationId"/>, numbering a name that a live file
+    /// there already uses. Runs inside the caller's transaction, which copies to the same place
+    /// wait for.
     /// </summary>
-    /// <returns>The new file ids.</returns>
-    /// <exception cref="InvalidOperationException">A file is missing, trashed, not the user's,
-    /// or never finished uploading.</exception>
-    Task<IReadOnlyList<Guid>> CopyFilesAsync(
+    /// <exception cref="Exceptions.Files.FilesNotFoundException">A file is missing, in the trash, not
+    /// the user's, or never finished uploading. None is copied.</exception>
+    Task<CopiedFiles> CopyFilesAsync(
         Guid[] fileIds,
         Guid? destinationId,
         Guid userId,
-        CancellationToken ct);
+        CancellationToken ct = default);
 
     Task<long> GetDeletedSizeAsync(Guid userId, CancellationToken ct = default);
 
@@ -127,9 +145,12 @@ public interface IFileRepository : IRepository<File>
     Task<long> GetTotalTrashSizeAsync(CancellationToken ct = default);
 
     Task<Dictionary<string, long>> GetSizeByTypeAsync(Guid userId, CancellationToken ct = default);
-    Task<int> RestoreFilesAsync(Guid[] fileIds, Guid userId, CancellationToken ct = default);
     Task<int> GetFileCountPerUserAsync(Guid userId, bool deletedOnly, CancellationToken ct = default);
     Task<long> GetStorageUsagePerUserAsync(Guid userId, bool onlyDeleted, CancellationToken ct = default);
+
+    /// <summary>Makes one of the file's versions the current one. A deleted version is refused.</summary>
+    /// <exception cref="Exceptions.FileVersions.FileVersionNotFoundException">Missing, deleted or not
+    /// owned.</exception>
     Task ChangeActiveVersionAsync(Guid versionId, Guid fileId, Guid userId, CancellationToken ct = default);
     Task<FileResult?> GetFileWithOwnershipByIdAsync(Guid fileId, Guid userId, CancellationToken ct = default);
     Task UpdateCurrentVersionAsync(Guid fileId, Guid versionId, CancellationToken ct = default);

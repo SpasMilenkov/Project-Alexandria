@@ -8,6 +8,7 @@ using Alexandria.Tests.Common.Builders;
 using Alexandria.Tests.Common.Fixtures;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace Alexandria.Tests.Integration.FullStack.Files;
@@ -93,6 +94,26 @@ public class SearchFileTests(AlexandriaFixture fixture) : FullStackTestBase(fixt
             await deletedResponse.Content.ReadFromJsonAsync<PaginatedResult<FileResult>>(
                 cancellationToken: TestContext.Current.CancellationToken);
         deletedBody!.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task IsDeleted_leavesOutWhatCantBeRestored()
+    {
+        await SeedFileWithVersionAsync(fb => fb.WithName("restorable.txt").WithDeletedAt(DateTime.UtcNow.AddDays(-29)));
+        await SeedFileWithVersionAsync(fb => fb.WithName("expired.txt").WithDeletedAt(DateTime.UtcNow.AddDays(-31)));
+        var cleanedUp = await SeedFileWithVersionAsync(fb => fb.WithDeletedAt(DateTime.UtcNow.AddDays(-29)));
+        await using (var db = Fixture.CreateDbContext())
+            await db.FileVersions.Where(v => v.FileId == cleanedUp.Id)
+                .ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+
+        var response = await Auth.GetAsync($"{Route}?isDeleted=true&pageSize=10&page=1",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<PaginatedResult<FileResult>>(
+            cancellationToken: TestContext.Current.CancellationToken);
+        body!.TotalCount.Should().Be(1);
+        body.Items.Should().ContainSingle(f => f.FileName == "restorable.txt");
     }
 
     [Fact]
